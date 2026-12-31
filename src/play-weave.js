@@ -5,10 +5,12 @@
 //   widerWeave(cut, kept)  every closed line up to a length, simple or not
 //   linesAbout(m, W)       those of a weave that pass near the middle of a hyperbolic picture, as the disc's Play looks for them
 //   lineAlong(F, len)      the one that a frame lies along
+//   lineThere(F, W)        the same of a weave, whatever its length: { F, Fi, len, genLen }, in the frame's sense; null where it has none there
 //   pathDirs(), hypLineDirs(m)   those near the middle by their direction, both ways along each: the flat ones, the hyperbolic ones
 
 import { isHalfPlane } from './plan-pattern.js';
 import { frameOfLine, repeatOf, UPRIGHT } from './play-line.js';
+import { leftOf } from './hyp.js';
 import { snapTo, headingAt, reversed, lineAt } from './play-keep.js';
 import { encode } from './model.js';
 import { scene } from './pattern.js';
@@ -62,6 +64,12 @@ export function createPlayWeave({ deps }) {
     return W && snapTo(F, linesAbout(m, W).filter((l) => Math.abs(repeatOf(W.classes[l.k]) - len) < 1e-6));
   }
 
+  function lineThere(F, W = weaveNow(deps.page.view.m)) {
+    const m = deps.page.view.m, n = leftOf(F), off = ({ n: a }) => Math.min(...[1, -1].map((s) => Math.hypot(a[0] - s * n[0], a[1] - s * n[1], a[2] - s * n[2])));
+    const near = W && linesAbout(m, W).reduce((best, l) => (off(l) < Math.min(1e-4, best ? off(best) : 1) ? l : best), null), on = near && snapTo(F, [near]), c = near && W.classes[near.k];
+    return on && { F: on.F, Fi: on.Fi, len: repeatOf(c), genLen: c.glide ? c.len : 0 };
+  }
+
   /** A wallpaper's closed lines by direction, both ways along each: [{ t: [x, y] of length 1, len }], as the picture stands. */
   function pathDirs() {
     const m = deps.page.view.m;
@@ -108,5 +116,5 @@ export function createPlayWeave({ deps }) {
     return out;
   }
 
-  return { weaveNow, widerWeave, lineAlong, pathDirs, hypLineDirs };
+  return { weaveNow, widerWeave, lineAlong, lineThere, pathDirs, hypLineDirs };
 }

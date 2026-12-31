@@ -7,8 +7,13 @@ export const nowMs = () => (typeof performance !== 'undefined' && typeof perform
 /** Whether the reader asks for less motion: nothing then runs on after the hand, slides or fades. */
 export const calmMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Whether the keys go to a field that is being typed in (`el`: the element that has them). */
-export const isTypingTarget = (el) => !!(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
+/** The inputs that nothing is typed in: a slider, a box to tick, a colour. */
+const UNTYPED = /^(range|checkbox|radio|color|button|submit|reset|file|image)$/;
+/**
+ * Whether the keys go to a field that is being typed in (`el`: the element that has them). A slider is none, and leaves the page all but its own keys (page-keyboard.js). Until Wed 30 Dec 2026 every input was one: after a Length was
+ * drawn, and with Play's card up, G, Space, +, −, 0 and C did nothing until the picture was clicked.
+ */
+export const isTypingTarget = (el) => !!(el && ((el.tagName === 'INPUT' && !UNTYPED.test(el.type)) || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable));
 
 /** Whether the window's first pointer is a coarse one. */
 export const coarsePointer = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;

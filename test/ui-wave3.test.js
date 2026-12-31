@@ -143,7 +143,7 @@ test('n-1219-125855: right-click generator centring wired across Time+Color, Pla
   const tc = tcSrc();
   assert.match(tc, /pop\.addEventListener\('contextmenu'/);
   assert.match(tc, /deps\.onCentreGen\(view\.base, view\.set \|\| 0, i\)/);
-  assert.match(tc, /right-click to centre/);
+  assert.match(tc, /right-click to center/);
   const cp = read('centre-pop.js');
   assert.match(cp, /pop\.addEventListener\('contextmenu'/);
   assert.match(cp, /ev\.preventDefault\(\)/);

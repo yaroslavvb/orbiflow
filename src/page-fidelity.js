@@ -106,7 +106,7 @@ export function createPageFidelity(deps) {
     /** The resolution of a picture. */
     metrics(picture, exposurePx) {
       const grade = fidelity.grade();
-      fidelity.sampleMetrics(picture, exposurePx);
+      fidelity.sampleMetrics(inSight(picture), exposurePx);
       if (fidelity.grade() !== grade) tell.grade();
     },
     /** A step of the picture, to be graded as the eye sees it on this screen: how far and how fast it went, and what of it was exposed. */
@@ -121,6 +121,8 @@ export function createPageFidelity(deps) {
       made.skipLog?.recordGhosting();
     },
   };
+  /** The Pattern's picture as it is told: with the scissors on by the shape beside it too (surface-quality.js, withShape). */
+  const inSight = (picture) => (page.layout.decomposing && isShown2() && isShown3() ? surfaceQuality.withShape(picture, { stage: getStage(), m: page.view.m, print: page.print, fluid: getFluid?.() ?? null }) : picture);
   const travel = createFrameTravel({ page, meter, tell, activeChart, isRosette, getSkipLog });
   const sceneMeters = createSceneMeters({
     meter, c2El, isShown3, isDark, activeChart, paintMode, isPageHiddenNow, getSkipLog, getViewportWatch: () => made.viewportWatch,
@@ -299,7 +301,7 @@ export function createPageFidelity(deps) {
     // (a flow says how its picture is made once it has one: the programs of the look at it would be made before the flow's own)
     if (fm) ensureFidelityGlAttached(fluid);
     if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
-    if (fm) fidelity.sampleMetrics(onScreen(fm), exposurePx);
+    if (fm) fidelity.sampleMetrics(inSight(onScreen(fm)), exposurePx);
     else if (isWavesNow) waves.sample(fluid, exposurePx);
     else patternQuality.sampleNonFluidFidelity(f);
     noteFlowSwitches(f);

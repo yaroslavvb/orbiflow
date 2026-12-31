@@ -3,13 +3,14 @@
 // His notes of Sun 27 Dec 2026, of ∗642: "when I center on the six center, my little wheel there, should let me go to the … Should have all the other six centers" (20:23), and "I select the dot to go to the next six center … I want every time I
 // switch, it switches from one to another, and they both bloom in the center of the screen" (20:27). Until Tue 29 Dec the dial of a ball had the eight points of the compass alone, which lead over a center by chance.
 //
-// The dial is about the center that is nearest to the middle. Where that does not stand in the middle a press leads the ball over, by and by, until the way runs through that, as in Orbiflow Mini. The
-// hyperbolic disc has another rule, the lines that pass near the middle, along which the centers go by beside it. All the ways of 22n, ∗22n and 2∗n lie on one circle, so they would have no such dot in six of seven turns of the ball, nor as they open;
-// and each press that comes a moment after a flower has gone by would have the next ones pass the middle a little farther off.
+// The dial is about the center that is nearest to the middle. Where that does not stand in the middle a press leads the ball over, by and by, until the way runs through that, as in Orbiflow Mini, and since Wed 30 Dec 2026 on the disc and on a plane too (play-onto.js). Until then the dial
+// had the lines there that pass near the middle, along which the centers go by beside it. That would not do for a ball: all the ways of 22n, ∗22n and 2∗n lie on one circle, so they would have no such dot in six of seven turns of it, nor as they open; and each press that comes a moment after
+// a flower has gone by would have the next ones pass the middle a little farther off.
 //
 //   waysHere(m, kin)            those of the center nearest to the middle; of the nearest of the kind `kin`, where one is named
 //   wayOfAngle(m, deg, kin)     the one that an angle of the path means; null: straight that way from the middle
 //   kinOf(m, q)                 the kind that the dial is about while the slide q goes
+//   kinOn(m, axis)              the kind that a turn about that axis leads from center to center of; null: of none
 //   headingOf(line)             where the picture goes along a line of the ball, in degrees; null: it only turns about the middle
 //   numberOf(q, path, sheet)    the angle that the path has while the slide q goes, in whole degrees; on a sheet of the ball by what that sheet does with a number
 //   standNow(m, view)           which ball it is and how it is turned, whatever view shows it: a way that Play was on is known again by that (play-stop.js)
@@ -21,7 +22,7 @@
 // way to the middle, or null: it runs through that.
 
 import { approachFraction, approachTime } from './play.js';
-import { add3, apply3, combine3, cross3, dot3, len3, mod, norm3, rodrigues, scale3 } from './gl-math.js';
+import { add3, apply3, combine3, cross3, dot3, len3, mod, norm3, rodrigues, scale3, transpose3 } from './gl-math.js';
 import { ORIGIN } from './hyp.js';
 import { encode } from './model.js';
 import { centersSphere, sdist } from './sphere.js';
@@ -98,6 +99,13 @@ function kinHere({ st }) {
 }
 /** While Play goes the dial stays with one kind of center, or its dots would be others at every press, and every second or so. It is that of the way, or along any other the one that was nearest as Play set out, kept with the slide (`about`). At rest it is whichever is nearest: null. */
 export const kinOf = (m, q) => (q ? q.kin ?? q.about ?? kinHere(m) : null);
+
+/** (Of two kinds on one circle, as the fives and the threes of ∗532 are, that of the higher order, but for one whose next two the place that comes through the middle stands between: as wayOfAngle has it) */
+export function kinOn(m, axis) {
+  const { view: V } = m.st, all = centersSphere(m.st), e = norm3(combine3(1, V.slice(6), -axis[2], apply3(transpose3(V), axis)));
+  const on = all.flatMap((a) => nextTo(a, all).filter((b) => dot3(axisTo(V, a, b), axis) > 1 - 1e-8).map((b) => ({ kin: 'f' + a.f, first: 2 * (sdist(a.p, e) + sdist(e, b.p) < sdist(a.p, b.p) + ON) + a.order / 100 })));
+  return on.length ? on.reduce((best, x) => (x.first > best.first ? x : best)).kin : null;
+}
 
 /** On a sheet of the ball it is where the sheet goes; and of a line that the ball is still led over to, where it goes at the end. */
 export const headingOf = ({ axis, over, pan, t }) => goes(pan ? [-t[1], t[0]] : over ? apply3(turned(over), axis) : axis);

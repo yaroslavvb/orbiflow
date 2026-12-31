@@ -15,7 +15,7 @@ import { fence, forgetCam, turnHeld } from './model.js';
 import { takesTc } from './print-kinds.js';
 import { chartOf, chartGeom, defaultHypChart, hasHypChart, isAllFunnel, isHypChart, defaultUhpAngle, scaleAt, unproject } from './chart.js';
 import { DEEP_ENTER_LOG_Z, deepInPane, deepMiddle, safeLinearZoom, stepDeepAside } from './hyp-deep-zoom.js';
-import { toBandView, bandDepthOf, bandLineOf, bandLines, heldLevel, levelLineIs, waistLength } from './band-line.js';
+import { toBandView, bandStandsBy, bandLineOf, bandLines, createLineKept, heldLevel, levelLineIs, waistLength } from './band-line.js';
 import { SPHERE_CHARTS, sphereChartOf, sphereSubtype, normSphereChart } from './sphere-chart.js';
 import { standOf, standSphere } from './sphere.js';
 import { EUCLID_CHARTS, EUCLID_RING_COPIES, ringCopies, ringPeriodOf, euclidChartOf, euclidSubtype, normEuclidChart, nextEuclidChart, isFrieze, defaultRiemannView, euclidChartGeom, euclidScaleAt, unprojectEuclid } from './euclid-chart.js';
@@ -118,7 +118,18 @@ export function createPageCharts({ page, ask, parts }) {
   // (band-line.js): level, and bandDepth under the middle of the picture, 0 as it opens. bandLost: something else than a
   // hand has moved the picture, and where the line lies is looked up when it is next wanted. (On the geodesic strip that
   // line is always the strip's own, there a hand moves the picture off it in its pane; and on the ring the waist: bandDepth stays 0.)
-  const bandNow = () => { if (isOfTubes(page.view.chartKind)) return 0; if (page.view.bandLost) { page.view.bandLost = false; const go = parts.play.getPlay(); page.view.bandDepth = go && go.kind === 'go' && !(go.len > 0) ? 0 : bandDepthOf(page.view.m); } return page.view.bandDepth; };
+  const lineKept = createLineKept();
+  const bandNow = () => {
+    if (isOfTubes(page.view.chartKind)) return 0;
+    if (page.view.bandLost) {
+      page.view.bandLost = false;
+      const go = parts.play.getPlay(), { depth, n } = go && go.kind === 'go' && !(go.len > 0) ? { depth: 0, n: null } : bandStandsBy(page.view.m);
+      page.view.bandDepth = depth; lineKept.is(page.view.m, n);
+    }
+    return page.view.bandDepth;
+  };
+  /** What brings the band's line back to where it belongs, under a hand that slides the picture along it; null: it is there. */
+  const bandBack = () => lineKept.back(page.view.m, bandNow());
   /** For the checks: which line it is, the repeat along it, how far the middle is above it, and how far the nearest line of its kind lies off the place that says (0: it is there). */
   function bandState() {
     if (!onBand()) return null;
@@ -291,7 +302,7 @@ export function createPageCharts({ page, ask, parts }) {
     parts.meters.fidelity.suppress(450);
     parts.meters.resetFidelityZoom(page.view.patZoom || 1);
     const chart = named(kind), changed = chart !== now();
-    const keepGo = quiet ? null : parts.play.asked();
+    const keepGo = quiet ? null : parts.play.askedHere();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     // (the view that the surface opens in is no choice: gone back to it, the page opens each surface in its own again. Nor is the disc that a print brings which a radial view does not draw: page-print.js)
     if (hyp && !radialRefused(now())) page.choice.chartHis = chart === defaultHypChart(page.view.m) ? null : chart;
@@ -327,7 +338,7 @@ export function createPageCharts({ page, ask, parts }) {
         : nextChart(page.view.chartKind, page.view.m));
 
   return {
-    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand,
+    openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandBack, bandState, noteLine, holdBand,
     whyNotView, setChart, stepView, leaveDeep, afterSheet,
     keepZoomWithin,
   };

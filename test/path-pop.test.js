@@ -144,7 +144,7 @@ function makeFakeDom() {
   const tipEl = makeEl('p', 'path-tip', 'path-tip');
   tipEl.hidden = true;
   const row = makeEl('label', '', 'path-row');
-  const rate = makeEl('input', 'path-rate');
+  const rate = Object.assign(makeEl('input', 'path-rate'), { type: 'range' });
   const rateOut = makeEl('output', 'path-rate-out', 'path-out');
   row.append(rate, rateOut);
   const ticks = makeEl('div', 'path-ticks', 'path-ticks');

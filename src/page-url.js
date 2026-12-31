@@ -21,16 +21,24 @@ import { tcGet, tcText } from './tc-store.js';
 import { tcEachWord } from './jet-copies.js';
 import { miniHome, miniLink } from './mini-link.js';
 import { miniView } from './mini-view.js';
+import { deepToTold } from './hyp-deep-zoom.js';
+import { wayFrom } from './play-told.js';
 import { fullAddress as buildFullAddress, lookOf as parseLookOf, undrawn } from './page-address.js';
 
 export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   const print = page.print;
   const { viewOf, activeSphereChart, activeEuclidChart, marksOn, marksDefault } = ask;
 
+  // (and what an address without an eye stands for: the figure as no hand has turned it, on whichever side its print has its ink: gl3.js, homeAt)
   const EYE0 = { az: -0.32, el: 0.2, zoom: 1, roll: 0 };
   let fresh = { key: '', v: '', g: '' };
   /** A surface opened with no address: how it stands now (`v`, its view as it opened) is what a bare address would show. */
   function noteFresh(v) { fresh = { key: encode(page.view.m), v, g: layoutToken(page.figure.L, endTokens(page.view.m).of) }; }
+  /** Play's path, and which copy of its line it goes along where a page opened there would not take it: in the frame that the address tells the picture in. */
+  function pathTold(deep) {
+    const path = parts.play.pathTold(), S = path.way && deepToTold(deep);
+    return S ? { ...path, way: wayFrom(path.way, S) } : path;
+  }
   function fullAddress() {
     parts.cuts.ensureLayoutFresh();
     const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed(), hand = parts.guests.unfNow() ? parts.openHand.part() : null, tc = tcAddressText(page.view.m), plan = tc ? parts.timeColor.planNow() : null;   // (first: what is said below is what the last plan has)
@@ -42,7 +50,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       deepZoom: stands.deep,
       deepView: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.view : null,
       deepPerm: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.colorPerm : null,
-      riemannView: page.view.riemannView, stageView: parts.stage.view, eye0: EYE0, sv: parts.surfaceViews.addressId(page.layout.mainTab),
+      riemannView: page.view.riemannView, stageView: parts.stage.isHome?.() ? EYE0 : parts.stage.view, eye0: EYE0, sv: parts.surfaceViews.addressId(page.layout.mainTab),
       // (with the scissors on, a figure that comes apart in its two colours wears no print either way: Plain is what it goes back to. And from the end of Unfold it comes with the next picture)
       unpainted: print.torusMode === 'plane' || (print.unpainted && (print.torusMode === 'tiled' || (page.layout.decomposing && page.layout.mainTab === 'surface'))), sel: page.choice.sel, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
       // (where Unfold has laid open the shape that the scissors cut, a page is to open with them for that. Else its own opens, whose copies come another way round: until Fri 25 Dec 2026 a tile of ∗22222 that a hand had slid stood 200 px off in a link)
@@ -50,7 +58,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
       unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, hand, copy: tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), plan, !!tc),
-      playPath: parts.play.getPath(), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
+      playPath: pathTold(stands.deep), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),
       debugParam: page.layout.urlDebug !== null && page.layout.urlDebug === toplineOnNow ? page.layout.urlDebug : null,

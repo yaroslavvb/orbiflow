@@ -74,6 +74,18 @@ test('the card is told four numbers a row of each end, no more of them than it h
   assert.ok(tintsOf({ pieces: [{ ...pose.pieces[0], ends: Array.from({ length: 80 }, () => pose.pieces[0].ends[0]) }] }, (k) => by.get(k)).length === TINTS);
 });
 
+test('what stands for a cut on the bare figure goes as that cut opens on the shape: the bands on either side of a crown\'s neck, and the ring round a tube with corners on both its mirrors', () => {
+  // (that ring is at the middle of the tube, and the cut where the pattern has the waist: of ∗2∞∗3 a fifth of the tube's height lower, and a white ring stood beside its two white edges until Wed 30 Dec 2026)
+  for (const [sig, rims] of [['*ii*2', 1], ['*2i*3', 1], ['*i*i', 1], ['*23*23', 1], ['*22*3', 1], ['*33*44', 1], ['22*22', 2], ['o*22', 2]]) {
+    const { m, by, pose } = poseOf(sig), tints = tintsOf(pose, (k) => by.get(k)), of = tints.filter((x) => x.rimOf !== undefined), cuts = new Set(createBodyFigure(m).record(m).figure.cut.sides.map((x) => x.c));
+    const gone = (open) => { const { by: law } = tintTable(tints, () => false, open); return tints.map((x, i) => (x.rimOf === undefined ? null : law[4 * i + 3] % 1)).filter((x) => x !== null); };
+    assert.equal(of.length, rims, `${sig}: ${of.map((x) => x.rimOf)}`);
+    assert.ok(of.every((x) => cuts.has(x.rimOf)), `${sig}: the shape has the cut ${of.map((x) => x.rimOf)}, of ${[...cuts]}`);
+    // (the card takes two and a half times that fraction off the band)
+    assert.ok(gone(() => 0).every((x) => x === 0) && gone(() => 1).every((x) => Math.abs(x - 0.4) < 1e-6), `${sig}: whole while the cut is shut, and gone where it stands open: ${gone(() => 1)}`);
+  }
+});
+
 test('the shape that is cut has the bare figure\'s panes, beads and rails: a mirror\'s mouth on a ball is glass and has no red rail, each corner has a bead in its colour, and each skirt two rails', () => {
   const laid = (sig) => {
     const { m, by } = poseOf(sig), printed = createBodyFigure(m).record(m), at = new Map([...by].map(([k, c]) => [k, { name: k, color: rgbOf(c) }])), points = [];

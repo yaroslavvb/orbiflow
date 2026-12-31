@@ -17,6 +17,8 @@ import { rosetteLap } from './play-own-line.js';
 import { seenIso, toPicIso } from './play-iso.js';
 import { cuspNear, horoFeature, horoStep, itemOf, mirrorNear, refineFrameToPatternLine } from './play-way-near.js';
 import { createWayAngle, horoUp } from './play-way-angle.js';
+import { inTime } from './play-onto.js';
+import { goingSlide } from './play-state.js';
 
 const TURN = 2 * Math.PI;
 
@@ -28,7 +30,7 @@ function normVec3(v) {
 export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays }) {
   const { riemannViewOf, onBall, onInverted } = view;
   const { cachedGeodesicPeriod, pickMirrorLine, pickOrbitTarget, pickCutTarget, glideNear } = picks;
-  const { lineAtAngle } = createWayAngle({ deps, state, view, weaves, picks });
+  const { lineAtAngle, lineOfDot, lineBack, leadsPast, dialCenter } = createWayAngle({ deps, state, view, weaves, picks });
   const onHalfPlane = (m) => m.kind === 'H' && isHalfPlane(deps.page.view.chartKind);
 
   /** The line of a path's way or angle (play-path.js, parseWayDir). baseLine: the page's own. Null where the way is none of this surface's. */
@@ -170,11 +172,27 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     return line;
   }
 
+  /** The way of a dot turned round: led over to the same line, and gone along the other way. */
+  const backwards = ({ F, Fi, t, over, ...line }) => (F ? { ...line, ...reversed(F, Fi), over: { ...over, to: reversed(over.to).F, gone: -over.gone } } : { ...line, t: t.map((v) => -v), over: { ...over, gone: -over.gone } });
+
+  /**
+   * The way of the dot that has just been pressed, gone along as the pace says, there or back: null where the path's angle says enough, or nobody has pressed one (state.isPressed). A slide that goes on keeps its time. (What the line says of its legs is told of the picture as it lies, and is no more so once that is led over.)
+   */
+  function lineOfPress() {
+    const { dir, rate } = state.path, m = deps.page.view.m;
+    if (!(state.isPressed && typeof dir === 'number' && (m?.kind === 'H' || m?.kind === 'E'))) return null;
+    deps.settleAll();                                                        // (told by the tile in its middle the picture has all its digits)
+    const c = dialCenter(m), dot = c && lineOfDot(m, dir, c);
+    if (!dot) return null;
+    const line = rate < 0 ? backwards(dot) : dot, since = view.sincePlace(goingSlide(state), c.p), then = since && view.afterPlace(line, since.secs, line.over.gone);
+    return { ...inTime(line, then && { ...then, isIt: since.isIt, pace: view.goSpeed(line) }, Math.abs(rate)), legs: null };
+  }
+
   const lineNow = (opts = null) => {
     const line = goLine(opts);
     const applied = isOwnPath(state.path) ? line : applyPath(line, state.path, pathCtx());
     return riemannizeLine(applied, deps.page.view.m);
   };
 
-  return { pathCtx, riemannizeLine, lineNow };
+  return { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter };
 }

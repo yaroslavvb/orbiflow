@@ -98,7 +98,7 @@ test('the same patch opens in Classification of Surfaces from an address its vie
 
 test('what is said: the patch, each zip, and the end', () => {
   const { sig, feats } = featsOf('o33'), p = patchOf(feats), all = stepsOf(p);
-  assert.equal(sayStart(p), 'One patch: a polygon with eight edges. They go in four pairs, two of a colour, and each pair is zipped together, tail to tail and head to head. The bold pair is next.');
+  assert.equal(sayStart(p), 'One patch: a polygon with eight edges. They go in four pairs, two of a color, and each pair is zipped together, tail to tail and head to head. The bold pair is next.');
   // (nothing is named: a pair is two edges of one colour, and what a zip makes is said by its kind)
   assert.match(sayZip(p.zips.get('P'), true), /^First the patch is blown up into a ball with a hole.*a cone point of order 3\.$/);
   assert.equal(sayZip(p.zips.get('Q')), 'Two edges that meet at a corner are zipped. The seam ends at that corner: a cone point of order 3.');
@@ -289,7 +289,7 @@ test('what is said of an open flat surface: an open end, never a funnel; a wedge
   assert.match(sayStart(P('(12).')), /a wedge of the plane, a twelfth of a turn wide/);
   assert.match(sayStart(P('(13).')), /a wedge of the plane, 1\/13 of a turn wide/);
   // (of one pair it is not said that "each" is zipped, nor which is next)
-  const one = 'are a pair, of one colour, to be zipped together, tail to tail and head to head.';
+  const one = 'are a pair, of one color, to be zipped together, tail to tail and head to head.';
   assert.equal(sayStart(P('.')), `One patch: a polygon with three edges. The edge without an arrow stays open. The others ${one}`);
   assert.equal(sayStart(P('*5.')), `One patch: a polygon with five edges. The three edges without an arrow stay open. The others ${one}`);
   assert.equal(sayStart(P('x')), `One patch: a polygon with two edges. They ${one}`);
@@ -474,9 +474,9 @@ test('a corner at infinity is a corner; a corner is of the mirror it lies on; th
     assert.match(sayPieces(both('oo2*').pieces), /^Five pieces: the middle, and round it a wedge for the cone point, two five-sided pieces for the handles and a band for the mirror\./);
     assert.match(sayPieces(both('22f').pieces), /a band for the open funnel\./);
     assert.match(sayPieces(both('33*23').pieces), /a band for the crown\./);
-    assert.equal(sayJoin(both('237').pieces, 0), 'The wedges are zipped to the middle. The two coloured sides of each are a pair still to zip: a cone point.');
+    assert.equal(sayJoin(both('237').pieces, 0), 'The wedges are zipped to the middle. The two colored sides of each are a pair still to zip: a cone point.');
     assert.match(sayJoin(both('23∞').pieces, 0), /a pair still to zip: a point\.$/);
-    assert.match(sayJoin(both('o33').pieces, 1), /^The five-sided piece is zipped to the middle\. Its coloured sides are two pairs still to zip: the handle\.$/);
+    assert.match(sayJoin(both('o33').pieces, 1), /^The five-sided piece is zipped to the middle\. Its colored sides are two pairs still to zip: the handle\.$/);
     assert.match(sayJoin(both('333*').pieces, 1), /^The band is zipped to the middle\. Its two ends are a pair still to zip; what lies between stays open: the mirror\.$/);
     assert.equal(sayJoin(both('oo').pieces, 0), 'The two pieces are zipped together: one seam, and it is gone.');
     assert.equal(whatJoin(both('237').pieces, 0), 'the wedges to the middle');

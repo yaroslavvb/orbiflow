@@ -12,7 +12,8 @@
 //   createLastPicture(gl, { p, u })  -> { under(picture), take(w, h), draw(x0, y0, x1, y1, much, moved), ways(moved, halfW, halfH), drop() }
 //        under  lays a picture under what stands on the canvas now, where that is clear: a canvas as large. For the one that is taken then
 //        take   copies what stands on the canvas now, w x h of its pixels, on the card itself
-//        draw   lays it over what stands there, `much` of it (0 to 1) and so much less of the other, its corners at those places of the picture (-1 to 1); moved: backTo's, and then over all of the picture
+//        draw   lays it over what stands there, `much` of it (0 to 1) and so much less of the other, its corners at those places of the picture (-1 to 1); moved: backTo's, and then over all of the picture;
+//               over: it is clear but for what lies over the picture, the marks, and takes nothing from the rest of it
 //        ways   for each pixel the way that its place has gone, as the shutter's hull tells it (blur3.js, WAY_GLSL): halfW, halfH, half of the picture's px. (A globe that one sees into has two at each: globe-shutter.js)
 
 import { POLE_GLSL } from './disc-pole.js';
@@ -39,7 +40,7 @@ vec3 stoodAt(vec2 at, mat3 back, vec4 now, vec4 then, vec2 kind, float side) {
 }`;
 export const LAST_VERTEX = `layout(location=0) in vec3 aPos; uniform vec4 uBox; out vec2 vAt;
 void main() { vAt = 0.5 * aPos.xy + 0.5; gl_Position = vec4(mix(uBox.xy, uBox.zw, vAt), 0., 1.); }`;
-export const LAST_FRAGMENT = `uniform sampler2D uLast; uniform bool uMoved; uniform mat3 uBack; uniform vec4 uNow, uThen; uniform vec2 uKind, uWay; in vec2 vAt; out vec4 oInk;
+export const LAST_FRAGMENT = `uniform sampler2D uLast; uniform bool uMoved; uniform mat3 uBack; uniform vec4 uNow, uThen; uniform vec2 uKind, uWay; uniform float uMuch; in vec2 vAt; out vec4 oInk;
 ${STOOD_GLSL}${WAY_GLSL}
 void main() {
   vec2 at = vAt;
@@ -51,7 +52,7 @@ void main() {
     at = 0.5*to.xy + 0.5;
     if (any(lessThan(at, vec2(0.))) || any(greaterThan(at, vec2(1.)))) discard;
   }
-  oInk = texture(uLast, at);
+  oInk = uMuch*texture(uLast, at);
 }`;
 
 /** Where the picture is read: a place of its own beside the print's (gl3-torus-tile.js) and the shutter's (blur3.js). */
@@ -81,7 +82,7 @@ export function createLastPicture(gl, { p, u }) {
       // (the first row of a canvas is its upper one)
       at(() => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); });
       gl.useProgram(p);
-      gl.uniform2f(u.uWay, 0, 0); goes(null);
+      gl.uniform2f(u.uWay, 0, 0); gl.uniform1f(u.uMuch, 1); goes(null);
       gl.uniform4f(u.uBox, -1, -1, 1, 1); gl.uniform1i(u.uLast, LAST_UNIT);
       at();
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE); gl.disable(gl.DEPTH_TEST);
@@ -97,14 +98,15 @@ export function createLastPicture(gl, { p, u }) {
       gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null);
       gl.enable(gl.DEPTH_TEST);
     },
-    draw(x0, y0, x1, y1, much, moved = null) {
+    draw(x0, y0, x1, y1, much, moved = null, over = false) {
       gl.useProgram(p);
-      gl.uniform2f(u.uWay, 0, 0); goes(moved);
+      gl.uniform2f(u.uWay, 0, 0); gl.uniform1f(u.uMuch, over ? much : 1); goes(moved);
       gl.uniform4f(u.uBox, x0, y0, x1, y1);
       gl.uniform1i(u.uLast, LAST_UNIT);
       at();
       // (so much of the one and the rest of the other, of what is clear as well: laid over it by its own alpha, the one would show both at once half way)
-      gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, much); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+      if (over) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else { gl.blendColor(0, 0, 0, much); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
       gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null);
       gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
     },

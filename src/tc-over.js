@@ -413,6 +413,8 @@ const CLOSE_PX = 2;
 const manyIn = (c) => !!c && c.lines.length + c.walls.length + c.horos.length + c.ways.length > MANY_LINES;
 /** What goes along a line has arrowheads on it. */
 const goesAlong = (fig) => fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
+/** The point that a slide of the plane is shown from, for it has no line of its own: the piece's. On most strips that lies a little beyond the edge of the band, and there the slide is shown from within it. */
+const onBand = ({ st }, p0) => { const most = 0.7 * (st.L / 2); return st.frieze && Math.abs(p0[1]) > most ? [p0[0], Math.sign(p0[1]) * most, 1] : p0; };
 
 /**
  * A dashed line's row, begun so that a dash begins where it passes the middle of the window: a moving picture has more of the line beyond the window than one
@@ -808,7 +810,7 @@ export function createTcOverlay(deps) {
     if (!shown || !disc || !fits(m, d, grp)) return v;
     if (!shown.shapes || shown.grp !== grp) {
       shown.shapes = tcGenShapes(grp.kind, grp.p0, grp.faces, shown.M); shown.grp = grp; shown.copies = shown.lies = null; drawnKey = '';
-      shown.fig = shown.shapes ? figureOf(grp.kind, grp.p0, shown.M, shown.shapes) : null;
+      shown.fig = shown.shapes ? figureOf(grp.kind, onBand(m, grp.p0), shown.M, shown.shapes) : null;
     }
     v.mp = shown.shapes ? mapsOf(m, d, grp, disc, motion) : null;
     // (the mark lies as the pane's own mark of this point does, and turns with the surface)

@@ -133,7 +133,8 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
     await ctx.close();
   }
 
-  // (a picture has the keyboard too. Where its own canvas is clear, the Commas' and the stage's over the Pattern at the end of Unfold, the ring was as clear as that is: it stands over the picture)
+  // (a picture has the keyboard too. Where its own canvas is clear, the Commas' and the stage's over the Pattern at the end of Unfold, the ring was as clear as that is: it stands over the picture, and since Wed 30 Dec 2026 round what is in the
+  // middle of it, no longer along the window's edge. When it comes and when it goes: after-a-click-the-keyboard-goes-on.mjs)
   for (const [what, hash, id] of [['the Commas', 'k=3333&print=commas', 'p2'], ['the half-plane that a figure has opened into', 'k=3333&print=quotient&chart=uhp&tab=surface&unf=1', 'c3']]) {
     const { ctx, page } = await openBare({ viewport: { width: 1280, height: 800 } }, hash);
     await rest(page);
@@ -142,9 +143,9 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
     await page.waitForFunction((q) => Number(getComputedStyle(document.getElementById(q)).opacity) === 0, id, { timeout: 4000 }).catch(() => {});
     const g = await page.evaluate((q) => {
       const e = document.getElementById(q), cs = getComputedStyle(e.closest('.stage'), '::after'), b = e.closest('.stage').getBoundingClientRect();
-      return { on: document.activeElement === e, own: Number(getComputedStyle(e).opacity), drawn: cs.content !== 'none', style: cs.outlineStyle, w: parseFloat(cs.outlineWidth), out: parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth), wide: Math.abs(parseFloat(cs.width) - b.width) < 1 && Math.abs(parseFloat(cs.height) - b.height) < 1 };
+      return { on: document.activeElement === e, own: Number(getComputedStyle(e).opacity), drawn: cs.content !== 'none', ring: `${cs.borderTopWidth} ${cs.borderTopStyle}`, w: parseFloat(cs.width), h: parseFloat(cs.height), room: [b.width, b.height] };
     }, id);
-    ok(g.on && g.own === 0 && g.drawn && g.style === 'solid' && g.w >= 2 && g.out <= 0 && g.wide, `the Tab key goes to ${what}, whose canvas is clear, and a ring round the picture says so`, `(${JSON.stringify(g)})`);
+    ok(g.on && g.own === 0 && g.drawn && g.ring === '2px solid' && Math.abs(g.w - g.h) < 1 && g.h > 0.6 * g.room[1] && g.h < g.room[1] && g.w < g.room[0], `the Tab key goes to ${what}, whose canvas is clear, and a ring round the middle of the picture says so`, `(${JSON.stringify(g)})`);
     await ctx.close();
   }
 

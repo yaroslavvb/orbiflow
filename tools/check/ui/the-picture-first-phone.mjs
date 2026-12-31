@@ -41,7 +41,7 @@ section('the picture first: phone', async () => {
   st = await state(P);
   ok(st.print === 'kagome' && /&print=kagome&marks=0$/.test(st.address) && (await checkedPrint(P)) === 'weave', 'and what is chosen there is drawn, and written in the address: "Weave" on 3333 is the Kagome weave, and the address names it (with marks=0: the page opened in the Jets, bare, and the key stays as it is)', `(${st.address})`);
   await pickPrint(P, 'chain'); await P.waitForFunction(() => window.orbiflow.state().print === 'chain' && !window.orbiflow.state().moving); await waitFrames(P, 2);
-  ok(g.r2.svg && g.r2.text === '' && Math.abs(g.r2.w - g.r2.h) < 0.5 && g.r2.w >= 42 && g.r2.w <= 48 && g.r2.label === 'Centre the pattern' && g.r2.inRow, 'Centre is a round arrow in the row of the field, after it and above the picture, with its name for a reader', `(${g.r2.w.toFixed(0)} by ${g.r2.h.toFixed(0)} px)`);
+  ok(g.r2.svg && g.r2.text === '' && Math.abs(g.r2.w - g.r2.h) < 0.5 && g.r2.w >= 42 && g.r2.w <= 48 && g.r2.label === 'Center the pattern' && g.r2.inRow, 'Centre is a round arrow in the row of the field, after it and above the picture, with its name for a reader', `(${g.r2.w.toFixed(0)} by ${g.r2.h.toFixed(0)} px)`);
   {
     const c = await P.evaluate(() => { const r = document.getElementById('c2').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     await P.mouse.move(c[0], c[1]); await P.mouse.down(); await P.mouse.move(c[0] + 60, c[1] + 25, { steps: 6 }); await P.mouse.up(); await rest(P);

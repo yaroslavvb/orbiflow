@@ -22,7 +22,7 @@ import { lineAt } from './play-keep.js';
 import { inv } from './hyp.js';
 import { cuspDepth, encode } from './model.js';
 import { createPlayState, goingSlide, slideOf } from './play-state.js';
-import { rideSummary } from './play-ride.js';
+import { rideLine, rideSummary } from './play-ride.js';
 import { createPlayView, tiltOf } from './play-view.js';
 import { createPlayWeave } from './play-weave.js';
 import { createPlayCusp } from './play-cusp.js';
@@ -46,7 +46,7 @@ import { createPlayKeys } from './play-keys.js';
 import { createPlayStop } from './play-stop.js';
 import { createSetPath } from './play-set-path.js';
 import { createPlayStart } from './play-start.js';
-import { wayOf } from './play-told.js';
+import { isSameWay, lengthOf, lineItself, lineTold, wayOf } from './play-told.js';
 
 export function createPlayController(deps) {
   const state = createPlayState();
@@ -58,35 +58,68 @@ export function createPlayController(deps) {
   const picks = createWayPicks({ deps, view, weaves, getTcBase });
   const { buildOrbifoldWays, pathWays } = createPlayWays({ deps, view, weaves, getTcBase });
   const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, picks, getTcBase, buildOrbifoldWays });
-  const { pathCtx, riemannizeLine, lineNow } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
-  const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow });
+  const { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
+  const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
   const { ownStep, ride, carryTurn, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
   const { syncPaneRebase, lapFrom, relap, lapView } = createPlayLaps({ deps });
   const { startBlend, stepBlend } = createPlayBlend({ deps, ownStep, lapFrom });
   const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, view, ownStep, lapFrom });
-  const { playStep } = createPlayStep({ deps, state, view, ownStep, syncPaneRebase });
+  const { playStep } = createPlayStep({ deps, state, view, ownStep, syncPaneRebase, lapFrom });
   const { lookAhead, stepAround } = createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, startBlend, stepBlend, lapFrom });
   const { takeSwipe, steerLine, steerView, judgeSwipe } = createPlaySwipe({ deps, meters, view });
-  const { seeNumbers, resync } = createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lapFrom, startBlend, applyUhpLeadToPlay });
+  const { seeNumbers, resync } = createPlayResync({ deps, state, view, weaves, cusps, meters, lineNow, lineOfPress, lapFrom, startBlend, applyUhpLeadToPlay });
   /** Play is on: it goes, or it waits for the pattern to be in sight. */
   const isOn = () => !!state.held || !!goingSlide(state);
   const seen = () => { const m = deps.page.view.m; return !!m && m.kind !== 'B' && deps.isShown2() && !deps.page.layout.decomposing && !(deps.isCovered && deps.isCovered()); };
   const canPlay = () => !deps.isStill() && seen();
   const { syncAnimPause, syncGo, setPrintPaused, togglePrintPaused, isPrintPaused, restAsleep } = createPlayKeys({ deps, isOn, isAimed: () => state.path.dir !== null });
-  const { stopPlay, flushPendingStop, clearPlay } = createPlayStop({ deps, state, view, meters, syncGo });
-  const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lapFrom, flushPendingStop, syncGo });
-  const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, lineNow, riemannizeLine, applyUhpLeadToPlay, syncGo });
+  const { stopPlay, flushPendingStop, clearPlay, lineOn, tellAddress, stillPicture } = createPlayStop({ deps, state, view, meters, carryPlay, syncGo });
+  const { getPath, setPath, aimAgain, asChosen } = createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, lineBack, leadsPast, lapFrom, flushPendingStop, stillPicture, syncGo });
+  const { goOn, playAt } = createPlayStart({ deps, state, view, cusps, meters, isOn, canPlay, stopPlay, stillPicture, lineNow, lineOfPress, lineAsTold, riemannizeLine, applyUhpLeadToPlay, syncGo });
+
+  /**
+   * The path's `line` as an address tells it (play-told.js): the copy of it that goes that way, or the very line there, `isItself`. (By three numbers alone, as Orbiflow Mini writes them, an angle says enough on a ball; and where nobody has chosen a way Mini goes one of its own in the
+   * hyperbolic plane. There an angle means a line that lies near the middle, and between two centers often none does: a dot of Mini's dial leads from the one to the other, and until Wed 30 Dec 2026 every second view that it sent here in the middle of such a way went straight on, out of step)
+   */
+  function lineAsTold(m, line, { way, isItself }) {
+    const { dir } = state.path, disc = deps.getDisc(), itself = () => view.freeFar(lineItself(m, line, way, { weaves, picks, orderAt: deps.orderAt }));
+    if (isItself) return itself();
+    if (m.kind === 'H' && typeof dir === 'number') { const its = line.len > 0 && isSameWay(wayOf(rideLine(line), m, disc), way) ? line : itself(); return its.len > 0 ? its : line; }
+    return typeof dir === 'string' || m.kind === 'E' || (dir === null && m.kind === 'S') ? lineTold(m, line, way, disc, typeof dir === 'number') : line;
+  }
+
+  /** The slide that Play has, where the picture stands as that left it: null too for one that waits, and a hand has moved the picture meanwhile. */
+  function slideThere() {
+    const m = deps.page.view.m, { held } = state, isThere = held?.q && held.gone === deps.page.view.gone && (m?.kind === 'H' || held.q.viewWas?.every((v, i) => v === m.st.view[i]));
+    return goingSlide(state) ?? (isThere ? held.q : null);
+  }
+
+  /**
+   * The path for the page's address, { rate, dir }; and `way`, where Play goes along another line than a page opened there would take by these: a hand has carried it aside or turned it about, or a swipe has led off it (QUEUE.md, item 72, until Wed 30 Dec 2026: a reload took the nearest).
+   * So a short address stays short. It is tried as that page will read it, where nothing goes yet.
+   */
+  function pathTold() {
+    const path = getPath(), m = deps.page.view.m, { play, held } = state, isYetToGo = held && !held.q, q = slideThere() ?? (isYetToGo ? view.lineStopped(m) : null);
+    const disc = deps.getDisc(), way = q && m && m.kind !== 'B' ? wayOf(q, m, disc) : null;
+    // (a page that was opened on the Surface, by an address that has the word: no slide has set out yet)
+    if (!way) return isYetToGo && state.told ? { ...path, ...state.told } : path;
+    const isIts = (line) => !!line && Math.abs(lengthOf(line) - lengthOf(q)) < 1e-5 && isSameWay(wayOf(rideLine(line), m, disc), way), had = { play, stoppedWay: state.stoppedWay };
+    Object.assign(state, { play: null, stoppedWay: null });
+    try { const plain = lineNow(); return isIts(plain) ? path : !(m.kind === 'H' && typeof path.dir === 'number') && isIts(lineAsTold(m, plain, { way })) ? { ...path, way } : { ...path, way, isItself: true }; } finally { Object.assign(state, had); }
+  }
 
   function handOnPlay() {
     flushPendingStop();
     if (state.lastPlayHeading) state.lastPlayHeading.hadDrag = true;
     state.lastStoppedLine = state.told = null;
     const q = state.play;
-    if (!q) return;
+    if (!q) { state.isPressed = false; return; }                             // (Reload has brought the picture home, and a hand has it elsewhere before Play sets out)
     q.hadDrag = true;
     if (q.kind !== 'go') { stopPlay(); return; }
     const m = deps.page.view.m;
+    // (a hand that comes as the picture is led over to a way has it where it is: his word of 14 Dec. On a ball: play-carry.js)
+    if (m?.kind !== 'S') q.over = null;
     if (m && m.kind === 'H') {
       // (the hand finds the slide on a line this far from the middle: ride asks, at each step the hand makes)
       if (!q.resync) { q.why = 'hand'; q.farWas = q.F && !q.lead ? lineAt(q.F, q.Fi).d : 0; }
@@ -110,6 +143,11 @@ export function createPlayController(deps) {
   function asked() {
     const q = slideOf(state) || state.held;
     return q ? { until: q.until, speed: q.customV ? q.v : q.speed || 0 } : null;
+  }
+  /** The same, and `on`, the line that it goes along: for another chart of this very picture (takeUp). */
+  function askedHere() {
+    const all = asked(), q = slideThere(), m = deps.page.view.m, on = q && q.at === encode(m) && view.isOwnView(m) ? lineOn(q, m) : null;
+    return all && on ? { ...all, on: { ...on, sig: q.at } } : all;
   }
 
   /** The slide that goes on, set aside as it stands. */
@@ -141,8 +179,11 @@ export function createPlayController(deps) {
    * address that says play=1. It goes on at once where the pattern is in sight, and waits for it where it is not.
    * Says whether it goes.
    */
-  function takeUp({ until = Infinity, speed = 0 } = {}) {
-    if (deps.isStill() || deps.page.layout.decomposing || !deps.page.view.m) return false;
+  function takeUp({ until = Infinity, speed = 0, on = null } = {}) {
+    const m = deps.page.view.m;
+    if (deps.isStill() || deps.page.layout.decomposing || !m) return false;
+    // (the disc and Klein's are two charts of one picture: where that has not moved, Play goes on along the very line. Until Wed 30 Dec 2026 it looked for one by the path's angle again, as an address does, and in two of five of the hyperbolic plane's rides from center to center found none, or another)
+    if (on && on.sig === encode(m) && view.isOwnView(m)) state.lastStoppedLine = { ...on, viewKey: view.playViewKey(m) };
     if (seen()) return goOn(true, until, speed);
     state.held = { q: null, until, speed };
     syncGo();
@@ -199,7 +240,7 @@ export function createPlayController(deps) {
     judgeSwipe(q, now);
     q.lastMs = dt;
     if (q.lead) { stepLead(q, dt); measureMotion(q, dt, true); return true; }
-    const by = stretch(q, dt);
+    const by = stretch(q, dt), isLed = !!q.over;
     if (!(by > 0)) { stopPlay(); return false; }
     lookAhead(q, now);
     if (q.blend ? stepBlend(q, dt, by) : playStep(q, by)) q.blocked = 0;
@@ -223,6 +264,8 @@ export function createPlayController(deps) {
     if (q.lap) relap(q, by);
     lapView(q, m);
     leaveView(q, m);
+    // (the address was written as the dot was pressed, with the picture beside its line yet)
+    if (isLed && !q.over) tellAddress();
     if (q.done >= q.until) { stopPlay(); return false; }
     if (!(Math.abs(deps.page.view.gone[8]) < 1e9)) deps.resetGone();
     return true;
@@ -279,6 +322,7 @@ export function createPlayController(deps) {
     isOn,
     isWaiting: () => !!state.held,
     asked,
+    askedHere,
     sightChanged,
     takeUp,
     refreshSpeed: () => {
@@ -290,6 +334,7 @@ export function createPlayController(deps) {
     wayNow: () => { const q = goingSlide(state); return q && wayOf(q, deps.page.view.m, deps.getDisc()); },
     goLine,
     getPath,
+    pathTold,
     setPath,
     aimAgain,
     asChosen,

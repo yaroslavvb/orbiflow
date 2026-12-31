@@ -36,9 +36,10 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   // until 23 Dec 2026 every press on a chip built the same piece again, 5 ms of it on ∗642 and 12 on ∗237 on an Intel Mac.)
   let tcBaseMemo = { of: null, shape: '', base: null };
   const tcFluidDomain = () => {
-    const d = fluid && fluid.getDomain ? fluid.getDomain() : null;
+    // (one that lies about another place, for a closed figure that wears the print, has the surface's own beside it: fluid-domain.js, pieceAbout. The generators are said by the walls of that)
+    const its = fluid && fluid.getDomain ? fluid.getDomain() : null, d = its?.own ?? its;
     if (!d || !page.view.m || page.view.m.kind === 'B' || d.kind !== page.view.m.kind) return null;
-    if (fluid.getDomainKey() === domainShapeKey(page.view.m)) return d;
+    if (d.key === domainShapeKey(page.view.m)) return d;
     // (a slider is moving and the fluid's piece is a frame or two behind: its generators are the ones the offsets are said in.
     //  Under a print with no fluid nothing brings it up again. Until Fri 25 Dec 2026 the Clocks under an assignment were left
     //  on the piece of the slider's first step: o3 at a length of 3 had the scrolls of 2, and its address the offsets of those)

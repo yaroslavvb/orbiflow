@@ -2,6 +2,7 @@
 // white in the order the page lays them. For the page's API (page-api.js), and so for the checks.
 //   shot()      its pixels
 //   lay(g, box, k)   the same laid on a canvas that is there: `box`, of the page, at k of its pixels to a CSS px. For the picture that stands in sight as Unfold is shut (page-guests.js)
+//   layOver(g, box, k)   and of it only what lies over a flow, which goes on: the group's marks and the edge of a round picture, as strong as they stand there
 
 import { density } from './browser.js';
 
@@ -21,10 +22,20 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
     ensureGeoFresh();
     if (paneBridge.stale) { paneBridge.stale = false; paneBuild(false, true); }
     drawAtRest(preScene, stage2.getBoundingClientRect(), density());
-    for (const c of canvasesInOrder()) {
+    layCanvases(g, box, k, canvasesInOrder());
+  }
+  function layCanvases(g, box, k, canvases) {
+    for (const c of canvases) {
       const r = c.getBoundingClientRect();
       try { g.drawImage(c, (r.left - box.left) * k, (r.top - box.top) * k, r.width * k, r.height * k); } catch { /* a canvas that cannot be read */ }
     }
+  }
+  function layOver(g, box, k) {
+    const over = canvasesInOrder().filter((c) => !c.matches('.fluid-gl, .waves-gl'));
+    if (disc.marksOver()) disc.redrawGL();
+    // (they may be on their way up still: page.css, comes-up)
+    for (const c of over) { g.globalAlpha = Number(getComputedStyle(c).opacity); layCanvases(g, box, k, [c]); }
+    g.globalAlpha = 1;
   }
 
   /** The pane's canvases hold the picture of now, whole: its names where they belong, no motion in it, all its detail. */
@@ -54,5 +65,5 @@ export function createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFlui
       .map(({ c }) => c);
   }
 
-  return { shot, lay };
+  return { shot, lay, layOver };
 }

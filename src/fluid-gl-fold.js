@@ -4,6 +4,7 @@
 import { MAX_FLUID_WALLS } from './fluid-shaders-sim.js';
 import { toColMajor3, packHypWallBuf } from './fluid-gl-programs.js';
 import { bindInks } from './fluid-display-uniforms.js';
+import { deleteFbo } from './gl-utils.js';
 
 const SAME_INK = [1, 0, 0, 0, 1, 0, 0, 0, 1], SAME_PLACE = SAME_INK;
 
@@ -104,13 +105,19 @@ export function bindWay({ gl }, u, { ink, from }) {
 }
 
 /**
- * `ways`: how the new piece comes by what the old one had, once, or for each of its sheets (tc-inks.js, waysBetween): `M`, from the new piece's frame to the old one's; `ink`, from the old one's colours to the new one's, where walls carry any; and `from`, the
- * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut).
+ * A piece about another place has the widest of its texels where those of the one before are the finest, up to three and a half times as wide: taken at its middle alone a thin stream came over as a row of teeth, and stayed one for a second (oo, Wed 30 Dec 2026).
  */
-export function runRemap(ctx, oldDomain, newDomain, ways, before = null) {
+const PARTS = 3;
+
+/**
+ * `ways`: how the new piece comes by what the old one had, once, or for each of its sheets (tc-inks.js, waysBetween): `M`, from the new piece's frame to the old one's; `ink`, from the old one's colours to the new one's, where walls carry any; and `from`, the
+ * sheet of the old one that it begins on, where that has some. `before`: the pictures there were, where those of the new piece are laid out another way (fluid-gl-grids.js, layOut). `isWhole`: the motion has every place right, and what the sparks have drawn goes over too.
+ */
+export function runRemap(ctx, oldDomain, newDomain, ways, before = null, isWhole = false) {
   const { gl } = ctx, { prog, u } = ctx.ensureRemapP(), was = before || fieldsNow(ctx);
   gl.useProgram(prog);
   if (u.uMode != null) gl.uniform1i(u.uMode, 0);
+  if (u.uParts != null) gl.uniform1i(u.uParts, isWhole ? PARTS : 1);
   bindPieces(ctx, u, oldDomain, newDomain, was);
   const carry = (field, from, res, isVel) => {
     bindField(ctx, u, from, isVel);
@@ -126,6 +133,11 @@ export function runRemap(ctx, oldDomain, newDomain, ways, before = null) {
   };
   carry(ctx.velFbo, was.vel, ctx.SIM_RES, 1);
   carry(ctx.dyeFbo, was.dye, ctx.DYE_RES, 0);
+  const drawn = isWhole && ctx.sparks.drawn();
+  if (!drawn) return;
+  const { internal, format, type, filter } = ctx.dyeFmt, write = ctx.createFbo(drawn.w, drawn.h, internal, format, type, filter);
+  carry({ write, swap() {} }, drawn, drawn.w, 0);
+  deleteFbo(gl, ctx.sparks.takeDrawn(write));
 }
 
 export function runRemapE(ctx, remap) {

@@ -19,6 +19,9 @@ import { nowMs } from './browser.js';
 import { isSphereDiscChart } from './chart-kinds.js';
 import { copiesOnGrid } from './tc-inks.js';
 
+/** All of the disc is read by a figure that says nothing of it (torus-print.js, inkWithin). */
+const ALL_OF_IT = Object.freeze([1, 1]);
+
 /** A caller that has placed the picture itself says where: its centre and its radius (the geodesic strip has none, and what it tells the shaders for one is its own). */
 function placeAsAsked(G, args) {
   if (args.cx !== undefined) G.cx = args.cx;
@@ -156,10 +159,11 @@ export function installFrame(ctx) {
   function readMotion(args) {
     if (typeof args.dyeOnly === 'boolean') ctx.dyeOnly = args.dyeOnly;
     // (a closed figure wears this picture, and asks so many cells a side of the ink: torus-print.js, inkAsked)
-    // (and no more of them than the Pattern has where it has a window over all that it reads: fluid-display-hyp-child.js, windowHasAll)
+    // (and no more of them than the Pattern has where it has a window over all that it reads: fluid-display-hyp-child.js, windowHasAll. That goes by what the figure asks for on the highest level of the quality, wornAsks: a late card keeps it)
     const asks = frame.kindNow === 'H' && args.worn > 0 ? args.worn : 0;
     if (!asks) ctx.windowHasAll = false;
-    ctx.wornAsks = asks; ctx.wornWithin = args.wornWithin ?? 1; ctx.worn = asks && ctx.windowHasAll ? 1 : asks;
+    ctx.isLaid = !!args.wornWithin;
+    ctx.wornAsks = asks && (args.wornAtBest || asks); ctx.wornWithin = args.wornWithin ?? ALL_OF_IT; ctx.worn = asks && ctx.windowHasAll ? 1 : asks;
     ctx.updateMovingTouchState(args);
     const surrogateOn = flag('fluid.motionSurrogate') !== false;
     S.playOrPaintR = !!(args.playing || args.painting);
@@ -207,7 +211,8 @@ export function installFrame(ctx) {
     // (a softer picture gives up its part of the ink's grid, and has it back, under a zoom's window too)
     const turns = ctx.softer.ink !== ctx.inkPart;
     // (what the figure asks for it has at once, whether a window is still going or not. And where none wears the picture any more, or the window has all that it reads, the ink that was finer for it stays until the window is there: plan-surface.js, inkAfterWorn)
-    if (!turns && ctx.wornRes === prevDye && ctx.worn < 2 && wantDyeRes < prevDye) wantDyeRes = inkAfterWorn(wantDyeRes, prevDye, child?.isActive() ? child.blendWeight() : 0, tierR);
+    const least = wantDyeRes, stays = !turns && ctx.wornRes === prevDye && ctx.worn < 2 && wantDyeRes < prevDye;
+    if (stays) wantDyeRes = inkAfterWorn(wantDyeRes, prevDye, child?.isActive() ? child.blendWeight() : 0, tierR);
     else if (!turns && !ctx.worn && !(kind === 'H' && (chart === 'uhp' || copiesOnGrid(currentDomain) >= 2) && wantDyeRes > prevDye)) wantDyeRes = fluidPlan.dyeResUnderChild(ctx.dev, S);
     const simAnew = wantSimRes !== prevSim, dyeAnew = wantDyeRes !== prevDye;
     // (in the first moments of a visit the program that brings the ink over to another grid may be still to come. The picture stays on the grid it has until then: asked for here it held that of a phone for 0.14 s on the tests' card, two seconds in)
@@ -215,7 +220,7 @@ export function installFrame(ctx) {
     ctx.inkPart = ctx.softer.ink;
     if (simAnew) ctx.setSimGrid(wantSimRes, true);
     if (dyeAnew) {
-      ctx.setDyeGrid(wantDyeRes, true);
+      ctx.setDyeGrid(wantDyeRes, true, ctx.worn > 0 || (stays && wantDyeRes > least));
       ctx.pendingTransitions.push({ kind: 'dye-res', fromRes: prevDye, toRes: ctx.DYE_RES, tier: tierR, abrupt: false });
     }
     if (simAnew || dyeAnew) { frame.resized2D = true; ctx.setPassState(); }

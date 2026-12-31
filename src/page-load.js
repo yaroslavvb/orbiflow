@@ -108,10 +108,10 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
    * that is near; an address of before Sun 27 Dec 2026 has one by the rim, and the picture is told from another then. With it goes the copy that the colours stand on, which the address tells of its own tile.
    */
   function standOver(told, deep, look) {
-    const m = page.view.m, { view } = m.st;
-    m.st.view = mul(deepRise(deep, told), view);
+    const m = page.view.m, { view } = m.st, S = deepRise(deep, told);
+    m.st.view = mul(S, view);
     refreshView(m);
-    if (m.st.elementary || rootAt(m)[2] < ROOT_NEAR) return;
+    if (m.st.elementary || rootAt(m)[2] < ROOT_NEAR) { parts.play.reframe(S); return; }       // (which line Play goes along is told there too)
     m.st.view = view;
     refreshView(m);
     if (look.tc) { tcStandOn(m.st, look.copy); copyStands = true; }
@@ -325,7 +325,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // the figure, and the words and cards beside it
     page.figure.L = (look && look.g && layoutFrom(viewOf(), look.g, endTokens(page.view.m).end)) || build(viewOf()); page.figure.now3 = page.figure.L;
     if (!look) parts.url.noteFresh(tokOpen);
-    if (look) stage.view = { ...look.eye }; else stage.another();
+    // (an address with no eye means the one that its own print opens to: page-draw3.js, standToInk. So the last one's is not home any more)
+    if (look) { stage.homeAt?.(null); stage.view = { ...look.eye }; } else stage.another();
     parts.loop.setDraw3First(true);
     writeCards(keepField);
     if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); parts.cuts.refreshPreview(); }

@@ -53,6 +53,7 @@ export function createPageLoop(deps) {
     getPatZoom,
     getDrawing,
     isDrawingComing,
+    isModel,
     getActiveTouchPtrs,
     ensureGeoFresh,
     ensureLayoutFresh,
@@ -79,6 +80,7 @@ export function createPageLoop(deps) {
     onPaint,
     scrollReach,
     scrollsWorn,
+    inkPlaces,
     busy,
     page,
   } = deps;
@@ -86,7 +88,7 @@ export function createPageLoop(deps) {
   // (the frame's state: one record for the loop's life, its fields and where each came from in src/frame-state.js)
   const fstate = createFrameState();
   const { setDraw3First, stepPhase, renderSurface } = createPageDraw3({
-    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing, shown3, touch, landed, pageFidelity,
+    page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing, isModel, shown3, touch, landed, pageFidelity, inkPlaces, closedShape: () => torusPrint.closed(),
   });
   const camAcc = createCameraAccumulator();
   const { stepFluid } = createPageFluidStep({
@@ -112,7 +114,8 @@ export function createPageLoop(deps) {
   // What the Pattern is drawn for, where the Surface wears it. apart: outside of a frame, for a picture that the Surface alone has (drawApart, below;
   // 'plain': with no names). alone: and that picture is all that is drawn in this frame. px: how wide its painters' px is there (torus-print.js, penOf). inStrands: a weave has one colour to a strand there (weave-strands.js);  inBoth: and is
   // wanted in the Pattern's as well, for Unfold is open and goes over from the one to the other.
-  const coat = { apart: '', alone: false, px: null, inStrands: false, inBoth: false };
+  // names: and what of the names of the ends, where it reads the very canvas that these stand on (torus-print.js, names): 'last', they are laid when it has had all else that is there (beforeNames), or 'none'; '': as ever.
+  const coat = { apart: '', alone: false, px: null, inStrands: false, inBoth: false, names: '', beforeNames: (canvas) => torusPrint.beforeNames(canvas) };
   // What the Jets and the Fluid show, in a word: their settings, how often their ink was begun anew, and in how many frames they have run. With the same word it is the same picture, however often the page draws it (torus-print.js, another).
   // None where the figure is not to be read off pictures from nearer by (subject). The Ripples' rings are so many px wide in every picture, whatever that shows, and would all be half as wide at a stroke. And a finer window of the ink
   // lies over one copy of the pattern alone, with streams of a shape of its own: read off other copies as well the print of o∞, stopped after eight seconds, had saw-toothed tears across it, and a tenth of it another color.
@@ -127,7 +130,7 @@ export function createPageLoop(deps) {
   let slideSettleFrames = 0;
 
   // (the donut, painted: its print has a chart of its own)
-  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: () => marksOn() && !(fluidy() && stepIn.playing), inks: () => (fluidy() ? flowWord() : ''), scrollReach, scrollsWorn, layPattern: (g, box, k) => lay(g, box, k), flowPiece: () => fluid.getDomain?.() ?? null, level: () => governor.tier, isPaneSeen });
+  const torusPrint = createTorusPrint({ stage, stage2, disc, page, isDark, paneDraws: () => paneBridge.on, fluidAlone: () => isFluidBare(), isAwaited: () => !!fluid.isAwaited?.(), onCellChange: () => { fluid.invalidateSize(); fluid.markDirty(); page.pane.dirty2 = true; request(); }, onPaint, onLines: () => { page.pane.dirty2 = true; request(); }, busy, drawApart: (plain) => drawApart(plain), ownChart: activeChart, marked: marksOn, flows: () => fluidy() && fstate.fluidRunning, inks: () => (fluidy() ? flowWord() : ''), scrollReach, scrollsWorn, layPattern: (g, box, k) => lay(g, box, k), layOver: (g, box, k) => layOver(g, box, k), flowPiece: () => fluid.getDomain?.() ?? null, level: () => governor.tier, isPaneSeen });
   const chartOnDisc = () => torusPrint.chart() || activeChart();
   const turnOnDisc = (uhpAngle) => (torusPrint.chart() ? 0 : uhpAngle);
   /** The pane is told what it is about to draw: the surface's kind, the chart and its turn, and what the view is by. */
@@ -151,7 +154,7 @@ export function createPageLoop(deps) {
   const { protoStats, invalidateMarkUnits, invalidateSphereCaches, isInLodStill, setInLodStill, draw2 } = createPageDraw2(deps, {
     fstate, lodGov, last, coat, wv, answers, finishRestTimer, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc, tellDisc, invalidateBareFluidRimKey,
   });
-  const { shot, lay } = createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid });
+  const { shot, lay, layOver } = createPageShot(deps, { fstate, last, lodGov, resetLodGov, isFluidBare, draw2, draw2BareFluid });
 
   // (what each of its stages reads and asks, made once with the loop: a frame fills the values and allocates nothing)
   const getPhases = () => page.figure.phases, getMovedAt = () => page.view.movedAt;
@@ -402,7 +405,7 @@ export function createPageLoop(deps) {
   }
 
   /** All that draws the Pattern draws it so: the picture that a painted figure wears is seen from a place of its own, and stands still there whatever the view does (torus-print.js, through). */
-  const asSeen = (draw) => { coat.px = torusPrint.px(); coat.inStrands = torusPrint.inStrands(); coat.inBoth = torusPrint.inBoth(); return torusPrint.through(draw, standing); };
+  const asSeen = (draw) => { coat.px = torusPrint.px(); coat.inStrands = torusPrint.inStrands(); coat.inBoth = torusPrint.inBoth(); coat.names = torusPrint.names(); return torusPrint.through(draw, standing); };
   function standing(draw) {
     const { motion, didMove, zoomChanged, preScene } = fstate;
     fstate.motion = fstate.preScene = null; fstate.didMove = fstate.zoomChanged = false;

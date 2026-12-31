@@ -146,7 +146,7 @@ export function urlOf({ page, parts: { disc }, m }, play = null, planNow = () =>
     disc, stage: { view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } }, theme: { word: () => '', FRAMED_ELSEWHERE: false }, chrome: { isFull: no }, about: {}, copies: nothing(),
     fluid: { getNozzle: () => 0.8, getJetsLook: () => null, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 }, layout: { defaultTabOf: () => 'pattern' }, body: { isScissors: no, copyWord: () => '' },
     timeColor: { planNow },
-    play: play ? { isOn: () => true, isPrintPaused: no, getPath: play.getPath, wayNow: play.wayNow } : { isOn: no, isPrintPaused: no, getPath: () => ({ rate: 1, dir: null }) },
+    play: play ? { isOn: () => true, isPrintPaused: no, getPath: play.getPath, pathTold: play.pathTold, wayNow: play.wayNow } : { isOn: no, isPrintPaused: no, getPath: () => ({ rate: 1, dir: null }), pathTold: () => ({ rate: 1, dir: null }) },
   };
   return createPageUrl({ page, ask, parts: new Proxy(own, { get: (o, k) => o[k] ?? nothing() }), dom: { framed: false } });
 }

@@ -17,7 +17,7 @@ export function createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, sta
   const { pickCuspSafeLine } = cusps;
 
   function lookAhead(q, { m, chartKind }) {
-    if (!(m.kind === 'H' && !straightRim(chartKind) && !q.blend && q.F && cusped(m.st))) return;
+    if (!(m.kind === 'H' && !straightRim(chartKind) && !q.blend && !q.over && q.F && cusped(m.st))) return;
     const depth = cuspDepth(m);
     if (!nearCusp(depth)) return;
     if (!(depth > PLAY.CUSP_AVOID_DEPTH) && q._probeSkip > 0) { q._probeSkip--; return; }
@@ -46,7 +46,7 @@ export function createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, sta
     const safe = cusped(m.st) ? pickCuspSafeLine(m, q.F) : null;
     if (!safe) return false;
     if (q.F) { if (!startBlend(q, safe, cuspDepth(m))) return false; }
-    else { q.F = safe.F; q.Fi = safe.Fi; q.len = safe.len; q.lockKind = null; q.anchor = null; q.horo = false; q.orbit = false; q.legs = null; }
+    else { q.F = safe.F; q.Fi = safe.Fi; q.len = safe.len; q.lockKind = null; q.anchor = null; q.horo = false; q.orbit = false; q.legs = null; q.heads = false; }
     return q.blend ? stepBlend(q, dt, by * 0.5) : playStep(q, by * 0.5);
   }
 
@@ -69,7 +69,7 @@ export function createPlayAvoid({ cusps, goLine, lineNow, ownStep, playStep, sta
     if (!line || !(line.F || line.horo || line.orbit)) return false;
     q.F = line.F; q.Fi = line.Fi; q.horo = !!line.horo; q.X = line.X || null;
     q.orbit = !!line.orbit; q.p = line.p || null; q.sense = line.sense || 1;
-    q.len = line.len; q.genLen = line.genLen > 0 ? line.genLen : 0; q.lockKind = line.lockKind || null; q.anchor = null; q.lap = null; q.plan = null; q.legs = null;
+    q.len = line.len; q.genLen = line.genLen > 0 ? line.genLen : 0; q.lockKind = line.lockKind || null; q.anchor = null; q.lap = null; q.plan = null; q.legs = null; q.heads = false;
     if (!playStep(q, by * 0.5)) return false;
     lapFrom(q);
     return true;

@@ -173,7 +173,7 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   // the other way pressed: all three run on again, and the offsets that no longer fit are taken off, which is said
   await press(P, wayKey(1, 0), 10);
   const s3 = await card(P);
-  ok(s3.rev === '000' && onSwitch(s3) === 'FFF' && s3.text === '' && /follow, to fit the group/.test(s3.note) && /2 delays changed to fit the symmetry/.test(s3.note),
+  ok(s3.rev === '000' && onSwitch(s3) === 'FFF' && s3.text === '' && /follow, to fit the group/.test(s3.note) && /2 offsets changed to fit the symmetry/.test(s3.note),
     'the way on, pressed, turns all three back, and the two offsets that fit only under the reversal are taken off: the line says both',
     `(${onSwitch(s3)}; "${s3.text}"; "${s3.note}")`);
   await shut(c3);

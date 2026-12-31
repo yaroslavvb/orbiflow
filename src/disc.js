@@ -657,11 +657,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /**
    * Put aside, the disc paints a part of the picture that the figure wears (torus-print.js, paintParts), `finer` times as large as the picture itself is painted: the picture's own middle stands `off` from the pane's then, in
    * the radius that the disc has at zoom 1. What a painter holds to so many px is as wide on the figure as in the picture itself: it has `finer` times as many here (chain-gl-layers.js, pen). Without a word: all of the picture.
+   * (A flow's picture has its disc aside too, for what the closed figure reads of it to fill it: coat-place.js, laidOver)
    */
   // (folded: the folding painter drew that picture, whose bands and lines go by its cell's own disc. It draws the part as well, where it can as finely: plan-pattern.js, planPainter)
   D.finer = 1; D.folded = false;
   D.setPart = (finer = 1, off = MIDDLE, folded = false) => {
-    if (!aside) return;
+    if (!aside || (finer === D.finer && folded === D.folded && off[0] === viewOffX && off[1] === viewOffY)) return;
     D.finer = finer; D.folded = folded;
     [viewOffX, viewOffY] = off;
     bumpLayout();
@@ -1890,6 +1891,12 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
 
   /**
+   * Has it the picture under a hand as well, for the cell is too large for the folding painter (plan-pattern.js, cellTooLarge)? Under a slider, which has another cell at every step, what was so before holds.
+   * (By the foot of the half-plane it lays its picture as that one has it, and only where that one is to take it over: chain-gl-rim.js, smallOf)
+   */
+  let alone = false;
+  const isAlone = (o) => (o.sliding ? alone : (alone = askDomainGL('isCoarse', o)));
+  /**
    * The row 'strands-gl': chain-gl draws the plane's chainmail, rings and lines (glChain), its plain weave or Kagome
    * (glWeave, glKagome), or its commas (glCommas), as planStrands says. D.draw's lines as they stood; true where it drew.
    */
@@ -1897,6 +1904,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     const { commonGLOpts, glChain, glWeave, glKagome, glCommas } = f;
     const usedGL = chainGL.render({
       ...commonGLOpts,
+      ...(f.isUhp && { alone: isAlone(o) }),
       collar: glChain ? o.collar : NONE,
       weave: glWeave ? o.weave : null,
       woven: glKagome,

@@ -216,13 +216,25 @@ float deepBeyond(float s) {
 }`;
 
 /**
+ * By the foot of the half-plane the copies of a print go out by how large they are there. uSmall: how many px the plane's unit has where they are gone, and where they are whole, and the same of the dark lines round them, which go
+ * before them; nought in a picture whose ground has no light of the print's for them (chain-gl-rim.js, smallOf).
+ */
+const SMALL_GLSL = `
+uniform vec4 uSmall;
+float wholeAt(float k) { return uSmall.y > uSmall.x ? smoothstep(uSmall.x, uSmall.y, k) : 1.0; }
+float linedAt(float k) { return uSmall.w > uSmall.z ? smoothstep(uSmall.z, uSmall.w, k) : 1.0; }`;
+/** ... and so many px the unit has at the place `css` of that chart, for what goes by the pixel (after CHART_RIM_UNIFORMS). */
+const STRAIGHT_SCALE_GLSL = `
+float straightScale(vec2 css) { return uDeepAxis.z > 0.5 ? deepPxPerUnitAt(css, uSize) : uUhp.x - css.y; }`;
+
+/**
  * uPen: how wide a px is that a band, a line or its border is held to: so much of the plane's unit, and so many px of the picture (chain-gl-layers.js, px). uLinePen: the same of one that a line has at the
  * least, and pales below, and of the lines of a funnel: a px of the picture itself, but in a finer part of a picture that the Surface wears (disc.js, setPart) as wide as that picture has it. (Until Fri 25 Dec 2026 the faint outlines
  * under the Commas were half as wide in it, and the line at a funnel's waist went from thick to a hair as the part came)
  */
 export const RIBBON_WIDTH_GLSL = `
 uniform vec2 uPen;
-uniform vec2 uLinePen;
+uniform vec2 uLinePen;${SMALL_GLSL}
 void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPad, out float vis) {
   float w0 = uRib2 * kWidth, pen = uPen.x * kWidth + uPen.y, least = uLinePen.x * kWidth + uLinePen.y;
   float w = max((uThin > 2.5 ? 0.8 : 0.5) * least, min(w0, uWmax * pen));
@@ -232,7 +244,8 @@ void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPa
   aaPad = halfW + 1.0 / uDpr;
   float thinFade = uThin > 2.5 ? min(1.0, max(0.2, w0 / least) / 0.8) : (uThin > 0.5 ? min(1.0, w0 / (0.5 * least)) : 1.0);
   float edgeFade = (uChart != 1 && uChart != 3 && uChart != 4 && uFadeZ.y > uFadeZ.x) ? (1.0 - smoothstep(uFadeZ.x, uFadeZ.y, zRef)) : 1.0;
-  vis = smoothstep(1.05, 1.28, kWidth) * thinFade * edgeFade;
+  // (uThin: 1 is a band's border and 3 a line by itself, round a stone or a piece, chain-gl-ribbons.js)
+  vis = smoothstep(1.05, 1.28, kWidth) * thinFade * edgeFade * (uThin > 2.5 || (uThin > 0.5 && uThin < 1.5) ? linedAt(kWidth) : wholeAt(kWidth));
 }`;
 
 /**
@@ -326,12 +339,12 @@ uniform vec2 uFadeZ;   // … from where to where it is let go
 uniform int uByCopy;   // … and is that by how far off its copy's middle is, as bands are? 0: by the pixel's own place, as fills are
 uniform vec4 uRadial;  // (radial-chart.js: of a tube's ring, whose number is ${RING}, the last is its hole's radius)
 out vec4 o;
-${SHUTTER_LIGHT_GLSL}${LISTED_GLSL}
-// By the disc's rim the ground has the light of what is missing there of the print.
+${SHUTTER_LIGHT_GLSL}${LISTED_GLSL}${SMALL_GLSL}${STRAIGHT_SCALE_GLSL}
+// By the disc's rim the ground has the light of what is missing there of the print, and by the foot of the half-plane.
 vec3 groundAt(vec2 pos) {
   if (!(uPast.z > 0.0)) return uGround;
   vec2 dd = (pos - uCenter) / max(1.0, uRpx);
-  float r2 = min(dot(dd, dd), 0.99999), there = listedAt(uDeepAxis.z > 0.5 ? deepOut(deepPxPerUnitAt(pos, uSize)) : (1.0 + r2) / (1.0 - r2), uPast.xyz, uFadeZ, uByCopy > 0);
+  float r2 = min(dot(dd, dd), 0.99999), there = uSmall.y > uSmall.x ? wholeAt(straightScale(pos)) : listedAt(uDeepAxis.z > 0.5 ? deepOut(deepPxPerUnitAt(pos, uSize)) : (1.0 + r2) / (1.0 - r2), uPast.xyz, uFadeZ, uByCopy > 0);
   if (there >= 1.0) return uGround;
   vec3 more = uRound * (1.0 - there);
   return uPast.w > 0.5 ? max(uGround + more, vec3(0.0)) : lightOut(lightIn(uGround) + more);
@@ -908,7 +921,7 @@ ${CHART_RIM_COV_GLSL}${BAND_W_GLSL}${HYP_EDGE_FADE_GLSL}${RADIAL_WAY_GLSL}${DEEP
 float uRib2, uWmax;
 const float uThin = 3.0;
 const vec2 uPass = vec2(0.0);
-${RIBBON_WIDTH_GLSL}
+${RIBBON_WIDTH_GLSL}${STRAIGHT_SCALE_GLSL}
 // How long the horocycle through the place q of a radial view is, for the cusp the way n: q.z - dot(q.xy, n), but in numbers that do not cancel out far from the middle.
 float lowOf(vec3 q, vec2 n) { float sh = length(q.xy); vec2 d = q.xy / max(1e-9, sh) - n; return 1.0 / (q.z + sh) + 0.5 * sh * dot(d, d); }
 // Where a place of the picture lies by the cusp: how far along its horocycles, in turns, and how long the one through it is, beside the disc's own. (n: the way to the cusp, a unit vector, and at: the place from the cusp's own point on.)
@@ -1000,7 +1013,7 @@ void main() {
   }
   float areaCov = clamp(0.5 + sd * px * uDpr, 0.0, 1.0);
   // (a stone goes out by the rim with all that is listed. The strips are of no list: they go up to the cusp)
-  float a = areaCov * rimCov * vTint.a * (uStrips > 0 ? 1.0 : hypEdgeFade());
+  float a = areaCov * rimCov * vTint.a * (uStrips > 0 ? 1.0 : hypEdgeFade() * wholeAt(straightScale(vCssPos)));
   if (a <= 0.002) discard;
   o = vec4((uStrips > 0 ? stripsAt(vCssPos) : vTint.rgb) * a, a);
 }`;
@@ -1533,9 +1546,9 @@ in vec2 vCssPos;
 ${CHART_RIM_UNIFORMS}uniform vec4 uColor;
 uniform vec2 uFadeZ;
 out vec4 o;
-${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}
+${CHART_RIM_COV_GLSL}${HYP_EDGE_FADE_GLSL}${SMALL_GLSL}${STRAIGHT_SCALE_GLSL}
 void main() {
-  float a = vAlpha * chartRimCov(vCssPos) * uColor.a * hypEdgeFade();
+  float a = vAlpha * chartRimCov(vCssPos) * uColor.a * hypEdgeFade() * wholeAt(straightScale(vCssPos));
   if (a <= 0.002) discard;
   o = vec4(uColor.rgb * a, a);
 }`;

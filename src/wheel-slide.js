@@ -12,17 +12,17 @@ import { wheelUnit } from './wheel-kind.js';
  * Two fingers going left or right over a slider move it; going up or down they scroll the page, as anywhere.
  *   over      what the fingers may be over: by default the slider's row of a card; a rail's whole strip, keys and all
  *   track()   how many px the knob has to go from one end to the other (by default the slider's own width)
- *   onStart() a slide begins: whatever a press on the slider stops or opens, this does too
+ *   onStart() a slide begins: whatever a press on the slider stops or opens, this does too;  onEnd() it is over, after its 'change'
  * 'input' events go out as it moves, and one 'change' when the fingers have been still for a moment. Where they stopped
  * between two steps of the slider is kept, so that a slow creep with pauses in it moves the knob as far as a quick slide.
  */
-export function wheelSlide(inp, { over = (inp.closest && inp.closest('.row')) || inp, track = null, onStart = null } = {}) {
+export function wheelSlide(inp, { over = (inp.closest && inp.closest('.row')) || inp, track = null, onStart = null, onEnd = null } = {}) {
   let lock = '', sx = 0, sy = 0, value = null, rest = 0, px = 0, left = { shown: null, value: 0 };
   over.addEventListener('wheel', (ev) => {
     if (ev.ctrlKey || inp.disabled) return;                                 // (a pinch is no drag)
     const unit = wheelUnit(ev), dx = ev.deltaX * unit, dy = ev.deltaY * unit;
     clearTimeout(rest);
-    rest = setTimeout(() => { const moved = value !== null; lock = ''; sx = sy = 0; value = null; px = 0; if (moved) inp.dispatchEvent(new Event('change', { bubbles: true })); }, 180);
+    rest = setTimeout(() => { const moved = value !== null; lock = ''; sx = sy = 0; value = null; px = 0; if (moved) { inp.dispatchEvent(new Event('change', { bubbles: true })); if (onEnd) onEnd(); } }, 180);
     if (!lock) { sx += dx; sy += dy; if (Math.abs(sx) + Math.abs(sy) >= 3) lock = Math.abs(sx) > Math.abs(sy) ? 'x' : 'y'; }
     if (lock === 'y' || (!lock && Math.abs(dx) <= Math.abs(dy))) return;     // (the page scrolls)
     ev.preventDefault();

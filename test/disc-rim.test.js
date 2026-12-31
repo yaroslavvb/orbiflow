@@ -5,10 +5,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { shader } from './_glsl-card.js';
-import { GROUND_FS } from '../src/chain-gl-shaders.js';
+import { COMMA_FS, GROUND_FS, RIBBON_VS } from '../src/chain-gl-shaders.js';
 import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
-import { FADE_FROM, FADE_TO } from '../src/chain-gl-insts.js';
-import { listedOf, meanInAtlas, meanOfPrint, sumOfPrint, tellRim } from '../src/chain-gl-rim.js';
+import { cullHypBall, FADE_FROM, FADE_TO } from '../src/chain-gl-insts.js';
+import { renderSceneContent } from '../src/chain-gl-layers.js';
+import { chartGeom } from '../src/chart.js';
+import { UHP_ID } from '../src/chart-ids.js';
+import * as rim from '../src/chain-gl-rim.js';
 import { rimRgb } from '../src/chain-gl-geom.js';
 import { linChanToSrgb, parseHexRgb, rgbToLin } from '../src/gl-math.js';
 import { conesByFeature } from '../src/paint-2d.js';
@@ -21,6 +24,7 @@ import { rimsMapToCollar } from '../src/page-scene.js';
 import { mirrorCorners, sceneByFeature } from '../src/scene-by-feature.js';
 import { parseSignature } from '../src/signature.js';
 
+const { listedOf, meanInAtlas, meanOfPrint, sumOfPrint, tellRim } = rim;
 const EDGE = parseHexRgb('#111817'), RIB = 0.075, SURFACES = ['222222', '3333', 'o33', '334', '3*23', '*22222'];
 const dice = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647, total = (v) => v[0] + v[1] + v[2];
 const at = (r, a) => [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)];
@@ -32,11 +36,11 @@ function printed(sig, kind = 'chain') {
   const model = makeModel(parseSignature(sig)), feats = featuresOf(model), corners = mirrorCorners(model), featAt = new Map(feats.map((x) => [x.key, x])), n = feats.length + corners.length, starts = Object.fromEntries(feats.map((f) => [f.key, 0])), frames = framesOf(model, feats.map(() => 0));
   const colors = [...feats.map((x) => x.color), ...corners.map((_, k) => feats[k % feats.length].color)], frame = { model, colors, ribbon: RIB, edgeRgb: EDGE, collar: [], commas: null };
   if (kind === 'chain') frame.collar = rimsMapToCollar(rims(model, starts), feats);
-  else if (kind === 'pebbles') { const got = printOf(model, starts, kind); frame.collar = [...feats.map((x) => got[x.key] || null), ...corners.map((_, k) => got['k' + k] || null)]; }
+  else if (kind === 'pebbles' || kind === 'rings') { const got = printOf(model, starts, kind); frame.collar = [...feats.map((x) => got[x.key] || null), ...corners.map((_, k) => got['k' + k] || null)]; }
   else { const size = sizesFor(model, kind); frame.commas = { ...figuresFor(model, size, kind), size, frames: [...frames, ...corners.map(() => I3)] }; }
   const shapes = shapesOf(frame), copies = (R) => {
     const sc = sceneByFeature(scene(model, R, { cache: false, skipSegs: true }), model, feats, featAt, frames), byF = conesByFeature(sc, n).map((l) => (l || []).slice());
-    for (const r of kind === 'chain' || kind === 'pebbles' ? sc.rims : []) if (r.f < n) byF[r.f].push(r);
+    for (const r of kind === 'drops' || kind === 'pinwheels' ? [] : sc.rims) if (r.f < n) byF[r.f].push(r);
     return byF.map((l, f) => (shapes[f] ? l.map((c) => ({ T: c.T, mid: apply(shapes[f].frameOf(c), shapes[f].o) })) : []));
   };
   return { frame, copies, shapes, seenAt: (byF, x) => uppermost(shapes, colors, byF, x), fadedAt: (byF, x) => faded(shapes, colors, byF, x), told: meanOfPrint(frame), sum: sumOfPrint(frame) };
@@ -56,15 +60,15 @@ function inside(poly, x) {
 function shapesOf({ collar, commas }) {
   return (commas ? commas.under : collar).map((got, f) => {
     if (!got) return null;
-    const bands = !commas && !got.strands, polys = commas ? got : bands ? [got] : got.filter((s) => s.look === 'fill'), o = commas ? ORIGIN : unitPt(polys.flat().reduce((sum, q) => sum.map((v, k) => v + q[k]), [0, 0, 0]));
-    return { bands, polys, o, core: commas && commas.polys[f], frameOf: ({ T }) => (commas ? mul(T, commas.frames[f]) : T), reach: Math.max(...polys.flat().map((q) => dist(o, q))) };
+    const rings = !commas && !!got.strands && !got.some((s) => s.look === 'fill'), bands = rings || (!commas && !got.strands), polys = commas || rings ? got : bands ? [got] : got.filter((s) => s.look === 'fill'), o = commas ? ORIGIN : unitPt(polys.flat().reduce((sum, q) => sum.map((v, k) => v + q[k]), [0, 0, 0]));
+    return { bands, wide: rings ? 1.34 : 1.55, polys, o, core: commas && commas.polys[f], frameOf: ({ T }) => (commas ? mul(T, commas.frames[f]) : T), reach: Math.max(...polys.flat().map((q) => dist(o, q))) };
   });
 }
 /** What lies uppermost at x of these copies, the first feature's over the next one's: [r, g, b, 1] as light, or nothing. A band has a border of 0.55 of its width, as thin ones have it. */
 function uppermost(shapes, colors, byF, x) {
   for (const [f, shape] of shapes.entries()) {
     if (!shape) continue;
-    const { bands, polys, core, frameOf, reach } = shape, ink = parseHexRgb(colors[f]), rib = polys[0].rib || RIB;
+    const { bands, wide, polys, core, frameOf, reach } = shape, ink = parseHexRgb(colors[f]), rib = polys[0].rib || RIB;
     let off = Infinity;
     for (const c of byF[f]) {
       if (dist(c.mid, x) > reach + 0.2) continue;
@@ -72,7 +76,7 @@ function uppermost(shapes, colors, byF, x) {
       if (!bands) { if (polys.some((p) => inside(p, y))) return [...rgbToLin(core && !core.some((p) => inside(p, y)) ? rimRgb(ink, EDGE) : ink), 1]; continue; }
       for (const p of polys) for (let k = p.open ? 1 : 0; k < p.length; k++) off = Math.min(off, offPiece(y, p[(k || p.length) - 1], p[k]));
     }
-    if (off <= 1.55 * rib) return [...rgbToLin(off <= rib ? ink : rimRgb(ink, EDGE)), 1];
+    if (off <= wide * rib) return [...rgbToLin(off <= rib ? ink : rimRgb(ink, EDGE)), 1];
   }
   return [0, 0, 0, 0];
 }
@@ -229,4 +233,92 @@ test('it is the ground of Poincaré\'s disc alone, where the list ends in sight,
   // (a surface of handles alone has nothing but bands along its cuts, which are listed out to the rim)
   for (const [what, got] of [['Klein\'s disc and the half-plane', told('3333', 'chain', { isDisc: false })], ['a cell\'s own picture', told('3333', 'chain', { sceneR: 0 })], ['a picture that the Surface wears', told('3333', 'chain', { pxUnit: 0.004 })], ['two handles', told('oo')], ['a funnel', told('of')],
     ['three of them', told('fff')], ['a cusp', told('23∞')], ['a corner at infinity', told('*23∞')], ['a weave', told('3333', 'chain', { weave: [[]] })], ['no print', told('3333', 'chain', { collar: [] })], ['tiles', told('3333', 'chain', { collar: Object.assign([], { byTile: true }) })]]) assert.deepEqual(got, [0, 0, 0, 0], what);
+});
+
+// The half-plane at rest, by the strands' painter, and under a hand, by the folding one (Wed 30 Dec 2026; the two painters side by side: tools/check/pane/the-picture-a-hand-leaves-is-the-picture-it-had-no-band.mjs)
+const FOOT = 600, ofUhp = { isUhp: true, drawGround: true, dark: false };
+/** What the painter's programs are told where the picture `frame` stands on that chart; `at(px, light)`: the light of its ground where the plane's unit has so many px, `copies(px)`: how much of a stone is seen there, and `bands(px)` of a band. */
+function alongRim(frame, ground = [0, 0, 0]) {
+  const of = Object.fromEntries(['uPast', 'uRound', 'uFadeZ', 'uByCopy'].map((k) => [k, k])), put = (k, ...v) => { set[k] = v; }, small = rim.smallOf?.(frame) || null, G = { S: 200 };
+  const set = { uChart: 1, uSize: [2 * W, 2 * FOOT], uCenter: [W, FOOT], uRpx: 1, uDpr: 2, uUhp: [FOOT, G.S, 1, 0], uGround: rgbToLin(ground), uSmall: small || [0, 0, 0, 0], uColor: [1, 1, 1, 1], uPen: [0, 1], uLinePen: [0, 1], uRib2: 1, uWmax: 11 };
+  tellRim({ uniform4f: put, uniform3f: put, uniform2f: put, uniform1i: (k, v) => { set[k] = v; } }, of, { gRgb: ground, G, sceneR: 6, pxUnit: 0, sharpLinear: true, small, ...frame });
+  const css = (px) => [W, FOOT - px], [land, stone, strand] = [GROUND_FS, COMMA_FS, RIBBON_VS].map((text) => { const sh = shader(text); sh.set(set); return sh; });
+  // (bands: 0 a band, 1 its border, 3 a line by itself)
+  return { small, at: (px) => land.call('groundAt', css(px)), copies: (px) => { stone.set({ vAlpha: 1, vCssPos: css(px) }); return stone.run({})?.o[3] ?? 0; }, bands: (px, uThin = 0) => { strand.set({ uThin }); return strand.call('ribbonWidthAndVis', px, 1, 0, 0, 0)[3]; } };
+}
+
+test('by the foot of the half-plane the ground has the print\'s own light, and the copies go out as it comes up', () => {
+  for (const kind of ['chain', 'pebbles', 'rings', 'drops', 'pinwheels']) for (const sig of kind === 'pinwheels' ? ['3333'] : ['237', '642', '3333', 'oo', ...(kind === 'drops' ? ['23∞'] : [])]) {
+    const { frame, copies, seenAt } = printed(sig, kind), rnd = dice(11), byF = copies(5.6), is = meanOf(places(700, 4.2, rnd).map((x) => seenAt(byF, x))), said = `${sig} ${kind}`;
+    const by = alongRim({ ...frame, ...ofUhp }), [gone, whole] = by.small || [0, 0], light = total(by.at(0.6));
+    assert.ok(Math.abs(light / total(is) - 1) < 0.25, `${said}: at the very rim ${(100 * light / 3).toFixed(1)} % of light, where the print has ${(100 * total(is) / 3).toFixed(1)}`);
+    assert.ok(gone > 0.5 && gone < 5 && whole > 3.5 && whole < 30, `${said}: from ${whole} px to the unit down to ${gone}`);
+    if (kind !== 'rings') assert.ok(by.small[3] > 2.4 * whole, `${said}: its lines from ${by.small[3]} px on`);
+    for (let px = 0.7; px < 60; px *= 1.17) {
+      const part = by.copies(px), there = total(by.at(px)) / light;
+      assert.ok(Math.abs(part + there - 1) < 2e-3, `${said}: ${px.toFixed(1)} px to the unit: ${part.toFixed(3)} of the stones and ${there.toFixed(3)} of their light`);
+      assert.ok(Math.abs(by.bands(px) - part * soft(1.05, 1.28, px)) < 2e-3, `${said}: bands go out as stones do: ${by.bands(px)} for ${part}`);
+      // (and the dark line round either no later. By day it goes long before: it is as wide there as anywhere)
+      for (const thin of [1, 3]) assert.ok(by.bands(px, thin) <= by.bands(px) + 1e-9, `${said}: ${px.toFixed(1)} px to the unit: ${by.bands(px, thin)} of its line for ${by.bands(px)} of it`);
+    }
+  }
+});
+
+test('... and in every other picture there is neither: on a round chart and on the band, where this painter has the picture under a hand too, on a surface with an open end or a cusp, in a weave, in figures by night, and where the ground is not drawn', () => {
+  const { frame } = printed('3333'), none = (what, f) => { const by = alongRim(f); assert.deepEqual([by.small, total(by.at(0.6)), by.copies(2), by.bands(2)], [null, 0, 1, 1], what); };
+  none('the disc', { ...frame, isDisc: false, drawGround: true });
+  // (the picture that rests there is the one that a hand moves. Until that night the double torus lost its smallest copies at both edges of the band, in a gray strip, at rest and in motion, and nothing had flashed there)
+  none('the band', { ...frame, isBand: true, drawGround: true, dark: false });
+  for (const [sig, kind] of [['oo', 'chain'], ['ooo', 'pebbles'], ['oo', 'rings']]) none(`${sig}, whose cell is too large for the other painter`, { ...printed(sig, kind).frame, ...ofUhp, alone: true });
+  none('an open end', { ...printed('23f').frame, ...ofUhp });
+  none('a weave', { ...frame, weave: [1], ...ofUhp });
+  // (a cusp's lobe comes down to the rim, bare or as one stone: a strip of one light stood across all of 23∞ there, right on the average of a row of pixels, and at no place of it. There the lines alone go, by day, and round the stones by night)
+  for (const [sig, kind, day, night] of [['23∞', 'chain', true, false], ['23∞', 'pebbles', true, true], ['23∞', 'rings', false, false], ['∞∞∞', 'pebbles', true, true], ['*23∞', 'rings', false, false], ['o∞', 'chain', true, false]]) for (const dark of [false, true]) {
+    const by = alongRim({ ...printed(sig, kind).frame, ...ofUhp, dark }), what = `${kind} of ${sig} by ${dark ? 'night' : 'day'}`;
+    assert.deepEqual([total(by.at(0.6)), by.copies(2), by.bands(2)], [0, 1, 1], `${what}: no light in its ground, and every copy whole`);
+    assert.equal(by.bands(2, 3) < 0.3 && by.bands(2, 1) < 0.3, dark ? night : day, `${what}: ${by.bands(2, 3)} of its lines`);
+  }
+  // (and by night the figures are as light as their mean, and the rings)
+  for (const kind of ['drops', 'pinwheels', 'rings']) none(`${kind} by night`, { ...printed('3333', kind).frame, ...ofUhp, dark: true });
+  none('marks alone, over a picture', { ...frame, ...ofUhp, drawGround: false });
+});
+
+/** The strands' painter with a stand-in for its card: what each of its programs was told in the picture of a print on a chart, by name; and `figures`: of each figure that it laid, and the dark line under it, the color and the law that this went by. */
+function paintOn(chart, { collar = [], commas = null, colors, model }, more = {}) {
+  const told = {}, figures = [], prog = (name) => ({ prog: name, u: new Proxy({}, { get: (_t, k) => `${name}.${String(k)}` }) }), gl = new Proxy({}, { get: (_t, k) => (/^uniform/.test(String(k)) ? (loc, ...v) => { told[loc] = v; } : /^[A-Z_0-9]+$/.test(String(k)) ? 1 : k === 'drawArraysInstanced' && commas ? () => { figures.push([told['stone.uColor'], told['stone.uSmall']]); } : () => {}) });
+  const poly = (collar[0] || [])[0], slot = { vertCount: 12, poly }, entry = { maxR: 0.2, maxScaleMul: 1.3, sinhMaxR: 0.21, coshMaxR: 1.02, expNegMaxR: 0.8, maxExtent: 2, collapsed: false, tiny: null, mid: null, lo: slot, hi: slot, hiFactor: 1, slot }, buf = () => new Float32Array(9000);
+  const ctx = { gl, _frame: {}, _sceneRes: {}, _rimByF: [], _p3: [0, 0, 0], _strandCounts: {}, instVbo: {}, loInstVbo: {}, midInstVbo: {}, tinyInstVbo: {}, fineInstVbo: {}, instBuf: buf(), loInstBuf: buf(), midInstBuf: buf(), tinyInstBuf: buf(), fineInstBuf: buf(), ensureInstCap() {}, setChartUniforms() {}, bindInstAttrib() {}, bindCommaInstAttrib() {}, groundP: prog('ground'), ribbonP: prog('line'), dotP: prog('dot'), commaP: prog('stone'), sheets: { ground: () => null, draw: () => false }, ribbonWmax: () => 11, strandWmaxPad: () => 11, getPolyEntry: () => entry, getFillPolyEntry: () => entry, getCommaEntry: () => ({ maxR: 0.3, off: 0, lo: null, hi: slot }) };
+  renderSceneContent(ctx, { W: 900, H: 700, targetW: 900, targetH: 700, fboDpr: 1, G: chartGeom(chart, 900, 700, 0, 1), sceneR: 6, ground: '#f4faf8', edge: '#111817', dark: false, collar, commas, byF: colors.map((_, f) => [{ f, T: I3, p: [0, 0, 1] }]), colors, selC: new Set(), n: colors.length, ribbon: RIB, model, drawCones: false, drawLines: false, useCull: false, ...more });
+  return { ...told, figures };
+}
+
+test('the strands\' painter tells its ground of that light, and what it lays of that law, in a picture of the half-plane and in no other', () => {
+  // (the law by itself is no use to a painter that is not told of it: with the line that hands it on taken out all of the above still passed)
+  const { frame } = printed('3333', 'pebbles'), paint = (chart, more) => paintOn(chart, frame, more), told = paint('uhp'), law = rim.smallOf({ ...frame, ...ofUhp });
+  assert.deepEqual([told['ground.uSmall'], told['line.uSmall'], told['stone.uSmall']], [law, law, law]);
+  assert.ok(told['ground.uPast'][2] > 0 && total(told['ground.uRound'].map(Math.abs)) > 0.05, JSON.stringify([told['ground.uPast'], told['ground.uRound']]));
+  for (const [what, t] of [['the disc', paint('disc')], ['the band', paint('band')], ['alone under a hand too', paint('uhp', { alone: true })], ['with no ground', paint('uhp', { drawGround: false })]]) for (const p of ['ground', 'line', 'stone']) if (t[`${p}.uSmall`]) assert.deepEqual(t[`${p}.uSmall`], [0, 0, 0, 0], `${what}: ${p}`);
+});
+
+test('the dark line round a figure, which is a larger one under it, goes out as the lines do, long before the figure', () => {
+  const { frame } = printed('3333', 'drops'), [gone, whole, linesGone, linesWhole] = rim.smallOf({ ...frame, ...ofUhp }), { figures } = paintOn('uhp', frame), light = ([c]) => c[0] + c[1] + c[2];
+  assert.ok(figures.length >= 8 && figures.length % 2 === 0, `${figures.length} draws`);
+  for (let i = 0; i < figures.length; i += 2) {
+    assert.ok(light(figures[i]) < light(figures[i + 1]), 'the line lies under its figure');
+    assert.deepEqual([figures[i][1], figures[i + 1][1]], [[linesGone, linesWhole, linesGone, linesWhole], [gone, whole, linesGone, linesWhole]]);
+  }
+  for (const [chart, more] of [['uhp', { dark: true }], ['disc'], ['band']]) assert.ok(paintOn(chart, frame, more).figures.every(([, law]) => String(law) === '0,0,0,0'), chart);
+});
+
+test('a copy that is gone by its size is not laid, and by night they stay longer', () => {
+  const { frame, copies, shapes } = printed('237'), G = { S: 300, cx: 500, y0: 600, cosA: 1, sinA: 0, chartId: UHP_ID }, view = { ...frame, ...ofUhp, G, W: 1000, H: 600, useCull: true }, [gone] = rim.smallOf(view), entry = { sinhMaxR: Math.sinh(0.3), coshMaxR: Math.cosh(0.3), maxScaleMul: Math.exp(0.3), expNegMaxR: Math.exp(-0.3) };
+  let laid = 0, left = 0;
+  for (const { T } of copies(7).flat()) {
+    const ry = T[5], den = T[8] - ry, most = (G.S / den) * entry.maxScaleMul, is = cullHypBall({ ...view, small: rim.smallOf(view) }, entry, T, 1.04) >= 0, was = cullHypBall(view, entry, T, 1.04) >= 0;
+    if (!was) continue;
+    assert.equal(is, most > gone, `${most.toFixed(2)} px to the unit at the most, gone at ${gone.toFixed(2)}`);
+    if (is) laid++; else left++;
+  }
+  assert.ok(laid > 100 && left > 100, `${laid} laid and ${left} left out`);
+  assert.ok(rim.smallOf({ ...view, dark: true })[1] < rim.smallOf(view)[1] && shapes.length > 0);
 });

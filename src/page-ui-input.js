@@ -15,12 +15,14 @@ import { installBarKeys } from './page-bar-keys.js';
 import { installKeyboard } from './page-keyboard.js';
 import { installPenTapNormalizer } from './page-pen.js';
 import { holdsAlt } from './place-hand.js';
+import { wheelIsPinch, wheelModHeld } from './wheel-route.js';
 
 /** Two that hear one thing hear it in the order they stand in here. */
 export function installPageInputListeners({ page, ask, parts, dom }) {
   const all = { page, ask, parts, dom };
   handsOnPane(all);
   handsOnWindow(all);
+  pinchesBesidePicture(all);
   arrowsOnPane(all);
   cursorsOverPictures(all);
   cursorUnderAlt();
@@ -85,6 +87,35 @@ function handsOnWindow({ page, parts: { meters: { governor } }, dom: { activeAll
     page.hand.lastGestureTouch = false;
     if (!activeTouchPtrs.size) governor.noteTouchActive(false);
   }, { capture: true, passive: true });
+}
+
+/**
+ * A pinch on a trackpad is the picture's in front, wherever the pointer is: over the bar, the frame meter, a list, a card, the board of the drawings. Until Wed 30 Dec 2026 the browser had it there and magnified the whole page: the bar ran out of
+ * the window, and nothing over the picture, which takes every pinch for itself, brought it back. The picture zooms about the pointer where that lies over it, else about its own middle. Over the book and the (i) card, which lie over all of the page,
+ * a pinch does nothing. (Chrome tells of it as a wheel with Control, Safari on a Mac by gesture events. A wheel with the key Control is the browser's own zoom, as Command and + are. And two fingers on the glass of a phone or an iPad
+ * magnify the page over a card, as on any page: a Mac's screen has no touch points.)
+ */
+function pinchesBesidePicture({ page, parts, dom: { $ } }) {
+  // (at the end of Unfold the Pattern itself stands in the Surface's pane)
+  const inFront = () => $(page.layout.mainTab === 'pattern' || parts.print.lent() ? 'c2' : parts.guests.zipNow() ? 'zipc' : 'c3');
+  /** `again(at)`: the same event once more, at that place of the window. */
+  function take(ev, again) {
+    // (over a picture that has it already. And a page that is magnified all the same, as by two fingers that tap a trackpad twice, is the browser's to bring back)
+    if (ev.defaultPrevented || window.visualViewport?.scale > 1.01) return;
+    ev.preventDefault();
+    const canvas = inFront(), { target } = ev;
+    if (target === canvas || (target instanceof Element && target.closest('dialog'))) return;
+    const { left, right, top, bottom } = canvas.getBoundingClientRect(), isOver = ev.clientX > left && ev.clientX < right && ev.clientY > top && ev.clientY < bottom;
+    canvas.dispatchEvent(again(isOver ? { clientX: ev.clientX, clientY: ev.clientY } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }));
+  }
+  const SAME = { bubbles: true, cancelable: true };
+  window.addEventListener('wheel', (ev) => {
+    if (!wheelIsPinch(ev) || wheelModHeld(ev, 'ctrl')) return;
+    const { deltaY, deltaMode, wheelDeltaY } = ev;
+    take(ev, (at) => new WheelEvent('wheel', { ...SAME, ctrlKey: true, deltaY, deltaMode, wheelDeltaY, ...at }));
+  }, { passive: false });
+  if (navigator.maxTouchPoints) return;
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) window.addEventListener(type, (ev) => take(ev, (at) => Object.assign(new Event(type, SAME), { scale: ev.scale, rotation: ev.rotation, ...at })), { passive: false });
 }
 
 /** The arrows slide the pattern while its pane has the keyboard (but for Left and Right alone, which walk through the catalogue: page-keyboard.js); 0 and Home take it home. */
