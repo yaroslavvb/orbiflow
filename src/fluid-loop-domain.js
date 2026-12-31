@@ -124,11 +124,16 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   const isOnOwn = (m, key) => !!loop.fluidDomain && !loop.fluidDomain.own && fluidDomainTopo === domainTopologyKey(m, key);
   /** The key of the piece that the surface as it is has now … */
   function keyNow(m) { const key = domainShapeKey(m); return placeNow(m, key) ? key + ABOUT : key; }
+  /** The last one about a place, and the surface's own beside it: the scissors come and go, and the tabs, and Unfold, with nothing of the surface another. To seek the walls of the one and of the other anew took a T4's machine 30 to 60 ms in the picture of the press, on 237 and ∗237. */
+  let aside = null;
   /** … and that piece. (Its key says which of the two it is: where a piece about that place has no finer ink for the figure it is the surface's own) */
   function pieceNow(m) {
-    const C0 = placeNow(m, domainShapeKey(m)); if (!C0) return buildFluidDomain(m);
+    const key = domainShapeKey(m), C0 = placeNow(m, key), { fluidDomain: now } = loop;
+    if (aside?.own.key !== key) aside = null;
+    if (!C0) return now?.own && aside ? aside.own : buildFluidDomain(m);
     // (told of none as well, where it has more walls there than the card holds: else it was sought again for every picture)
-    const at = pieceAbout(m, C0), isFiner = deps.isFinerThere(at); return at && isFiner ? at : at?.own ?? buildFluidDomain(m);
+    const at = aside?.C0 === C0 ? aside : pieceAbout(m, C0, now?.key === key ? now : aside?.own), isFiner = deps.isFinerThere(at);
+    aside = at ?? aside; return at && isFiner ? at : at?.own ?? buildFluidDomain(m);
   }
   /** Are two keys those of one surface in one shape, whose pieces lie about two places? Nothing moves then, and no slider is at work. */
   const isMoved = (a, b) => a !== b && a.replace(ABOUT, '') === b.replace(ABOUT, '');

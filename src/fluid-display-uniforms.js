@@ -86,6 +86,8 @@ export function bindHypChildDisplay(ctx, { G, W, H }, u, hypOn, nTaps, mAlphaR, 
   }
 }
 
+/** So many levels coarser than the picture's own the ink's average is taken for: more than there are, and it has no part in the picture. */
+const NO_AVERAGE = 32;
 /**
  * The hyperbolic picture's chart, on the mesh it is drawn on (F: fluid-display-hyp.js), for a target of outW x outH that shows
  * the window, or a box with the window in it (sourceAt, fluid-hyp-source.js).
@@ -106,7 +108,9 @@ export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) 
   // (by the pixels that the window has at level 0, at any level. Until Fri 25 Dec 2026 it was by those of the canvas, which a
   // level down makes smaller: an iPad's from 2,237 to 1,594 px across, and in that one picture the Jets of 3333 got 8 % brighter.
   // And where the ink has just gone to another grid, by how much its light has still to go over to that: fluid-gl-frame.js, weighLight)
-  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((frame.fullW / frame.W) / (outW / W) * ((ctx.shownSide ? ctx.shownSide() / ctx.across : ctx.DYE_RES) / frame.lightDye)));
+  // (and none of it in the pictures that a closed figure wears of a flow that is stopped, which has each triangle in the finest of them: where one meets another of a fourth of its pixels the average was in the one and not in the other, and it is the
+  // brighter of the two. 23∞ had a row of teeth across its thin streams there, by up to 28 of 255, once its ink had 2,048 cells a side, Wed 30 Dec 2026. On a card that has no finer ink for a figure it is as it was)
+  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, ctx.wornAsks && frame.args?.isOneOfSeveral ? NO_AVERAGE : Math.log2((frame.fullW / frame.W) / (outW / W) * ((ctx.shownSide ? ctx.shownSide() / ctx.across : ctx.DYE_RES) / frame.lightDye)));
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
   // (as that of the whole picture, of which the piece has a square where that has sheets: fluid-sheets.js)
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.across * ctx.domHx, ctx.across * ctx.domHy);

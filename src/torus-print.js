@@ -207,8 +207,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
   // copy then; laid: how the stage stands for the picture that is drawn next (layOut), and worn: how it stood for the one that the figure wears.
   // spot: and of a flow, for which the picture stands where the figure has the most of it (coat-place.js), what that gave;  spotOf: the mesh that it was sought for, null where none is asked for
-  // place: where on the surface that is (its C0, and `of`, the surface by its pairs of pants), with what was found there last, for which mesh and with which `root` of the pattern; and whether the fluid's piece has finer ink for the figure there than about its own
-  // middle, once it has been asked: flowPlace
+  // place: where on the surface that is (its C0, and `of`, the surface by its pairs of pants), with what was found there last, for which mesh and with which `root` of the pattern; whether the fluid's piece has finer ink for the figure there than about its own
+  // middle, once it has been asked: flowPlace; and whether the fluid has left it since, for the scissors (isLeft)
   let near = null, askedAt = null, same = true, handed = false, laid = null, worn = null, spot = null, spotOf = null, place = null;
   // (in WebKit a picture that runs is worn when the page has its bytes, with the next one)
   const late = createCanvasBytes();
@@ -403,7 +403,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (fill()) onCellChange?.();
     // (and a flow is drawn anew in every picture: a figure of a name has it in this one from where it is to read it now. As the scissors were put away it wore the small pane's until the next one, three times as large: until Wed 30 Dec 2026 237 was
     // soft for a sixtieth of a second)
-    if (isFlow(page.print.kind) && page.print.torusMode === 'paint' && !!cell && !!shape && !isPainted(shape.id) && !isAwaited() && swapped()) swap();
+    if (!!cell && !!shape && !isPainted(shape.id) && isFlow(page.print.kind) && page.print.torusMode === 'paint' && !isAwaited() && swapped()) swap();
     const from = rule || !(shape ?? donut()) || !(owns() || laid?.way === 'fine') ? null : laid?.from || null;
     // (the list of what is printed was made for the view it is seen from: made anew as the picture goes over to this one, and back)
     if (seenFrom !== from) { seenFrom = from; page.pane.scStale = true; }
@@ -559,12 +559,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const wantsSpot = () => (flowsAlike() && !page.layout.decomposing && coatPixels(stage.card?.(), begunLate()) > 0 ? shape.mesh.at(1) : null);
   function seekSpot() {
     spot = null; spotOf = wantsSpot();
-    const model = page.view.m, { pants, root } = model.st, mesh = spotOf, had = isPlaced() && place.C0;
+    const model = page.view.m, { pants, root } = model.st, mesh = spotOf;
+    // (under the scissors the fluid is back on the surface's own piece, and the sliders make another shape of the surface. Once they are put away that has a place of its own: by the one of the shape before it oo had 5.3 px of the laptop's
+    //  screen to one at a Length of 6.9, for 2.7)
+    if (!mesh) { if (isPlaced() && flowsAlike()) place.isLeft = true; return; }
     // (what was found for this very mesh is found again: as the scissors go, or another print)
-    if (mesh && isPlaced() && place.mesh === mesh && place.root === root) { spot = place.spot; return; }
-    const plain = mesh && skinPrint(model, 'quotient', { dark: true });
+    if (isPlaced() && place.mesh === mesh && place.root === root) { place.isLeft = false; spot = place.spot; return; }
+    const plain = skinPrint(model, 'quotient', { dark: true }), had = isPlaced() && !place.isLeft && place.C0;
     if (!plain) return;
-    // (once it has been found the place stays, on whatever the sliders make of the surface: the fluid's piece lies about it)
+    // (else the place stays, on whatever is made of the surface: the fluid's piece lies about it)
     spot = coatPlace(model, shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home), mesh, shape.home, { scale: pxOf(mesh), side: sizeNow(), across: plainSide(), eye: toEye(), own: had ? viewAbout(model, had) : isPainted(shape.id) ? shape.from : null, stays: !!had });
     if (spot) place = { of: pants, root, mesh, spot, C0: had || spot.C0, isFiner: had ? place.isFiner : null };
   }
@@ -603,19 +606,21 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   /**
    * How many cells a side the closed figure asks of the ink on the fluid's piece (plan-surface.js, coatInk), with the scissors on too; 0: as many as the Pattern has are to do. The piece is the one that the fluid has now, and under a
    * slider that of a moment ago. (One that "Time + Color" is on has copies that differ, and its ink stays as the Pattern has it)
+   * `atBest`: as many as on the highest level of the quality. By that the engine says whether a window of finer ink is worth its price, and the figure has the same one on every level.
    */
-  let asks = null;
-  function inkAsked() {
+  let asks = [];
+  function inkAsked(atBest = false) {
     // (on a card that has no finer ink to give nobody works out how much of it is wanting)
     if (!coatInk(stage.card?.(), begunLate(), 0, 1)) return 0;
     const mesh = flowsAlike() && isShut() ? shape.mesh.at(1) : null, piece = mesh && flowPiece();
     if (piece?.kind !== 'H' || piece.tc || !piece.domHalf) return 0;
-    // (once for a piece and a drawing: under a slider that has another mesh in every picture, as large as the one before, and to ask each time took the script a half to one and a half ms of it)
+    // (once for a piece and a drawing: under a slider that has another mesh in every picture, as large as the one before, and to ask each time took the script a half to one and a half ms of it. And the last few are kept, for as the scissors and
+    //  the tabs come and go the fluid goes from one piece to another and back: asked anew it was a third of what the script took in the picture of the press)
     // (and for a surface: as another one is chosen the fluid may be on its piece a picture before its figure is there, and what the one before asked of that piece is not to stay. 24∞ had 1408 cells for 2048 after 22∞∞)
-    const as = `${shape.id}|${!!shape.figure}`;
-    if (asks?.piece !== piece || asks.as !== as || asks.of !== shapeOf) asks = { as, of: shapeOf, piece, n: inkAsks(mesh, wayToPiece(piece), piece, pxOf(mesh), toEye()) };
-    // (under the scissors the picture is the small pane's, and is the coarser of the two by far: it has as many as on the next level)
-    return coatInk(stage.card?.(), begunLate(), Math.max(level(), page.layout.decomposing ? 1 : 0), asks.n);
+    const as = `${shape.id}|${!!shape.figure}`, of = shapeOf; let one = asks.find((it) => it.piece === piece && it.as === as && it.of === of);
+    if (!one) asks = [one = { as, of, piece, n: inkAsks(mesh, wayToPiece(piece), piece, pxOf(mesh), toEye()) }, ...asks.slice(0, 3)];
+    // (under the scissors the picture is the small pane's, and is the coarser of the two by far: it has as many as two levels down)
+    return coatInk(stage.card?.(), begunLate(), atBest ? 0 : level() + (page.layout.decomposing ? 2 : 0), one.n);
   }
   /**
    * How the stage stands for the next picture, laid anew where that has changed (true: the picture is to be drawn again).
@@ -1369,6 +1374,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
      * ink is to be: as over a square one (layOut). null: the picture that is drawn is not laid over what a figure reads of it.
      */
     inkWithin: () => (spot && worn?.way === 'spot' ? spot.within : laid?.cell?.sides ? laid.cell.square ?? ALL_OF_IT : null),
+    /** Is the picture that is drawn one of the several that the closed figure wears of a flow that is stopped (paintFine)? */
+    isOneOfSeveral: () => laid?.way === 'fine',
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
     // (of a flat shape under the scissors for its own picture alone: the one in their pane, which is in sight, has that pane's)
     px: () => (cell && !rule && page.print.torusMode === 'paint' && (forShape || laid?.way !== 'repeat') && laid?.pen) || null,

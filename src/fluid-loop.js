@@ -61,7 +61,8 @@ const STILL_MS = 500;
  *   canvas, stage2, fluidBarEl, fluidBtns
  *   getModel(), getPrintKind(), getChartKind(), getUhpAngle(), isDark(), isShown2(), isDecomposing()
  *   isToBeWorn()?     is the Surface about to wear the print, and the figure for it still to come (page-print.js, takeUp)?
- *   getWornInk()?     how many cells a side the closed figure that wears the picture asks of the piece's ink (plan-surface.js, coatInk); 0: as many as the Pattern has. getWornWithin()?: how far across and up from the picture's middle it reads that, in the disc about it
+ *   getWornInk(atBest)?   how many cells a side the closed figure that wears the picture asks of the piece's ink (plan-surface.js, coatInk), on this level of the quality or on the highest; 0: as many as the Pattern has. getWornWithin()?: how far across and up from the picture's middle it reads that, in the disc about it
+ *   isOneOfSeveral()?  is the picture one of the several that the figure wears of a flow that is stopped (torus-print.js, paintFine)?
  *   getFlowPlace()?   the place that the fluid's piece is to lie about for that figure (fluid-domain.js, pieceAbout), or null; isFinerThere(piece): has the piece that lies there the finer ink for it? (torus-print.js)
  *   getProgramme()?   what the Jets' engine is fed while getPrintKind() says `jets`: `jets` (where there is none),
  *                     or `waves`, the Ripples print (waves.js), which has the Jets' place on the page and a renderer
@@ -248,7 +249,7 @@ export function createFluidLoop(deps) {
       cellScale: deps.getCellScale ? deps.getCellScale() : 1,
       subtype: euclidSubtype(m),
       deep: m.kind === 'H' && disc && typeof disc.deep === 'function' ? disc.deep() : null,
-      worn: deps.getWornInk?.() ?? 0, wornWithin: deps.getWornWithin?.(), finer: coatGain(),
+      worn: deps.getWornInk?.() ?? 0, wornAtBest: deps.getWornInk?.(true) ?? 0, wornWithin: deps.getWornWithin?.(), isOneOfSeveral: !!deps.isOneOfSeveral?.(), finer: coatGain(),
       ...(extra || {}),
     };
   }

@@ -7,7 +7,7 @@ import { bakeFold, setPlainCopy } from './fluid-gl-fold.js';
 import { acrossOf, rowsOf } from './fluid-sheets.js';
 import { sheetsOf } from './tc-inks.js';
 import { STARS } from './fluid-sparks-gl.js';
-import { ROWS, pieceRows } from './fluid-piece-rows.js';
+import { ROWS, WHOLE, pieceRows } from './fluid-piece-rows.js';
 
 export function installGrids(ctx) {
   let wrapNowS = 0, wrapNowT = 0;                        // (how the fields are read past their sides, setSimWrap)
@@ -306,12 +306,16 @@ export function installGrids(ctx) {
     ctx.setVp(0, 0);
   }
 
-  /** The same over those rows of a grid of `res` cells a side alone that have any of the piece, by a program whose vertices are told of them (`uRows`: fluid-piece-rows.js). */
+  /**
+   * The same over those rows of a grid of `res` cells a side alone that have any of the piece, by a program whose vertices are told of them (`uRows`: fluid-piece-rows.js); but over all of it where another than a closed figure sees the ink. The Pattern
+   * has the whole disc, and where its copies are small a pixel of it is the mean of many cells, of those beside the piece too: with nothing there the copies of 237 were darker along their sides, by up to 88 of 255, once the Surface had been in front.
+   */
   let rows = null, rowsFor = null;
   function blitRows(targetFbo, res, uRows) {
     if (rowsFor !== ctx.currentDomain) { rowsFor = ctx.currentDomain; rows = pieceRows(rowsFor); }
-    ctx.gl.uniform2fv(uRows, rows);
-    blit(targetFbo, res, res, 6 * ROWS);
+    const isWorn = ctx.isLaid && ctx.worn > 0;
+    ctx.gl.uniform2fv(uRows, isWorn ? rows : WHOLE);
+    blit(targetFbo, res, res, isWorn ? 6 * ROWS : 3);
   }
 
   Object.assign(ctx, {

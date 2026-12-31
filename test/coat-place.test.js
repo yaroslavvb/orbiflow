@@ -133,8 +133,9 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 /** A motion of the plane, back. */
 const invE = ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; };
 /** The painter of the figure with a stage and a disc that write down what they are told. */
-function stand(sig, kind, { dec = false, card = 'desktop_high', level = 0 } = {}) {
+function stand(sig, kind, { dec = false, card = 'desktop_high', level = 0, len = 0 } = {}) {
   const m = makeModel(parseSignature(sig)), told = { chart: '', zoom: 1, off: [0, 0], frames: [], kept: 0, level };
+  if (len) setLen(m, cutsOf(m)[0].id, len);
   if (m.kind === 'H') startRadialParams(areaOfState(m.st), true);
   const page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
   const disc = { cellScale: 1, setChart: (c) => { told.chart = c; }, setZoom: (z) => { told.zoom = z; }, setPart: (finer, off = [0, 0]) => { told.off = off; }, invalidateSize() {} };
@@ -256,7 +257,10 @@ test('the closed figure asks for a finer ink under a flow, with the scissors on 
     // (one corner in seven is asked)
     assert.ok(near && within.every((v, k) => v > 0.2 && v < 1 && v > far[k] - 0.005 && v < far[k] + 0.08), `${sig}: ${within}, for ${far}`);
     page.layout.decomposing = true; print.paint(true); print.paint(true); assert.equal(print.inkAsked(), 1408, `${sig}, with the scissors on`); assert.equal(print.inkWithin(), null, `${sig}: nor is the small pane's picture laid for it`); page.layout.decomposing = false; print.paint(true); print.paint(true);
-    told.level = 1; assert.equal(print.inkAsked(), 1408, `${sig}, on a lower level`); told.level = 2; assert.equal(print.inkAsked(), 1024, `${sig}, on the next`); told.level = 0;
+    for (const [at, cells, cut] of [[1, 1792, 1024], [2, 1408, 1024], [3, 1024, 1024]]) {
+      told.level = at; assert.equal(print.inkAsked(), cells, `${sig}, ${at} down`); page.layout.decomposing = true; assert.equal(print.inkAsked(), cut, `${sig}, ${at} down with the scissors on`); page.layout.decomposing = false;
+    }
+    told.level = 0;
     told.piece = { ...told.piece, tc: {} }; assert.equal(print.inkAsked(), 0, `${sig}, by an assignment`);
     assert.equal(stand(sig, 'chain').print.inkAsked(), 0, sig); assert.equal(stand(sig, 'jets', { card: 'tablet_high' }).print.inkAsked(), 0, sig);
   }
@@ -291,13 +295,26 @@ test('the fluid is told of the place for as long as the closed figure stands the
   assert.equal(at(stand('oo', 'jets', { card: 'tablet_high' })), null); for (const sig of ['ff', '632', '432']) assert.equal(at(stand(sig, 'jets')), null, sig);
 });
 
+test('the shape that sliders have made under the scissors has a place of its own once they are put away, as where an address opens it; and one that they have left as it was the one that it had', () => {
+  // (for some hours of Wed 30 Dec 2026 it had that of the shape before it: oo had 5.3 px of the laptop's screen to one at a Length of 6.9, where the same link opened with 2.7, and o2 8.9 for 4.4 at 3.8)
+  for (const [sig, times] of [['oo', 3.4], ['o2', 1.9]]) {
+    const s = stand(sig, 'jets'), C0 = s.print.flowPlace(), [{ id, len }] = cutsOf(s.m), draw = () => { s.print.paint(true); s.print.paint(true); }; assert.ok(C0, sig);
+    s.page.layout.decomposing = true; draw(); s.page.layout.decomposing = false; draw(); assert.equal(s.print.flowPlace(), C0, `${sig}: as it was`);
+    s.page.layout.decomposing = true; draw(); for (const part of [0.4, 0.8, 1]) { setLen(s.m, id, len * (1 + (times - 1) * part)); s.print.reset('paint', 1); draw(); } s.page.layout.decomposing = false; draw();
+    const now = s.frame().cell, fresh = stand(sig, 'jets', { len: len * times }).frame().cell; assert.notEqual(s.print.flowPlace(), C0, sig);
+    assert.ok(Math.abs(now.lens / fresh.lens - 1) < 0.06, `${sig}: ${now.lens.toFixed(2)} times nearer, for ${fresh.lens.toFixed(2)} where a link opens it`);
+  }
+});
+
 test('under a slider that is asked once for each piece of the fluid, and not for every picture of the figure, which has another mesh in each', () => {
   const { print, told, m } = stand('ooo', 'jets', { dec: true }), { walls } = told.piece, [{ id }] = cutsOf(m), { len } = m.st.cuts[id], pieceOf = () => ({ ...told.piece, get walls() { looked++; return walls; } });
   let looked = 0; told.piece = pieceOf(); assert.equal(print.inkAsked(), 1408); const once = looked; assert.ok(once > 0, 'the fold of the piece is asked');
   const mesh = told.frames.at(-1).shape.mesh.at(1);
   for (let k = 1; k <= 6; k++) { setLen(m, id, len * (1 + 0.01 * k)); print.reset('paint', 1); print.paint(true); assert.equal(print.inkAsked(), 1408); }
   assert.ok(told.frames.at(-1).shape.mesh.at(1) !== mesh, 'the figure has another mesh by then'); assert.equal(looked, once);
-  told.piece = pieceOf(); print.inkAsked(); assert.ok(looked > once, 'and the next piece is asked for');
+  const first = told.piece, second = told.piece = pieceOf(); print.inkAsked(); const twice = looked; assert.ok(twice > once, 'and the next piece is asked for');
+  // (as the scissors and the tabs come and go the fluid goes from the one to the other and back, and what they were asked is known)
+  for (const piece of [first, second, first]) { told.piece = piece; assert.equal(print.inkAsked(), 1408); } assert.equal(looked, twice);
 });
 
 // ---- and what the top line says of it (src/surface-quality.js)
@@ -391,6 +408,9 @@ test('the top line goes by the ink of a flat and of a round figure too, and by a
     assert.ok(picture > 0.3 && Math.abs(count('tablet_high', fluid) - picture) < 1e-9, `${sig}: ${picture}`);
     // (on the ball a texel is as wide on the globe's rim as two in the middle of it)
     if (times > 1) assert.ok(both > 0.97 * times * picture && both < (cell.plane || near ? 1.03 : 2) * times * picture, `${sig}: ${both} for ${picture}, and ${times} px of the picture to a texel`); else assert.ok(both >= picture && both < 1.4 * picture, `${sig}: ${both} for ${picture}`);
+    // (on a lower level of the quality the engine draws that picture with half as many pixels a side, and says of its ink how many of those a texel covers. The ink is as fine as it was, and counts for as much)
+    const late = count('desktop_high', { ...fluid, getFidelityMetrics: () => ({ ...says, canvasUpscale: 2, ppt: says.ppt / 2, centerPpt: says.centerPpt / 2 }) }), least = Math.max(both, 2 * picture);
+    assert.ok(late > 0.97 * least && late < (cell.plane || near ? 1.03 : 1.5) * least, `${sig} on a lower level: ${late}, for ${both} by the ink and ${picture} by twice as fine a picture`);
   }
 });
 

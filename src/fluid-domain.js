@@ -118,15 +118,14 @@ export function buildFluidDomain(model) {
 
 /**
  * The surface's own piece about another of its places: `C0` takes the hexagon of the piece's home pair of pants there (coat-place.js, for a closed figure that is read off the copies nearest that place). It is the same surface, with other walls, and the fluid
- * goes over from the one to the other by one motion. `own`: the surface's own piece, which has the say in how the print looks: how large a brush is, and which nozzles there are and how wide (jets.js); `mid`: the motion from that one's frame to this one's, and
- * `midInv` back. Null where there is none.
+ * goes over from the one to the other by one motion. `own`: the surface's own piece, which has the say in how the print looks: how large a brush is, and which nozzles there are and how wide (jets.js; given where it is there already); `mid`: the motion from that
+ * one's frame to this one's, and `midInv` back. Null where there is none.
  */
-export function pieceAbout(model, C0) {
-  const own = buildBaseDomain(model);
+export function pieceAbout(model, C0, own = baseFluidDomain(model)) {
   if (own?.kind !== 'H' || own.len !== undefined) return null;
   const at = hyperbolicDomain(model, own.key + ABOUT, null, C0);
-  // (the cusps in the order that they have there: their inks go by it)
-  if (!at || at.cusps.length !== own.cusps.length) return null;
+  // (each has a grid for the four cusps that are nearest to its middle, and the ink of the others is its own. Of five the two would have another four, and a horn lost its ink from one picture to the next)
+  if (!at || at.cusps.length !== own.cusps.length || own.cusps.some(({ key }) => at.cusps.every((c) => c.key !== key))) return null;
   const mid = mul(C0, own.C0inv);
   return { ...at, own, mid, midInv: inv(mid), splatRadius: own.splatRadius, _inradius: own._inradius, tcSig: tcSigOf(model) };
 }

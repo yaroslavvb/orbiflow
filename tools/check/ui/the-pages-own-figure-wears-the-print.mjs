@@ -216,5 +216,15 @@ section('the Jets on the figure go on over the seams of its sheet, and from one 
     await ctx.close();
   }
   ok(!torn.length, 'laptop: and the light goes on over the seams of a round and a flat one, on 432, 532 and 632: the two sides differ by less than 3.5 of 255', `(${torn.length ? `not on ${torn.join(', ')}; ` : ''}${said.join('; ')})`);
+  // (and the stage that all that is painted on lies out of sight over the top of the page. From there down it made the page longer than its window: by 153 px in every print that stands, since the night of 23 Dec, and for some hours of Wed 30 Dec by 250 in the
+  // Jets on ∞×, whose picture is three times as high as wide)
+  const longer = [];
+  for (const [sig, print] of [['ix', 'jets'], ['226', 'jets'], ['ix', 'chain'], ['oo', 'weave']]) {
+    const { ctx, page } = await steppedAt(pick('laptop')[0], `k=${sig}&print=${print}&tab=surface&dec=0`, '', true, 'Apple M5 Max');
+    await page.evaluate(() => window.__step.frames(20));
+    const [by, high] = await page.evaluate(() => [document.scrollingElement.scrollHeight - innerHeight, Math.round(document.getElementById('slot-small').getBoundingClientRect().height)]); longer.push([sig, print, by, high]);
+    await ctx.close();
+  }
+  ok(longer.every(([, , by]) => by <= 0) && longer.some(([, , , high]) => high > 900), 'laptop: with the Surface in front the page is as long as its window, however high the stage is that the shape\'s print is painted on', `(${longer.map(([sig, print, by, high]) => `${sig} in the ${print}: ${by} px longer, a stage ${high} px high`).join('; ')})`);
   ok(errors.length === err0, 'no console errors on the way', errors.slice(err0, err0 + 3).join(' | '));
 }, 14);

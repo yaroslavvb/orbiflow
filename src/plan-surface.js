@@ -7,7 +7,8 @@
 //   coatPixels(gpuClass, webkit)         a print that is a picture, and no rule (skin-print.js), is painted off the screen by
 //                                        the Pattern's own painters, on a square stage, and the figure reads it there
 //                                        (torus-print.js): how many pixels the stage has to its side, for a screen with two
-//                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels)
+//                                        to a CSS pixel (0: the screen's own to each of the stage's CSS pixels). A flow's is
+//                                        as long and as high as what the figure reads of it, and has as many in all
 //   coatInk(gpuClass, webkit, tier, asks)   and where the print is a flow, whose picture is made of the piece's own ink: how many
 //                                        cells a side that ink has for the closed figure, which asks for `asks` of them to have one
 //                                        to a pixel of the screen (coat-place.js); 0: as many as the Pattern has
@@ -55,9 +56,11 @@ export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuCl
  * the piece itself is all that there is, and has the least number of these that leaves no more than SOFT px to one, by and large, on what is seen of the figure (coat-place.js, inkAsks). (Not in WebKit, whose picture has 1160 px: COAT)
  * The passes over it are drawn where the piece is and not beside it (fluid-piece-rows.js), which makes room for the most of them: with 2048 a picture of oo, ooo and 22f took a T4 a twentieth to a tenth more than with 1408 on all of the
  * grid, and with 1792 one of 3333 a tenth (Wed 30 Dec 2026. Until then nearly every shape had 1408, and oo 2.9 px of the laptop's screen to one. None has fewer now)
- * On a lower level of the quality it has fewer, of those that every level may have. The ink goes to the coarser grid, and is laid and read as before, so nobody sees the step.
+ * On each lower level of the quality it has a step fewer (LEVELS). The ink goes to the coarser grid, and is laid and read as before, so nobody sees the step. The whole passes of a picture have as many pixels there as until Wed 30 Dec 2026, to a sixth,
+ * and on 3333, oo and ooo a fifth to three quarters fewer: they had a window of finer ink on the lower levels alone, and 3333 asked more of a card for being late, 12 million for 10. (For some hours of that day the steps were 1408, 1024 and 1024: two levels down
+ * the edges on 3333 were a third to a half wider than they had been)
  */
-const INK = Object.freeze({ desktop_high: Object.freeze([1408, 1792, 2048]) }), LEVELS = Object.freeze([2048, 1408, 1024]), SOFT = 1.4;
+const INK = Object.freeze({ desktop_high: Object.freeze([1408, 1792, 2048]) }), LEVELS = Object.freeze([2048, 1792, 1408, 1024]), SOFT = 1.4;
 export function coatInk(gpuClass, webkit, tier, asks) {
   const all = (!webkit && INK[gpuClass]) || null;
   return !all || !(asks > 0) ? 0 : Math.min(LEVELS[Math.min(tier, LEVELS.length - 1)], all.find((n) => asks <= SOFT * n) ?? all.at(-1));

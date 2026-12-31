@@ -147,6 +147,19 @@ test('the window stays where it has all that the figure reads, in the part of it
   }
 });
 
+test('a card that is late keeps that window, on every level of the quality: f× and 23f have it as on the highest one, and the others have none on any', () => {
+  // (it went by how many cells the figure is given, which are fewer on a lower level. For some hours of Wed 30 Dec 2026 f× lost its window with the first step of a late card, and had ink five times as coarse, and seven times with the second)
+  for (const [sig, has] of [['fx', true], ['23f', true], ['222f', false], ['*642', false]]) {
+    const J = jetsOn(sig), { zoom, more } = pictureOn(sig, J), asks = sig === '*642' ? 1400 : 6000;
+    try {
+      for (const tier of [0, 1, 2, 3, 0]) {
+        const { window, grid } = J.frames(70, zoom, { ...more, tier, worn: coatInk('desktop_high', false, tier, asks), wornAtBest: coatInk('desktop_high', false, 0, asks) });
+        assert.ok(has ? window > 0.97 && grid <= 1024 : window === 0, `${sig} on level ${tier}: ${window} of a window, over ${grid} cells`);
+      }
+    } finally { J.end(); }
+  }
+});
+
 test('nothing of it is on a phone, a tablet or another card: there the figure asks for none, and the engine is as it was', () => {
   for (const [device, gpuClass] of [['phone'], ['tablet'], ['desktop', 'desktop_igpu']]) {
     assert.equal(coatInk({ phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_igpu' }[device], device === 'tablet', 0, 4000), 0);

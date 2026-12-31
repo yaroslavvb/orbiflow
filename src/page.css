@@ -237,8 +237,9 @@ html.no-topline .fps-row { display: none; }
 #c3:focus-visible, #p2:focus-visible, #zipc:focus-visible { outline: none; }
 #stage2 { --rung: 97.5%; }
 html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-visible), #zip-stage:has(> #zipc:focus-visible))::after { content: ""; position: absolute; left: calc(50% - var(--beside, 0px) / 2); top: 50%; z-index: 4; height: min(var(--rung, 90%), var(--most, 100%), 100vw - var(--taken, 0px) - 16px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 2px solid var(--accent); border-radius: 28px; pointer-events: none; }
-/* (--worn: as large as the pane that the Pattern will stand in; and --worn-high where a flow's picture is no square: torus-print.js, widen) */
-.work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--worn-high, var(--is)); visibility: visible; opacity: 0; }
+/* (--worn: as large as the pane that the Pattern will stand in; and --worn-high where a flow's picture is no square: torus-print.js, widen. It lies over the top of the page, clear of it: from there down it made the page longer than the
+   window, by 153 px on his laptop since the night of 23 Dec 2026, and for some hours of Wed 30 Dec by 250 under the Jets on ∞× too) */
+.work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); --high: var(--worn-high, var(--is)); top: calc(-1 * var(--high)); width: var(--is); height: var(--high); visibility: visible; opacity: 0; }
 .work[data-torus="paint"][data-dec="1"] .slot-small { opacity: 1; }
 /* The row of keys: the scissors, the layers, the views, the colors, the ⓘ. Each has one place, on both tabs, at every step of Unfold and Zip it up, with the scissors on or off, on every surface: what is
    not offered goes out of sight and leaves its place empty, or a press on a place he remembers would be a press on another key (principle 7). His notes: "layers, views, colors, and then information" (Sun
@@ -441,7 +442,7 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
-    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--worn-high, var(--is)); visibility: visible; opacity: 0; }
+    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); --high: var(--worn-high, var(--is)); top: calc(-1 * var(--high)); width: var(--is); height: var(--high); visibility: visible; opacity: 0; }
     html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
     html:not(.toy) .work[data-main="surface"][data-dec="1"] :is(#print-pick, #print-tc, #views-key) { visibility: hidden; }
   }
