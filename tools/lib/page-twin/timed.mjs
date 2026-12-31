@@ -112,7 +112,7 @@ for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawEl
       const first = costOf((card.drawMs * leftOf(program) * sizeOf(program)) / 1000, `draw ${textsOf(program).join('\n')} ${way}`), from = Math.max(card.until, world.now);
       // (waited: so long for a hand that was at the links given before)
       const waited = first > 0 && card.links !== 'line' ? giveHand(first) - first - from : 0;
-      card.told.push({ what: 'draw', at: world.now, ms: first, waited, size: sizeOf(program), picture: card.picture, on: canvasOf(this), texts: textsOf(program), into, isAhead, by });
+      card.told.push({ what: 'draw', at: world.now, ms: first, waited, size: sizeOf(program), left: leftOf(program), picture: card.picture, on: canvasOf(this), texts: textsOf(program), into, isAhead, by });
       ms += first + waited;
     }
     give(ms);
@@ -131,7 +131,7 @@ const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
  * does so many ms after that picture (hand.mjs, ACTS). `before`: what a visit before it gave back as `left`: what the browser kept for the page, and what the card met. `facts`: the card refuses a draw that is told another value than its program's text has (card.mjs, holdsFacts).
  *   -> { firstAt      ms from the opening to the first picture; NaN: none came
  *        seenAt       … and until the card was through with it
- *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, waited (a first draw's, for a hand), size, picture, on, texts, into, isAhead, by }
+ *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, waited (a first draw's, for a hand), size, left (of a first draw: how much of the text it was for, SHORT), picture, on, texts, into, isAhead, by }
  *        waits        each time that the page stood for an answer: { at, ms, asked, picture, by }
  *        stands       each time that a picture came later than the next beat after the one before it: { at, ms, picture }
  *        painted      who has the pane at each picture: { at, by (plan-pane.js, the path of its row), isOnCard }

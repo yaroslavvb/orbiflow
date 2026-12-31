@@ -128,6 +128,17 @@ test('on a card that links beside its line no first draw after the first picture
   assert.ok(lost(early) <= 8 && longest(early) < 60, `${lost(early)} pictures lost in the first second, the longest stand ${longest(early).toFixed(0)} ms`);
 });
 
+// (until Wed 30 Dec 2026 both waited for all that the display can show, the inks of cusps, the window of a zoom, the charts of the plane: the first picture came after 1383 and 950 ms, and the longest stand after it was 374 and 217. The played card builds of a short text as much as an M4 did: src/fluid-display-plain.js)
+test('and there a stranger has the first picture of a surface without cusps, and its shutter, by the display\'s short texts: the opening, and a flat surface; a zoomed one, and one with a cusp, come as they did', async () => {
+  const views = [['', 1200, 200], ['#k=442&print=jets', 850, 100], ['#k=3333&print=jets&z=1.75', 1400, 400], ['#k=23i&print=jets', 1650, 400]], runs = await Promise.all(views.map(([at]) => opened('--device', 'laptop', '--links', 'beside', '--seconds', '3', ...(at ? ['--address', at] : []))));
+  for (const [i, [at, soon, most]] of views.entries()) {
+    const [visit] = runs[i], name = at || 'the opening', short = visit.told.filter((x) => x.what === 'draw' && x.left < 1);
+    assert.deepEqual(visit.errors, [], name);
+    assert.ok(visit.firstAt <= soon && longest(visit.stands) < most, `${name}: the first picture after ${visit.firstAt.toFixed(0)} ms, the longest stand ${longest(visit.stands).toFixed(0)}`);
+    assert.equal(short.length, [3, 2, 0, 0][i], `${name}: first draws of a short text`);
+  }
+});
+
 test('what only a slider under the scissors draws with is drawn with on such a card once a hand is at their key, and not in a visit that touches none', async () => {
   // (REMAP_FS and SYNC_DYE_FS, by their sizes here: 0.29 s of this card)
   const isByHand = (x) => x.on === 'fluid-gl' && (Math.round(x.size / 100) === 119 || Math.round(x.size / 100) === 52), sliders = ['--press', '#tab-surface@2500', '--press', '#dec@3300'], [[looked], [cut], [back]] = await Promise.all([
