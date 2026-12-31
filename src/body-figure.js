@@ -22,6 +22,7 @@
 //     stand(apart, at)         how far the cuffs are out, 0 to 1, at that time: puts the points where they stand. true while a cut is on its way
 //     loopAbout(model, ends, over)  the loop that Cut would cut along, about two ends; none for fewer. choose(c): the cut whose card is chosen
 //     isOver(model, ends, eye) over: of the two ways round two ends (carve.js, Two ways) it is the other that is in sight, for an eye that way
+//     wound                    of a figure just made: how its print is wound about the model's cuts (body-chain.js, windBy), for the page to know it by from then on
 //     twists(c)                the beads of its open cuts, that stand off from each other by the Twist, and the line across the cut c while its Twist is under the hand (body-twist.js)
 //     copyWord(), lieOn(word)  under "Time + Color": which copy of the pattern it lies on, for an address
 //     whole(model)             in steps: its closed shape as Unfold opens it (open-unfold.js), and formOf(model): what that opening is known by
@@ -29,6 +30,7 @@
 import { apply, I3, inv, mul } from './hyp.js';
 import { asItStands, bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, nearAlike, placeOn, placesOf, standOn, tieFor, tieTo, worthBy } from './body-map.js';
 import { arcsOn, cutBody, cutting, endAt, facing, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
+import { windBy } from './body-chain.js';
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
 import { coarse, dashed } from './body-draw.js';
@@ -377,7 +379,7 @@ function* making(model, pause) {
     if (had || !fits(body, now)) {
       const next = had ? had.body : bodyAfter(body, before, now);
       if (!next) return false;
-      if (next !== body) { body = next; bodies++; }
+      if (next !== body) { body = next; bodies++; if (body.afresh) windBy(now.st, body.wound); }
       cut = ahead = null;
       if (had) use(had.made, had.spreads);
     }
@@ -387,7 +389,7 @@ function* making(model, pause) {
   }
 
   const figure = {
-    id, home, size, stance, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, isOver, dashes, arcs, twists, choose, after, foresee, whole, formOf,
+    id, home, size, stance, wound: body.wound, record, cutAs, stand, cuffs, marks, hides, hit, rims, loopAbout, isOver, dashes, arcs, twists, choose, after, foresee, whole, formOf,
     /** lieOn(word): it lies on the copy that an address says, or as it lay for one that says none (''); or anew (null: the scissors are put away, and the shape is kept for their next press). */
     copyWord, lieOn(word) { due = word === null ? { bare: isBare } : word ? { value: word.replace('_', '|') } : { asEver: true }; inPatches = false; said = ''; },
     /** Does it go with this model as it stands? (One that was cut or joined with no word to the figure has another body.) */

@@ -1,0 +1,55 @@
+// A cut lies where he sees it in his link and after a reload too. He cuts 2223 about P and R and draws the Twist to the left: the shape's own body winds the print on with it, and the cut runs across the front. The page of his address had the Length and the
+// Twist alone. By these the print may be wound about the cut the one way or the other, and it took the nearer: from about .45 of Twist on that was a body with the cut on its back (src/body-chain.js; DESIGN_PRINCIPLES.md, 5).
+// Found in the pass over the live page of Wed 30 Dec 2026. Now the address says how the shape is wound where its numbers do not (`wound=`: src/model.js, woundWord).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { eyeOf, HOME, scissorsOn } from './_cut-page.js';
+import { apartOn } from './_skin-helpers.js';
+import { apply, inv } from '../src/hyp.js';
+
+const BACK = eyeOf(Math.PI - 0.32, 0.2), cut = (...ends) => (S) => S.choose(...ends).cut(), slide = (tw, len, c) => (S) => S.slide({ tw, len }, c), behind = (S) => { S.eye = BACK; };
+/** What hands do, and does the address have to say how the shape is wound? */
+const HANDS = [
+  ['2223', [cut('0', '2'), slide(-0.25)], true],
+  ['2223', [cut('0', '2'), slide(0.1)], false],
+  ['2223', [behind, cut('0', '2'), slide(0.25)], true],
+  ['3333', [cut('0', '2'), slide(0.2)], true],
+  ['3333', [cut('0', '2'), slide(0.4, 4.44)], true],
+  ['22222', [cut('0', '2'), slide(-0.25)], true],
+  ['22222', [cut('0', '2'), cut('b', '3'), slide(0.45)], true],
+  ['222222', [cut('1', '4'), slide(0.45)], true],
+  ['222i', [cut('1', '3'), slide(0.3)], true],
+  // (a cut that a surface has of its own, drawn to the slider's right end: half a turn is as far the one way as the other)
+  ['222i', [cut('2', '3'), slide(0.5, 1.9)], true],
+  ['o22', [cut('0', '1'), slide(0.5)], true],
+  ['3333', [cut('0', '1'), slide(0.45)], false],
+  ['oo', [cut('a', 'b'), slide(0.3)], false],
+];
+const away = (a, b) => Math.max(...a.map((p) => Math.min(...b.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))));
+/** How far the cuts of the one page lie from those of the other on the shape, in its sizes, and at how many of a hundred places of it the two show other places of the surface. */
+function between(A, B) {
+  const { cut: { X, n } } = A.figure, at = Array.from({ length: 100 }, (_, k) => { const i = Math.floor((k * n) / 100); return [X[3 * i], X[3 * i + 1], X[3 * i + 2]]; });
+  const home = (p) => apply(inv(A.m.st.view), p), a = A.prints(at), b = B.prints(at);
+  return { lips: Math.max(away(A.lips(), B.lips()), away(B.lips(), A.lips())) / A.figure.size, print: a.filter((p, k) => apartOn(A.m, { home: null }, home(p), home(b[k])) > 0.12).length };
+}
+
+test('in the page of its address a cut lies where he saw it, and so does the print, however far its Twist was drawn; and the address says how the shape is wound only where it has to', () => {
+  for (const [sig, hand, isSaid] of HANDS) {
+    const A = scissorsOn(`k=${sig}&tab=surface&dec=1`, HOME);
+    for (const does of hand) does(A);
+    const words = A.words(), B = scissorsOn(words, HOME), { lips, print } = between(A, B), name = `${sig}, ${words.slice(words.indexOf('&p='))}`;
+    assert.ok(lips < 0.04, `${name}: the cut is ${lips.toFixed(2)} of the shape's size away`);
+    assert.ok(print <= 4, `${name}: ${print} of 100 places show another part of the surface`);
+    assert.equal(/&wound=/.test(words), isSaid, name);
+    // (and that page writes the same address)
+    for (const word of [/&c=[^&]*/, /&wound=[^&]*/]) assert.equal(B.words().match(word)?.[0], words.match(word)?.[0], name);
+  }
+});
+
+test('with the Pattern alone in front, as on a phone, the shape that comes after it is cut where it would have been with the Surface there', () => {
+  for (const [sig, a, b] of [['2223', '1', '3'], ['2223', '0', '2'], ['222i', '1', '3']]) {
+    const [S, Z] = ['pattern', 'surface'].map((tab) => scissorsOn(`k=${sig}&tab=${tab}&dec=1`, HOME).choose(a, b)); assert.equal(S.figure, null, 'there is no shape yet');
+    const far = away(Z.cut().lips(), S.cut().front().lips()) / S.figure.size;
+    assert.ok(far < 0.01, `${sig}, ${a} and ${b}: ${far.toFixed(2)} of its size away`);
+  }
+});

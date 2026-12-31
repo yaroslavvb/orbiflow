@@ -11,7 +11,8 @@
 //   join(st, c)        -> st                        the cut c is hidden again (it stays a coordinate)
 //
 // Two ways. Between two ends that lie across from each other on a surface that is alike in front and behind there are two shortest arcs, and two cuts: one over either side of the shape. One of them is taken (firstOf), or with
-// `other` the other. way: 1 where it is the first of two, -1 where it is the other, 0 where there is one alone. Each new cut has it too.
+// `other` the other. way: 1 where it is the first of two, -1 where it is the other, 0 where there is one alone. Each new cut has it too, beside the Twist `tw0` that it is made with: what a slider then turns the print about it by is
+// tw - tw0, and an address may have to say so (body-chain.js, windsItself).
 //
 // How a cut is made. The piece is tiled by the hexagons of its hidden pants; the shortest arc is found by walking
 // those tiles outward from one copy of x until no nearer copy of y can be left. If the cut is one of the hidden
@@ -668,12 +669,13 @@ function cutRaw(st, x, y, walkMax, lookMax, shortest, other) {
   out.pants = keep.map((yy) => st.pants[yy].map((e) => ({ ...e })));
   const base = out.pants.length;
   for (const m of made) out.pants.push(m.ends.map((e) => ({ ...e })));
-  // 6. the twists of the cuts that lead out of what was cut afresh, read off the picture
+  // 6. the twists of the cuts that lead out of what was cut afresh, read off the picture. (The print stays wound about them as it is)
+  const retell = (c, tw) => { const x = out.cuts[c]; if (x.tw0 !== undefined) x.tw0 += tw - x.tw; x.tw = tw; };
   for (const m of made) for (let i = 0; i < 3; i++) {
     const e = m.ends[i];
     if (e.c === undefined || fresh.has(e.c) || isMirror(st, e.c) || isCross(st, e.c)) continue;        // (a mirror or crosscap has no twist)
     const far = e.s !== undefined ? geo.sides[e.c][1 - e.s] : null;
-    if (!far || !inZ.has(far.y)) { out.cuts[e.c].tw = outTwist(m, i, m.lifts[i]); continue; }
+    if (!far || !inZ.has(far.y)) { retell(e.c, outTwist(m, i, m.lifts[i])); continue; }
     // a waist with BOTH ends in what was cut afresh: the new pants at its o- end against the new pants at its o+
     // end, the latter carried across the waist by the motion that carried the old one there. (Read once, from o-.)
     if (e.s !== 0) continue;
@@ -681,8 +683,9 @@ function cutRaw(st, x, y, walkMax, lookMax, shortest, other) {
     const lf0 = m.lifts[i], lf1 = m1.lifts[i1];
     if (!lf0 || !lf1) throw new Error('carve: an end of a handle was not found where it was looked for');
     const Tout = mul(evenAt(geo, lf0.tile, lf0.i), geo.glueOf[lf0.tile.y + ':' + lf0.i]), N1 = mul(Tout, mul(inv(evenAt(geo, lf1.tile, lf1.i)), lf1.N || m1.N)), N0 = lf0.N || m.N;
-    out.cuts[e.c].tw = twistOf(mul(N0, m.H.end[i].K), mul(N1, m1.H.end[i1].K), st.cuts[e.c].len, altFrame(N0, m.H, i), altFrame(N1, m1.H, i1));
+    retell(e.c, twistOf(mul(N0, m.H.end[i].K), mul(N1, m1.H.end[i1].K), st.cuts[e.c].len, altFrame(N0, m.H, i), altFrame(N1, m1.H, i1)));
   }
+  for (const c of fresh) out.cuts[c].tw0 = out.cuts[c].tw;
   out.root = base; out.view = view; out.born = born;
   const bad = checkState(out);
   if (bad) throw new Error('carve: ' + bad);

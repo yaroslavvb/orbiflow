@@ -9,7 +9,7 @@
 import { asBall } from './chart-kinds.js';
 import { defaultJetStyle, jetStyleToken, parseJetStyle } from './jet-style.js';
 import { homeShape, printedShape } from './printed-shapes.js';
-import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords } from './model.js';
+import { cutsOf, madeCut, encode, decode, viewToken, endTokens, featuresOf, chosenWords, woundWord } from './model.js';
 import { build, layoutToken } from './figure-layout.js';
 import { chartOf, defaultHypChart, hasHypChart } from './chart.js';
 import { liesLevel } from './chart-kinds.js';
@@ -175,8 +175,8 @@ function placeWords({ m, sphereChart, activeEuclidChart, paneSize, riemannView, 
 }
 
 /** The Surface: where the eye is, what drawing of it is in front, and how the figure's pieces stand (`home`: as they do at first). */
-function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
-  const words = [];
+function figureWords({ m, stageView: e, eye0, unpainted, sv, L }, tok, home) {
+  const words = [], wound = woundWord(m);
   // (the eye's azimuth, its elevation, the zoom; and a fourth number when the picture is turned about the line of
   // sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
   const rolled = e && Math.abs(e.roll || 0) > 5e-4;
@@ -188,6 +188,7 @@ function figureWords({ stageView: e, eye0, unpainted, sv, L }, tok, home) {
   if (sv) words.push('sv=' + sv);                                          // (another drawing of the surface is in front, by its name: surface-views.js)
   const g = layoutToken(L, tok.of);
   if (g && g !== home) words.push('g=' + g);
+  if (wound) words.push('wound=' + wound);                                 // (how the print is wound about the shape's cuts, where a page that has their Lengths and Twists alone would have them elsewhere on it: model.js, woundWord)
   return words;
 }
 

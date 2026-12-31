@@ -16,6 +16,7 @@ import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, ho
 import { tileHere, locate } from './tile-locate.js';
 import { goTo, hasGone, toldFrom, turnHold } from './slider-hold.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
+import { windsItself } from './body-chain.js';
 import { combine3, inv3, sameMat9 } from './gl-math.js';
 import {
   isFlat, defaultFlat, piecesFlat, canCutFlat, findArcFlat, cutFlat, joinFlat,
@@ -761,6 +762,20 @@ function cutsAsOpened(m, k) {
   return opened.get(k);
 }
 /**
+ * How the print is wound about the cuts of the shape, as an address says it (`wound=`) where its Lengths and Twists alone would have it otherwise: cut by cut the Twist that each was made with, and ~ behind it where the cut goes over the other of two
+ * sides (body-chain.js). '' for every other surface, and for one that nobody has cut.
+ */
+export function woundWord(m) {
+  if (m.kind !== 'H' || m.st.elementary || windsItself(m.st)) return '';
+  const { cuts } = m.st, said = (x) => (x.tw0 === undefined ? '' : r3(x.tw0) + (x.way < 0 ? '~' : ''));
+  return Object.keys(cuts).map(Number).sort((a, b) => a - b).map((c) => said(cuts[c])).join('_').replace(/_+$/, '');
+}
+/** And as it is read: the cuts of an address are numbered as it lists them. */
+function windAs(st, word) {
+  String(word || '').split('_').forEach((said, i) => { const [, tw, over] = /^(-?\d{0,2}(?:\.\d+)?)(~?)$/.exec(said) ?? []; if (tw && st.cuts[i + 1]) Object.assign(st.cuts[i + 1], { tw0: Number(tw), way: over ? -1 : 0 }); });
+}
+const r3 = (x) => String(Math.round(x * 1e3) / 1e3);
+/**
  * exact: each Length and Twist to its last digit, as an address has them beside a hand's part and with "Time + Color" (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
  * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
  * (One that the surface opens with has its five all the same: it is read as that one, to the last digit. numOf)
@@ -881,6 +896,7 @@ function decodeHyp(m, sig, q) {
   } else if (p) {
     const st = decodeState(m.st, sig, p, c);
     if (!st) return m;
+    windAs(st, q.get('wound'));
     m = { kind: 'H', st, geo: geometry(st), _rev: 0 };
   }
   if (!v) return m;

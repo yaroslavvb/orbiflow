@@ -33,6 +33,7 @@ import { withLights } from './body-lit.js';
 import { litAlready } from './body-tints.js';
 import { isPainted, wornShape } from './skin-sheet.js';
 import { keyOf } from './tree.js';
+import { windBy } from './body-chain.js';
 import { makeModel, sigOf, sigToken } from './model.js';
 import { tcUid } from './tc-store.js';
 
@@ -121,7 +122,7 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (lacks(m, how, look)) {
       if (later) { begin(m); return false; }
       const figure = figureFor(m);
-      if (figure) { giveFigure(m, withLights(figure)); if (toldNow() || (look && told)) figure.lieOn?.(told.word); parts.surfaceViews.drawn(); } else none.add(m.st);
+      if (figure) { giveFigure(m, withLights(figure)); if (figure.wound) { windBy(m.st, figure.wound); figure.wound = null; } if (toldNow() || (look && told)) figure.lieOn?.(told.word); parts.surfaceViews.drawn(); } else none.add(m.st);
     }
     // (the donut is lent its one for the scissors, and once the rims have closed the stage's own drawing is there again, for Unfold too: body-torus.js)
     if (!dec && figureOf(m)?.isLent && !figureOf(m).apart) { letGo(); shown = null; return true; }
