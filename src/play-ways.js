@@ -69,8 +69,7 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
     } else {
       add(addOrbits, addMirrors, addHandles, addSlides, addGlides, addCuts);
       if (view.onBall()) w.moves.push(move('spin', 'Spin around pole axis', 'orbit', 'Spin', true));
-      // (as a clock goes: infinity is seen from its own side there)
-      else if (view.onInverted()) w.moves.push(move('spin', 'Spin around infinity', 'orbit', 'Spin'));
+      else if (view.onInverted()) w.moves.push(move('spin', 'Spin around infinity', 'orbit', 'Spin', true));
     }
     const list = [...w.points, ...w.lines, ...w.moves], had = list.map((x) => x.name.label);
     tellApart(list.map((x) => x.name));
@@ -108,7 +107,9 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
     return w;
   }
 
-  const pathWays = () => buildOrbifoldWays(deps.page.view.m).list.slice();
+  /** The arrow of Spin as one sees it now: with the clock from infinity's side, as on the inverted plane, or where a hand has turned Riemann's sphere over. (CW and CCW of a rosette have a word that says which, and mean the plane's) */
+  const asSeen = (w) => (w.id === 'spin' && view.isFromUnder() ? { ...w, name: { ...w.name, icon: { ...w.name.icon, isBack: false } } } : w);
+  const pathWays = () => buildOrbifoldWays(deps.page.view.m).list.map(asSeen);
 
   return { buildOrbifoldWays, pathWays };
 }

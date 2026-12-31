@@ -7,6 +7,7 @@
 //   pathHere()                   the path, { rate, dir }, as the card and the address have it
 //   euclidChart()               which chart a flat surface is on
 //   onBall(), onMap()           a flat surface on Riemann's sphere, which Play turns; a round one on a map that covers the plane (a sheet)
+//   isFromUnder()               does one look on the end of that ball's axis round which Spin goes with the clock?
 //   onInverted()                a flat surface on the inverted plane: Play goes on the plane itself there, round infinity, and that stays where a hand has put it
 //   riemannViewOf()             how Riemann's sphere is turned; null where the pattern is on another chart
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there; onTubeRing(): a tube on its own
@@ -135,6 +136,9 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
       || null;
   };
 
+  /** The ball under a flat picture shows its other end: infinity's, as on the inverted plane, or since a hand has turned it over. What goes round its axis against the clock goes with it for who looks on that. */
+  const isFromUnder = () => (riemannViewOf()?.[8] ?? 1) < 0;
+
   const playPoseSig = (m) => {
     const base = playViewSig(m);
     if (m && m.kind === 'S' && m.st && Array.isArray(m.st.peircePan)) {
@@ -246,5 +250,5 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, onBall, onInverted, onMap, isOwnView, riemannViewOf, playPoseSig, standsAt, lineStopped, pathHere, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, sincePlace: legs.sincePlace, afterPlace: (line, secs, gone) => legs.afterPlace(line, secs, rateNow(), gone), forgetLegs: legs.forget, freeFar: legs.freeFar };
+  return { playViewKey, euclidChart, onBall, onInverted, onMap, isOwnView, riemannViewOf, isFromUnder, playPoseSig, standsAt, lineStopped, pathHere, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, sincePlace: legs.sincePlace, afterPlace: (line, secs, gone) => legs.afterPlace(line, secs, rateNow(), gone), forgetLegs: legs.forget, freeFar: legs.freeFar };
 }

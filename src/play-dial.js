@@ -131,8 +131,8 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lin
 
   function pathDial() {
     const { ticks, lineTicks, tickPoints, lit } = stopsNow(), active = activeDir(), q = goingSlide(state);
-    // (how far it has turned, as the screen has it: the plane under the inverted picture goes the other way round infinity, and a ball at a pace below nought about the other end of its axis)
-    const turned = q ? ((q.orbitAng || 0) * 180) / Math.PI : 0, isClock = (q?.spin && view.onInverted()) || (deps.page.view.m?.kind === 'S' && state.path.rate < 0);
+    // (how far it has turned, as the screen has it: Spin from infinity's side goes the other way, and so does a ball at a pace below nought, about the other end of its axis)
+    const turned = q ? ((q.orbitAng || 0) * 180) / Math.PI : 0, isClock = (state.path.dir === 'spin' && view.isFromUnder()) || (deps.page.view.m?.kind === 'S' && state.path.rate < 0);
     return { ticks, lineTicks, tickPoints, lit, ownDir: ownDir(), activeDir: active, orbitDeg: isClock ? turned : -turned };
   }
 

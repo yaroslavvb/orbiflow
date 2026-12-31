@@ -633,19 +633,24 @@ test('by a link with a pace below nought Play goes the other way, and the list l
   }
 });
 
-test('another chart under the card has other arrows: Spin goes against the clock on Riemann\'s sphere and with it on the inverted plane, and the key that is there already is drawn anew, with its words', () => {
-  // (its id and its word are the same in both, and until the afternoon of Thu 31 Dec 2026 the list kept the key of the chart in which it was opened first)
+test('another chart under the card has other arrows, and so has a ball that a hand turns over: Spin goes against the clock on Riemann\'s sphere as it opens, and with it as one sees it from infinity\'s side; the key that is there already is drawn anew, with its words', () => {
+  // (its id and its word are the same in all, and until the afternoon of Thu 31 Dec 2026 the list kept the key of the chart in which it was opened first. The rig leaves the ball as it is as it goes over to the other chart, and the page does not: so it is turned here)
+  const over = ({ movePattern }) => { for (let i = 0; i < 10; i++) movePattern([0, 0, 1], [0, Math.sin(Math.PI / 10), Math.cos(Math.PI / 10)]); }, words = { riemann: ['scale(-1 1)', 'Spin around pole axis'], inverted: ['', 'Spin around infinity'] };
   for (const [first, then] of [['riemann', 'inverted'], ['inverted', 'riemann']]) {
-    const c = cardOver('442', { chart: first }), words = { riemann: ['scale(-1 1)', 'Spin around pole axis'], inverted: ['', 'Spin around infinity'] };
-    try { for (const chart of [first, then, first]) { c.rig.take(chart); c.lit(); assert.deepEqual([c.arrow('spin'), c.title('spin')], words[chart], `${chart}, and the card was opened in ${first}`); } } finally { c.end(); }
+    const c = cardOver('442', { chart: first }), says = () => { c.lit(); return [c.arrow('spin'), c.title('spin')]; };
+    try {
+      assert.deepEqual(says(), words[first], first); for (const chart of [then, first]) { c.rig.take(chart); over(c.rig); assert.deepEqual(says(), words[chart], `${chart}, and the card was opened in ${first}`); }
+      over(c.rig); assert.deepEqual(says(), [words[then][0], words[first][1]], `${first}, turned over`);
+    } finally { c.end(); }
   }
 });
 
 test('the bent arrow of the dial goes the way that the arrow of the key goes, and is turned that way as Play goes on: Spin with the clock round infinity on the inverted plane, and against it on every ball', () => {
   // (until the afternoon of Thu 31 Dec 2026 it went against the clock on the inverted plane too, beside a key and over a picture that go with it)
-  for (const [sig, chart, id, isClock] of [['442', 'inverted', 'spin', true], ['*632', 'inverted', 'spin', true], ['442', 'riemann', 'spin', false], ['532', 'globe', 'spin', false], ['*7.', 'riemann', 'cw', true], ['*7.', 'riemann', 'ccw', false], ['ii', 'ring', 'cw', true], ['ii', 'ring', 'ccw', false]]) for (const rate of [1, -1]) {
-    const c = cardOver(sig, { chart }), what = `${sig} ${chart}, ${id} at ${rate}`, isNow = isClock === rate > 0;
+  for (const [sig, chart, id, isClock, isOver] of [['442', 'inverted', 'spin', true], ['*632', 'inverted', 'spin', true], ['442', 'riemann', 'spin', false], ['442', 'riemann', 'spin', true, true], ['532', 'globe', 'spin', false], ['*7.', 'riemann', 'cw', true], ['*7.', 'riemann', 'ccw', false], ['ii', 'ring', 'cw', true], ['ii', 'ring', 'ccw', false]]) for (const rate of [1, -1]) {
+    const c = cardOver(sig, { chart }), what = `${sig} ${chart}${isOver ? ' turned over' : ''}, ${id} at ${rate}`, isNow = isClock === rate > 0;
     try {
+      if (isOver) for (let i = 0; i < 10; i++) c.rig.movePattern([0, 0, 1], [0, Math.sin(0.28), Math.cos(0.28)]);
       c.ctrl.setPath({ rate, dir: id }, true); assert.equal(c.ctrl.goOn(true), true); c.rig.run(10); const a = c.bent(); c.rig.run(8); const b = c.bent(); assert.deepEqual([a?.isClock, b?.isClock], [isNow, isNow], what);
       // (that of a strip's ring stands still)
       if (chart !== 'ring') assert.ok(Math.abs(b.turned - a.turned) > 0.5 && b.turned > a.turned === isNow, `${what}: turned by ${a.turned}, and then by ${b.turned}`);
