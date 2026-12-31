@@ -75,7 +75,8 @@ const STILL_MS = 500;
 export function createFluidLoop(deps) {
   const perf = deps.perf || defaultPerf;
   const reqFrame = deps.request || defaultRequest;
-  const isPrintPaused = deps.isPrintPaused || (() => false);
+  // (as the page falls asleep it draws on until its picture has come to rest, page-sleep.js: the print stands then as one that is stopped, and here nothing takes a step, a solve neither)
+  const isAsleep = deps.isAsleep || (() => false), isPrintPaused = () => !!deps.isPrintPaused?.() || isAsleep();
   const loop = createLoopState();
   loop.jetsLook = setJetLook('glow');
 
@@ -317,6 +318,7 @@ export function createFluidLoop(deps) {
 
   // The engine's step for this frame: every frame's, or, at half the rate, every other frame's with the time of both.
   function stepFluid(stepSec, stepOpts) {
+    if (isAsleep()) return;
     if (!stepOpts.forceStep || isPrintPaused()) {
       accumDt = 0; stepTick = 0;
       step.run(stepSec, stepOpts);
@@ -365,7 +367,7 @@ export function createFluidLoop(deps) {
     solve.setDue(pace);
     // (the solve of a time reversal begins once its piece has stood a while: not at every step of a slider. A print
     // that is stopped keeps its picture, and solves when it is made anew or runs again.)
-    if (solve.ripe(!sliderActive && !isPrintPaused())) solve.begin();
+    if (!isAsleep() && solve.ripe(!sliderActive && !isPrintPaused())) solve.begin();
     // Reset before the outer cadence gate. A held draw is a measured
     // zero. A paused seed, a shot or a failed step is not a reading.
     stepFluid(stepSec, {
