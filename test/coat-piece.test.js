@@ -30,7 +30,7 @@ const SIGS = ['oo', 'ooo', '3333', '237', '22222', 'o33', '*2223', '3*4', '22*22
 
 test('it is the same surface about another of its places: as large, whole, and each place of it comes home there to the place that it comes home to on the surface\'s own', () => {
   for (const sig of SIGS) {
-    const { own, piece } = aside(sig), rnd = drawn(7); assert.ok(own.key === buildFluidDomain(aside(sig).model).key && piece.key === own.key + ABOUT, sig);
+    const { own, piece, model } = aside(sig), rnd = drawn(7), plain = buildFluidDomain(model); assert.ok(own.key === plain.key && piece.key === own.key + ABOUT, sig); assert.equal(own.tcSig, plain.tcSig, `${sig}: and its name for "Time + Color"`);
     if (!own.hasIdeal && !piece.hasIdeal) for (const d of [own, piece]) assert.ok(isCompactExactArea(clipKleinDomain(d.walls), own.bend, 2e-3), `${sig}: ${d === own ? 'the own one' : 'that one'} is whole`);
     assert.equal(piece.cusps.length, own.cusps.length, `${sig}: as many cusps`); assert.equal(piece.hasFunnel, own.hasFunnel, sig);
     let off = 0, n = 0;
@@ -42,6 +42,15 @@ test('it is the same surface about another of its places: as large, whole, and e
     }
     assert.equal(off, 0, `${sig}: ${off} of ${n} places come home to another one`);
   }
+});
+
+test('a surface with more cusps than the fluid has grids for them has no piece about a place where another four are the nearest: a horn would lose its ink from one picture to the next', () => {
+  const keys = (d) => d.cusps.map((c) => c.key).sort().join(); let none = 0, some = 0;
+  for (const sig of ['iiiii', 'iiiiii', '2iiiii']) {
+    const model = makeModel(parseSignature(sig)), own = buildFluidDomain(model), rot = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1]; assert.ok(own.allCusps.length > 4 && own.cusps.length === 4, sig);
+    for (let k = 0; k < 12; k++) { const at = pieceAbout(model, mul(mul(tx(-0.25 * (k % 4)), rot(k)), own.C0)); if (!at) none++; else { some++; assert.equal(keys(at), keys(own), `${sig}, ${k}`); } }
+  }
+  assert.ok(none > 0 && some > 0, `${none} times none, ${some} times one`);
 });
 
 test('its box lies close about it, for the cells of the ink to be small: the piece is in it with a little room, and what is not the piece is less of it than of the own one\'s', () => {
@@ -136,11 +145,17 @@ test('the fluid goes over to the piece about the place in the first pictures aft
     const S = loopOn(sig), { m, at, loop } = S, own = buildFluidDomain(m);
     try {
       for (let i = 0; i < 6; i++) S.picture(); assert.equal(loop.getDomainKey(), domainShapeKey(m), sig);
-      at.place = aside(sig, 0.6).piece.C0; let after = 0; while (!S.picture() && after < 9) after++;
+      const { C0 } = aside(sig, 0.6).piece; at.place = C0; let after = 0; while (!S.picture() && after < 9) after++; const about = loop.getDomain();
       assert.ok(after <= 3, `${sig}: after ${after} pictures`); assert.equal(loop.getDomainKey(), domainShapeKey(m) + ABOUT, sig); assert.ok(loop.getDomain().own, sig);
       let went = 0; for (let i = 0; i < 40; i++) went += S.picture(); assert.equal(went, 0, `${sig}: and then no more`);
-      at.place = null; loop.ensureDomain(true); assert.equal(loop.getDomainKey(), domainShapeKey(m), `${sig}: at once`); assert.equal(loop.getDomain().key, own.key, sig);
+      const { own: beside } = loop.getDomain(); at.place = null; loop.ensureDomain(true); assert.equal(loop.getDomainKey(), domainShapeKey(m), `${sig}: at once`); assert.equal(loop.getDomain().key, own.key, sig);
+      // (and that one is there already: its walls are not sought again in the picture of the press. Nor are those of the one about the place, as the figure is back)
+      assert.equal(loop.getDomain(), beside, sig); assert.equal(beside.tcSig, own.tcSig, `${sig}: and has all that the surface's own has`);
       went = 0; for (let i = 0; i < 20; i++) went += S.picture(); assert.equal(went, 0, sig);
+      at.place = C0; for (let i = 0; i < 6; i++) S.picture(); assert.equal(loop.getDomain(), about, `${sig}: and there again on the same one`);
+      // (another shape of the surface has walls of its own, on either)
+      const [{ id, len } = {}] = cutsOf(m); if (!id) continue; at.place = null; loop.ensureDomain(true); setLen(m, id, 1.2 * len, true); refresh(m); loop.ensureDomain(true, null, { force: true }); at.place = C0; for (let i = 0; i < 6; i++) S.picture();
+      assert.ok(loop.getDomain() !== about && loop.getDomainKey() === domainShapeKey(m) + ABOUT && loop.getDomain().own.key === domainShapeKey(m), `${sig}: with another Length on another one`);
     } finally { S.restore(); }
   }
 });
