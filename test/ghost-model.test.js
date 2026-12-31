@@ -232,6 +232,9 @@ test('the Waves have the most of such edges: what an even step of theirs leaves 
     assert.ok(rest > jnd / 1.25 && rest < jnd * 1.25, `${what}, ${stepPx} px a picture: the model has ${rest.toFixed(1)} jnd where the frames read ${jnd}`);
   }
   for (const [kind, edges] of Object.entries(PRINT_EDGES)) assert.ok(kind === 'fields' || edges < PRINT_EDGES.fields, kind);
+  // (and the page's meter takes each print's weight as it stands in the table: its cap was 1.5, for no print had more)
+  const seen = (edges) => computePerceptualGhosting({ dtMs: 1000 / 60, drawHz: 60, screenHz: 60, dpr: 2, edgeContrast: 0.67, blurActive: true, blurPasses: 2, blurTaps: 132, blurSteps: 1, ...IPAD, edges }).leakJnd;
+  for (const [kind, edges] of Object.entries(PRINT_EDGES)) assert.ok(Math.abs(seen(edges) / seen(1) - edges) < 1e-9, `${kind}: ${seen(edges) / seen(1)} of the Voronoi's, by the table ${edges}`);
 });
 
 // ---- an exposure laid by moments: the gaps between them
