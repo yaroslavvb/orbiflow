@@ -135,17 +135,21 @@ test('between 1.35 and 1.48 times a link has one picture, whatever stood on the 
   }
 });
 
-test('a slow zoom opens the window once on the way in and shuts it once on the way out, on every map and each of his screens', () => {
+test('a slow zoom opens the window once on the way in and shuts it once on the way out, on every map and each of his screens, and there where its ink is the coarser again', () => {
+  const seen = [];
   for (const id of HIS) {
     const s = screen(id);
     try {
       for (const chart of SPHERE_CHARTS) {
-        const end = Math.min(5, sphereZoomEnds(chart)[1]), steps = Array.from({ length: 60 }, (_, i) => 1.2 * (end / 1.2) ** (i / 59)), goes = []; s.open('532', chart); let was = s.rest(1.2).sphereZoomActive;
-        for (const zoom of [...steps, ...steps.toReversed()]) { const is = s.frame(zoom, { moves: true }).sphereZoomActive; if (is !== was) goes.push(`${is ? 'in' : 'out'} at ${zoom.toFixed(2)}`); was = is; }
+        const end = Math.min(5, sphereZoomEnds(chart)[1]), steps = Array.from({ length: 60 }, (_, i) => 1.2 * (end / 1.2) ** (i / 59)), goes = []; s.open('532', chart); s.rest(end); let was = s.rest(1.2, 30).sphereZoomActive;     // (near by first: a zoom makes no window that is not there yet, and until it was asked for so nothing came or went here)
+        let into = 0, out = 0, weight = 0; for (const [i, zoom] of [...steps, ...steps.toReversed()].entries()) { const is = s.frame(zoom, { moves: true }).sphereZoomActive, now = s.window()?.weight ?? 0; if (is !== was) goes.push(`${is ? 'in' : 'out'} at ${zoom.toFixed(2)}`); if (now > 0) into ||= zoom; if (i >= 60 && now < weight - 1e-6) out ||= zoom; was = is; weight = now; }
         assert.ok(goes.length <= 2 && (goes[0] || 'in').startsWith('in'), `${id}, ${chart}: ${goes.join(', ')}`);
+        // (and begins to go where its ink is no longer the finer, or from 1.24 times on as ever: on the page before it stayed until then with ink up to twice as coarse as the ball's own)
+        if (into) { assert.ok(out > 0.9 * into || (into < 1.8 && out > 1.15), `${id}, ${chart}: in at ${into.toFixed(2)}, and going from ${out.toFixed(2)}`); seen.push(out); }
       }
     } finally { s.close(); }
   }
+  assert.ok(seen.length >= 18 && Math.max(...seen) > 2.5, `${seen.length} windows went, from ${seen.map((z) => z.toFixed(2)).join(', ')}`);
 });
 
 test('of a jet\'s copies the window lays those that can reach a place that has come home, in one pass, and no place misses the others', () => {
