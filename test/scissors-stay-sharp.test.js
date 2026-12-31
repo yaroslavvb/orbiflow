@@ -70,6 +70,14 @@ test('an end chosen under them, another, and none: the shape is as sharp in each
   }));
 });
 
+// (his Pixel 9 has the lines of a print as wide with the scissors as without, and there the page had no word that said that the picture was another: until a reader tried it, Thu 31 Dec 2026, before it was live, the end stayed lit on the shape, for good)
+test('an end is chosen, and the scissors are put away: what was lit in the print of the shape goes with them', async () => {
+  await Promise.all([['pixel-9', 'k=22f&print=pebbles', { c: 1 }], ['pixel-9', 'k=*2323&print=drops', { k: 0 }], ...[0, 3, 4, 6].map((i) => SHAPES[i])].map(async ([device, address, a]) => {
+    const [, [, , lit, pictures], [seen, painted, left, now]] = await walk(device, address, [PRESS, rest(200), inPage(CHOOSE, a), rest(60), inPage(SAYS), PRESS, rest(90), inPage(LOOK), inPage(SAYS)]), words = `${address} on the ${device}`;
+    assert.ok(lit >= pictures && pictures > 0, `${words}: it is lit`); assert.deepEqual([seen, left], ['#', 0], `${words}: sharp a second and a half after that`); assert.ok(painted >= now, `${words}: ${painted} painted of ${now}`);
+  }));
+});
+
 // (each picture of theirs is seen from a place of its own, and the shape lies in the pattern where it lay: a slide of that is none of the shape's. So far, too, that the pattern is told from another pair of pants, as in the first two)
 test('a hand slides the small pane, and a cut is brought to its middle: a hyperbolic shape beside it is as sharp all the while', async () => {
   const hand = (act, dx = 0) => ({ act, type: 'mouse', dx, dy: 0, ...(act === 'pointerdown' && { on: '#c2' }) }), slides = [hand('pointerdown'), ...Array.from({ length: 12 }, (_, i) => [hand('pointerslip', 6 * (i + 1)), inPage(LOOK)]).flat(), hand('pointerup', 72)];
