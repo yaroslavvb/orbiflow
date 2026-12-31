@@ -39,6 +39,15 @@ section('his word of Wed 30 Dec 2026 ("match full to the mini"): the stereograph
     await ctx.close();
   }
   ok(bad.length === 0, 'with no word of a zoom each has the size of Mini, with one that of the link, and the address goes on saying it so', bad.length ? bad.slice(0, 6).join(' | ') : `(${asked} views in panes of ${[...shapes].join(', ')} px)`);
+  // (and a visit that begins so, for there the page lays the whole window itself. An address typed over another one finds that done. For some hours of Wed 30 Dec 2026, on an iPad held upright and in every window whose pane goes from wide to high as it takes the whole of it, the strip of a
+  //  link at z=2 stood at 2.49, and at 3.10, 3.86 and 4.81 as the page was loaded again)
+  const upright = { ...pickDevices('ipad-chrome')[0], viewport: { width: 834, height: 1194 } }, came = [];
+  for (const [name, d] of [['ipad-upright', upright], ['pixel-10', pickDevices('pixel-10')[0]]]) for (const chart of Object.keys(OPENS)) {
+    let words = `k=*532&chart=${chart}&print=quotient&marks=0&full=1&z=2`; const zs = [];
+    for (let i = 0; i < 2; i++) { const { ctx, page } = await openBare(contextOf(d), words); await rest(page); words = await page.evaluate(() => location.hash.slice(1)); zs.push(`${new URLSearchParams(words).get('z')}${/full=1/.test(words) ? '' : ' and not the whole window'}`); await ctx.close(); }
+    came.push({ at: `${name}, ${chart}`, zs });
+  }
+  { const off = came.filter(({ zs }) => zs.some((z) => z !== '2')); ok(came.length === 6 && off.length === 0, 'and over the whole window from the first moment on, at every load again', (off.length ? off : came).map(({ at, zs }) => `${at}: ${zs.join(', then ')}`).join('; ')); }
   // (a replay of the visit opens by these numbers. Of the four places where the record hears of a zoom no other check knows)
   const near = (a, b) => Math.abs(a - b) < 0.02, off = told.filter(({ chart, z, first, zoom, range, step, home, W, H }) => { const opens = OPENS[chart](W, H) / TOLD[chart](W, H); return !(near(range?.start, 1.4) && near(range?.end, opens) && near(zoom, opens) && near(step?.[0], 1.4) && Math.abs(step?.[1] / z - 1) < 0.05 && near(home?.[0], z) && near(home?.[1], opens) && first === 1.4); });
   ok(told.length === 3 && off.length === 0, 'and the page\'s record of the visit tells the zoom by the number that the address has: as the view stands, over its whole way, in the steps of a wheel, and as the key brings it home', JSON.stringify(off.length ? off : told).slice(0, 700));

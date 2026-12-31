@@ -86,11 +86,9 @@ test('every slider of the page has it', () => {
   has('src/unfoldview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: handOn });");
   has('src/zipview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: grab });");
   has('src/path-pop.js', 'wheelSlide(rate, { over: rate.parentElement || rate });');
-  has('src/print-settings.js', 'wheelSlide(range, { over: row, onStart: tune });');
-  has('src/print-settings.js', 'wheelSlide(viscRangeEl, { over: printViscEl || viscRangeEl, onStart: () => setPrintTuning(true) });');
-  has('src/print-settings.js', 'wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });');
-  has('src/print-settings.js', 'wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });');
-  has('src/print-settings.js', 'wheelSlide(range, { over: range.parentElement, onStart: tuneStyle });');
+  // (those of the list of prints by one function, which also makes the list whole again as the fingers rest)
+  has('src/print-settings.js', 'wheelSlide(range, { over, onStart: tune, onEnd: list.restPrintTuning });');
+  for (const row of ['range, row, tune', 'viscRangeEl, printViscEl || viscRangeEl, () => setPrintTuning(true)', 'wellsRangeEl, printWellsEl, tuneWells', 'cutRangeEl, printCutEl, tuneCut', 'range, range.parentElement, tuneStyle']) has('src/print-settings.js', `hearHand(list, ${row});`);
   has('src/cut-card.js', 'for (const el of [len, tw]) if (el) wheelSlide(el);');
   assert.ok(pageSrc().includes("nav: $('zip-nav')"));
 });

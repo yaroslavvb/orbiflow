@@ -122,7 +122,9 @@ test('viewsHead counts in words', () => {
   assert.equal(viewsHead(1), 'One view of the pattern');
   assert.equal(viewsHead(0), 'No views of the pattern');
   assert.equal(viewsHead(6), 'Six views of the pattern');
-  assert.equal(viewsHead(9), '9 views of the pattern');
+  // (the long list of a hyperbolic surface has nine, and more: until Wed 30 Dec 2026 those were digits)
+  assert.equal(viewsHead(9), 'Nine views of the pattern');
+  assert.equal(viewsHead(12), 'Twelve views of the pattern');
 });
 
 // ---- each name is true of the map the page draws under it (the flat ones were the note's occasion)

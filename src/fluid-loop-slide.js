@@ -11,7 +11,6 @@
 // The ring of a tube and its geodesic strip show the fluid's own piece as long as the surface is by now, whatever lies on it (fluid-ring-round.js, ownScale). There no ink is read over for a picture, and all of those have the new pace too. What a longer waist leaves less room
 // for is no longer shown (showOwn); and from one of these two to another view, or back, the fluid goes over with the view (isOtherView).
 
-import { buildFluidDomain } from './fluid-domain.js';
 import { isSlid } from './fluid-domain-slide.js';
 import { ownNow } from './fluid-ring-round.js';
 import { FLARE_STEP } from './fluid-veil.js';
@@ -36,10 +35,10 @@ const FLARE_ROOM = 0.1;
 const goesOut = (had, most) => { const left = most - had; return Math.abs(left) < 1e-3 ? most : had + Math.min(FLARE_STEP, left / 4); };
 
 /**
- * `goesOver(m, a, b)`: how the ink of the piece a lies on the piece b, for a picture alone (fluid-loop-domain.js); `isApart()`: the ink is on a canvas of its own over another print; `isByLength()`: the view shows the fluid's piece by the Length of now itself;
+ * `pieceNow(m)`: the piece of the surface as it is now (fluid-loop-domain.js); `goesOver(m, a, b)`: how the ink of the piece a lies on the piece b, for a picture alone (fluid-loop-domain.js); `isApart()`: the ink is on a canvas of its own over another print; `isByLength()`: the view shows the fluid's piece by the Length of now itself;
  * `getLevel()`: the level of quality.
  */
-export function createSlideShow({ loop, fluidGL, goesOver, isApart, isByLength, getLevel }) {
+export function createSlideShow({ loop, fluidGL, pieceNow, goesOver, isApart, isByLength, getLevel }) {
   // (the piece that is shown: { domain, or null for the fluid's own; byLength: whether the view shows that by the Length; key, from: the fluid's own piece, drawn; reach: how far out in its funnels the ink is shown, room: showOwn }; what the making of one takes, ms; how many pictures have had this one; the piece from which none could be shown; and for how many asks a machine that had no room for it is let alone)
   let shown = null, costMs = 0, pictures = 0, barred = null, tired = 0;
   const forget = () => { shown = null; return null; };
@@ -52,7 +51,7 @@ export function createSlideShow({ loop, fluidGL, goesOver, isApart, isByLength, 
   function showOwn(m, key) {
     const piece = loop.fluidDomain, byLength = isByLength(), own = byLength ? ownNow(piece) : 1, was = shown; let room, reach;
     if (piece.cuffs?.length) {
-      room = key === loop.fluidDomainKey ? piece.flare : was?.key === key && was.room && sameCopies(was.from, piece) ? was.room : buildFluidDomain(m)?.flare ?? piece.flare;
+      room = key === loop.fluidDomainKey ? piece.flare : was?.key === key && was.room && sameCopies(was.from, piece) ? was.room : pieceNow(m)?.flare ?? piece.flare;
       reach = goesOut(Math.min(piece.flare, wentOut(piece)), Math.min(piece.flare, room));
     }
     shown = { domain: null, byLength, key, from: piece, drawn: Math.max(own, 1 / own), room, reach };
@@ -105,7 +104,7 @@ export function createSlideShow({ loop, fluidGL, goesOver, isApart, isByLength, 
       // (a Twist leaves what stands in the middle of the pane as it begins: goesOver. One that had been taken back to where the fluid is goes on from the same piece, and a hand may have slid the picture since)
       if (isNew) from.middle = null;
       if (isNew || (shown.key !== key && ++pictures > (slideWait(costMs) ?? 2))) {
-        const domain = buildFluidDomain(m);
+        const domain = pieceNow(m);
         if (!isSlid(from, domain) || !sameCusps(from, domain)) { barred = from; return forget(); }
         shown = { domain, byLength: false, key, from, drawn: 1 }; pictures = 0;
       }

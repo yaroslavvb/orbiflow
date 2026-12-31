@@ -7,6 +7,7 @@ import { bakeFold, setPlainCopy } from './fluid-gl-fold.js';
 import { acrossOf, rowsOf } from './fluid-sheets.js';
 import { sheetsOf } from './tc-inks.js';
 import { STARS } from './fluid-sparks-gl.js';
+import { ROWS, WHOLE, pieceRows } from './fluid-piece-rows.js';
 
 export function installGrids(ctx) {
   let wrapNowS = 0, wrapNowT = 0;                        // (how the fields are read past their sides, setSimWrap)
@@ -37,8 +38,8 @@ export function installGrids(ctx) {
 
   /** How many cells a side a picture has in which the piece itself has `res`, and how many of its rows have anything of it: where that has sheets (fluid-sheets.js) it lies in the square of one of them. */
   const texSide = (res) => res * ctx.across, usedRows = (res) => res * ctx.down;
-  /** And how many the stars' own layer has, over an ink of `res`: as many, but where that is finer for the figure that wears it (fluid-sparks-gl.js, `apart`). */
-  const starsSide = (res) => texSide(ctx.worn > 0 ? Math.min(STARS, res) : res);
+  /** And how many the stars' own layer has, over an ink of `res`: as many, but where that is finer for the figure that wears it, or wore it a moment ago (fluid-sparks-gl.js, `apart`). */
+  const starsSide = (res, isWorn = ctx.worn > 0) => texSide(isWorn ? Math.min(STARS, res) : res);
 
   /** All the grids of the plane's and the hyperbolic plane's fluid, at the sizes the engine has now. */
   function makeGrids() {
@@ -114,7 +115,8 @@ export function installGrids(ctx) {
     return { canKeep, oldRead, hit: pool.take(texSide(nextRes)) || null };
   }
 
-  function setDyeGrid(res, preserve = false) {
+  /** (isWorn: the ink is a figure's, or was, and is laid and carried as such: plan-surface.js, inkAfterWorn;  isAside: another piece takes its place at once, which reads the picture there was from where it lies: fluid-gl-domain.js, fitGrids) */
+  function setDyeGrid(res, preserve = false, isWorn = ctx.worn > 0, isAside = false) {
     if (!ctx.gl || !ctx.ready || ctx.lost || res === ctx.DYE_RES) return false;
     if (!ctx.resources2DReady) { ctx.DYE_RES = res; return true; }
     const { dyeFbo, dyeTmpFbo, foldDyeFbo } = ctx;
@@ -122,7 +124,7 @@ export function installGrids(ctx) {
     const { canKeep, oldRead, hit } = swapGrid(dyeGridPool, ctx.DYE_RES, res, held, dyeFbo, preserve);
     ctx.uvCache.valid = false;
     ctx.DYE_RES = res;
-    ctx.wornRes = ctx.worn > 0 ? res : 0;
+    ctx.wornRes = isWorn ? res : 0;
     ctx.fbosClean2D = false;
     if (hit) Object.assign(ctx, hit);
     else {
@@ -131,12 +133,12 @@ export function installGrids(ctx) {
       ctx.dyeTmpFbo = grid(side, ctx.dyeFmt);
       ctx.foldDyeFbo = foldDyeGrid(side);
     }
-    const oldSparkInk = ctx.sparks.resizeGridFbos(canKeep, texSide(res), ctx.dyeFmt, false, starsSide(res));
+    const oldSparkInk = ctx.sparks.resizeGridFbos(canKeep, texSide(res), ctx.dyeFmt, false, starsSide(res, isWorn));
     wrapAnew();
     if (canKeep && oldRead) {
       blitResized(false, res, oldRead, ctx.dyeFbo.read.fbo);
       ctx.sparks.remapOldInk(oldSparkInk, ctx.programs.remapP);
-      bakeFold(ctx, ctx.currentDomain, { sim: false, dye: true });
+      if (!isAside) bakeFold(ctx, ctx.currentDomain, { sim: false, dye: true });
       ctx.sparks.layAgain();
     } else if (!hit) {
       ctx.dyeEpoch++;
@@ -269,12 +271,12 @@ export function installGrids(ctx) {
    * One pass over the whole of `targetFbo` (null: the canvas), the program and its uniforms set. The target is emptied first, as
    * drawFullscreen's is (gl-utils.js has why): an ink of 1024 a side is 8 MB.
    */
-  function blit(targetFbo, w, h) {
+  function blit(targetFbo, w, h, corners = 3) {
     const { gl, perfHooks } = ctx;
     gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
     if (targetFbo !== null) gl.clear(gl.COLOR_BUFFER_BIT);
     ctx.syncViewport(w, h);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.drawArrays(gl.TRIANGLES, 0, corners);
     ctx.setLastWritten(targetFbo, targetFbo !== null && ctx.simIsFloat);
     if (targetFbo !== null && targetFbo !== (ctx.foldSimFbo && ctx.foldSimFbo.fbo) && targetFbo !== (ctx.foldDyeFbo && ctx.foldDyeFbo.fbo)) {
       ctx.fbosClean2D = false;
@@ -304,6 +306,18 @@ export function installGrids(ctx) {
     ctx.setVp(0, 0);
   }
 
+  /**
+   * The same over those rows of a grid of `res` cells a side alone that have any of the piece, by a program whose vertices are told of them (`uRows`: fluid-piece-rows.js); but over all of it where another than a closed figure sees the ink. The Pattern
+   * has the whole disc, and where its copies are small a pixel of it is the mean of many cells, of those beside the piece too: with nothing there the copies of 237 were darker along their sides, by up to 88 of 255, once the Surface had been in front.
+   */
+  let rows = null, rowsFor = null;
+  function blitRows(targetFbo, res, uRows) {
+    if (rowsFor !== ctx.currentDomain) { rowsFor = ctx.currentDomain; rows = pieceRows(rowsFor); }
+    const isWorn = ctx.isLaid && ctx.worn > 0;
+    ctx.gl.uniform2fv(uRows, isWorn ? rows : WHOLE);
+    blit(targetFbo, res, res, isWorn ? 6 * ROWS : 3);
+  }
+
   Object.assign(ctx, {
     // (the viewport as it was set last: an engine that sets it itself says so, 0 by 0 where it is not known after)
     setVp(w, h) { ctx.curVpW = w; ctx.curVpH = h; },
@@ -312,6 +326,6 @@ export function installGrids(ctx) {
     mark2DFbosDirty() { ctx.fbosClean2D = false; },
     /** The fields of a card's first grids are made clamped (createFbo). */
     wrapFromTheFirst() { wrapNowS = wrapNowT = ctx.gl.CLAMP_TO_EDGE; },
-    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, layOut, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit, blitSquare, blitPiece, texSide, usedRows, starsSide,
+    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, layOut, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit, blitSquare, blitPiece, blitRows, texSide, usedRows, starsSide,
   });
 }

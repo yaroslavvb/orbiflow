@@ -6,6 +6,7 @@ import { cutsOf, piecesOf, rangeOf, orderText } from './model.js';
 import { keyOf } from './tree.js';
 import { isFixedCut } from './page-ask.js';
 import { cutCard } from './cut-card.js';
+import { edgedByMirror } from './describe.js';
 
 function syncCards(deps) {
   const sel = deps.page.choice.sel;
@@ -73,7 +74,7 @@ function noCutsText(m, features) {
   if (m.kind === 'B') return 'No cuts: a bad orbifold admits no constant-curvature geometry.';
   if (m.kind === 'S') return 'No cuts: spherical orbifolds are rigid.';
   if (m.kind === 'E' && m.euclid) return m.st.rosette ? 'No cuts: a rosette is rigid.' : m.st.frieze ? 'No cuts: friezes are rigid strips.' : 'No cuts: this flat wallpaper is rigid.';
-  if (m.kind === 'H' && m.st.mirrorDouble) return 'No cuts: this mirror polygon is rigid.';
+  if (m.kind === 'H' && m.st.mirrorDouble) return `No cuts: this ${edgedByMirror(m.st.orders.length)} is rigid.`;
   return features <= 3 ? 'No cuts: a pair of pants has no shape to change.' : 'No cuts yet';
 }
 

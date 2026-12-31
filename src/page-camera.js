@@ -255,7 +255,7 @@ export function createPageCamera({ page, ask, parts }) {
   }
   function slideBand(from, to, batch, sample) {
     if (sample) sample.band = true;
-    const depth = parts.charts.bandNow();
+    const depth = parts.charts.bandNow(), back = parts.charts.bandBack();
     let step = bandMotion(depth, from, to);
     // (as funnelDragStep does: the middle goes no further into a funnel than it may, and along its waist as far as the hand)
     const f = step && funnelled(page.view.m.st) ? funnelAt(page.view.m.geo, apply(inv(step.S), ORIGIN)) : null;
@@ -264,6 +264,8 @@ export function createPageCamera({ page, ask, parts }) {
       step = bandMotion(depth, toBand(f.foot.map((x, i) => c * x - s * f.n[i])), [0, 0]);
       if (sample && step) sample.excluded = true;
     }
+    // (and the line is brought back to the last digit, from which a long way takes it: band-line.js, createLineKept)
+    if (step && back) step.S = mul(step.S, back);
     return step ? moveStep(step, 0, batch, false, sample) : false;
   }
   /**

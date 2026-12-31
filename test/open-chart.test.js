@@ -15,13 +15,13 @@ import { createLastPicture } from '../src/last-picture.js';
 const GOES = 420, COMES = 150;
 
 /** A surface opened as the page opens it, up to its end or a hair before it. told: what the stage was told to show, in turn. */
-function opened(name, chart, { marks = false, layPattern = null } = {}) {
+function opened(name, chart, { marks = false, layPattern = null, layOver = null, flows = () => false } = {}) {
   globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => {}, set: () => true }) }) };
   const m = makeModel(parseSignature(name)), page = { view: { m, chartKind: chart, patZoom: 1 }, print: { kind: 'quotient', cut: 'own', torusMode: 'paint' }, layout: { decomposing: false, mainTab: 'surface' }, pane: {} };
   const box = { left: 0, top: 0, width: 800, height: 800 }, stage2 = { getBoundingClientRect: () => box, querySelectorAll: () => [], querySelector: () => null }, told = [], kept = [];
   const disc = { cellScale: 1, whole: true, cover: 1, scaleE: 200, setChart() {}, setZoom() {}, invalidateSize() {} };
   const stage = { setTorusUnfold: (what) => { told.push(what); }, keepLast: (moving, goes, under) => { if (under) kept.push({ goes, under, told: told.length }); }, setSkin() {}, setTorusTile() {}, card: () => 'desktop_high', side: () => 800 };
-  const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, ownChart: () => chart, marked: () => marks, layPattern });
+  const print = createTorusPrint({ stage, stage2, disc, page, isDark: () => true, ownChart: () => chart, marked: () => marks, flows, layPattern, layOver });
   whole(makeOpen(m, poleOf(chart)));
   print.reset('paint', 1);
   print.unfold({ t: 1, tile: 0 });
@@ -86,11 +86,36 @@ test('where the Pattern has marks on it, which no figure wears, the last picture
   } finally { mock.timers.reset(); }
 });
 
+test('over a flow that goes on no last picture stands: the edges are there at once, and the marks alone come up over it, and go from over the stage', () => {
+  // (the last picture stands still, and the flow does not. Until Wed 30 Dec 2026 all streams of 632 stood for a tenth of a second at the end and were seen twice for a third of one, there and back)
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    for (const [name, chart] of [['632', 'plane'], ['3333', 'disc'], ['*642', 'klein'], ['532', 'globe'], ['*ii', 'plane'], ['o', 'plane']]) for (const marks of [true, false]) {
+      let runs = true;
+      const o = opened(name, chart, { marks, flows: () => runs, layPattern: (g) => { g.is = 'all of it'; }, layOver: (g) => { g.is = 'the marks'; } }), words = `${name} in ${chart}, ${marks ? 'with' : 'without'} its marks`, kept = o.kept.length;
+      o.end();
+      assert.ok(o.print.lined && !o.print.goes && o.told.at(-1).lines && !o.told.at(-1).goes && o.kept.length === kept, `${words}: the edges alone from the first moment`);
+      assert.equal(o.print.rises, true, `${words}: what lies over the flow comes up`);
+      // (stopped while it stands there, or a mark lit: nothing comes up anew)
+      runs = false; o.page.view.patZoom = 1.5; o.print.follow(); assert.equal(o.print.rises, true, words); runs = true;
+      const g = {}; o.back(); assert.equal(o.print.rises, false, words);
+      const [it, ...more] = o.kept.slice(kept);
+      if (!marks) { assert.equal(it, undefined, `${words}: nothing to go`); continue; }
+      it.under.lay(g); assert.ok(!more.length && it.goes === GOES && it.under.over && it.under.alone && it.under.until > 0 && g.is === 'the marks', `${words}: they alone go, over the pictures of the way back`);
+    }
+    // (one that is stopped stands as still as any other print)
+    const o = opened('632', 'plane', { marks: true, layPattern: () => {} }); o.end(); assert.ok(o.told.at(-1).goes && !o.print.rises);
+    // (and in another chart the one picture gives way to the other, as ever)
+    const p = opened('3333', 'uhp', { marks: true, flows: () => true, layPattern: (g) => { g.is = 'all of it'; } }), g = {}; p.end(); assert.ok(p.print.goes && !p.print.rises); mock.timers.tick(2 * GOES); p.back(); const { under } = p.kept.at(-1); under.lay(g); assert.ok(under.alone && !under.over && g.is === 'all of it');
+  } finally { mock.timers.reset(); }
+});
+
 test('the page has the same times, and the Pattern in another chart comes up round the last picture before that has gone', () => {
   const css = readFileSync(new URL('../src/page.css', import.meta.url), 'utf8'), rule = (of) => css.slice(css.indexOf(of)).match(/\{([^}]*)\}/)[1];
   const [, goes, waits] = rule('.work[data-torus="tiled"][data-goes] #stage3 > #c3').match(/transition: opacity ([\d.]+)s ease-in-out ([\d.]+)s/).map(Number), [, comes] = rule('.work[data-torus="tiled"][data-goes] #stage2').match(/animation: comes-up ([\d.]+)s/).map(Number);
   assert.ok(1000 * (goes + waits) <= GOES + COMES && 1000 * (goes + waits) > GOES + COMES - 40, `${goes} s after ${waits}`);
   assert.equal(1000 * waits, COMES);
+  const [, rises] = rule('.work[data-torus="tiled"][data-rises] #stage2 > :is(#c2, .chain-gl)').match(/animation: comes-up ([\d.]+)s/).map(Number); assert.equal(1000 * rises, GOES, 'and the marks come up over a flow as fast as they go');
   // (where both are on their way the pane is never seen through to the bare ground: the one is all there before the other is half gone)
   assert.ok(comes <= waits + goes / 2, `${comes} s`);
 });
@@ -154,4 +179,14 @@ test('a picture that lies under the stage is laid where that is clear, the right
   assert.ok(order.every((v, i) => v >= 0 && (!i || v > order[i - 1])), order.join()); assert.equal(calls[at('texImage2D')].at(-1), picture);
   for (const name of ['flip', 'premultiply']) assert.equal(calls.findLast((c) => c[0] === 'pixelStorei' && c[1] === name)[2], false, name);
   assert.equal(calls.findLast((c) => c[1] === 'blend')[0], 'disable'); assert.equal(calls.findLast((c) => c[1] === 'depth')[0], 'enable');
+});
+
+test('of a last picture that is the marks alone there is so much as is told, and nothing is taken from what stands under it: in the place that each has moved to as well', () => {
+  const draws = [], K = { CONSTANT_ALPHA: 'so much', ONE_MINUS_CONSTANT_ALPHA: 'the rest', ONE: 'one', ONE_MINUS_SRC_ALPHA: 'where it is clear' }; let now = {};
+  const gl = new Proxy({}, { get: (o, k) => (k in K ? K[k] : k === 'uniform1f' ? (u, v) => { now[u] = v; } : k === 'uniform1i' ? (u, v) => { now[u] = v; } : k === 'blendFunc' ? (a, b) => { now.blend = `${a}, ${b}`; } : k === 'blendColor' ? (r, g, b, a) => { now.a = a; } : k === 'drawArrays' ? () => { draws.push(now); now = {}; } : /^[a-z]/.test(k) ? () => ({}) : k) });
+  const last = createLastPicture(gl, { p: 'program', u: { uMuch: 'much', uMoved: 'moved' } }), way = { back: new Float32Array(9), now: [1, 1, 0, 0], then: [1, 1, 0, 0], kappa: 0, pole: 0 };
+  now = {};
+  last.draw(-1, -1, 1, 1, 0.3, null, true); last.draw(-1, -1, 1, 1, 0.3, way, true); last.draw(-1, -1, 1, 1, 0.3, way);
+  assert.deepEqual(draws.map((d) => [d.much, d.blend, d.moved]), [[0.3, 'one, where it is clear', 0], [0.3, 'one, where it is clear', 1], [1, 'so much, the rest', 1]]);
+  assert.equal(draws[2].a, 0.3);
 });

@@ -12,9 +12,9 @@ export const MAX_FLUID_CUSPS = 4;
  * Shrink `domCenter`/`domHalf` on cusped hyperbolic domains to tightly enclose the non-cusp core
  * (`bestS <= 1.25` under the active `domainOut.cusps` horocyclic frames). Deep cusp tips (`s > 0.95`)
  * are rendered and simulated exclusively by `fluid-cusp-gl.js`, so excluding them from the base
- * Poincaré box dramatically increases base dye/velocity resolution (e.g. `*∞∞∞` Klein & `23∞`).
+ * Poincaré box dramatically increases base dye/velocity resolution (e.g. `*∞∞∞` Klein & `23∞`). `beside`, `least`: how far it goes beside the piece (polyBoundingBox).
  */
-export function tightenCuspedCoreBox(domainOut, finalPoly) {
+export function tightenCuspedCoreBox(domainOut, finalPoly, { beside, least } = { beside: 0.06, least: 0.04 }) {
   const cusps = domainOut.cusps;
   if (!cusps || !cusps.length) return;
   // (CORE_S_MAX, fluid-domain-ends.js: coupling ends at s=0.56, display blends over TIP_INK)
@@ -72,7 +72,7 @@ export function tightenCuspedCoreBox(domainOut, finalPoly) {
   }
 
   const [oldCx, oldCy] = domainOut.domCenter, [oldHx, oldHy] = domainOut.domHalf;
-  const padX = Math.max(0.04, 0.06 * (maxX - minX)), padY = Math.max(0.04, 0.06 * (maxY - minY));
+  const padX = Math.max(least, beside * (maxX - minX)), padY = Math.max(least, beside * (maxY - minY));
   const x0 = Math.max(oldCx - oldHx, -0.98, minX - padX), x1 = Math.min(oldCx + oldHx, 0.98, maxX + padX);
   const y0 = Math.max(oldCy - oldHy, -0.98, minY - padY), y1 = Math.min(oldCy + oldHy, 0.98, maxY + padY);
   if (!(x1 > x0 + 0.12) || !(y1 > y0 + 0.12)) return;

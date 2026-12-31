@@ -43,14 +43,14 @@
     "solver": {
       "src/fluid-shaders-sim.js": "f5c7d2871d",
       "src/fluid-shaders-common.js": "a8f377923b",
-      "src/fluid-shaders-fold.js": "22d2c9d53b",
+      "src/fluid-shaders-fold.js": "521315cff9",
       "src/fluid-shaders-parts-h.js": "87db5eef3c",
       "src/fluid-shaders-flow-h.js": "ffce37e6ae",
       "src/fluid-shaders-splat.js": "b7e8a2cbb6",
       "src/fluid-far-gl.js": "b8d949bbdd",
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
-      "src/fluid-gl-step.js": "b3c0bf087c",
+      "src/fluid-gl-step.js": "507a4cdb87",
       "src/fluid-substeps.js": "5bbf50d2cb",
       "src/fluid-quality.js": "7a9e86e845",
       "src/fluid-cusp-gl.js": "692c564fda",
@@ -580,6 +580,6 @@
         "change": 0.0177
       }
     },
-    "same": "when the page asks for a program, how it lays a film that it was given, and a ruler of the checks have changed (Wed 30 Dec 2026, Hub #659 and #667, 70de73d96), and no flow: what may wait now is the swirl, which the Jets have none of, and the hand of a generator that costs time, which pulls no later. The eight films of ∗642 solved again, twice on the build before (847ac1285) and twice on this one: two solves of one build part by up to 2.4 % of the flow, the two builds by 1.3 to 3, and in one view by 5, where every solve more moves it by 7 to 10 on either. Before that the ink alone had changed (Hub #646 and #655), and there sixteen flows were compared (143e44e96)"
+    "same": "when the page asks for a program, how it lays a film that it was given, a ruler of the checks and the ink have changed (Wed 30 Dec 2026), and no flow. The first three (Hub #659 and #667, 70de73d96): what may wait now is the swirl, which the Jets have none of, and the hand of a generator that costs time, which pulls no later; the eight films of ∗642 solved again, twice on the build before (847ac1285) and twice on this one: two solves of one build part by up to 2.4 % of the flow, the two builds by 1.3 to 3, and in one view by 5, where every solve more moves it by 7 to 10 on either. The ink (Hub #660, QUEUE.md, item 75): that of a flow which a closed figure wears is carried over the rows that have any of the piece, and goes over to a piece about another place by nine places to a cell; sixteen views with a time reversal, solved by the page itself and run for 650 pictures on one graphics card, are the page's of before to the last bit"
   }
 }

@@ -11,7 +11,7 @@
 // cross-caps and rims on its mesh and holds it to the line it is listed on: a drawing cannot be listed under a surface it is not.
 
 import { chiOf, parseSignature, sigTextOf } from './signature.js';
-import { nameOf } from './describe.js';
+import { cap, list, nameOf, some } from './describe.js';
 
 /**
  * The drawings of each surface, in the order the board shows them. A surface is written as one types it; however it is typed on the page, its drawings are found (surfaceKey).
@@ -231,7 +231,7 @@ export const RENAMED = { theta2: 'lawson', triple3: 'pretzel', tetra3: 'leonardo
 /** What each drawing is called. */
 export const DRAWING_NAMES = {
   morin: 'Morin surface', horned_sphere: 'Alexander horned sphere', fox_artin: 'Fox–Artin sphere', great_icosahedron: 'Great icosahedron', great_stellated: 'Great stellated dodecahedron',
-  boy: 'Boy’s surface', roman: 'Roman surface', crosscap: 'Cross-cap', kusner_five: 'Five-fold Boy surface', heptahedron: 'Heptahedron', boy_cube: 'Boy-cube', boy9: 'Nine-corner Boy',
+  boy: 'Boy’s surface', roman: 'Roman surface', crosscap: 'Crosscap', kusner_five: 'Five-fold Boy surface', heptahedron: 'Heptahedron', boy_cube: 'Boy-cube', boy9: 'Nine-corner Boy',
   bottle: 'Klein bottle', fig8: 'Figure-8 Klein bottle', lawson_klein: 'Lawson’s Klein bottle', ida: 'Ida surface', klein_stein: 'Klein stein', flat_klein: 'Flat Klein bottle',
   lawson_dyck: 'Lawson’s Dyck surface', cervone: 'Cervone’s polyhedron', lawson_four: 'Lawson’s four-cap surface', cubohemioctahedron: 'Cubohemioctahedron',
   torus: 'Torus', coffee_mug: 'Coffee mug', clifford: 'Clifford torus', hopf_torus: 'Hopf torus', flat_torus: 'Flat torus', umbilic_torus: 'Umbilic torus', wente_torus: 'Wente torus', bonnet_torus: 'Bonnet torus', bonnet_mate: 'Bonnet twin', knotted: 'Knotted torus',
@@ -310,7 +310,7 @@ export function copiesIn(base, sig) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 /** What a surface is, in the page's words as far as they are a name: "a closed surface of genus 3". */
-const kindOf = (typed) => nameOf(parseSignature(typed === '1' ? '' : typed)).split(/[.:]/)[0].replace(/ with no .*| that runs .*|\bbare /g, '').replace(/^(An?|The) /, (a) => a.toLowerCase());
+const kindOf = (sig) => nameOf(sig).split(/[.:]/)[0].replace(/ with no .*| that runs .*|\bbare /g, '').replace(/^(An?|The) /, (a) => a.toLowerCase());
 /**
  * What a star on a drawing tells: that it is not the surface `sig` itself but is made of copies of it. '' for a model of the surface itself, which has no star. His ask of Wed 30 Dec 2026, of Jacob's
  * ladder on oo: "if it's copies of the surface or other modification, can you add a big star ... Hovering over the star/asterisk tells the exception."
@@ -318,7 +318,7 @@ const kindOf = (typed) => nameOf(parseSignature(typed === '1' ? '' : typed)).spl
 export function exceptionOf(base, sig) {
   if (!base || !sig) return '';
   const sign = sigTextOf(sig).replaceAll('*', '∗'), n = copiesIn(base, sig);
-  return base === ENDLESS ? `Not ${sign} itself, but a surface without end, made of endless copies of ${sign}. A piece of it is drawn.` : `Not ${sign} itself, but ${kindOf(baseOf(base))}, made of ${n} copies of ${sign}.`;
+  return base === ENDLESS ? `Not ${sign} itself, but a surface without end, made of endless copies of ${sign}. A piece of it is drawn.` : `Not ${sign} itself, but ${kindOf(parseSignature(base === '1' ? '' : baseOf(base)))}, made of ${n} copies of ${sign}.`;
 }
 let found = null;
 /** The lists above by that key: { key -> [{ id, base }] }, the models first. */
@@ -347,15 +347,16 @@ export const brokenName = (name) => name.replace(/([a-z]{4})(octahedron|(?=dodec
 /** Every drawing that is listed, once: [{ id }]. (The tests, and the builder of the cards.) */
 export const listed = () => [...new Set(lines().map((l) => l.id))].map((id) => ({ id }));
 
-const count = (n, one, many) => (n === 1 ? `a ${one}` : `${['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || n} ${many}`);
-/** What the page's own figure of this surface is: "Sphere with a handle and two mirrors". */
+/**
+ * What the page's own figure of this surface is, in the words that the page has for the surface everywhere (describe.js). What has an edge and no more than two features stands there as a sheet, a band or a tube, a strip and a rosette too, and is
+ * called what it is: a disc, a cone, a strip, a cylinder. All else is a ball, with what it has on it: "Sphere with a handle and two mirrors". (As it was typed, and so as it stands: o× is a handle and a crosscap there, and not the three crosscaps
+ * that it comes to.) Three holes and nothing else are a pair of pants. Until Wed 30 Dec 2026 a plane, a cone, a tube and a pair of pants were a "Sphere" here, and a triangle and a wedge a "Sphere with a mirror".
+ */
 export function figureName(sig) {
   if (!sig) return 'The figure';
-  // (as it was typed, and so as it stands on the stage: o× is a handle and a cross-cap there, and not the three cross-caps that it comes to)
-  const s = { handles: sig.handles || 0, cross: sig.cross || 0, rims: (sig.mirrors || []).length }, parts = [];
-  if (s.handles) parts.push(count(s.handles, 'handle', 'handles'));
-  if (s.cross) parts.push(count(s.cross, 'cross-cap', 'cross-caps'));
-  if (s.rims) parts.push(count(s.rims, 'mirror', 'mirrors'));
-  if (!parts.length) return 'Sphere';
-  return 'Sphere with ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]);
+  const { handles = 0, cross = 0, funnels = 0, orders = [], mirrors = [] } = sig, rims = mirrors.length + funnels, features = orders.length + 2 * handles + cross + rims;
+  if (sig.frieze || sig.rosette || (rims && features < 3)) return cap(kindOf(sig).replace(/^(an?|the whole) /, '').replace(/ (with|whose) .*/, ''));
+  const on = list([[handles, 'handle'], [cross, 'crosscap'], [mirrors.length, 'mirror'], [funnels, 'funnel']].filter(([n]) => n).map(([n, one]) => some(n, one)));
+  if (rims === 3 && features === 3) return mirrors.length ? `Pants with ${on}` : 'Pair of pants';
+  return on ? `Sphere with ${on}` : 'Sphere';
 }

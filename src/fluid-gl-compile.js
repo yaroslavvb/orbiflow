@@ -4,7 +4,7 @@
 import { asBall } from './chart-kinds.js';
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
-import { turnsOf, forgetTurns } from './first-draw.js';
+import { turnsOf, forgetTurns, nameOfTexts } from './first-draw.js';
 import { metBefore, theLinks } from './card-programs.js';
 import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, deletePrograms, isLinked, withFacts } from './gl-utils.js';
 import { atOneScale } from './fluid-shaders-common.js';
@@ -31,6 +31,7 @@ import { firstUse, keepsPlaces } from './fluid-gl-first.js';
 import { PLAIN, PLAIN_PROGRAMS, RELIEF_FROM, SHARP, isPlainPiece } from './fluid-display-plain.js';
 import { opensWithWindow } from './fluid-display-hyp-child.js';
 import { holdOf } from './fluid-gl-film.js';
+import { ROWS_VS } from './fluid-piece-rows.js';
 import { BLOOM_PROGRAMS } from './fluid-bloom-gl.js';
 import { shaderCompile } from './shader-compile.js';
 
@@ -51,8 +52,8 @@ const SPECS = {
   inkEP: [INK_E_VS, INK_E_FS, { into: 'ink', label: 'fluid-gl ink E' }],
   // (the same with the streams as ribbons, for a figure that wears the ink, and the two that carry such an ink: made when one first does. fluid-gl-splats.js, wornPrograms)
   'ink.ribbon': [INK_H_RIBBON_VS, INK_H_RIBBON_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H, ribbons' }],
-  'ink.carry': [QUAD_VS, ADVECT_DYE_MIDWAY_FS, { into: 'dye' }],
-  'ink.mend': [QUAD_VS, MACCORMACK_DYE_MIDWAY_FS, { into: 'dye' }],
+  'ink.carry': [ROWS_VS, ADVECT_DYE_MIDWAY_FS, { into: 'dye' }],
+  'ink.mend': [ROWS_VS, MACCORMACK_DYE_MIDWAY_FS, { into: 'dye' }],
   splatVelP: [QUAD_VS, SPLAT_VEL_FS, { into: 'vel' }],
   splatDyeP: [QUAD_VS, SPLAT_DYE_FS, { into: 'dye' }],
   syncVelP: [QUAD_VS, SYNC_VEL_FS, { into: 'vel' }],
@@ -349,6 +350,34 @@ export function installPrograms(ctx) {
   function bringByHand() {
     const key = !gone() && ctx.handNear('sliders') ? BY_HAND.find((one) => owed.has(one) || spared.has(one)) : null;
     if (key && (waitedProgram(key) || refused.has(key))) for (const list of [owed, spared]) list.delete(key);
+  }
+
+  // ---- a piece that goes over to lie about another place
+
+  /** By these a flow and its ink go over from one piece to another: under a slider, after a cut, and where the closed figure that wears the print has the piece about a place of its own (fluid-loop-domain.js). */
+  const CARRY = BY_HAND.slice(0, 3);
+  let isCarryAsked = false;
+  /** What of its first draws the card still owes one of them, those too that were put off for a slider. */
+  const leftOf = (key) => ['into', 'moved'].flatMap((ways) => firstDrawsOf(ctx, [specOf(key)], { running: true, ways, left: true })(0, programs[key]));
+  /** Is there nothing to wait for: it is there and drawn with in each of its ways, or the card will not have it? */
+  const isWhole = (key) => refused.has(key) || (!!programs[key] && !leftOf(key).length);
+  /**
+   * Is one of them still to come? Who has a piece that can wait asks so, and from then on they come, a step in a picture (bringCarry). They are left out of a first visit until a hand has a use for them, and made as the piece went they held the
+   * page for .3 s at the first press of the Surface under the Jets, on a card that links beside its line (Thu 31 Dec 2026).
+   */
+  const carryAwaited = () => (isCarryAsked = !gone() && ctx.asyncCompile && ctx.hasParallelCompile && !CARRY.every(isWhole));
+  /** A step of it, ahead of all else that is made while a picture stands. False: nobody waits for one. */
+  function bringCarry() {
+    const key = isCarryAsked && !gone() ? CARRY.find((one) => !isWhole(one)) : null;
+    if (!key) { isCarryAsked = false; return false; }
+    const turns = turnsOf(ctx.gl);
+    if (turns.busy() || !waitedProgram(key)) return true;
+    const mine = nameOfTexts(...specOf(key).slice(0, 2));
+    for (let i = putOff.length - 1; i >= 0; i--) if (putOff[i].key.startsWith(mine)) putOff.splice(i, 1);     // (they come now)
+    for (const list of [owed, spared]) list.delete(key);
+    const [next] = leftOf(key);
+    if (next) { turns.add(next); turns.busy(); }
+    return true;
   }
 
   // ---- the programs made at idle
@@ -837,7 +866,7 @@ export function installPrograms(ctx) {
     /** One by which the pictures of a piece go over to the shape that a slider gives it (fluid-slide-gl.js), or null while it is being made. */
     slideProgram: (name) => waitedProgram('slide.' + name, 1),
     /** (Whether one is still to come the loop asks too: a print that sleeps draws no picture, and none would ever be made there before the slider is pulled.) */
-    slidesAwaited, bringSlides,
+    slidesAwaited, bringSlides, carryAwaited, bringCarry,
     /** Those of the far part on a ball, and of the film where it opens with a time reversal, for the ball's own first batch (fluid-sphere-gl.js): each with its first draws, and what takes it. */
     ballPrograms(d, flowW, inkW) {
       const keys = [...(ctx.farOn ? named('far', farOnBall(flowW)) : []), ...(turnFor(d) ? named('turn', turnOnBall(flowW, inkW)) : [])].filter(lacks);

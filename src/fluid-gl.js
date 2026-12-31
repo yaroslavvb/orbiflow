@@ -277,6 +277,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     slidesAwaited: ctx.slidesAwaited,
     /** Does the picture that stands wait for the display's whole text (fluid-display-plain.js)? */
     isWholeAsked: () => ctx.isWholeAsked && ctx.currentDomain?.kind !== 'S',
+    /** Has a piece that is to lie about another place to wait for the programs that carry it there? */
+    carryAwaited: ctx.carryAwaited,
 
     invalidateSize() {
       ctx.lastCanvasW = 0;

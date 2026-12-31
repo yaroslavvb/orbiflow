@@ -186,12 +186,42 @@ export function layPart(n, f) {
 }
 
 /**
- * How far the middle of the picture stands above the line it is upright by: the line that lies level under the middle or
- * over it (a minus), levelLine. 0 where none does: the strip's own middle line serves.
+ * The line that the picture is upright by, the one that lies level under the middle or over it (levelLine): { depth, n }, how far the middle stands above it (a minus: below), and its normal, up. Where none does the strip's own middle line serves: 0, and null.
  */
-export function bandDepthOf(model) {
-  const l = levelLine(model), d = l ? -Math.asinh(l.n[2]) * Math.sign(l.n[1] || 1) : 0;
-  return Math.abs(d) < 1e-6 ? 0 : d;
+export function bandStandsBy(model) {
+  const l = levelLine(model), up = l ? Math.sign(l.n[1] || 1) : 1, d = l ? -Math.asinh(l.n[2]) * up : 0;
+  return { depth: Math.abs(d) < 1e-6 ? 0 : d, n: l && (up < 0 ? neg(l.n) : l.n) };
+}
+export const bandDepthOf = (model) => bandStandsBy(model).depth;
+
+/** So far beside where it should lie, by its normal and as a part of that, a line is still the one that a hand slides along. */
+const STILL = 1e-3;
+/** So many tiles are kept of a line's way: a closed one comes by some ten at one height. */
+const TILES = 400;
+/**
+ * The line that the band's picture stands by, held to the pattern's own while a hand slides that along. Such a slide leaves the line level but for the last digit, and what it is off by grows e times as large with every unit of the way: after 34 units, 9,200 px of two fingers on a trackpad, the line of 22f leaned by a
+ * degree, and after forty the picture lay on its side (until Wed 30 Dec 2026, on every surface that is told by its tiles). But the line is closed: after its length the picture is told from the tile that it was told from before, and there the line lies as it lay. So its place is kept for each tile that it comes to, and
+ * whenever the picture stands on one of those again the line is brought back to that, by less than one can see. Nothing is looked for. So it is the same for every kind of line, and wherever a hand has slid the picture up or down since: the line that it stands by may be far below the window by then, and what is level in the
+ * picture goes by it all the same.
+ *   is(model, n)         the picture stands by the line with that normal, as the pattern has it
+ *   back(model, depth)   the motion that brings it back to where it belongs, level and so far under the middle; null: it lies there, or is on this tile for the first time
+ */
+export function createLineKept() {
+  let geo = null, places = new Map(), many = 0;
+  // (a tube has one tile, laid along its line by whole lengths: its line is the middle of that)
+  const tileOf = ({ st, geo: { M } }) => (st.elementary ? st.view : M[st.root]), OWN = [[0, 1, 0]];
+  const forget = (model) => { geo = model.geo; places = new Map(); many = 0; };
+  const keep = (model, n) => { const { root } = model.st; if (++many > TILES) { places = new Map(); many = 1; } places.set(root, [...(places.get(root) ?? []), apply(inv(tileOf(model)), n)]); };
+  const is = (model, n) => { forget(model); if (n) keep(model, n); };
+  function back(model, depth) {
+    if (geo !== model.geo) forget(model);
+    const M = tileOf(model), want = [0, Math.cosh(depth), -Math.sinh(depth)], off = (n) => Math.max(...want.map((v, i) => Math.abs(n[i] - v)));
+    // (a half turn about a point of it takes the line onto itself, the other side up)
+    const near = (model.st.elementary ? OWN : places.get(model.st.root) ?? []).flatMap((at) => { const n = apply(M, at); return [n, neg(n)]; }).find((n) => off(n) < STILL * want[1]);
+    if (!near) { keep(model, want); return null; }
+    return off(near) > 1e-13 * want[1] ? layLevel(near, depth) : null;
+  }
+  return { is, back };
 }
 
 /** Play on the band goes along the line the picture stands by while it lies this near the middle. */

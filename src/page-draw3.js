@@ -8,11 +8,14 @@ import { capOf } from './figure-cut.js';
 import { mix, retarget } from './figure-layout.js';
 import { keyOf } from './tree.js';
 import { cross3, dot3, norm3 } from './gl-math.js';
+import { eyeTo } from './ink-side.js';
+import { HOME_EYE } from './round-plate.js';
 
 const NOOP_GPU = () => {};
 
 export function createPageDraw3({
-  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing = () => false, shown3, touch, landed = () => {}, pageFidelity,
+  page, stage, still, RGB, spans, ensureLayoutFresh, viewOf, cutNo, getDrawing, isDrawingComing = () => false, isModel = () => false, shown3, touch, landed = () => {}, pageFidelity,
+  inkPlaces = () => null, closedShape = () => null,
 }) {
   const { spanGl3Pose } = spans;
   const spanGl3Draw = perf.registerStage('gl3.draw');
@@ -83,16 +86,36 @@ export function createPageDraw3({
     }
   }
 
+  // stoodFor, stoodIn: the surface and the print that the eye's home was last asked for (MODEL: another drawing of it was in front);  seen: the surface whose figure was in sight in the turn before
+  const MODEL = 'another drawing';
+  let stoodFor = null, stoodIn = null, seen = null;
+  /**
+   * A figure opens on the side that its ink is on, and stands round to it where another print of it is put on, if no hand has turned it. It is asked as the figure comes into sight and in another print, and no more: neither a slider nor a stroke of
+   * the pencil is to turn it. Where it shows its ink as it stands, it stays (eyeTo). So it does where the scissors have it bare, beside the Pattern in its two colours or by itself as 22 and 3×: he has not taken its print off, and it is there again
+   * after them. (The shape that they cut shows its ink from wherever the whole one does: of all of them, Wed 30 Dec 2026, a tenth of what one sees at the least.) Another drawing of the surface is another thing in its place, and has the usual home.
+   */
+  function standToInk() {
+    const m = page.view.m, mode = page.print.torusMode, model = !mode && isModel(), kind = mode === 'paint' ? page.print.kind : model ? MODEL : '';
+    if (stoodFor === m && (stoodIn === kind || mode === 'beside' || (!mode && !model))) return;
+    const known = inkPlaces(), ink = mode === 'paint' && known, shape = closedShape();
+    // (not known yet, or the figure has the print of before on it still, or Unfold or Zip it up is open, which begins and ends where the figure stands, in a print of its own)
+    if (known === undefined || shape === undefined || (ink && !shape)) return;
+    const now = stoodFor === m ? stage.home : null, soft = seen === m && !model && stoodIn !== MODEL;
+    stoodFor = m; stoodIn = kind;
+    stage.homeAt?.(ink ? eyeTo(shape, ink, HOME_EYE, now) : null, soft);
+  }
+
   function renderSurface(ctx) {
-    if (!page.view.m || !shown3()) return;
+    if (!page.view.m || !shown3()) { seen = stoodIn = null; return; }
     // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
     // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera. So too while the next
     // surface's figure is being made, or another drawing of this one: the stage has the one before; where that was never drawn, the canvas keeps its picture)
     const coming = page.print.torusMode === 'coming' || isDrawingComing(), veiled3 = !!page.figure.guestOpaque3 || coming;
+    if (!coming) standToInk();
     // (whether this turn made a picture is the stage's to say, and it says so of each one that it draws: page-stage.js, onChange.
     // Until Wed 23 Dec 2026 every turn was told as one here. Under a hand that holds the figure still nothing is drawn, and the look
     // that the meter then took found the canvas empty, for its last picture had gone to the screen, where it still stood)
-    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = page.pane.undrawn3 = false; draw3(ctx.t, ctx.pace); }
+    if (page.pane.dirty3 && !veiled3) { page.pane.dirty3 = page.pane.undrawn3 = false; draw3(ctx.t, ctx.pace); seen = page.view.m; }
     else if (!(coming && page.pane.undrawn3) && stage.loopState(ctx.t).wantTick) {
       perf.startSpan(spanGl3Draw);
       try {

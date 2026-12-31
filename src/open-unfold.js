@@ -338,8 +338,8 @@ export function makeSome(model, ms, pole = 1) {
 
 /** From the plane that a picture is of to the picture itself, as its cell (torus-print.js) tells it: the disc is its own, and the ball for a figure that opens (gl3-printed.js, sampleAt). A closed one reads the ball's picture as it stands. */
 export function pictureOf(cell, shut = false) {
-  if (shut && cell?.ball) return pictureOf({ k: 0.47 * cell.lens });
-  if (cell?.k) return [cell.k, 0, 0.5, 0, -cell.k, 0.5, 0, 0, 1];
+  if (shut && cell?.ball) return pictureOf({ ...cell, ball: false, k: 0.47 * cell.lens });
+  if (cell?.k) { const { k, sides: [across, down] = [1, 1], aside: [x, y] = [0, 0] } = cell; return [k / across, 0, 0.5 + x, 0, -k / down, 0.5 + y, 0, 0, 1]; }
   if (!cell?.inverse) return I3;
   const [a, b, c, d] = cell.inverse;
   return [a, -c, 0.5, b, -d, 0.5, 0, 0, 1];

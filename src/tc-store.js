@@ -35,8 +35,10 @@ export const tcGet = () => state;
  * in other generators (tcRewrite: the surface was reshaped, and its generators are other ones) keeps its number.
  */
 export const tcUid = () => uid;
-/** The key of a piece of surface with that number left out (fluid-domain-key.js, tcKeySuffix): the surface and its shape alone. */
-export const shapeOfKey = (key) => String(key).replace(/#tc\d+/, '');
+/** What ends the key of a piece that lies about another middle than the surface's own (fluid-domain.js, pieceAbout). */
+export const ABOUT = '@';
+/** The key of a piece of surface with that number and that mark left out (fluid-domain-key.js, tcKeySuffix): the surface and its shape alone. */
+export const shapeOfKey = (key) => String(key).replace(/#tc\d+/, '').replace(/@$/, '');
 const tidyCounts = () => {
   state.n = Math.max(1, Math.min(8, Math.round(state.n) || 1));
   state.m = Math.max(1, Math.min(12, Math.round(state.m) || 1));

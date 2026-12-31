@@ -223,15 +223,23 @@ html.no-topline .fps-row { display: none; }
 .work[data-torus="tiled"][data-goes] #stage3 > #c3 { transition: opacity 0.4s ease-in-out 0.15s; }
 .work[data-torus="tiled"][data-goes] #stage2 { animation: comes-up 0.25s ease-out; }
 @keyframes comes-up { from { opacity: 0; } }
+/* (and in the same chart a flow goes on as it was, and what lies over it comes up: the group's marks, the edge of a disc or a globe) */
+.work[data-torus="tiled"][data-rises] #stage2 > :is(#c2, .chain-gl) { animation: comes-up 0.42s ease-in-out; }
 /* (its canvases stand one over the other, and all of them under the stage, which has the edges of the tiles. The hand goes through that to the Pattern) */
 .work[data-torus="tiled"] #stage2 { isolation: isolate; }
 .work[data-torus="tiled"] #stage3, .work[data-torus="tiled"] #stage3 > #c3 { pointer-events: none; }
 .work[data-torus="tiled"] #stage2 > :not(canvas) { display: none; }
-/* (two canvases that have the keyboard and nothing to show themselves: the stage's where the Pattern lies under it with no edges, and the one that the Commas' lines are drawn on beside. The ring that says where the keyboard is
-   stands over their picture. Until Sat 26 Dec 2026 it was as clear as they are) */
-.work[data-torus="tiled"]:not([data-lines]) #stage3:has(> #c3:focus-visible)::after, #stage2:has(> #p2:focus-visible)::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; outline: 2px solid var(--accent); outline-offset: -3px; }
-/* (--worn: as large as the pane that the Pattern will stand in, torus-print.js, widen) */
-.work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
+/* A picture that has the keyboard: the figure, the patch of Zip it up, the pane of the Commas. The Tab key has to show that it has come there, and the ring that says so stands round what is in the picture's middle, over it (some of these
+   canvases are clear themselves). The next press of a hand takes it away (data-tabbed, page-keyboard.js), and no other key brings it. Until Wed 30 Dec 2026 it was the browser's, round a canvas as large as the window: after a drag the first
+   key that was pressed put a line all along the window's edge, and that stayed through every drag after it. (--beside: the controls lie over so much of the pane, and the picture stands in the middle of the rest. --taken: so much of the window's width is theirs, over the pane or, with the scissors on, next to it.
+   --rung: how much of the pane's height it takes: the disc of the Commas all but fills it, and a figure and the patch leave room for what stands at the top and the foot. --most: no more in the small pane, which may be narrower than it is high.
+   It is a border: a browser that has been told to use a few strong colors of its own draws no shadow) */
+#c3:focus-visible, #p2:focus-visible, #zipc:focus-visible { outline: none; }
+#stage2 { --rung: 97.5%; }
+html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-visible), #zip-stage:has(> #zipc:focus-visible))::after { content: ""; position: absolute; left: calc(50% - var(--beside, 0px) / 2); top: 50%; z-index: 4; height: min(var(--rung, 90%), var(--most, 100%), 100vw - var(--taken, 0px) - 16px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 2px solid var(--accent); border-radius: 28px; pointer-events: none; }
+/* (--worn: as large as the pane that the Pattern will stand in; and --worn-high where a flow's picture is no square: torus-print.js, widen. It lies over the top of the page, clear of it: from there down it made the page longer than the
+   window, by 153 px on his laptop since the night of 23 Dec 2026, and for some hours of Wed 30 Dec by 250 under the Jets on ∞× too) */
+.work[data-torus="paint"] .slot-small { --is: var(--worn, min(100vw, 580px)); --high: var(--worn-high, var(--is)); top: calc(-1 * var(--high)); width: var(--is); height: var(--high); visibility: visible; opacity: 0; }
 .work[data-torus="paint"][data-dec="1"] .slot-small { opacity: 1; }
 /* The row of keys: the scissors, the layers, the views, the colors, the ⓘ. Each has one place, on both tabs, at every step of Unfold and Zip it up, with the scissors on or off, on every surface: what is
    not offered goes out of sight and leaves its place empty, or a press on a place he remembers would be a press on another key (principle 7). His notes: "layers, views, colors, and then information" (Sun
@@ -382,7 +390,7 @@ html.no-topline .fps-row { display: none; }
   .win { position: sticky; top: 8px; }
   .slot-main { max-height: max(320px, calc(100vh - var(--main-top, 160px) - var(--under))); }
   @supports (height: 100dvh) { .slot-main { max-height: max(320px, calc(100dvh - var(--main-top, 160px) - var(--under))); } }
-  .work[data-dec="1"] .slot-small { position: relative; left: auto; top: auto; width: 100%; height: clamp(230px, 34vh, 330px); visibility: visible; pointer-events: auto; border: 1px solid var(--hairline); border-radius: 8px; margin: 0 0 10px; overflow: hidden; }
+  .work[data-dec="1"] .slot-small { position: relative; left: auto; top: auto; width: 100%; height: clamp(230px, 34vh, 330px); visibility: visible; pointer-events: auto; border: 1px solid var(--hairline); border-radius: 8px; margin: 0 0 10px; overflow: hidden; --most: 80%; }
 }
 
 /* Landscape touch side-column layout (>= 5:4 aspect) */
@@ -434,7 +442,7 @@ html.no-topline .fps-row { display: none; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: absolute; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }
     /* (out of sight, the pattern still paints the surface: a hidden canvas is not read) */
-    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); width: var(--is); height: var(--is); visibility: visible; opacity: 0; }
+    html:not(.toy) .work[data-torus="paint"][data-dec="1"] .slot-small { --is: var(--worn, min(100vw, 580px)); --high: var(--worn-high, var(--is)); top: calc(-1 * var(--high)); width: var(--is); height: var(--high); visibility: visible; opacity: 0; }
     html:not(.toy) .ctrl-bar[data-main="surface"][data-dec="1"] .bar-keys { visibility: hidden; }
     html:not(.toy) .work[data-main="surface"][data-dec="1"] :is(#print-pick, #print-tc, #views-key) { visibility: hidden; }
   }
@@ -1537,8 +1545,9 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"]) > .fps-row .fps-meter, html.bleed:not(.toy):not(.full) .app:has(> .work[data-dec="0"]) > .fps-row .fps-hide { background: none; }
 
   /* the picture */
-  html.bleed:not(.toy):not(.full) .app .slot-main { position: fixed; left: 0; top: 0; right: 0; bottom: var(--host-foot, 0px); z-index: 0; isolation: isolate; width: auto; height: auto; max-height: none; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--ground); }
+  html.bleed:not(.toy):not(.full) .app .slot-main { position: fixed; left: 0; top: 0; right: 0; bottom: var(--host-foot, 0px); z-index: 0; isolation: isolate; width: auto; height: auto; max-height: none; aspect-ratio: auto; border: 0; border-radius: 0; overflow: hidden; background: var(--ground); --taken: var(--side-w); }
   html.bleed:not(.toy):not(.full) .app .work[data-dec="1"] .slot-main { right: var(--side-w); box-shadow: 1px 0 0 var(--hairline); }
+  html.bleed:not(.toy):not(.full) .app .work[data-dec="0"] .slot-main { --beside: var(--side-w); }
   html.bleed:not(.toy) .app .slot-main > .stage > canvas, html.bleed:not(.toy) .app .slot-main > .stage > .guest canvas { border-radius: 0; }
   /* (what stands on the picture: clear of the card at the top, and of a tablet's own bar at the foot) */
   html.bleed:not(.toy):not(.full) .app .work[data-dec="0"] .slot-main .btn-icon.on-stage:not(.draw-toggle):not(.anim-pause) { right: calc(var(--side-w) + 8px); top: calc(var(--crest) + 2px); }

@@ -175,7 +175,8 @@ section('his note of Sun 6 Dec 2026, 17:23: Unfold stays in the Surface\'s box: 
   const zipBack = await icons('zip-kind', 'zip');
   ok(zipGone && zipBack, 'each of the two icons is on the page once: while the scroll is open the key shows Unfold\'s sheet and the strip\'s last key the zipper; with the zipper open the key shows the zipper and its strip\'s last key the sheet', `(with the scroll open: ${zipGone ? 'so' : 'NOT SO'}; with the zipper open: ${zipBack ? 'so' : 'NOT SO'})`);
   ok(!w.unf && w.zip && w.unfHidden && !w.zipHidden && w.pressed === 'true,zip' && w.guest === 'zip' && /[&]zip=0(&|$)/.test(w.address) && !/unf=/.test(w.address), 'the zipper takes the box from it at once: one view at a time, and the pressed key says which', `(${w.address})`);
-  await P.click('#zip-kind'); await P.waitForFunction(() => window.orbiflow.unfold.state().open); await P.evaluate(() => window.orbiflow.unfold.to(0.5)); await waitFrames(P, 2);
+  // (its patch goes by and by as the figure that opens comes up, since Wed 30 Dec 2026: a sixth of a second)
+  await P.click('#zip-kind'); await P.waitForFunction(() => window.orbiflow.unfold.state().open); await P.evaluate(() => window.orbiflow.unfold.to(0.5)); await P.waitForFunction(() => document.getElementById('zipview').hidden, null, { timeout: 3000 }); await waitFrames(P, 2);
   w = await who();
   ok(w.unf && !w.zip && !w.unfHidden && w.zipHidden && w.pressed === 'true,unf' && w.guest === 'unf' && !/zip=/.test(w.address) && /[&]unf=0\.5(&|$)/.test(w.address), 'and the switch at the end of the zipper\'s strip gives it back to Unfold', `(${w.address})`);
   await P.click('#tab-pattern'); await waitFrames(P, 3);

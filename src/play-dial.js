@@ -10,6 +10,8 @@ import { liesLevel } from './chart-kinds.js';
 import { turnOf, turnedWay } from './play-view.js';
 import { dot3, scale3 } from './gl-math.js';
 import { apart, headingOf, kinOf, waysHere } from './play-ball.js';
+import { asCentered } from './play-onto.js';
+import { inv } from './hyp.js';
 
 // The angles that are always there: eight of them, and four in the half-plane. (On a ball only those that no larger dot is so near to, in degrees: there is no room for both. As in Orbiflow Mini, mini/ui/dial.js.)
 const CANONICAL_8 = [0, 45, 90, 135, 180, 225, 270, 315];
@@ -17,8 +19,8 @@ const CANONICAL_4 = [0, 90, 180, 270];
 const ROOM = 9;
 
 // What the dial stops at, { lineTicks, ticks, tickPoints }, in whole degrees: `ticks`, all of them; `lineTicks`, those along
-// a closed line; `tickPoints`, { deg, angle, line }, each with the angle it means and whether a line lies there. On a map of a ball
-// `lit` too: which of them the path's own number means there.
+// a closed line; `tickPoints`, { deg, angle, line }, each with the angle it means and whether a line lies there; and `lit`, which of
+// them the path's own number means, where that is not the nearest.
 
 /** No line: the angles alone. */
 const plainStops = (ticks) => ({ lineTicks: [], ticks, tickPoints: ticks.map((deg) => ({ deg, angle: deg, line: false })) });
@@ -45,19 +47,39 @@ function lineStops(dirs, always) {
   return { lineTicks, ticks, tickPoints: ticks.map((deg) => ({ deg, angle: byDeg.has(deg) ? byDeg.get(deg) : deg, line: byDeg.has(deg) })) };
 }
 
-export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
+export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter }) {
   const { playViewKey, playPoseSig } = view, { pathDirs, hypLineDirs } = weaves;
-  let dialCache = { key: '', stops: null };
+  let dialCache = { key: '', stops: null }, kept = { key: '', stops: null };
+  /** What Play goes along, or would if it set out now (play-start.js). */
+  const lineHere = () => { const q = goingSlide(state); return q && !q.resync ? q : view.lineStopped(deps.page.view.m) ?? lineOfPress() ?? lineNow(); };
 
   function stopsOf(m) {
     const chartKind = deps.page.view.chartKind;
     if (m.kind === 'S') return ballStops(m);
     if (m.kind === 'H') {
       if (liesLevel(chartKind)) return stripStops();
-      return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : lineStops(hypLineDirs(m).map((d) => ({ ...d, t: turnedWay(d.t, turnOf(deps)) })), CANONICAL_8);
+      return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : withOwn(linesHere(m));
     }
     if (deps.isRosette(m)) return plainStops(view.onBall() ? CANONICAL_8.slice() : []);
-    return deps.isFrieze(m) ? stripStops() : lineStops(pathDirs(), []);
+    return deps.isFrieze(m) ? stripStops() : withOwn(lineStops(pathDirs(), []));
+  }
+
+  /** The picture as it lies with the center in the middle that the dial is about, or as it does where there is none: the dots are the ways from there, whatever moment they are looked at (play-onto.js). */
+  function centered(m) { const c = dialCenter(m); return c && c.off > 1e-6 ? asCentered(m, c).m : m; }
+  /** The dots of the disc. (As Play goes from center to center that picture is the same: so they are looked for once in a leg or two, and not in every picture) */
+  function linesHere(m) {
+    const own = centered(m), key = `${playViewKey(own)}|${playPoseSig(own)}|${turnOf(deps)}`;
+    if (kept.key !== key) kept = { key, stops: lineStops(hypLineDirs(own).map((d) => ({ ...d, t: turnedWay(d.t, turnOf(deps)) })), CANONICAL_8) };
+    return kept.stops;
+  }
+
+  /**
+   * And the way that Play goes by the path's own angle, or would: one of these dots where that lies along the same line, and else a dot of its own, which is lit. After a swipe over a wallpaper it is no closed line's, and on the disc a hand may have carried its line so far aside, or
+   * a dot lead to a next center by a line that the weave does not know. (Until Wed 30 Dec 2026 the nearest of the others was lit then, up to half a right angle beside it.)
+   */
+  function withOwn(stops) {
+    const own = view.onBall() ? null : pathStop(), near = own && stops.tickPoints.filter(({ angle }) => apart(angle, own.angle) <= 0.5).sort((a, b) => apart(a.angle, own.angle) - apart(b.angle, own.angle))[0];
+    return !own ? stops : near ? { ...stops, lit: near.deg } : stopsOfPoints([...stops.tickPoints.filter(({ deg }) => deg !== own.deg), own], own.deg);
   }
 
   /**
@@ -74,12 +96,12 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
     return stopsOfPoints([...all, ...CANONICAL_8.filter((at) => all.every(({ deg }) => apart(deg, at) > ROOM)).map((at) => dot(at, false))]);
   }
 
-  /** The path's own number as Play goes by it now, or would: a larger dot where it leads from center to center. Null: the path has none. */
+  /** The path's own number as Play goes by it now, or would: a larger dot where it leads from center to center on a ball, or along a closed line. Null: the path has none. */
   function pathStop() {
-    const { dir, rate } = state.path, q = goingSlide(state), sense = Math.sign(rate);
+    const { dir, rate } = state.path, sense = Math.sign(rate), { kind } = deps.page.view.m;
     if (typeof dir !== 'number') return null;
-    const line = q && !q.resync ? q : lineNow(), angle = line && headingOf(line);
-    return angle === null ? null : { deg: dir, angle: sense < 0 ? (angle + 180) % 360 : angle, line: line.legs ? !!line.legs.list : !!line.kin, axis: line.axis && scale3(line.axis, sense) };
+    const line = lineHere(), angle = !line ? null : kind === 'S' ? headingOf(line) : onScreen(computePlayDirDeg({ kind: 'go', ...line, ...(line.over?.to && { F: line.over.to, Fi: inv(line.over.to) }) }, kind));
+    return angle === null ? null : { deg: dir, angle: (angle + (sense < 0 ? 540 : 360)) % 360, line: kind !== 'S' ? line.len > 0 : line.legs ? !!line.legs.list : !!line.kin, axis: line.axis && scale3(line.axis, sense) };
   }
 
   /** An angle in the picture's frame, in degrees, as the screen has it. */
@@ -94,7 +116,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
   function stopsNow() {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return plainStops([]);
-    const q = goingSlide(state), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}${m.kind === 'S' ? `|${state.path.dir}|${state.path.rate < 0}|${!!q && !q.resync}` : ''}`;
+    const q = goingSlide(state), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}|${state.path.dir}|${state.path.rate < 0}|${!!q && !q.resync}|${state.isPressed}`;
     if (dialCache.key !== key) dialCache = { key, stops: stopsOf(m) };
     return dialCache.stops;
   }
@@ -105,10 +127,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow }) {
 
   /** Which way the page's own line goes, in degrees; and which way the slide does, or would. */
   const ownDir = () => onScreen(computePlayDirDeg({ kind: 'go', ...goLine() }, deps.page.view.m?.kind));
-  const activeDir = () => {
-    const q = goingSlide(state);
-    return onScreen(computePlayDirDeg({ kind: 'go', ...(q && !q.resync ? q : lineNow()) }, deps.page.view.m?.kind));
-  };
+  const activeDir = () => onScreen(computePlayDirDeg({ kind: 'go', ...lineHere() }, deps.page.view.m?.kind));
 
   function pathDial() {
     const { ticks, lineTicks, tickPoints, lit } = stopsNow(), active = activeDir(), q = goingSlide(state);

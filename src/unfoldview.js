@@ -117,6 +117,7 @@ const focusQuiet = (el) => { if (el && typeof el.focus === 'function') try { el.
  *          drawn with it); theme() -> the figure's colours; zoomBy(f), resetView(): the stage's own
  *          (figure() is asked once, as the view opens: nothing of the figure changes under an open view)
  *          picture() -> a canvas with what the Surface shows at this moment, as the view is shut
+ *          uncovered() -> how much of the figure is seen under the patch of Zip it up, 0 to 1, while that goes as this view comes
  *          nearer() -> how many times nearer than at home the Pattern stands at the end
  *          warms() -> is something still to be drawn for the Pattern to be ready there? (Asked while the closed figure stands: it is drawn then)
  *          comeBack() -> what a hand has slid goes home: how many seconds that takes;  hand() -> what it has done (open-hand.js)
@@ -305,7 +306,7 @@ export function createUnfoldView(els, { isDark = () => false, host = {}, onChang
   function setAlpha(g, p, marks) {
     alpha = { guest: g, page: p };
     const txt = (v) => (v >= 0.999 ? '' : String(Math.round(Math.max(0, v) * 1000) / 1000));
-    const gs = txt(g), ps = txt(p), ms = txt(marks);
+    const gs = txt(g), ps = txt(p * (host.uncovered?.() ?? 1)), ms = txt(marks);
     if (els.canvas && els.canvas.style.opacity !== gs) els.canvas.style.opacity = gs;
     if (els.labels && els.labels.style.opacity !== ms) els.labels.style.opacity = ms;
     for (const el of els.under || []) if (el && el.style.opacity !== ps) el.style.opacity = ps;

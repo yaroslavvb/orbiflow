@@ -19,8 +19,9 @@ import { recordRenderTransitionsAndMetrics } from './fluid-display-metrics.js';
  *   lowTierS        the plan's low level of quality             spPlan                    where the zoom window should stand
  *   sphereChildOn   the zoom window is shown                    targetFbo                 what is painted into (null: the canvas)
  *   level, filter   of the ball under its window                shown                     the ink with a film in it, or null
+ *   across          how wide the picture counts, px
  */
-const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null, level: 0, filter: 0, shown: null, cover: null };
+const sphereFrame = { sg: null, Gs: null, fitW: 0, cx: 0, cy: 0, Rpx: 0, lowTierS: false, spPlan: null, sphereChildOn: false, targetFbo: null, level: 0, filter: 0, across: 0, shown: null, cover: null };
 // (its two filters: fluid-display-scene.js, beginScene)
 const sphereOut = { shockPlan: null, shockPassRef: null, shockActive: false, bloomPassRef: null, bloomActive: false };
 
@@ -44,7 +45,8 @@ function syncSphereWindow(ctx, frame, F, parentGridS) {
   const { sg, lowTierS, spPlan } = F;
   const { activeMovingTouch, simTime } = ctx;
   const activePlayOrPaint = !!(frame.playing || frame.painting);
-  const sphereFlagOn = !!flag('fluid.sphereZoom') && !frame.overlay;
+  // (nor is there one that would have a part alone of what a closed figure reads: fluid-child-plan.js)
+  const sphereFlagOn = !!flag('fluid.sphereZoom') && !frame.overlay && spPlan.holds;
   const existingSphereZoom = ctx.sphereZoomGL;
   const sphereWasActive = !!(existingSphereZoom && existingSphereZoom.isActive());
   const sEnter = sphereChildEnterS;
@@ -107,10 +109,11 @@ function readLevel(ctx, frame, F, sphereBlendEff) {
 // The sphere's own picture, sharp or exposed. Gives whether its engine painted it.
 function paintSphere(ctx, frame, F) {
   const { W, H, wPx, hPx, chart, zoom, dark, picToDom, shut } = frame;
-  const { sg, fitW, cx, cy, Rpx, targetFbo } = F;
+  const { sg, fitW, cx, cy, Rpx, targetFbo, across } = F;
   const ok = sg.render({
     wPx,
     hPx,
+    across,
     W,
     H,
     fitW,
@@ -256,7 +259,7 @@ export function renderSphericalBranch(ctx, frame) {
   F.lowTierS = plan.sphereLowTier(ctx.dev, sLow);
 
   // the zoom window
-  const spPlan = F.spPlan = computeSphereChildPlan(chart, { W, H, zoom, peircePan, view, Gs });
+  const spPlan = F.spPlan = computeSphereChildPlan(chart, { W, H, zoom, peircePan, view, Gs, at: args?.wornWithin ? [F.cx, F.cy] : null });
   const dyeFaceRes = sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES;
   const pptGridOptsS = { W, H, fitW, zoom, dpr: curDpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, peircePan, view };
   const parentGridS = computeViewportPptGrid(ctx.currentDomain, chart, pptGridOptsS);
@@ -274,7 +277,9 @@ export function renderSphericalBranch(ctx, frame) {
 
   // (the film run backwards is laid over the ink before the scene is opened, on a cube as large as the ink that this picture wants)
   readLevel(ctx, frame, F, sphereBlendEff);
-  if (ctx.turnWanted?.()) sg.fitInk(Gs, wPx, F.level, ctx.softer);
+  // (and as large as a square picture of as many pixels: fluid-gl-domain.js, sidesFor)
+  F.across = args?.wornWithin ? Math.sqrt(wPx * hPx) : wPx;
+  if (ctx.turnWanted?.()) sg.fitInk(Gs, F.across, F.level, ctx.softer);
   // (parentGridS: how many pixels a texel of the cube fills, where it fills the most)
   // (the ball itself shows no more of a film than its cube holds. Its window shows the film's layers as they are, and asks for a texel to a pixel of the screen: so many to a radian, in the middle of the chart)
   const px = sphereChildOn ? Gs.originScale * frame.wholeDpr : 0;
