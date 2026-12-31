@@ -3567,14 +3567,14 @@ test('the pictures that no count of skips holds, and the time that a picture has
   const { worker, env } = makeTestEnv(now);
   const ep = { sessionId: 'ses_uncounted', deviceId: 'dev_uncounted', host: 'github-pages', app: 'orbiflow', sig: '3333', kind: 'H', print: 'jets', chart: 'uhp', frames: 356, skips: 0, hz: 100, fps: 50 };
   const account = { skipRule: 2, skipRuns: 0, lostPictures: 0, fpsMotion: 50, stood: { hz: 100, by: [0, 0, 356, 0, 0], ms: 7120 } };
-  const uncounted = { onsetPictures: 2.5, freezePictures: 119, coveredPictures: 52.01, pictureMs: 20 };
+  const uncounted = { onsetPictures: 2.5, freezePictures: 119, coveredPictures: 52.01, missedPictures: 30, pictureMs: 20 };
   const res = await callApi(worker, env, '/api/ingest', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ episodes: [
       { ...ep, ts: now - 5000, ...account, ...uncounted },
       { ...ep, ts: now - 4000, ...account },
       { ...ep, ts: now - 3000, ...uncounted },                          // (a page that sends no table of how long each picture stood)
-      { ...ep, ts: now - 2000, ...account, onsetPictures: -3, freezePictures: 'many', coveredPictures: 1e12, pictureMs: 0 },
+      { ...ep, ts: now - 2000, ...account, onsetPictures: -3, freezePictures: 'many', coveredPictures: 1e12, missedPictures: null, pictureMs: 0 },
     ] }),
   });
   assert.equal(res.status, 200);

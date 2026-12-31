@@ -50,7 +50,7 @@ export function createPageStage({ page, parts, dom: { $ } }) {
     },
     onFrame: (at, pace) => parts.meters.recordFrame('surface', at, pace),
     onIdle: () => parts.meters.endStreak('surface'),
-    onStill: (at) => parts.meters.syncMon.idle(at),
+    onStill: (at) => parts.meters.noteStill('surface', at),
     pacer: parts.pacer,
     loop,
     perf,

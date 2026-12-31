@@ -477,6 +477,8 @@ export function createDrawView(deps) {
   let ownMotion = false, goes = false;
   const endOwnMotion = () => { if (ownMotion) { ownMotion = false; if (typeof deps.onIdle === 'function') deps.onIdle(); } };
   const drawSeen = () => (deps.asSeen ? deps.asSeen(draw) : draw());            // (as the page's own loop draws the pattern: page-loop.js, asSeen)
+  /** Does it go on by itself, in sight? (Not where nothing in it moves: the shape that wears such a drawing was painted sixty times a second for as long as it stood there.) */
+  const goesOn = () => on && goes && held === null && deps.isShown?.() !== false;
   const tick = (t) => {
     raf = 0;
     if (!on) { endOwnMotion(); return; }
@@ -491,8 +493,7 @@ export function createDrawView(deps) {
         else endOwnMotion();
       }
     } else endOwnMotion();
-    // (a drawing in which nothing moves does not go on: the shape that wears one was painted sixty times a second for as long as it stood there)
-    if (goes && held === null && deps.isShown?.() !== false) deps.onGoingOn?.();
+    if (goesOn()) deps.onGoingOn?.();
     goOn();
     if (!raf) endOwnMotion();
   };
@@ -520,7 +521,7 @@ export function createDrawView(deps) {
   }
 
   return {
-    setOn, isOn: () => on, time,
+    setOn, isOn: () => on, goesOn, time,
     /** Whether the mirrors' lines of the surface that is up can be this view's to draw, and whether they are in the picture the pane is about to draw (as the Clocks': clocks-view.js). */
     foldsMirrors: () => on && lines.takes(deps) && !!ground() && canFold(state.set, deps.getDisc().hypGeom()),
     beforePane: (o) => { mirrorsHere = !!o?.scene?.mirrorsUnder && !o.omitGen?.omit?.every; },

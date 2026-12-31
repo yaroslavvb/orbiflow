@@ -496,7 +496,7 @@ function sanitizePresentation(p) {
  * from Sat 12 Dec 2026 on: src/skip-log-format.js, formatSkipAccount, and tools/build.mjs). `skipRule` 2: a skip is one
  * picture's time of lost refreshes, where an episode without it counted runs of late frames; `skipRuns` goes on with
  * that older count, so the two can be set side by side. `stood` is how long each picture stood on the screen.
- * `onsetPictures`, `freezePictures` and `coveredPictures` are what no count of skips holds, and `pictureMs` is the time that
+ * `onsetPictures`, `freezePictures`, `coveredPictures` and `missedPictures` are what no count of skips holds, and `pictureMs` is the time that
  * a picture has on that screen, 16.67 on one of 60 or 120 Hz (since 24 Dec 2026: formatUncounted in the same file).
  * `popRule` is what `pops` counts, as `skipRule` is for the skips (popRuleOf in stats-episodes.js says the two), and `causeRule`
  * how `skipBreakdown` lays the skips to their causes: 2, since 31 Dec 2026, by each late picture's own numbers, where an episode
@@ -528,7 +528,7 @@ function sanitizeSkipAccount(raw, diagRaw = {}) {
     if (isFinNum(srcVal('lostPictures'))) out.lostPictures = round2(clampNum(srcVal('lostPictures'), 0, 1000000, 0));
     if (isFinNum(srcVal('fpsMotion'))) out.fpsMotion = round1(clampNum(srcVal('fpsMotion'), 0, 1000, 0));
   }
-  for (const k of ['onsetPictures', 'freezePictures', 'coveredPictures']) if (isFinNum(srcVal(k))) out[k] = round2(clampNum(srcVal(k), 0, 1000000, 0));
+  for (const k of ['onsetPictures', 'freezePictures', 'coveredPictures', 'missedPictures']) if (isFinNum(srcVal(k))) out[k] = round2(clampNum(srcVal(k), 0, 1000000, 0));
   const pictureMs = round2(clampNum(srcVal('pictureMs'), 0, 1000, 0));
   if (pictureMs) out.pictureMs = pictureMs;
   for (const k of ['popRule', 'causeRule']) if (isFinNum(srcVal(k))) out[k] = clampInt(srcVal(k), 1, 99, 1);

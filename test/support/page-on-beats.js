@@ -7,7 +7,7 @@
 //     script   what the picture's script took;   card   and the graphics card after it (none: its painter has no fences to ask)
 //     own   how much of that was the page's own draw, by its loop;   queue   and its queue after the picture (loop.later);   line   how long the oldest picture had waited for the card as this one was begun
 //     stream   'pattern' or 'surface';   draw: false   a beat with no picture in it
-//     still    nothing had moved in it;   rest   the motion ends with it
+//     still    nothing had moved in it, or, a pane's name, its painter had nothing to draw though its print goes on by itself;   rest   the motion ends with it
 import { createPageMeter } from '../../src/page-meter.js';
 import { loop } from '../../src/loop.js';
 import { onClock, onHandover } from '../../src/ahead.js';
@@ -113,7 +113,7 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
         now = at + b.waited; clock(at, b.rested);
         for (const frame of frames.splice(0)) frame(at);
         now = at + b.late; handover(at, b.late, b.late);
-        if (b.still) meter.syncMon.idle(at);
+        if (b.still) meter.syncMon.idle(at, b.still === true ? '' : b.still);
         else if (b.draw) { drawn = b; stream = b.stream; draw(at); now = Math.max(now, at + b.script); end(); if (b.queue) loop.later('on-beats', () => { now += b.queue; }); }
         else meter.syncMon.paced(at);
         now = at;

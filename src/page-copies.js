@@ -7,6 +7,7 @@
 //   clocksSync()   the view of the print that is up is on, and the other off
 //   scrollsWorn(px)   what the Surface's closed figure is told of the Clocks or the Scrolls, to work them out for itself
 //   painting()     a hand is painting, with Draw or in the fluid
+//   isRunning()    the print that is up is one of these and goes on by itself, in sight
 //   mirrorsUnder() the mirrors' lines are drawn with the print's copies, and not by the pane
 //   isNear(what)   a press may be about to choose another of the 'prints', or of the 'views', to bring the 'figure', or to move the 'piece' under its fluid
 
@@ -309,5 +310,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     return (print.kind === 'draw' ? drawView : clocksView).ink() ?? undefined;
   }
 
-  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder, scrollsWorn, inkPlaces, isNear, onWholeList };
+  /** Does the print that is up go on by itself, and is it in sight? (Not one that has been stopped, nor a drawing in which nothing moves) */
+  const isRunning = () => clocksView.goesOn() || drawView.goesOn();
+
+  return { clocksView, drawView, drawUi, painting, isRunning, clocksSync, mirrorsUnder, scrollsWorn, inkPlaces, isNear, onWholeList };
 }

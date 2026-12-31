@@ -463,6 +463,8 @@ export function createClocksView(deps) {
   let syncedAt = -Infinity, lastDrawAt = -Infinity, idleAnimating = false;      // (when the scrolls were drawn last: shown, below)
   const endIdleAnim = () => { if (idleAnimating) { idleAnimating = false; if (typeof deps.onIdle === 'function') deps.onIdle(); } };
   const drawSeen = () => (deps.asSeen ? deps.asSeen(draw) : draw());            // (as the page's own loop draws the pattern: page-loop.js, asSeen)
+  /** Does it go on by itself, in sight? (The Scrolls stand; so do the Swirls once they have been stopped.) */
+  const goesOn = () => on && !still && held === null && deps.isShown?.() !== false;
   const tick = (t) => {
     raf = 0;
     if (!on) { endIdleAnim(); return; }
@@ -485,7 +487,7 @@ export function createClocksView(deps) {
     } else {
       endIdleAnim();
     }
-    if (!still && held === null && deps.isShown?.() !== false) deps.onGoingOn?.();
+    if (goesOn()) deps.onGoingOn?.();
     goOn();
     if (!raf) endIdleAnim();
   };
@@ -518,7 +520,7 @@ export function createClocksView(deps) {
     }
   }
   return {
-    setOn, paintMesh, isOn: () => on,
+    setOn, paintMesh, isOn: () => on, goesOn,
     foldsMirrors,
     /** What one press can ask of this view on the surface that is up, made before it (page-copies.js). `laid`: its print is up, and the press can be a change of chart. */
     prepareAhead(laid) {

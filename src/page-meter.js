@@ -876,10 +876,13 @@ export function createPageMeter(deps) {
     return false;
   }
 
+  /** The painter of the pane `stream` had nothing to draw at the beat of time `t`. */
+  const noteStill = (stream, t) => syncMon.idle(t, deps.goesIn?.() === stream ? stream : '');
+
   function endStreak(stream) {
     if (!stream || stream === 'pattern') deps.onEndPatternStreak();
     syncMon.inTurn(() => latencyMeter.breakStreak(stream));
-    syncMon.rest(stream);
+    syncMon.rest(stream, !!stream && deps.goesIn?.() === stream);
     hearClock();
     deps.getSkipLog()?.onMotionEnd();
     if (metaDirty) {
@@ -1107,7 +1110,7 @@ export function createPageMeter(deps) {
     /** When a picture was last drawn, by either pane or by one of them. */
     lastFrameAt: (stream) => (stream === 'surface' ? syncDrew3T : syncSerialT),
     noteDragCadenceFrame,
-    endStreak,
+    noteStill, endStreak,
     setTopline,
     syncStats,
     setScreenWatch,

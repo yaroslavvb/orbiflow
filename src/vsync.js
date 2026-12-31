@@ -226,6 +226,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let n = 0, shown = 0, runs = 0, slow = 0, clockSkips = 0, lastSlowAt = -Infinity, worstWork = 0;
   let onsetSkips = 0, onsetWorstMs = 0, webkitBegunLate = 0, freezeStalls = 0, freezeMaxMs = 0;
   let onsetPictures = 0, freezePictures = 0, toldTo = 0;      // (what is in no count of skips, summed: the pictures' times lost among a motion's first, and in stops of over a second)
+  let missedPictures = 0, owedFrom = 0, owedTo = 0, owedIn = '';      // (and the pictures that nobody asked for of a print that goes on by itself: owes)
   let inTime = 0, gpuShown = 0, resetSerial = -1;
   // (how often the card was late, noteLateCard, and the picture that it was late with last; and how many pictures were begun while it
   // was at work with the one before: cardBehind)
@@ -233,7 +234,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let causeCounts = emptyCauseCounts();
   let genHasHandover = false, genHandoverMaxMs = 0, genHasWork = false, genWorkMaxMs = 0;
   let totalDraws = 0, lastStream = '';
-  const streamDraws = Object.create(null);
+  const streamDraws = Object.create(null), streamAt = Object.create(null);      // (of each pane: how many pictures it had, and when the last)
   const windowCheckpoints = new Map();      // (each of this generation: a reset empties it)
   // whose the screen's own are, where a word of the Mac has come after them (macHad): how many, how many of these while its own compositor
   // was busy, and what that had of a core over them, summed
@@ -717,6 +718,8 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     streamDraws[streamName] = (streamDraws[streamName] || 0) + 1;
     totalDraws += 1;
     lastStream = streamName;
+    if (owedFrom > 0 && streamName === owedIn) settleOwed(refreshOf(t));
+    streamAt[streamName] = t;
     if (t === lastT) return serial;
     // The 90-frame grace for an intermittent handover clock ends as
     // soon as the scheduler explicitly switches to direct drawing.
@@ -814,10 +817,31 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     acc.pace(T, d, floorMs, coarseTimerMs);
   }
 
-  function idle(t) {
+  /** Nothing had moved at the beat of time `t`. `goes`: the pane in which something goes on by itself all the same ('' or none: in none). */
+  function idle(t, goes) {
     if (!(t > 0) || !inStreak) return;
     if (t > clockT) { clockPrev = clockT; clockT = t; }
     acc.still(refreshOf(t)); stillBeat = t;
+    if (goes) owes(goes, refreshOf(t));
+  }
+
+  /**
+   * What goes on by itself, a flow, the Swirls or what he drew, has a picture in every sixtieth of a second. Here the painter of its pane had nothing to draw at the refresh `to`, or ended its motion (`to` none), while it
+   * went on: nobody had asked for that picture. No witness calls such a one late, and to the account it is a rest: until Thu 31 Dec 2026 the Swirls had 30 pictures a second on the Surface on every screen of 120 Hz and on his
+   * phone, for four days, and the line at the top said 60 and no skips. They are counted as the next picture of that pane comes, in a number of their own and in no count of skips.
+   * There is no other pace than the pacer's: a card that is late gets fewer pixels, and never fewer pictures (plan-late.js).
+   */
+  function owes(stream, to = Infinity) {
+    owedTo = to;
+    if (owedFrom > 0 || !(streamAt[stream] > 0)) return;
+    let s = serial;                                    // (since the last picture that this pane had, if it has had any)
+    while (has(s) && tRaf[s % ring] > streamAt[stream]) s--;
+    owedFrom = has(s) ? place[s % ring] : 0; owedIn = stream;
+  }
+  function settleOwed(at) {
+    const T = acc.place(), to = Math.min(owedTo, at - T);
+    if (at - owedFrom <= FREEZE_MAX_MS) missedPictures += Math.max(0, Math.floor((to - owedFrom) / T + 0.25));      // (whole ones: a quarter of one is the clock's jitter)
+    owedFrom = 0;
   }
 
   // Deliberately waiting with work pending is different from idle(). It changes no deadline.
@@ -845,9 +869,11 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     dragLastDrawT = 0; dragLastMoveT = 0; dragLastDrawAt = 0; dragLastMoveAt = 0; dragActiveFrames = 0; dragZeroMoveDraws = 0;
   }
 
-  function rest(stream) {
-    if (stream === undefined || stream === null) active.clear();
+  /** The motion of `stream` has ended, or every one. `goes`: though something goes on by itself there. */
+  function rest(stream, goes = false) {
+    if (stream === undefined || stream === null) { active.clear(); owedFrom = 0; }
     else active.delete(stream);
+    if (goes) owes(stream);
     if (active.size === 0) {
       inStreak = false; lastT = 0; clockT = 0; clockPrev = 0; gpuQueueStreak = 0;
       resetDragState();
@@ -1243,7 +1269,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     presentation.reset(serial);
     n = 0; shown = 0; runs = 0; slow = 0; clockSkips = 0; lastSlowAt = -Infinity; worstWork = 0;
     onsetSkips = 0; onsetWorstMs = 0; webkitBegunLate = 0; freezeStalls = 0; freezeMaxMs = 0;
-    onsetPictures = 0; freezePictures = 0;
+    onsetPictures = 0; freezePictures = 0; missedPictures = 0; owedFrom = 0;
     events = []; beside = []; besideN = 0; slowFrames = []; notes.clear(); heavy.fill(0);
     onsetSeen.fill(0); begunLateSeen.fill(0);
     coldStartHitches = 0; coldStartEvents = [];
@@ -1262,7 +1288,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   /** The page went out of sight, or came back: what was not drawn meanwhile nobody missed. The account begins a new stretch. */
-  function away(now = performance.now()) { unasked = true; if (tRaf[serial % ring] > goneT) goneT = now; }      // (`goneT`: when it went)
+  function away(now = performance.now()) { unasked = true; owedFrom = 0; if (tRaf[serial % ring] > goneT) goneT = now; }      // (`goneT`: when it went)
 
   function setTrust(v) { if (!!v !== trust) streakFrom = Math.max(0, serial); trust = !!v; }
   function setTargetHz(hzNext) {
@@ -1395,7 +1421,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       pageLate: trust ? { frames: besideN, events: beside.map(told) } : null,
       browser: coming ? { frames: shown, counted: trust, reports: trust ? 0 : besideN, latencyMs, events: trust ? [] : beside.map(told) } : null,
       usualMs: usual, worstMs: worstWork, latencyMs,
-      onsetSkips, onsetWorstMs, webkitBegunLate, measuresLateStarts: byBeginning, freezeStalls, freezeMaxMs, onsetPictures, freezePictures,
+      onsetSkips, onsetWorstMs, webkitBegunLate, measuresLateStarts: byBeginning, freezeStalls, freezeMaxMs, onsetPictures, freezePictures, missedPictures,
       events: entries().map(told), slowFrames: slowFrames.map((f) => ({ ...f })),
     };
   }

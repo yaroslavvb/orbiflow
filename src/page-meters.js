@@ -52,6 +52,8 @@ export function createPageMeters({ page, ask, parts, dom: { $, rootEl, p2El }, t
     getSlideSettleFrames: () => parts.loop.getSlideSettleFrames(),
     decSlideSettleFrames: () => parts.loop.decSlideSettleFrames(),
     getFrameDrawCount: () => parts.loop.getFrameDrawCount(),
+    /** The pane in sight in which something goes on by itself, '' for none: a flow that runs, the Swirls, or what he drew. Its next picture is always due (vsync.js, owes). */
+    goesIn: () => (parts.fluid?.isRunning() || parts.copies?.isRunning() ? (ask.paintingTorus() ? 'surface' : 'pattern') : ''),
     getLastFrameBlurred: () => parts.loop.getLastFrameBlurred(),
     // Only the visible stage belongs in the fidelity and blank-frame probes.
     isShown2: () => parts.layout.shown2() || print.torusMode === 'tiled',

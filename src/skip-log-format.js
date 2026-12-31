@@ -797,15 +797,16 @@ export function formatCardWaits(waits) {
   return told.length ? `stood for its card: ${told.join(', ')}`.slice(0, 120) : '';
 }
 
-const UNCOUNTED = ['onsetPictures', 'freezePictures', 'coveredPictures'];
+const UNCOUNTED = ['onsetPictures', 'freezePictures', 'coveredPictures', 'missedPictures'];
 /**
  * What no count of skips holds, in the same pictures' times and each a number of its own, so that an episode can be added
- * up: `lostPictures` and the first two of these are all that a person could have seen go. (Until Wed 23 Dec 2026 they stood
+ * up: `lostPictures`, the first two of these and the fourth are all that a person could have seen go. (Until Wed 23 Dec 2026 they stood
  * in it as the worst of them and one by one: a week's freezes were 5,500 pictures, and no total had them.)
  *   onsetPictures     lost among the first pictures of its motions (`onsetSkips` is how many of those came late)
  *   freezePictures    lost in its stops of more than a second
  *   coveredPictures   not drawn for a window that another one covered: nobody lost those (covered-clock.js). Until Thu 31 Dec 2026 they stood in
  *                     `lostPictures` where the window came free again within a second, so a build of before is set beside a newer one by the two added up
+ *   missedPictures    of a print that goes on by itself, those that nobody asked for: its pane stood in a sixtieth of a second, and nothing said why (vsync.js, owes)
  *   pictureMs         the time that a picture has: a sixtieth of a second, or what the screen can do (clock-rate.js)
  * `before` is what this gave as `counts` for the report before (null: from nothing), and `note` the same in one line, where
  * there is something to say: a collector that knows none of these fields keeps its notes.
@@ -816,11 +817,11 @@ export function formatUncounted(st, before = null) {
     counts[key] = st[key];
     fields[key] = round2(grownBy(st[key], before?.[key] ?? 0));
   }
-  const { onsetPictures: first = 0, freezePictures: frozen = 0, coveredPictures: covered = 0 } = fields, said = first + frozen + covered >= 0.05;
+  const { onsetPictures: first = 0, freezePictures: frozen = 0, coveredPictures: covered = 0, missedPictures: missed = 0 } = fields, said = first + frozen + covered + missed >= 0.05;
   if (Number.isFinite(st?.onsetPictures) && st.fpsFull > 0) fields.pictureMs = round2(1000 / st.fpsFull);
   return {
     fields, counts,
-    note: said ? `in no count: ${[[first, 'lost in first pictures'], [frozen, 'in freezes'], [covered, 'not drawn while covered']].filter(([k]) => k >= 0.05).map(([k, what]) => `${round1(k)} ${what}`).join(', ')}` : '',
+    note: said ? `in no count: ${[[first, 'lost in first pictures'], [frozen, 'in freezes'], [covered, 'not drawn while covered'], [missed, 'nobody asked for']].filter(([k]) => k >= 0.05).map(([k, what]) => `${round1(k)} ${what}`).join(', ')}` : '',
   };
 }
 
