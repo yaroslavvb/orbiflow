@@ -37,6 +37,8 @@ const HANDS = [
   ['2225', [cut('0', '1'), slide(0.13, 3), join, cut('0', '2')], 'from'],
   ['222i', [cut('0', '1'), slide(0.2), join, cut('1', '3'), slide(-0.1), join, cut('2', '3')], 'from'],
   ['22222', [cut('0', '1'), slide(0.3, 3), cut('a', '3'), slide(0.1)], 'from'],
+  // (a second cut across the first, about two ends that can be ringed one way alone: nothing but its Twist says which of two mirror images this shape is)
+  ['oof', [cut('a', 'B'), join, cut('b', 'c'), slide(-0.5, 4.5, 1)], 'wound'],
   // (turned so far that the shape is made afresh for the last cut, by its numbers: the way that he came says nothing of that one)
   ['2223i', [cut('0', '3'), slide(0.04), join, cut('0', '2'), slide(0.5), cut('1', '3')], 'wound'],
 ];
