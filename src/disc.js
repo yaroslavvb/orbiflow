@@ -658,7 +658,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   /**
    * Put aside, the disc paints a part of the picture that the figure wears (torus-print.js, paintParts), `finer` times as large as the picture itself is painted: the picture's own middle stands `off` from the pane's then, in
    * the radius that the disc has at zoom 1. What a painter holds to so many px is as wide on the figure as in the picture itself: it has `finer` times as many here (chain-gl-layers.js, pen). Without a word: all of the picture.
-   * (A flow's picture has its disc aside too, for what the closed figure reads of it to fill it: coat-place.js, filled)
+   * (A flow's picture has its disc aside too, for what the closed figure reads of it to fill it: coat-place.js, laidOver)
    */
   // (folded: the folding painter drew that picture, whose bands and lines go by its cell's own disc. It draws the part as well, where it can as finely: plan-pattern.js, planPainter)
   D.finer = 1; D.folded = false;
