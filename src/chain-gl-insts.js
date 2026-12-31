@@ -33,7 +33,7 @@ export const GLIDE_E = inksOf(planeGlideInk), GLIDE_E_FLUID = inksOf((dark) => g
 export const CROSS_H = inksOf(crossInk), ARC_H = inksOf(arcInk);
 
 export const ZERO4 = [0, 0, 0, 0];
-const ONE_PX = Object.freeze([0, 1]), NONE_SMALL = Object.freeze([0, 0]);
+const ONE_PX = Object.freeze([0, 1]), NONE_SMALL = Object.freeze([0, 0, 0, 0]);
 
 /** An ink at the strength a mark of its size has, or one that is laid by and by. */
 export const faded = (col, alpha) => (alpha < 0.99 ? [col[0], col[1], col[2], col[3] * alpha] : col);
@@ -104,7 +104,7 @@ function tellChart(ctx, frame, progObj, isEuclid, rpx) {
   if (progObj.u.uPen) gl.uniform2f(progObj.u.uPen, frame.px ? frame.px[0] : 0, frame.px ? frame.px[1] : 1);
   if (progObj.u.uLineRoom) gl.uniform1f(progObj.u.uLineRoom, frame.lineRoom > 0 ? Math.min(1e6, frame.lineRoom) : 1e6);
   if (progObj.u.uLinePen) gl.uniform2f(progObj.u.uLinePen, ...(frame.linePen || ONE_PX));
-  if (progObj.u.uSmall) gl.uniform2f(progObj.u.uSmall, ...((!isEuclid && frame.small) || NONE_SMALL));
+  if (progObj.u.uSmall) gl.uniform4f(progObj.u.uSmall, ...((!isEuclid && frame.small) || NONE_SMALL));
 }
 
 export function uploadSubBuf(gl, vbo, buf, floatCount, byteOff = 0) {

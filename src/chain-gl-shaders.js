@@ -216,12 +216,13 @@ float deepBeyond(float s) {
 }`;
 
 /**
- * By the rim of the half-plane and of the band the copies of a print go out by how large they are there. uSmall: how many px the plane's unit has where they are gone, and where they are whole; nought in a picture whose ground has no light of
- * the print's for them (chain-gl-rim.js, smallOf).
+ * By the rim of the half-plane and of the band the copies of a print go out by how large they are there. uSmall: how many px the plane's unit has where they are gone, and where they are whole, and the same of the dark lines round them, which go
+ * before them; nought in a picture whose ground has no light of the print's for them (chain-gl-rim.js, smallOf).
  */
 const SMALL_GLSL = `
-uniform vec2 uSmall;
-float wholeAt(float k) { return uSmall.y > uSmall.x ? smoothstep(uSmall.x, uSmall.y, k) : 1.0; }`;
+uniform vec4 uSmall;
+float wholeAt(float k) { return uSmall.y > uSmall.x ? smoothstep(uSmall.x, uSmall.y, k) : 1.0; }
+float linedAt(float k) { return uSmall.w > uSmall.z ? smoothstep(uSmall.z, uSmall.w, k) : 1.0; }`;
 /** ... and so many px the unit has at the place `css` of these two charts, for what goes by the pixel (after CHART_RIM_UNIFORMS). */
 const STRAIGHT_SCALE_GLSL = `
 float straightScale(vec2 css) {
@@ -246,7 +247,8 @@ void ribbonWidthAndVis(float kWidth, float zRef, out float halfW, out float aaPa
   aaPad = halfW + 1.0 / uDpr;
   float thinFade = uThin > 2.5 ? min(1.0, max(0.2, w0 / least) / 0.8) : (uThin > 0.5 ? min(1.0, w0 / (0.5 * least)) : 1.0);
   float edgeFade = (uChart != 1 && uChart != 3 && uChart != 4 && uFadeZ.y > uFadeZ.x) ? (1.0 - smoothstep(uFadeZ.x, uFadeZ.y, zRef)) : 1.0;
-  vis = smoothstep(1.05, 1.28, kWidth) * thinFade * edgeFade * wholeAt(kWidth);
+  // (uThin: 1 is a band's border and 3 a line by itself, round a stone or a piece, chain-gl-ribbons.js)
+  vis = smoothstep(1.05, 1.28, kWidth) * thinFade * edgeFade * (uThin > 2.5 || (uThin > 0.5 && uThin < 1.5) ? linedAt(kWidth) : wholeAt(kWidth));
 }`;
 
 /**

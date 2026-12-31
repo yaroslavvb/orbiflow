@@ -240,11 +240,12 @@ const FOOT = 600, STRIP = 120, ofUhp = { isUhp: true, drawGround: true, dark: fa
 /** What the painter's programs are told where the picture `frame` stands on one of these two charts; `at(px, light)`: the light of its ground where the plane's unit has so many px, `copies(px)`: how much of a stone is seen there, and `bands(px)` of a band. */
 function alongRim(frame, ground = [0, 0, 0]) {
   const of = Object.fromEntries(['uPast', 'uRound', 'uFadeZ', 'uByCopy'].map((k) => [k, k])), put = (k, ...v) => { set[k] = v; }, small = rim.smallOf?.(frame) || null, G = { S: 200 };
-  const set = { uChart: frame.isBand ? 4 : 1, uSize: [2 * W, 2 * FOOT], uCenter: [W, FOOT], uRpx: 1, uDpr: 2, uUhp: [FOOT, frame.isBand ? STRIP : G.S, 1, 0], uGround: rgbToLin(ground), uSmall: small || [0, 0], uColor: [1, 1, 1, 1], uPen: [0, 1], uLinePen: [0, 1], uRib2: 1, uWmax: 11 };
+  const set = { uChart: frame.isBand ? 4 : 1, uSize: [2 * W, 2 * FOOT], uCenter: [W, FOOT], uRpx: 1, uDpr: 2, uUhp: [FOOT, frame.isBand ? STRIP : G.S, 1, 0], uGround: rgbToLin(ground), uSmall: small || [0, 0, 0, 0], uColor: [1, 1, 1, 1], uPen: [0, 1], uLinePen: [0, 1], uRib2: 1, uWmax: 11 };
   tellRim({ uniform4f: put, uniform3f: put, uniform2f: put, uniform1i: (k, v) => { set[k] = v; } }, of, { gRgb: ground, G, sceneR: 6, pxUnit: 0, sharpLinear: true, small, ...frame });
   // (the band's middle lies FOOT down, and by its edges the unit has as many px as the sine of the way from there says)
   const css = (px) => [W, frame.isBand ? FOOT + STRIP * Math.acos(px / STRIP) : FOOT - px], [land, stone, strand] = [GROUND_FS, COMMA_FS, RIBBON_VS].map((text) => { const sh = shader(text); sh.set(set); return sh; });
-  return { small, at: (px) => land.call('groundAt', css(px)), copies: (px) => { stone.set({ vAlpha: 1, vCssPos: css(px) }); return stone.run({})?.o[3] ?? 0; }, bands: (px) => strand.call('ribbonWidthAndVis', px, 1, 0, 0, 0)[3] };
+  // (bands: 0 a band, 1 its border, 3 a line by itself)
+  return { small, at: (px) => land.call('groundAt', css(px)), copies: (px) => { stone.set({ vAlpha: 1, vCssPos: css(px) }); return stone.run({})?.o[3] ?? 0; }, bands: (px, uThin = 0) => { strand.set({ uThin }); return strand.call('ribbonWidthAndVis', px, 1, 0, 0, 0)[3]; } };
 }
 
 test('by the rim of the half-plane and of the band the ground has the print\'s own light, and the copies go out as it comes up', () => {
@@ -253,11 +254,14 @@ test('by the rim of the half-plane and of the band the ground has the print\'s o
     for (const chart of [ofUhp, ofBand]) {
       const by = alongRim({ ...frame, ...chart }), [gone, whole] = by.small || [0, 0], light = total(by.at(0.6));
       assert.ok(Math.abs(light / total(is) - 1) < 0.25, `${said}: at the very rim ${(100 * light / 3).toFixed(1)} % of light, where the print has ${(100 * total(is) / 3).toFixed(1)}`);
-      assert.ok(gone > 0.5 && gone < 5 && whole > 4.9 && whole < 30, `${said}: from ${whole} px to the unit down to ${gone}`);
+      assert.ok(gone > 0.5 && gone < 5 && whole > 3.5 && whole < 30, `${said}: from ${whole} px to the unit down to ${gone}`);
+      if (kind === 'chain' || kind === 'pebbles') assert.ok(by.small[3] > 2.5 * whole, `${said}: its lines from ${by.small[3]} px on`);
       for (let px = 0.7; px < 60; px *= 1.17) {
         const part = by.copies(px), there = total(by.at(px)) / light;
         assert.ok(Math.abs(part + there - 1) < 2e-3, `${said}: ${px.toFixed(1)} px to the unit: ${part.toFixed(3)} of the stones and ${there.toFixed(3)} of their light`);
         assert.ok(Math.abs(by.bands(px) - part * soft(1.05, 1.28, px)) < 2e-3, `${said}: bands go out as stones do: ${by.bands(px)} for ${part}`);
+        // (and the dark line round either no later. By day it goes long before: it is as wide there as anywhere)
+        for (const thin of [1, 3]) assert.ok(by.bands(px, thin) <= by.bands(px) + 1e-9, `${said}: ${px.toFixed(1)} px to the unit: ${by.bands(px, thin)} of its line for ${by.bands(px)} of it`);
       }
     }
   }
@@ -268,8 +272,12 @@ test('... and in every other picture there is neither: on a round chart, on a su
   none('the disc', { ...frame, isDisc: false, drawGround: true });
   none('an open end', { ...printed('23f').frame, ...ofUhp });
   none('a weave', { ...frame, weave: [1], ...ofUhp });
-  // (a cusp's lobe comes down to the rim, bare or as one stone: a strip of one light stood across all of 23∞ there. The foot of a row of small copies has it right on the average, and at no place)
-  for (const [sig, kind] of [['23∞', 'chain'], ['23∞', 'pebbles'], ['23∞', 'rings'], ['∞∞∞', 'pebbles'], ['*23∞', 'rings'], ['o∞', 'chain']]) none(`${kind} of ${sig}`, { ...printed(sig, kind).frame, ...ofUhp });
+  // (a cusp's lobe comes down to the rim, bare or as one stone: a strip of one light stood across all of 23∞ there, right on the average of a row of pixels, and at no place of it. There the lines alone go, by day, and round the stones by night)
+  for (const [sig, kind, day, night] of [['23∞', 'chain', true, false], ['23∞', 'pebbles', true, true], ['23∞', 'rings', false, false], ['∞∞∞', 'pebbles', true, true], ['*23∞', 'rings', false, false], ['o∞', 'chain', true, false]]) for (const dark of [false, true]) {
+    const by = alongRim({ ...printed(sig, kind).frame, ...ofUhp, dark }), what = `${kind} of ${sig} by ${dark ? 'night' : 'day'}`;
+    assert.deepEqual([total(by.at(0.6)), by.copies(2), by.bands(2)], [0, 1, 1], `${what}: no light in its ground, and every copy whole`);
+    assert.equal(by.bands(2, 3) < 0.3 && by.bands(2, 1) < 0.3, dark ? night : day, `${what}: ${by.bands(2, 3)} of its lines`);
+  }
   // (and by night the figures are as light as their mean, and the rings)
   for (const kind of ['drops', 'pinwheels', 'rings']) none(`${kind} by night`, { ...printed('3333', kind).frame, ...ofUhp, dark: true });
   none('marks alone, over a picture', { ...frame, ...ofUhp, drawGround: false });
@@ -287,7 +295,7 @@ test('the strands\' painter tells its ground of that light, and what it lays of 
   const told = paint('uhp'), law = rim.smallOf({ ...frame, ...ofUhp });
   assert.deepEqual([told['ground.uSmall'], told['line.uSmall'], told['stone.uSmall']], [law, law, law]);
   assert.ok(told['ground.uPast'][2] > 0 && total(told['ground.uRound'].map(Math.abs)) > 0.05, JSON.stringify([told['ground.uPast'], told['ground.uRound']]));
-  for (const [what, t] of [['the disc', paint('disc')], ['with no ground', paint('uhp', { drawGround: false })]]) for (const p of ['ground', 'line', 'stone']) if (t[`${p}.uSmall`]) assert.deepEqual(t[`${p}.uSmall`], [0, 0], `${what}: ${p}`);
+  for (const [what, t] of [['the disc', paint('disc')], ['with no ground', paint('uhp', { drawGround: false })]]) for (const p of ['ground', 'line', 'stone']) if (t[`${p}.uSmall`]) assert.deepEqual(t[`${p}.uSmall`], [0, 0, 0, 0], `${what}: ${p}`);
 });
 
 test('a copy that is gone by its size is not laid, and by night they stay longer', () => {
