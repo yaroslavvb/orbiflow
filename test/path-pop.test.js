@@ -579,7 +579,7 @@ function cardOver(sig, opts) {
   const line = (id) => dom.waysBox.children.find((b) => b.dataset.way === id), put = (el) => { const all = (e) => [e, ...(e.children ?? []).flatMap(all)]; return all(el).find((e) => e.getAttribute?.('d'))?.getAttribute('transform') ?? ''; };
   pathPop.open();
   return {
-    rig, ctrl, key: (key) => { dom.dial.dispatch('keydown', { key }); pathPop.sync(); }, press: (id) => { dom.waysBox.dispatch('click', { target: line(id) }); pathPop.sync(); }, arrow: (id) => put(line(id)), end: () => g.restore(),
+    rig, ctrl, key: (key) => { dom.dial.dispatch('keydown', { key }); pathPop.sync(); }, press: (id) => { dom.waysBox.dispatch('click', { target: line(id) }); pathPop.sync(); }, arrow: (id) => put(line(id)), title: (id) => line(id).title, end: () => g.restore(),
     lit: () => { pathPop.sync(); return dom.waysBox.children.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.way); },
     /** Where the straight arrow points, in degrees; null: there is none. */
     pointsAt: () => { pathPop.sync(); const el = dom.dial.children.find((x) => x.className.startsWith('path-arrow') && !x.className.includes('orbit')); if (!el || el.style.display === 'none') return null; const [x, y] = el.getAttribute('d').match(/L (\S+) (\S+)/).slice(1).map(Number); return (Math.atan2(-y, x) * 180) / Math.PI; },
@@ -628,5 +628,13 @@ test('by a link with a pace below nought Play goes the other way, and the list l
       // (what is on is put down by its own line)
       c.press('ccw'); assert.equal(c.ctrl.getPath().dir, null, what);
     } finally { c.end(); }
+  }
+});
+
+test('another chart under the card has other arrows: Spin goes against the clock on Riemann\'s sphere and with it on the inverted plane, and the key that is there already is drawn anew, with its words', () => {
+  // (its id and its word are the same in both, and until the afternoon of Thu 31 Dec 2026 the list kept the key of the chart in which it was opened first)
+  for (const [first, then] of [['riemann', 'inverted'], ['inverted', 'riemann']]) {
+    const c = cardOver('442', { chart: first }), words = { riemann: ['scale(-1 1)', 'Spin around pole axis'], inverted: ['', 'Spin around infinity'] };
+    try { for (const chart of [first, then, first]) { c.rig.take(chart); c.lit(); assert.deepEqual([c.arrow('spin'), c.title('spin')], words[chart], `${chart}, and the card was opened in ${first}`); } } finally { c.end(); }
   }
 });

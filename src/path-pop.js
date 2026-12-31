@@ -104,7 +104,8 @@ function createWayList({ doc, box, isOpen, getPath, set, goes, onHover, onChosen
   }
   function draw(p) {
     box.hidden = ways.length === 0;
-    const next = ways.map((w) => `${w.id === null ? '' : w.id}:${w.label}`).join('|');
+    // (by all that a key says: Spin has one id and one word on Riemann's sphere and on the inverted plane, and goes the other way round there)
+    const next = ways.map((w) => [w.id, w.label, w.title, w.name?.icon?.isBack ? 'back' : ''].join(':')).join('|');
     const way = wayOf(p);
     const on = way ? (way.id === null ? '' : String(way.id)) : (p.dir === null ? '' : String(p.dir));
     if (next !== sig) {
