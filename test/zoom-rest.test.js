@@ -181,7 +181,7 @@ test('as Play takes a flat surface to and fro after the rest of a zoom its windo
   assert.deepEqual(told, []); assert.ok(swung > 40, `${swung} steps in all: the wish goes to and fro`);
 });
 
-test('where a link\'s window leaves the ends of the pane out a rest is as fine as it can be with all of the pane in it', (t) => {
+test('where a link\'s window leaves the ends of the pane out a rest is as fine as it can be with all but a twentieth of what the window had of the pane', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 1);
   const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]);
   // (how many times a link's the side of a texel is, how often the window was laid in the rest)
@@ -194,7 +194,7 @@ test('where a link\'s window leaves the ends of the pane out a rest is as fine a
     assert.deepEqual(beside('*442', 'riemann', 3.35, 0.5), [1.19, 0], 'and here the zoom\'s has the pane only just');
     assert.deepEqual(beside('*642', 'disc', 3.35, 0.5), [1, 1], 'a disc in the middle of the pane, where a link\'s window has all of it');
     assert.deepEqual(beside('*442', 'plane', 4.09, 0.5), [1, 1], 'and the plane');
-    // (on a piece of twelve walls or more a window has the pane's middle alone, as a link opens it. The one of a zoom that comes from nearer is wider, and cut to that at the rest it left a ring of the pane, 18 % of it, to the piece's own ink)
+    // (on a piece of twelve walls or more a window has the pane's middle alone, as a link opens it. The one of a zoom that comes from nearer is wider, and cut to that at the rest it left a ring of the pane, at one and a half times 18 % of it, to the piece's own ink)
     const had = through('laptop', 'ooo', 'disc', [...Array(14).fill(3), ...Array(5).fill(1), ...way(1, 1.8), ...rest(1.8)]), link = through('laptop', 'ooo', 'disc', rest(1.8));
     assert.deepEqual([+(had.texel / link.texel).toFixed(2), had.lays], [1.12, 0], 'ooo, on a laptop, whose window for it has the middle of the pane alone');
     // (as fine as a link's it would leave a third of the pane to ink twice as coarse, for a middle a third finer)
