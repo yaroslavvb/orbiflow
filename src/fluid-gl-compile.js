@@ -771,6 +771,9 @@ export function installPrograms(ctx) {
       programs[key] = null;
       if (core.has(key)) corePending.push({ key, st: null, kind: core.get(key) || kind });
     }
+    // (the display's short texts go too, and are not made again: its whole ones are owed from here on)
+    for (const key of onAsking) if (spared.delete(key)) owed.add(key);
+    onAsking.clear();
     found = null;
     ensureKindProgramsAsync(kind);
   }
