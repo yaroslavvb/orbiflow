@@ -1389,6 +1389,7 @@ function drawPlane(f) {
   const { view, phase } = look;
   const painter = painterOf(f, look);
   note('painter', painter.isWallpaper, painter.askFolding, painter.domainGLSupported, painter.isDomainGLCrisp, painter.ringsAtRest, painter.ticksAtRest, painter.allowFiguredRest, painter.symPainted, painter.onePainter, painter.zoomStretchedDom, painter.cellTooLarge, painter.strandsOnly, painter.steadyVoronoi, painter.useDomainGLNow, painter.painter, painter.marksFolded, painter.marksLaid); // ~
+  look.folds = painter.folds || '';
   if (!coat.apart && showAgain(f, look, painter, t1)) return;
   last.reproj = false;
   const linesPlan = ask(planLines(view, phase), answers);
@@ -1443,7 +1444,7 @@ function lookOf(f, t1) {
 function painterOf({ m, feats, riemannView, base, collars }, { chartNow, view, phase }) {
   // (what the folding painter is asked about: made when the plan first asks it, and not before)
   let domProbeOpts = null;
-  return ask(planPainter(view, phase), {
+  const answered = {
     folding: () => disc.canUseDomainGL(domProbeOpts = {
       kind: m.kind,
       chart: chartNow,
@@ -1464,7 +1465,12 @@ function painterOf({ m, feats, riemannView, base, collars }, { chartNow, view, p
     coarse: () => disc.isDomainGLCoarse && disc.isDomainGLCoarse(domProbeOpts),
     laid: () => disc.laysMarks && disc.laysMarks(domProbeOpts),
     cellArea: () => areaOfState(m.st),
-  });
+  };
+  const plan = ask(planPainter(view, phase), answered);
+  // (will it have this picture, once the card has made it? As the same plan has it then. What the Surface wears is painted once, by whoever is there)
+  const then = m.kind === 'H' && plan.askFolding && !plan.domainGLSupported && !coat.apart && !view.worn ? disc.willFold?.(domProbeOpts) : null;
+  const willFold = then && ask(planPainter(view, phase), { ...answered, folding: () => true, crisp: () => then.crisp, coarse: () => then.coarse, laid: () => false }).useDomainGLNow;
+  return willFold ? { ...plan, folds: phase.movingOverlay || !then.stays ? 'moves' : 'stands' } : plan;
 }
 
 function showAgain(f, look, painter, t1) {
@@ -1587,7 +1593,7 @@ function makeMarkUnits({ m, feats, encKey }, extraCorners, sc) {
   markUnitsFor = encKey;
 }
 
-function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, cuts, lines }, built, sc, drawPlan) {
+function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey, folds }, { cones, cuts, lines }, built, sc, drawPlan) {
   const { m, feats, print, active, motion, fluidyPrint, base } = f;
   const commas = figuresOf(f, extraCorners, built, drawPlan);
   let bandGroups = null;
@@ -1626,7 +1632,7 @@ function optionsOf(f, { extraCorners, chartNow, omitGen, anchorKey }, { cones, c
     exposeGenerators: fluidyPrint && marksOn() && fstate.fluidShutNow,
     captureSharp: drawPlan.captureSharp, pictureKey: anchorKey,
     model: m, theta: thetaNow, domain: fluidDomainNow, print: print.kind, st: m.st,
-    useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }),
+    useDomainGL: drawPlan.useDomainGL, sliding: base.sliding, ...(coat.px && { px: coat.px }), ...(folds && { folds }),
   };
 }
 

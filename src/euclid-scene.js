@@ -68,9 +68,11 @@ export function sceneEuclid(st, R = 4, opts = null) {
       if (dOrigin <= coneR + far + off) {
         for (const s of m.pointSites) if (Math.hypot(s.x + tx - o[0], s.y + ty - o[1]) <= coneR + far) pushPointSite(s, Tr, i, j);
       }
-      if (m.bandSites.length && dOrigin <= R + far + off) {
+      // (a band along a line goes as far out as a cone point does. Until Thu 31 Dec 2026 it ended at R, 9.5 units out on Riemann's sphere and the inverted plane at every zoom: at eight times the first picture of ∗× there was a plain disc over the
+      // middle half of the pane)
+      if (m.bandSites.length && dOrigin <= coneR + far + off) {
         for (const b of m.bandSites) {
-          if (Math.hypot(b.x + tx - o[0], b.y + ty - o[1]) > R + far + 0.5 * b.span) continue;
+          if (Math.hypot(b.x + tx - o[0], b.y + ty - o[1]) > coneR + far + 0.5 * b.span) continue;
           const T = mul(V, mul(Tr, frameE(b.x, b.y, b.ang, b.flip)));
           rims.push({ f: b.f, T, p: [T[2], T[5], 1], kind: b.kind });
         }
