@@ -9,7 +9,7 @@
 //     before        2.3    4.4    11.8   5.2    6.4    17.7   1.4
 //     now           1.3    1.8    2.8    2.1    2.0    2.9    1.1
 //
-// (Two pictures of half the pixels each would cost the card as much, and are better on a surface with a cusp alone, whose horn runs out as far as before from any middle: 23∞ has 7.5 with one, as before, and 2.9 with two.)
+// (A second picture for a horn, which runs out as far from any middle, was weighed: 23∞ had 7.5 px of the screen to one with a square picture, and would have 2.9 with two of half the pixels each. With one that is as long and as high as what is read of it, laidOver, it has 2.8.)
 //
 // The ink of that picture lies on the fluid's piece, whose texels are the wider the farther they lie from its middle too. So the piece lies about the same place while a figure wears it (fluid-domain.js, pieceAbout), and what is read is where it is finest: with as
 // many cells a side oo has 2.0 px of the screen to one for 3.1 (Wed 30 Dec 2026).

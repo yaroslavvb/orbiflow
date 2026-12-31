@@ -116,11 +116,13 @@ function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
 /**
  * Over the picture that a closed figure wears the window lies over all that is read of it, so far across and up from its middle, with the part of it that is whole: the Pattern's fades at the sides of the pane, where a picture that has its disc aside
  * (coat-place.js) has as much to show as in its middle. As far as a window may go: beyond that it has not all (askHypWindow).
+ * And there is ROOM between what is read and its side once it is to stand: what flows in over that is the piece's own ink, and stays as coarse as it was. The next copies of the nozzles lie in it. (On f× half a period more to every side: with a third of that one of its
+ * bands was sharp to a line across it, and soft from there on)
  */
-const FARTHEST = 0.92;
-function holdAll(plan, within) {
+const FARTHEST = 0.92, ROOM = 0.19;
+function holdAll(plan, within, room = 0) {
   if ((plan.winMode || WIN_DISC) !== WIN_DISC || !plan.winHalf) return;
-  plan.winHalf = plan.winHalf.map((half, k) => Math.min(FARTHEST, Math.max(half, within[k] / HYP_WIN_OPAQUE)));
+  plan.winHalf = plan.winHalf.map((half, k) => Math.min(FARTHEST, Math.max(half, within[k] / HYP_WIN_OPAQUE, within[k] + room)));
   plan.wantHalfR = Math.max(plan.wantHalfR, ...plan.winHalf);
 }
 
@@ -142,7 +144,7 @@ function placeWindow(ctx, frame, M, standing) {
 /** The pane's shape as the window has it, which the window comes to as one zooms in (fluid-hyp-zoom-sync.js, fitGrid): its width by its height, and of a band that stands upright, on a phone or in a high window, its height by its width. 0: it comes to no such shape, as on a tube's strip and ring, where it lies over a round of the picture. */
 export const shapeOfPane = (G, W, H) => (goesByLine(G) ? 0 : G.upright ? H / W : W / H);
 
-/** So many times as fine as the ink that a worn piece may have (plan-surface.js, coatInk) a window has to be to stay over it: that takes the M4's card some five ms more than none. (f× has 3.4 times and 23f 2.6; 222f, the next, has 2.2) */
+/** So many times as fine as the ink that a worn piece may have (plan-surface.js, coatInk) a window over what is read has to be to stand over it: that takes the M4's card some five ms more than none. (f× has 3.4 times and 23f 2.6; 222f, the next, has 2.2) */
 const MUCH_FINER = 2.4;
 
 // Whether the picture asks for the window, or keeps the one it has (hypChildEnterOut), by the plan's thresholds for this
@@ -183,6 +185,7 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
     ctx.windowHasAll = hypFlagOn && !lowTierH && hasAll && isMostInk(ctx.wornAsks) && (sWant.winGain * DYE_RES) / ctx.wornAsks >= MUCH_FINER;
     hypChildEnterOut.wantHypEnter = hypChildEnterOut.wantHypStay = ctx.windowHasAll;
     hypChildEnterOut.syncEnterPptH = hypChildEnterOut.syncExitPptH = 0;
+    if (ctx.windowHasAll) { holdAll(hypPlan, ctx.wornWithin, ROOM); wantHalfR = Math.max(wantHalfR, hypPlan.wantHalfR); }
   }
   return wantHalfR;
 }

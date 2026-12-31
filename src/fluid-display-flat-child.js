@@ -9,6 +9,13 @@ import { PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 // (where the window should stand, in the piece's own measure: its middle and its side. Written again at each frame)
 const windowAt = { camX: 0, camY: 0, wantSpan: 0 };
+/**
+ * A closed figure reads so much of the two sides of its picture (coat-place.js, laidOver), and has the window whole there, whose fade takes a thirteenth of it at every side. And between the two there is ROOM, so much of the plane, of which a piece has 2, or
+ * more: what flows in over the window's side is the piece's own ink, and stays as coarse as it was (fluid-display-hyp-child.js, holdAll). With 0.29 one side of a seam of 442 was sharp, and the other had two fifths of that.
+ */
+const READ = 0.97, ROOM = 0.4;
+/** How far a picture W by H reaches along the window's own two axes, the longer way. */
+const longerSide = (Vi, W, H) => Math.max(Math.abs(Vi[0]) * W + Math.abs(Vi[1]) * H, Math.abs(Vi[3]) * W + Math.abs(Vi[4]) * H);
 
 // On Riemann's sphere: about the places of the picture where the parent's grid is stretched past a pixel, or, where it
 // is stretched nowhere, about the picture's middle.
@@ -73,8 +80,7 @@ export function placeFlatWindow(ctx, frame, Vi, eMax) {
   } else {
     const rotT = currentDomain.rosette ? 1 : Math.min(1, Math.max(0, (Math.abs(Vi[1]) - 0.02) / 0.12));
     const spanCoef = 1.12 * Math.max(W, H) * (1 - rotT) + 1.06 * Math.hypot(W, H) * rotT;
-    // (a closed figure reads the picture to within a hundredth and a half of its ends, and has the window whole there: its fade takes a thirteenth of it at every side)
-    const rawWantSpan = (ctx.isLaid ? 1.06 : 1) * spanCoef / Math.max(1e-4, scaleE);
+    const across = spanCoef / Math.max(1e-4, scaleE), rawWantSpan = ctx.isLaid ? Math.max(1.06 * across, READ * longerSide(Vi, W, H) / Math.max(1e-4, scaleE) + 2 * ROOM) : across;
     at.wantSpan = euclidChartId === PLANE_ID
       ? (currentDomain.rosette ? Math.min(eMax * 0.91, rawWantSpan) : rawWantSpan)
       : Math.max(0.25, Math.min(eMax * 0.92, (0.75 * Math.hypot(W, H)) / Math.max(1e-4, Ge ? Ge.originScale : scaleE)));

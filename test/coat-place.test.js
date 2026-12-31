@@ -352,31 +352,43 @@ function flatOn(sig, px = 2048, isLaid = true) {
     const read = Array.from({ length: uv.length / 14 }, (_, i) => { const u = uv[14 * i] + (W * cell.aside[0]) / scaleE, v = uv[14 * i + 1] - (H * cell.aside[1]) / scaleE; return [(Vi[0] * u + Vi[1] * v + Vi[2] - x) * most, (Vi[3] * u + Vi[4] * v + Vi[5] - y) * most]; });
     const near = 0.5 - (1.0299 / wantSpan) * Math.max(...read.flatMap(([u, v]) => [Math.abs(x + u / most - camX), Math.abs(y + v / most - camY)]));
     cell.k = scaleE / Math.sqrt(W * H);        // (as the stage has it: torus-print.js, paint)
-    return { W, H, has, weight, dyeRes, simRes, read, near, s, piece, says: e.f.getFidelityMetrics() };
+    return { W, H, has, weight, dyeRes, simRes, read, near, span: 1 / most, s, piece, says: e.f.getFidelityMetrics() };
   } finally { e.restore(); }
 }
 test('and a flat one has its window whole over all that it reads, be it as small as a window may stay', () => {
   // (smoothstep(0.004, 0.075, how far from its nearest side): fluid-shaders-display-e.js, applyChildDyeE)
   let windows = 0;
   for (const sig of ['632', '442', '333', '2222', 'xx', '22x', '*x', '4*2', '3*3', '22*', '*632', 'ii', 'ix', '22i', '2*i']) {
-    const { has, weight, read, near, W, H } = flatOn(sig); if (!has) continue; else windows++;
+    const { has, weight, read, near, span, W, H } = flatOn(sig); if (!has) continue; else windows++;
     const least = Math.min(...read.flatMap(([x, y]) => [x, 1 - x, y, 1 - y])); assert.ok(weight > 0.99 && least > 0.07 && near > 0.07, `${sig}, ${W} by ${H}: read to ${least.toFixed(3)} of its side from that, and to ${near.toFixed(3)} at the least`);
+    // (what flows in over its side is the piece's own ink. With 0.29 of the plane between the two 442 had one side of a seam sharp, and the other with two fifths of that)
+    assert.ok(least * span > 0.4, `${sig}: ${(least * span).toFixed(3)} of the plane between what is read and its side`);
   }
   assert.ok(windows > 9, `${windows} of them have one`);
 });
 
-test('the top line goes by the ink of a flat and of a round figure too, where that is the coarser: as many px of the screen to one as the picture has, times how many of its px a texel of the ink covers; on another card by the picture, as it did', () => {
-  // (226 had 2.9 px of the laptop's screen to one by its picture on Wed 30 Dec 2026, and nobody said that a texel of its ink, one of 768 to a quarter of a turn of the ball, covered seven)
-  for (const [sig, on] of [['632', flatOn], ['ix', flatOn], ['442', flatOn], ['226', roundOn], ['532', roundOn], ['22', roundOn]]) {
-    const { s, piece, says } = on(sig), { cell, shape } = s.frame(), { pos } = shape.mesh.at(1), corners = new Float32Array(4 * pos.length), told = []; for (let i = 0; i < pos.length / 3; i++) corners.set(pos.subarray(3 * i, 3 * i + 3), 12 * i);
+/** And of a hyperbolic one that has a window. */
+function discOn(sig, px = 2048) {
+  const s = stand(sig, 'jets'); s.print.paint(true); const { width: W, height: H } = s.size(), base = 0.47 * Math.min(W, H), e = flatEngine('desktop'), piece = buildFluidDomain(s.m), to = picToDomMatrix(s.m, piece), { cell, view } = s.frame();
+  try {
+    e.f.setDomain(piece, { preserve: false, burst: false, chart: 'disc' });
+    for (let i = 0; i < 90; i++) { e.draws.length = 0; e.f.step(1 / 60); e.wait(16); e.f.render({ W, H, dpr: px / 580, chart: 'disc', zoom: s.told.zoom, cx: W / 2 + base * s.told.off[0], cy: H / 2 + base * s.told.off[1], Rpx: base * s.told.zoom, dark: true, jets: true, picToDom: { ...to, M: mul(to.M, mul(s.m.st.view, inv(view))) }, worn: 2048, wornWithin: s.print.inkWithin() }); }
+    const { hypZoomWin: { half, dyeW } } = e.f.stats(); return { s, piece, says: e.f.getFidelityMetrics(), /** a texel of the window beside a px of the picture, both of the disc's radius */ covers: (2 * half[0]) / dyeW * 0.47 * cell.lens * px };
+  } finally { e.restore(); }
+}
+test('the top line goes by the ink of a flat and of a round figure too, and by a window\'s, where that is the coarser: as many px of the screen to one as the picture has, times how many of its px a texel of the ink covers; on another card by the picture, as it did', () => {
+  // (226 had 2.9 px of the laptop's screen to one by its picture on Wed 30 Dec 2026, and nobody said that a texel of its ink, one of 768 to a quarter of a turn of the ball, covered seven; nor that one of the window of f× covered 1.4)
+  for (const [sig, on] of [['632', flatOn], ['ix', flatOn], ['442', flatOn], ['226', roundOn], ['532', roundOn], ['22', roundOn], ['fx', discOn], ['23f', discOn]]) {
+    const { s, piece, says, covers } = on(sig), { cell, shape, near, view } = s.frame(), { pos } = shape.mesh.at(1), corners = new Float32Array(4 * pos.length), told = []; for (let i = 0; i < pos.length / 3; i++) corners.set(pos.subarray(3 * i, 3 * i + 3), 12 * i);
+    if (covers) assert.ok(says.childActive && Math.abs(says.centerPpt / covers - 1) < 0.05, `${sig}: a texel of its window covers ${covers} px of the picture, and is said to cover ${says.centerPpt}`);
     const quality = createSurfaceQuality({ page: { view: { m: s.m } }, meter: { fidelity: { sampleMetrics: (m) => told.push(m) } }, guests: { active: () => false }, c3El: { width: W, height: H }, getStage: () => null, getSkipLog: () => null, isShown3: () => true, isDark: () => true, isPageHiddenNow: () => false });
-    let asked = 0; const sampling = { vp: seenFrom(shape, 500, 0.35).vp, corners, stride: 12, size: SIDE, frame: { t: 1, tile: 0, shape: { ...shape, view: pictureOf(cell, true), mesh: { at: (k) => { asked++; return shape.mesh.at(k); } } }, cell } }, fluid = { isActive: () => true, hasDomain: () => true, getDomain: () => piece, getFidelityMetrics: () => says };
+    let asked = 0; const sampling = { vp: seenFrom(shape, 500, 0.35).vp, corners, stride: 12, size: SIDE, frame: { t: 1, tile: 0, shape: { ...shape, ...(!near && { view: pictureOf(cell, true) }), mesh: { at: (k) => { asked++; return shape.mesh.at(k); } } }, near, view, cell } }, fluid = { isActive: () => true, hasDomain: () => true, getDomain: () => piece, getFidelityMetrics: () => says };
     const count = (card, fluid) => { quality.sample({ stage: { card: () => card, printSampling: () => sampling }, m: s.m, print: { kind: 'jets', torusMode: 'paint' }, fluid }); return told.at(-1).ppt; }, picture = count('desktop_high', null), both = count('desktop_high', fluid), times = cell.plane ? says.ppt : says.centerPpt, before = asked;
     // (nor are the figure's places read anew in every picture of a window that is still coming: until it is whole each has another number)
     for (const k of [1.0002, 1.0004, 0.9997]) count('desktop_high', { ...fluid, getFidelityMetrics: () => ({ ...says, ppt: k * says.ppt, centerPpt: k * says.centerPpt }) }); assert.ok(asked - before <= 2, `${sig}: ${asked - before} times in three pictures`); asked = 0;
     assert.ok(picture > 0.3 && Math.abs(count('tablet_high', fluid) - picture) < 1e-9, `${sig}: ${picture}`);
     // (on the ball a texel is as wide on the globe's rim as two in the middle of it)
-    if (times > 1) assert.ok(both > 0.97 * times * picture && both < (cell.plane ? 1.03 : 2) * times * picture, `${sig}: ${both} for ${picture}, and ${times} px of the picture to a texel`); else assert.ok(both >= picture && both < 1.4 * picture, `${sig}: ${both} for ${picture}`);
+    if (times > 1) assert.ok(both > 0.97 * times * picture && both < (cell.plane || near ? 1.03 : 2) * times * picture, `${sig}: ${both} for ${picture}, and ${times} px of the picture to a texel`); else assert.ok(both >= picture && both < 1.4 * picture, `${sig}: ${both} for ${picture}`);
   }
 });
 

@@ -59,18 +59,21 @@ export function createSurfaceQuality({
   function inkOf(stage, worn, m, print, fluid) {
     if (!coatInk(stage.card?.(), begunLate(), 0, 1) || !engineDraws(print.kind) || !fluid?.isActive?.()) return null;
     if (m?.kind !== 'H') return inkOnSheet(worn, m, fluid);
-    const fm = (worn.frame?.near || worn.fine) && fluid.getFidelityMetrics?.(), piece = fm && !fm.childActive && fluid.getDomain?.();
-    return piece?.kind === 'H' && piece.domHalf && !piece.colorSym?.sheets ? { piece, side: fm.dyeRes, toPiece: (view) => mul(picToDomMatrix(m, piece).M, mul(m.st.view, inv(view))) } : null;
+    const fm = (worn.frame?.near || worn.fine) && fluid.getFidelityMetrics?.(), piece = fm && fluid.getDomain?.(); if (piece?.kind !== 'H' || !piece.domHalf || piece.colorSym?.sheets) return null;
+    // (a window of finer ink has all that the figure reads, or there is none: fluid-display-hyp-child.js. Its texels are as wide in the picture as in the middle of that, to a twentieth. Until Wed 30 Dec 2026 f× and 23f, which have one, were counted by the picture alone)
+    if (fm.childActive) { const covers = inSteps(fm.centerPpt); return covers > 0 ? { piece, side: covers, covers } : null; }
+    return { piece, side: fm.dyeRes, toPiece: (view) => mul(picToDomMatrix(m, piece).M, mul(m.st.view, inv(view))) };
   }
+  /** In steps of a fiftieth: while a window comes a texel of it is another number in every picture, and for another one the places of two thousand corners are read anew. */
+  const inSteps = (many) => 2 ** (Math.round(32 * Math.log2(many)) / 32);
   /**
    * The same of a flat figure and of a round one, whose picture is laid over their sheet (torus-print.js, overSheet), by what the engine says of that: how many of its pixels a texel of the ink covers, with the window of finer ink over it, on the plane anywhere and
    * on the ball in the middle of the globe. (Until Wed 30 Dec 2026 their ink was not counted. 226 had 2.9 px of the laptop's screen to one by its picture, and a texel of its ink covers nine)
    */
   function inkOnSheet({ frame, size }, m, fluid) {
     const { cell } = frame ?? {}, fm = cell?.sides && fluid.getFidelityMetrics?.(), piece = fm && fluid.getDomain?.(); if (!piece || piece.kind !== m?.kind) return null;
-    // (in steps of a fiftieth: while a window comes it is another number in every picture, and for another one the places of two thousand corners are read anew)
     const flat = m.kind === 'E', many = flat ? (size * cell.k) / fm.ppt : (0.47 * cell.lens * size) / 2 / fm.centerPpt; if (!(many > 0 && many < Infinity)) return null;
-    const side = 2 ** (Math.round(32 * Math.log2(many)) / 32);
+    const side = inSteps(many);
     // (a step on the sheet is twice as long on the ball in the middle of the globe, and as long at its rim)
     return { piece, side, texels: flat ? () => side : (u, v) => (2 * side) / (1 + u * u + v * v) };
   }

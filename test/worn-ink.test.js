@@ -134,6 +134,8 @@ test('the window stays where it has all that the figure reads, in the part of it
       assert.deepEqual(readTheirTarget(draws), [], `${sig}: no draw reads what it writes`);
       // (its two halves, as the display is told of them, and where it is whole: 1 - 2 * (0.004 + 0.04) of each, HYP_WIN_OPAQUE)
       const { half } = J.f.stats().hypZoomWin, far = p.within.map((v, k) => v / half[k]); assert.ok(far.every((v) => v < 0.913), `${sig}: what is read reaches ${far.map((v) => v.toFixed(3))} of the way to its sides`);
+      // (and it has the next copies of the nozzles too: what flows in over its side is the piece's own ink. With 0.08 between that side and what is read f× wore one of its bands sharp to a line across it, and soft from there on)
+      const room = p.within.map((v, k) => half[k] - v); assert.ok(room.every((v) => v > 0.18), `${sig}: ${room.map((v) => v.toFixed(3))} between that and its sides`);
       // (and a figure that reads all of the disc has none)
       assert.equal(J.frames(120, zoom, { ...more, wornWithin: [1, 1] }).window, 0, `${sig}, all of the disc`);
     } finally { J.end(); }
