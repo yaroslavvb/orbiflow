@@ -110,7 +110,7 @@ function cutByLot(m) {
 }
 /** Where the middle of Mini's window lies in its cell after M there, the page having drawn the picture. */
 const look = (S) => { copyThere(S, planOf(S.m), MIDDLE); const app = mini(press(S).miniAddress()); return { app, at: homeOf(app.state.scene, app.eye.view().matrix) }; };
-const CUT = ['2222', '3333', '2223', '22222', '222222', '33333', '2345', 'oo2', 'oof', 'o22', 'oxx', '222f', '2222x', 'xxx', '4444', 'o7*22'].filter((sig) => sig === '2222' || room(refresh(makeModel(sig))));
+const CUT = ['2222', '3333', '2223', '22222', '222222', '33333', '2345', 'oo2', 'oof', 'o22', 'oxx', '222f', '2222x', 'xxx', '4444', '23f*', '222*', '333*i', 'o7*22'].filter((sig) => sig === '2222' || room(refresh(makeModel(sig))));
 
 test('M from a surface that was cut opens what it opens without the cuts: the same place of it, and the colours and the times at the same walls', () => {
   const off = [], said = { cuts: 0, turned: 0, elsewhere: [] };
