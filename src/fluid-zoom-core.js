@@ -208,7 +208,7 @@ const RESTED = 12;
 const STILL = 0.03;
 /** For less than so many times as fine a window is not laid anew. */
 const WORTH = 1.06;
-/** Nine places from one end of the view to the other, but for a thirtieth of it at each. (To the very ends a window over a disc beside the controls gained half as much by all this) */
+/** Nine places from one end of the view to the other, but for a thirtieth of it at each. (To the very ends a window over a disc beside the controls gained a third less by all this) */
 const ACROSS = Array.from({ length: 9 }, (_, i) => 0.03 + (0.94 * i) / 8);
 /** How wide a window has to be to have all of the view in it: `sideAt(s, t)` tells it of the place that lies so far across the view and so far down, in parts of it (0 where a window is of no use). */
 export const sideOfView = (sideAt) => Math.max(...ACROSS.flatMap((s) => ACROSS.map((t) => sideAt(s, t))));
@@ -233,10 +233,10 @@ export const sideOfView = (sideAt) => Math.max(...ACROSS.flatMap((s) => ACROSS.m
  */
 function createSide(st) {
   let zoom = 0, W = 0, H = 0, wish = 0, stood = 0;
+  const isSame = (view) => !view.pinched && view.zoom === zoom && view.W === W && view.H === H;
   /** Has the view of this picture stood for as long as makes a rest? In one picture of each. */
   function comesToRest(view, want) {
-    const stands = !view.pinched && view.zoom === zoom && view.W === W && view.H === H && Math.abs(Math.log(want / wish)) < STILL;
-    if (stands) return ++stood === RESTED;
+    if (isSame(view) && Math.abs(Math.log(want / wish)) < STILL) return ++stood === RESTED;
     ({ zoom, W, H } = view); wish = want; stood = 0;
     return false;
   }
@@ -244,15 +244,17 @@ function createSide(st) {
     const most = Math.max(fine, need);
     return side > WORTH * most ? most : Math.max(side, Math.min(want, need));
   }
-  return (snap, want, held, view = null, need = null) => {
+  function sideFor(snap, want, held, view = null, need = null) {
     const side = snap(want, held), rests = view && comesToRest(view, want) ? atRest(side, snap(want, 0), want, need ? need() : want) : side;
     st.isRest = rests !== side;
     return rests;
-  };
+  }
+  // (rests: does the view stand in this picture, and has stood for as long as makes a rest? Asked before the side, by what is chosen before it)
+  return { sideFor, rests: (view) => !!view && stood >= RESTED - 1 && isSame(view) };
 }
 
 /**
- * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides), its side in a picture (sideFor: createSide),
+ * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides), its side in a picture, and whether the view has come to rest (sideFor, rests: createSide),
  * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled).
  */
 export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff }) {
@@ -324,5 +326,5 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
       },
     };
   }
-  return { st, stands, sideFor: createSide(st), methods };
+  return { st, stands, ...createSide(st), methods };
 }

@@ -112,16 +112,16 @@ function through(id, sig, chart, zooms, { slides = false, cx = 0.5 } = {}) {
   const { f, W, H, dpr, said, tier } = screenOf(id), { m, d, p, jetGrid } = pieceOf(sig), flat = m.kind === 'E', subtype = flat ? euclidSubtype(m) || 'wallpaper' : null, cellScale = flat ? cellScaleOf(m) : 1;
   const fit = flat ? flatFit(W, H, { whole: subtype === 'rosette' ? ROSETTE_WHOLE : 0, cellScale }) : 0, more = flat ? { subtype, cellScale, riemannView: defaultRiemannView(subtype, chart) } : {};
   f.setTuning({ multiscale: false, curl: 0 }); f.setDomain(d, { preserve: false, burst: false, chart, jetGrid });
-  let was = null, stood = 99, laid = 0, made = 0, lays = 0;
+  let was = null, stood = 99, laid = 0, made = 0, lays = 0, fades = false, shown = 0;
   zooms.forEach((zoom, k) => {
     stood = zoom === was ? stood + 1 : 0; was = zoom;
     const s = slides ? (0.006 * k) / zoom : 0, pic = !s ? p : flat ? { ...p, Vi: p.Vi.map((x, i) => x + (i === 2 ? 2 * s : 0)) } : { ...p, M: mul(p.M, tx(s)) }, had = said.made, how = { tier, zooming: stood < 10, playing: slides };
     f.step(1 / 60, how); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom: pic, dark: true, jets: true, ...how, ...more, ...(cx !== 0.5 && { cx: cx * W, cy: H / 2 }), ...(flat && { scaleE: fit * zoom }) });
-    const n = f.getFidelityMetrics().dyeReprojections; if (!stood) made = lays = 0; else { made += said.made - had; lays += n - laid; } laid = n;
+    const { dyeReprojections: n, childBlend } = f.getFidelityMetrics(); if (!stood) { made = lays = 0; fades = false; } else { made += said.made - had; lays += n - laid; if (childBlend < shown) fades = true; } laid = n; shown = childBlend;
   });
   const s = f.stats(), w = s.hypZoomWin, g = f.getFidelityMetrics();
   // (a ring has a hole in its middle, and in that of the inverted plane is infinity: there by the picture's worst place)
-  return { px: chart === 'ring' || chart === 'inverted' ? g.worstPpt : g.centerPpt, texel: w ? Math.max(w.half[0] / w.dyeW, w.half[1] / w.dyeH) : s.zoomActive ? s.zoomSpan : 0, made, lays };
+  return { px: chart === 'ring' || chart === 'inverted' ? g.worstPpt : g.centerPpt, texel: w ? Math.max(w.half[0] / w.dyeW, w.half[1] / w.dyeH) : s.zoomActive ? s.zoomSpan : 0, made, lays, fades, dye: w ? Math.sqrt(w.dyeW * w.dyeH) : g.dyeRes };
 }
 /** A visit in which the window was there once and is gone again, for its programs are made then; and the way to a zoom, thirty pictures, and a second of rest. */
 const visit = (near) => [...Array(14).fill(near), ...Array(165).fill(1)], way = (from, z) => Array.from({ length: 30 }, (_, i) => from * (z / from) ** ((i + 1) / 30)), rest = (z) => Array(60).fill(z);
@@ -161,5 +161,21 @@ test('where a link\'s window leaves the ends of the pane out a rest is as fine a
     assert.deepEqual(beside('*442', 'riemann', 3.35, 0.5), [1.19, 0], 'and here the zoom\'s has the pane only just');
     assert.deepEqual(beside('*642', 'disc', 3.35, 0.5), [1, 1], 'a disc in the middle of the pane, where a link\'s window has all of it');
     assert.deepEqual(beside('*442', 'plane', 4.09, 0.5), [1, 1], 'and the plane');
+  } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
+});
+
+// Between 1.45 and 1.60 times a desk's window keeps the grid that it has, the lesser of two as one comes nearer, so that a zoom goes over them once (hypZoomDyeRes). A few notches of a wheel end there: 3333 at one and a half times stood at 1.8 px to a texel for a link's 1.1, and nine tenths of the pane were soft.
+test('a rest between the zooms at which a desk\'s window has the lesser of its grids and the greater has the greater, and its ink goes over with it', (t) => {
+  t.mock.method(globalThis, 'setTimeout', () => 1);
+  const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]);
+  try {
+    for (const chart of ['disc', 'band', 'klein']) for (const z of [1.47, 1.5, 1.57]) {
+      const got = through('laptop', '3333', chart, [...visit(z), ...way(1, z), ...rest(z)]), link = through('laptop', '3333', chart, rest(z)), at = `${chart}, ${z}`;
+      assert.ok(Math.abs(got.texel / link.texel - 1) < 0.13, `${at}: a side of ${(got.texel / link.texel).toFixed(2)} times a link's`);
+      assert.ok(got.px < 1.13 * link.px && got.px < 1.65, `${at}: ${got.px.toFixed(2)} px to a texel, a link has ${link.px.toFixed(2)}`);
+      assert.ok(got.lays <= 1 && !got.fades, `${at}: laid ${got.lays} times${got.fades ? ', and it came in anew' : ''}`);
+    }
+    const nearer = through('laptop', '3333', 'disc', [...visit(1.5), ...way(1, 1.5), ...rest(1.5), ...way(1.5, 1.9)]), home = through('laptop', '3333', 'disc', [...visit(1.5), ...way(1, 1.5), ...rest(1.5), ...way(1.5, 1.3)]);
+    assert.ok(nearer.dye > 2000 && home.dye < 2000, `on from there the grid is ${nearer.dye} a side, and on the way home ${home.dye}`);
   } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
 });
