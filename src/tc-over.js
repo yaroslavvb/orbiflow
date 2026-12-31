@@ -1101,8 +1101,9 @@ export function createTcOverlay(deps) {
       const t = wallOf(fig.wall);
       lay(t, null, own.wall);
     } else if (fig.line) {
+      // (a mirror with no corner on it is the whole line, and as wide as one that has some)
       const t = lineOf(fig.line, fig.lineDir);
-      lay(t, fig.dashed ? dashOf(1.8 * most, 1.4 * most) : null);
+      lay(t, fig.dashed ? dashOf(1.8 * most, 1.4 * most) : null, fig.type === 'mirror' ? own.wall : own.line);
       if (t && wantArrows && fig.lineDir) {
         if (kind === 'E' || kind === 'H') heads([{ list: anchoredLineArrows(fig.line, fig.lineDir, 85), alpha: 1 }], own.head, 2.8);
         else arrowheads([{ rows: t.rows, alpha: 1 }], own.head, 2.8, { spacing: 85, minLen: 16 });
