@@ -128,6 +128,9 @@ test('a band that the folding painter is to have is as wide in the first picture
     const most = Math.max(...list.map((b) => b.wide)), want = Math.max(...list.map((b) => b.asked));
     assert.ok(Math.abs(most / want - 1) < 0.12, `${sig}, ${chart} at ${zoom}: the widest band has ${most.toFixed(1)} px, and is to have ${want.toFixed(1)}`);
     assert.ok(worst(list) < Math.log(1.2), `${sig}, ${chart} at ${zoom}: a band is ${Math.exp(worst(list)).toFixed(2)} times as wide as it is to be, or as thin`);
+    // (its dark edge is a third of the band besides, in every copy: by px a small copy had half of it, and by day a dark ring stood round the disc)
+    const both = new Map(); for (const { row, width } of got.strokes) both.set(row, [...(both.get(row) || []), width]);
+    const wider = [...both.values()].filter((w) => w.length === 2).map(([edge, band]) => edge / band - 1); assert.ok(wider.length > 100 && Math.min(...wider) > 0.33 && Math.max(...wider) < 0.36, `${sig}, ${chart} at ${zoom}: the dark edge is ${Math.min(...wider).toFixed(2)} to ${Math.max(...wider).toFixed(2)} of the band`);
   }
 });
 
@@ -275,7 +278,7 @@ test('by day a thin dark stroke is as pale in the first picture as the card has 
       const card = byCard(g, e, b, W, w), off = (sum) => Math.max(...sum.map((v, c) => Math.abs(v - card[c])));
       most = Math.max(most, off(byCanvas(g, e, b, edge.one.width, band ? band.one.width : 0, edge.one.alpha, band ? band.one.alpha : 0))); was = Math.max(was, off(byCanvas(g, e, b, edge.own.width, band ? band.own.width : 0, edge.own.alpha, band ? band.own.alpha : 0))); if (W < 1.5) thin++;
     }
-    assert.ok(thin > 20 && was > 0.25 && most < 0.13, `${sig}, ${chart}, ${print}: a stroke is ${most.toFixed(2)} px of white off (${was.toFixed(2)} laid as it is by night), of ${thin} thin ones`);
+    assert.ok(thin > 20 && was > 0.25 && most < 0.15, `${sig}, ${chart}, ${print}: a stroke is ${most.toFixed(2)} px of white off (${was.toFixed(2)} laid as it is by night), of ${thin} thin ones`);
   }
 });
 

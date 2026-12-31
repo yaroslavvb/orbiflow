@@ -7,6 +7,7 @@
 //   foldsAs(view, piece)   { crisp, coarse }: how that painter will find the view, for the plan
 //   foldedBands(p)   the law for a picture that the folding painter is to have, or null where the canvas's own is that one's too:
 //     wideAt(pts, T, w0, most, least)   for each point of a strand (told where its copy T has it) how wide its band is there, by the plane's own measure: w0, but no more and no fewer px than `most` and `least` in the piece's picture
+//     pxOf(pts)   and how many px that is in the piece's picture, on the whole: its dark edge goes by it (paint-2d.js, sideOf)
 //     lineAt(n, far, px)   the same of a funnel's lines, which have so many `px` in the piece's picture: of the one that runs `far` beyond the waist whose normal is n
 //     gone     how far the widths have gone over to the canvas's own law, 0 to 1
 
@@ -39,11 +40,13 @@ export function foldedBands(p) {
       let got = kept.get(pts);
       // (all copies of a strand lie alike in the piece: it is asked of one)
       if (!got || got.piece !== piece || got.atlasRpx !== atlasRpx || got.w0 !== w0) {
-        const at = mul(M, T), wide = Float64Array.from(pts, (q) => { const px = atlasRpx / (1 + foldPoint(piece, apply(at, q)).q[2]); return Math.max(least, Math.min(most, w0 * px)) / px; });
-        kept.set(pts, (got = { piece, atlasRpx, w0, wide }));
+        let sum = 0;
+        const at = mul(M, T), wide = Float64Array.from(pts, (q) => { const px = atlasRpx / (1 + foldPoint(piece, apply(at, q)).q[2]), w = Math.max(least, Math.min(most, w0 * px)); sum += w; return w / px; });
+        kept.set(pts, (got = { piece, atlasRpx, w0, wide, px: sum / pts.length }));
       }
       return got.wide;
     },
+    pxOf: (pts) => kept.get(pts).px,
     // (by the mean of a few of its places: along the one turn of it that the piece has it is some tenths wider at the ends than in the middle)
     lineAt(n, far, px) {
       const foot = footOf(n), way = mcross(n, foot), ch = Math.cosh(far), sh = Math.sinh(far); let sum = 0;

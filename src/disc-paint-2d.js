@@ -26,7 +26,7 @@ import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
 import { hexOfRgb } from './color-sym.js';
-import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, shutAt, NONE } from './paint-2d.js';
+import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, sideInPiece, shutAt, NONE } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -1038,6 +1038,7 @@ export function createDiscPaint2D() {
           // points lie on the neck of the crown). It is drawn as what a ring comes to as it closes: a dot as wide as
           // the ribbon. (Left to the strokes of a ring of no length, some copies of it were drawn and some were not.)
           inPiece = bands && bands.wideAt(pts, T, w0, poly.wmax || 11, wFloor);
+          const side = inPiece && !gone ? sideInPiece(bands.pxOf(pts), !!got.fine) : 0;
           if (!open && xhi - xlo < 0.2 && yhi - ylo < 0.2) { if (poly.level === undefined) { const d = bucketIn(map, Math.max(0.5, wideAt(0, 0, kmax))).d; d.moveTo(X2[0], Y2[0]); d.lineTo(X2[0] + 0.02, Y2[0]); } continue; }
           const last = open ? dm - 1 : dm;
           let prevEntry = null, prevEnd = -1;
@@ -1048,6 +1049,7 @@ export function createDiscPaint2D() {
             const a = j, b2 = j2 % dm, kk = (K2[a] + K2[b2]) * 0.5;
             if (kk * 0.9 >= kMinMail) {
               const entry = bucketIn(map, wideAt(a, b2, isKlein || isRadial ? acrossOf(pts, a, b2, kk) : kk));
+              entry.side = side;
               if (entry === prevEntry && prevEnd === a) {
                 entry.d.lineTo(X2[b2], Y2[b2]);
               } else {
@@ -1064,7 +1066,7 @@ export function createDiscPaint2D() {
           }
         }
       }
-      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine, dark || over ? 0 : dpr);
+      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine, dark || !o.folds ? 0 : dpr);
     }
   }
 

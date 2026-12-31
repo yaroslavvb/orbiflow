@@ -16,7 +16,7 @@ import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
 import { steppedPath } from './line-steps.js';
 import { apply3, clamp01, mix3, mod, smoothstep } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketAsCard, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, tierWide, wayRound, runsBack, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketAsCard, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, tierWide, wayRound, runsBack, sideInPiece, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -852,8 +852,10 @@ export function createEuclidDrawer(labelTracker) {
     const bucketStep = (o.lod || 0) >= 0.25 ? 4 : 6, invLn2 = bucketStep / Math.LN2;
     // (the folding painter is to have the wallpapers' pictures; those of the ring, and of a rosette, are this canvas's for good)
     const bucketIn = (map, w) => (plane ? bucketAsCard : bucketInMap)(map, w, invLn2, bucketStep);
+    let side = 0;                                                                 // (how much wider a band is with its dark edge, in parts of its width: paint-2d.js, sideInPiece)
     const emitBucketSeg = (map, prevEntry, prevEnd, a, ax, ay, bx, by, w) => {
       const entry = bucketIn(map, w);
+      entry.side = side;
       if (entry === prevEntry && prevEnd === a) entry.d.lineTo(bx, by);
       else { entry.d.moveTo(ax, ay); entry.d.lineTo(bx, by); }
       return entry;
@@ -881,6 +883,7 @@ export function createEuclidDrawer(labelTracker) {
         const look = poly.look || 'mail';
         // (own: how wide it is by the plane's own measure. Not of the lines between tiles, each in an ink of its own: those the card draws by a law, flat-law.js, no wider than their px anywhere. They are straight, and have no step `h` as the line round a stone has)
         const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5, ofTiles = plane > 0 && look === 'edge' && !!poly.color && !poly.h, own = plane && !ofTiles && (look === 'mail' || look === 'edge') ? Math.max(wFloor, Math.min(poly.wmax || 11, rib * 2 * plane)) / plane : 0;
+        side = own ? sideInPiece(own * plane, !!got.fine) : 0;
         // (across: how many px the plane's unit has across the stretch, which the chart may draw out along it. By a ball's rim a stretch that heads over it is as wide as ever and next to nothing long: laid so, the round ends of its pen stood there as a blob)
         const widthAt = (kk, across) => (own ? own * across() : Math.max(look === 'edge' ? EDGE_FLOOR : wFloor, Math.min(wmax, rib * 2 * (ofTiles ? across() : kk))));
         const spE = subE2.getPts(poly);
