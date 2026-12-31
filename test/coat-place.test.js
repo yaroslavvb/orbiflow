@@ -347,22 +347,24 @@ function flatOn(sig, px = 2048, isLaid = true) {
     e.f.setDomain(piece, { preserve: false, burst: false, chart: 'plane' });
     for (let i = 0; i < 90; i++) { e.draws.length = 0; e.f.step(1 / 60); e.wait(16); e.f.render({ W, H, dpr: px / 580, chart: 'plane', zoom: s.told.zoom, scaleE, subtype: s.disc.euclidSubtype, dark: true, jets: true, picToDom, wornWithin: isLaid ? s.print.inkWithin() : null }); }
     const { zoomActive: has, dyeRes, simRes } = e.f.stats(), [x, y, most, weight] = e.draws.filter((d) => d.u.uChildRect).at(-1).u.uChildRect, { Vi } = picToDom;
-    const { camX, camY, wantSpan } = { ...placeFlatWindow({ isLaid, currentDomain: piece }, { W, H, scaleE, euclidChartId: 0 }, Vi, 4) };
+    const asSquare = placeFlatWindow({ isLaid: false, currentDomain: piece }, { W: 580, H: 580, scaleE: (580 * 0.47 * 0.96) / shape.wide, euclidChartId: 0 }, Vi, 4).wantSpan;
+    const { camX, camY, wantSpan } = { ...placeFlatWindow({ isLaid, wornWithin: s.print.inkWithin(), currentDomain: piece }, { W, H, scaleE, euclidChartId: 0 }, Vi, 4) };
     /** Where in the window, of its side, lie the places that the figure reads; and how near they come to the side of one that is as small as a window may stay (snapZoomWindow: three parts in a hundred less than is asked for). */
     const read = Array.from({ length: uv.length / 14 }, (_, i) => { const u = uv[14 * i] + (W * cell.aside[0]) / scaleE, v = uv[14 * i + 1] - (H * cell.aside[1]) / scaleE; return [(Vi[0] * u + Vi[1] * v + Vi[2] - x) * most, (Vi[3] * u + Vi[4] * v + Vi[5] - y) * most]; });
     const near = 0.5 - (1.0299 / wantSpan) * Math.max(...read.flatMap(([u, v]) => [Math.abs(x + u / most - camX), Math.abs(y + v / most - camY)]));
     cell.k = scaleE / Math.sqrt(W * H);        // (as the stage has it: torus-print.js, paint)
-    return { W, H, has, weight, dyeRes, simRes, read, near, span: 1 / most, s, piece, says: e.f.getFidelityMetrics() };
+    return { W, H, has, weight, dyeRes, simRes, read, near, span: 1 / most, asSquare, s, piece, says: e.f.getFidelityMetrics() };
   } finally { e.restore(); }
 }
 test('and a flat one has its window whole over all that it reads, be it as small as a window may stay', () => {
   // (smoothstep(0.004, 0.075, how far from its nearest side): fluid-shaders-display-e.js, applyChildDyeE)
   let windows = 0;
   for (const sig of ['632', '442', '333', '2222', 'xx', '22x', '*x', '4*2', '3*3', '22*', '*632', 'ii', 'ix', '22i', '2*i']) {
-    const { has, weight, read, near, span, W, H } = flatOn(sig); if (!has) continue; else windows++;
+    const { has, weight, read, near, span, asSquare, W, H } = flatOn(sig); if (!has) continue; else windows++;
     const least = Math.min(...read.flatMap(([x, y]) => [x, 1 - x, y, 1 - y])); assert.ok(weight > 0.99 && least > 0.07 && near > 0.07, `${sig}, ${W} by ${H}: read to ${least.toFixed(3)} of its side from that, and to ${near.toFixed(3)} at the least`);
-    // (what flows in over its side is the piece's own ink. With 0.29 of the plane between the two 442 had one side of a seam sharp, and the other with two fifths of that)
-    assert.ok(least * span > 0.4, `${sig}: ${(least * span).toFixed(3)} of the plane between what is read and its side`);
+    // (what flows in over its side is the piece's own ink, and the next copies of the nozzles are to lie in it. With 0.29 of the plane between what is read and that 442 had one side of a seam sharp, and the other with two fifths of that; with 0.41 22∞
+    // had a line across a stream, with the one ink over it and another one under it. So it is as wide as it was over a square picture about the middle of the plane, as large as the farthest of the sheet)
+    assert.ok(span > 0.999 * asSquare, `${sig}: ${span.toFixed(3)} wide, for ${asSquare.toFixed(3)} over a square picture`);
   }
   assert.ok(windows > 9, `${windows} of them have one`);
 });

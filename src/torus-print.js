@@ -721,7 +721,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       if (c.ball) return { ...as, from: s.from, mark, ...discIn(unit / RADIUS, sides, off), cell: { ...cell, lens: unit / RADIUS } };
       // (the plane is slid under the picture, so that the middle of the sheet lies in its middle)
       const zoom = (unit * side) / flatFit(side * sides[0], side * sides[1], disc);
-      return { ...as, from: mul([1, 0, off[0] / unit, 0, 1, -off[1] / unit, 0, 0, 1], s.from), mark, zoom, cell: { ...cell, lens: zoom } };
+      // (so many times as long as the longer side of this is that of a square one about the middle of the plane, as large as the farthest of the sheet: ownCell)
+      const square = (unit * side) / (flatFit(side, side, disc) * c.lens * Math.max(...sides));
+      return { ...as, from: mul([1, 0, off[0] / unit, 0, 1, -off[1] / unit, 0, 0, 1], s.from), mark, zoom, cell: { ...cell, lens: zoom, square: [square, square] } };
     }
     if (way === 'round') { const c = roundPicture(opening(), Math.min(1, Math.ceil(COMES_IN * journey.tile) / COMES_IN), turnedBy()); return { way, opens: true, mark: c.zoom, ...c }; }
     const opens = way === 'pattern' || (way === 'whole' && !!journey && (journey.t < 1 || journey.tile > 0) && !!opening());
@@ -1336,8 +1338,11 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     reset, paint, paintsApart, unfold, changes, chart, through, painterCame, warms,
     inkAsked,
     flowPlace, isFinerThere,
-    /** How far all that the closed figure reads of the picture of a flow reaches across and up from its middle, in the disc about that (coat-place.js, within); [1, 1]: nobody has asked. null: the picture that is drawn is not laid over what a figure reads of it. */
-    inkWithin: () => (spot && worn?.way === 'spot' ? spot.within : laid?.cell?.sides ? ALL_OF_IT : null),
+    /**
+     * How far all that the closed figure reads of the picture of a flow reaches across and up from its middle, in the disc about that (coat-place.js, within); [1, 1]: nobody has asked. Of a flat figure, so many times as wide as its picture the window of finer
+     * ink is to be: as over a square one (layOut). null: the picture that is drawn is not laid over what a figure reads of it.
+     */
+    inkWithin: () => (spot && worn?.way === 'spot' ? spot.within : laid?.cell?.sides ? laid.cell.square ?? ALL_OF_IT : null),
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
     // (of a flat shape under the scissors for its own picture alone: the one in their pane, which is in sight, has that pane's)
     px: () => (cell && !rule && page.print.torusMode === 'paint' && (forShape || laid?.way !== 'repeat') && laid?.pen) || null,
