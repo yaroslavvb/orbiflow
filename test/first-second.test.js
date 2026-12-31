@@ -158,6 +158,12 @@ test('where the page opens on the Surface, alone or beside the Jets that it wear
   assert.ok(sum(ink) <= 6200, `the pane's first picture after ${say(ink)} ms, where it was after 1717, 1267, 1667 and 1350`);
 });
 
+// (such a figure asks for a finer ink than the pane has, and the program that brings it over to that grid was one of those that wait for a hand at the scissors: the first picture linked it itself, on every visit)
+test('and its first picture finds the program there by which its ink goes over to a finer grid', async () => {
+  const [, again] = await opened('--device', 'laptop', '--links', 'beside', '--visits', '2', '--first', '7', '--seconds', '1', '--address', '#k=ooo&print=jets&tab=surface');
+  assert.deepEqual([again.errors, again.told.filter((x) => x.what === 'link' && x.by.includes('fitGrids') && !x.by.includes('beginBatch')).map((x) => `${x.on}, ${x.size} signs at ${x.at.toFixed(0)}`)], [[], []]);
+});
+
 // (there it stood for 0.12 s with a cusp to come, and for 0.15 from a flat surface to a hyperbolic one)
 test('nor as another surface is chosen under the running Jets', async () => {
   const ways = [['#k=*642&print=jets', '#k=23i&print=jets'], ['#k=632&print=jets', '#k=3333&print=jets']], runs = await Promise.all(ways.map(([from, to]) => opened('--seconds', '3', '--address', from, '--go', `${to}@800`)));

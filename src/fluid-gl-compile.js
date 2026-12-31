@@ -533,7 +533,8 @@ export function installPrograms(ctx) {
     const { now, later } = coreFor(kindHint), all = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart, ctx.farOn).filter(lacks)];
     // (what this card has met takes next to nothing, and comes with the others; and one that is known to link beside its line is quick at all but the sheet's, and what a slider needs waits until one is near)
     const isNew = (key, ways) => !isMetWith(ctx, specOf(key), piece, ways), movingE = kindHint === 'E' && !theLinks.isBeside() && isNew('displayEP', 'moving');
-    const isLate = (key) => SHEET.includes(key) || !theLinks.isBeside() || (BY_HAND.includes(key) && !ctx.handNear('sliders'));
+    // (and where a figure is in sight that may ask for a finer grid of the ink than the pane, the first picture goes over to it: it made the program for that itself where this one was late, and the page stood for it)
+    const isLate = (key) => SHEET.includes(key) || !theLinks.isBeside() || (BY_HAND.includes(key) && !ctx.handNear('sliders') && !(key === 'remapP' && ctx.handNear('worn')));
     const late = ofMotion(piece, { places: !!ctx.displayUvFmt, isSemilag: ctx.readKnob('fluid.dyeAdvect') === 'semilag' }).filter((key) => all.includes(key) && isLate(key) && isNew(key)), keys = all.filter((key) => !late.includes(key));
     const skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
     const sparks = (!skipSparks && ctx.rgba32fNearestCap) ? ctx.sparks.getProgramSpecs() : [];
