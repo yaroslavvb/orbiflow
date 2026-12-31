@@ -235,7 +235,7 @@ export function createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphere
   };
 
   /**
-   * How far a hand at that place turns a ring as it goes by (vx, vy): as roundBy has it, and in no more than a quarter of the picture's radius faster than there. Two fingers with that place between them, r px from either, turn the line between them by w as well: a ring goes round and no other way, and
+   * How far a hand at that place turns a ring as it goes by (vx, vy): by the angle round the middle, and nearer to that than the hole's edge, or than a quarter of the picture's radius, no faster than there. Two fingers with that place between them, r px from either, turn the line between them by w as well: a ring goes round and no other way, and
    * this is the turn that comes nearest to what both of them did.
    */
   const ringTangentW = (localX, localY, vx, vy, Ge, r = 0, w = 0) => {

@@ -468,7 +468,7 @@ export function attachPatternGestures(
   const capture = (ev) => { try { (ev.target && ev.target.setPointerCapture ? ev.target : canvas).setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the hand works without */ } };
   /**
    * A press with Alt, or a third finger beside two, takes the whole picture along in its pane (place-hand.js), and nothing else comes of it: no stroke of paint, no choice, no turn. What the picture was doing under
-   * a hand ends as it is; and while it is held so, every pointer more is one more of that hand, till the last is up. → was it one? (Never over a bad surface's diagram, which no hand moves.)
+   * a hand ends as it is (but what was still to come of the hand's way comes); and while it is held so, every pointer more is one more of that hand, till the last is up. → was it one? (Never over a bad surface's diagram, which no hand moves.)
    */
   const takesPlace = (ev) => {
     if (D.kind === 'B') return false;
