@@ -441,10 +441,11 @@ export const SPHERE_WIN_OPAQUE = 0.84;
 const WORN_WIN_MOST = 0.5, ROOM = 0.095;
 /**
  * The place of the ball that lies so far across and down from the middle of what the picture shows of it, of the two sides of that part; `at`: where the map's own middle stands in the picture, CSS px. What lies past the rim is taken on it, or near it in a pane, where the rim
- * is seen from the side. A pane shows a part of the ball's picture beside the controls, and once a hand has brought it nearer about a place (ballInPane); a closed round figure reads the whole of one (`isWorn`; torus-print.js, overSheet).
+ * is seen from the side. A pane shows a part of the ball's picture beside the controls, and where a hand has taken the whole ball along in it (place-hand.js; ballInPane); a closed round figure reads the whole of one (`isWorn`; torus-print.js, overSheet).
  *
- * (Until Thu 31 Dec 2026 a pane's window lay about the map's own middle, wherever that was. A globe on his laptop that a hand had brought to 5 times about a place a third of its radius from the middle had it over 55 % of the picture, at 8 times over 30 %, and
- * elsewhere the ball's own ink was seen, at 12 and 19 px of the screen to a texel. The page told the middle, and said 2)
+ * (Until Thu 31 Dec 2026 a pane's window lay about the map's own middle, wherever that was. Beside the controls' card a strip along the right of the pane, a tenth of the picture, had the ball's own ink, at 8 times 19 px of the screen to a texel for 3. A wheel and two fingers
+ * leave the middle where it is, for they turn the ball under themselves; but a globe on his laptop at 5 times that a hand had put aside, by 1.3 of the radius that it opens with, had the window over 55 % of the picture, at 8 times and by 2.2 over 30 %, and 12 and 19 px to a texel
+ * elsewhere. The page told the middle, and said 2)
  */
 function placesIn(g, W, H, at, isWorn) {
   const G = at ? { ...g, cx: at[0], cy: at[1] } : g, { x, y, halfX, halfY } = (!isWorn && ballInPane(G, W, H)) || { x: W / 2, y: H / 2, halfX: W / 2, halfY: H / 2 };
