@@ -39,6 +39,8 @@ section('the print is chosen from a list: prints and cuts', async () => {
     if (k === 'jets') { await L.waitForFunction(() => window.orbiflow.fluid().ready && !!window.orbiflow.jets()); await L.evaluate(() => window.orbiflow.jetsStep(120)); await waitFrames(L, 2); }
     // (and the Ripples, which have a renderer of their own: two seconds on, the first pebble's rings are well out)
     if (k === 'waves') { await L.waitForFunction(() => !!window.orbiflow.waves().on); await L.evaluate(() => window.orbiflow.jetsStep(120)); await waitFrames(L, 2); }
+    // (and the Waves: once their field has formed, for the picture of one that begins is dim)
+    if (k === 'fields') { await L.waitForFunction(() => { const f = window.orbiflow.fields(); return f.on && f.gl.frames > 0 && !f.forming; }); await waitFrames(L, 2); }
     // Sample Clocks partway through the fill. At full fill they match Scrolls by design.
     if (k === 'clocks') await L.evaluate(() => window.orbiflow.clocks(0.25));
     await snap(L, 'pr_' + k);
@@ -68,9 +70,9 @@ section('the print is chosen from a list: prints and cuts', async () => {
       return n;
     });
   }, f);
-  // (the prints that stand still: the Fluid, the Jets, the Ripples and the Clocks are never the same picture twice.
+  // (the prints that stand still: the Fluid, the Jets, the Waves, the Ripples and the Clocks are never the same picture twice.
   // Draw's wheels and balls are held at one moment for it: what he drew is to stay where it is under a Cut.)
-  for (const k of kinds.filter((x) => x !== 'commas' && x !== 'fluid' && x !== 'jets' && x !== 'waves' && x !== 'clocks')) {
+  for (const k of kinds.filter((x) => !['commas', 'fluid', 'jets', 'fields', 'waves', 'clocks'].includes(x))) {
     await L.click('#startover'); await L.waitForFunction(() => window.orbiflow.state().cuts.length === 0 && !window.orbiflow.state().moving);
     await pickPrint(L, k); await L.waitForFunction((k) => window.orbiflow.state().print === k && !window.orbiflow.state().moving, k);
     if (k === 'draw') { await L.evaluate(() => window.orbiflow.draw(0.25)); await waitFrames(L, 2); }

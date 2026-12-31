@@ -1,0 +1,213 @@
+// field-shaders.js — the Waves on the card, as text: what is read off the state for the picture, and the picture, in which every pixel is folded home and told from the surface's own piece by what its copy costs
+// (field-piece.js has the law, field-equations.js the steps, field-look.js the light).
+
+import { FIELD_LOOK_GLSL } from './field-look.js';
+import { KIND_GLSL } from './field-equations.js';
+import { GLSL_HEAD } from './gl-utils.js';
+import { PIXEL_UNIFORMS, PLACE } from './pixel-place.js';
+import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
+
+/** So many inks a picture has at the most, four to a row of the table of the copies. */
+export const FIELD_INKS = 8;
+
+// ---- what the picture reads: the state in half the digits, which every card reads softly between its texels
+
+/** Of the state how much it is, and how much it changes a texel, across and up: a card tells a slope for two pixels by two, and a gem that is lit by such has steps. */
+const SOFT_FS = `${GLSL_HEAD}uniform highp sampler2D uState;
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 oSlope;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), most = textureSize(uState, 0) - 1;
+  o = texelFetch(uState, p, 0);
+  vec2 x = texelFetch(uState, min(p + ivec2(1, 0), most), 0).xy - texelFetch(uState, max(p - ivec2(1, 0), ivec2(0)), 0).xy, y = texelFetch(uState, min(p + ivec2(0, 1), most), 0).xy - texelFetch(uState, max(p - ivec2(0, 1), ivec2(0)), 0).xy;
+  oSlope = 0.5 * vec4(x, y);
+}`;
+
+/**
+ * Of the Pool's water three things, one from another. POWER: how strong the waves of a place are, all of its colors together, times its size on the surface, and that size: the last level of its smaller copies has the mean. CREST: its
+ * height, over that mean, the waves of both ways together, and its crests flatter than its slopes, by which the nets of light have cells. BEND: how it bends, in the surface's own measure, with a wave's as the unit: along the chart's two
+ * axes, and between them. (By the slope of the chart's unit: a flat piece's has none.)
+ */
+const WATER_GLSL = `${GLSL_HEAD}uniform highp sampler2D uMap, uState, uPins;
+uniform sampler2D uPower;
+uniform vec4 uGrid;
+uniform ivec3 uTiles;
+uniform int uBacks;
+uniform float uWaves;
+float unitAt(ivec2 t) { vec2 z = uGrid.xy + (vec2(t) + 0.5) * uGrid.z; return uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)); }
+// (of a color, and of the second of two sides the tiles after all of the first's: the light of either is a net of its own)
+vec2 heightOf(ivec2 t, int tile) {
+  int first = tile % uTiles.y + tile / uTiles.y * uBacks * uTiles.y;
+  vec2 b = texelFetch(uState, t + ivec2(first * uTiles.x, 0), 0).xy;
+  if (uBacks > 1) { vec2 c = texelFetch(uState, t + ivec2((first + uTiles.y) * uTiles.x, 0), 0).xy; b += vec2(c.x, -c.y); }
+  return b;
+}
+`;
+const POWER_FS = `${WATER_GLSL}
+out vec4 o;
+void main() {
+  ivec2 t = ivec2(gl_FragCoord.xy);
+  float all = 0.0, unit = unitAt(t), own = texelFetch(uMap, t, 0).w > 0.5 ? 0.01 * unit * unit : 0.0;
+  int many = uTiles.y * uTiles.z / uBacks;
+  for (int c = 0; c < 16; c++) { if (c >= many) break; vec2 b = heightOf(t, c); all += dot(b, b); }
+  o = vec4(own * all / float(many), own, 0.0, 1.0);
+}`;
+const CREST_FS = `${WATER_GLSL}
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 b = heightOf(ivec2(p.x % uTiles.x, p.y), p.x / uTiles.x), mean = textureLod(uPower, vec2(0.5), 16.0).xy;
+  b /= sqrt(max(1e-12, 0.5 * mean.x / max(1e-9, mean.y)));
+  o = vec4(b * pow(0.5 * dot(b, b) + 0.09, -0.3), 0.0, 1.0);
+}`;
+const BEND_FS = `${WATER_GLSL}
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 oSlope;
+vec2 at(ivec2 p) { return texelFetch(uState, clamp(p, ivec2(0), textureSize(uState, 0) - 1), 0).xy; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), t = ivec2(p.x % uTiles.x, p.y);
+  const ivec2 E = ivec2(1, 0), N = ivec2(0, 1), D = ivec2(1, 1), U = ivec2(1, -1);
+  vec2 c = at(p), e = at(p + E), w = at(p - E), n = at(p + N), s = at(p - N), ne = at(p + D), sw = at(p - D), se = at(p + U), nw = at(p - U);
+  vec2 x = 0.5 * (e - w), y = 0.5 * (n - s), xx = (10.0 * (e - 2.0 * c + w) + (ne - 2.0 * n + nw) + (se - 2.0 * s + sw)) / 12.0, yy = (10.0 * (n - 2.0 * c + s) + (ne - 2.0 * e + se) + (nw - 2.0 * w + sw)) / 12.0, xy = 0.25 * (ne - nw - se + sw);
+  float unit = unitAt(t), k = 1.0 / (6.28318530718 * uWaves * unit * uGrid.z);
+  vec2 g = -uGrid.w * unit * uGrid.z * (uGrid.xy + (vec2(t) + 0.5) * uGrid.z);
+  // (down a cusp and a funnel the light goes out with the waves: field-start.js, stirOf)
+  k *= k * (1.0 - texelFetch(uPins, t, 0).w);
+  o = k * vec4(xx - g.x * x + g.y * y, yy + g.x * x - g.y * y);
+  oSlope = vec4(k * (xy - g.y * x - g.x * y), c);
+}`;
+
+/** The state on another grid, after the piece has changed under a slider: at each place of the chart what stood there. uFrom: the grid that it is on, as uGrid has it. uWide: how wide a tile is on the new one and on that. */
+const MOVE_FS = `${GLSL_HEAD}uniform highp sampler2D uState;
+uniform vec4 uGrid, uFrom;
+uniform ivec2 uWide;
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), t = ivec2(p.x % uWide.x, p.y), shift = ivec2((p.x / uWide.x) * uWide.y, 0), most = ivec2(uWide.y, textureSize(uState, 0).y) - 2;
+  vec2 at = (uGrid.xy + (vec2(t) + 0.5) * uGrid.z - uFrom.xy) / uFrom.z - 0.5;
+  ivec2 i = clamp(ivec2(floor(at)), ivec2(0), most);
+  vec2 f = clamp(at - vec2(i), 0.0, 1.0);
+  i += shift;
+  o = mix(mix(texelFetch(uState, i, 0), texelFetch(uState, i + ivec2(1, 0), 0), f.x), mix(texelFetch(uState, i + ivec2(0, 1), 0), texelFetch(uState, i + ivec2(1, 1), 0), f.x), f.y);
+}`;
+
+/** The programs beside the steps, by name. */
+export const READ_FS = { soft: SOFT_FS, power: POWER_FS, crest: CREST_FS, bend: BEND_FS, move: MOVE_FS };
+
+// ---- the picture
+
+/**
+ * What a picture is told of the field, and how a place of the piece reads it: by a cubic that is smooth to its second slope, in four looks, from the tile `t` of a picture that has several side by side. uField and uSlope: the two
+ * pictures above. uTimes: the kind that a kind becomes over a wall, and in two rows more the kinds of a flat surface's slides. uCells: how many texels a tile has either way; uAcross: how many tiles there are. uPhase: the cosine and
+ * the sine of the film's phase. uInks: how many inks the picture has.
+ */
+const FIELD_HEAD = `${GLSL_HEAD}${PIXEL_UNIFORMS}
+uniform sampler2D uField, uSlope;
+uniform highp sampler2D uKinds, uTimes;
+uniform vec4 uGrid;
+uniform vec2 uCells, uPhase;
+uniform float uAcross, uWave;            // (uWave: how long a wave is, in the surface's measure)
+uniform int uFrom, uKindCount, uLook, uInks, uWays, uBacks, uUsed;      // (uWays: how many fields an ink has, side by side: uBacks of them, 1 or 2, of the copies whose time runs on and of the others, and as many again where there are two sides. uUsed: which of them all there are, a bit for each)
+uniform vec3 uTone[${FIELD_INKS}];
+out vec4 o;
+vec2 by(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+// (as a copy of that kind has it: later by its part of the period, and turned over where it runs back there, as one of the other way does at home)
+${KIND_GLSL}bool runsBack(int field, vec4 kind) { return (uBacks > 1 && field / uInks % 2 == 1) != turnsBack(kind); }
+vec2 turned(vec2 b, vec4 kind, bool isBack) { return by(kind.xy, vec2(b.x, isBack ? -b.y : b.y)); }
+vec4 softAt(sampler2D t, vec2 p, int tile) {
+  vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f, g = 1.0 - f, size = uCells * vec2(uAcross, 1.0);
+  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w0 = g * g * g / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
+  i.x += float(tile) * uCells.x;
+  vec2 u = (i - 0.5 + w1 / a) / size, v = (i + 1.5 + w3 / b) / size;
+  return a.y * (a.x * textureLod(t, u, 0.0) + b.x * textureLod(t, vec2(v.x, u.y), 0.0)) + b.y * (a.x * textureLod(t, vec2(u.x, v.y), 0.0) + b.x * textureLod(t, v, 0.0));
+}
+int timesOf(int kind, int by) { return int(texelFetch(uTimes, ivec2(by, kind), 0).r + 0.5); }
+// (is there such a field? And which ink the piece's color c is in a copy of that kind)
+bool isThere(int field) { return field < uInks * uWays && ((uUsed >> field) & 1) > 0; }
+int goesTo(int field, int kind) { int c = field % uInks; return uKindCount < 2 ? c : int(texelFetch(uKinds, ivec2(c < 4 ? 1 : 2, kind), 0)[c & 3] + 0.5); }
+`;
+
+/**
+ * The place home, over the walls of a flat surface's piece or a ball's, the one that it is farthest beyond first; `kind`: which copy that was. (A hyperbolic piece has the fluid's own search and step.)
+ * The places are told from the piece's own point.
+ */
+const homeOver = (beyond) => `
+vec3 homeOf(vec3 x, inout int kind) {
+  // (between two mirrors of an order of a hundred the far side is a hundred of them away)
+  for (int step = 0; step < 128; step++) {
+    float most = 1e-6;
+    int best = -1;
+    for (int i = 0; i < ${MAX_WALLS}; i++) {
+      if (i >= uWallCount) break;
+      vec3 w = uWallW[i].xyz;
+      float d = ${beyond};
+      if (d > most) { most = d; best = i; }
+    }
+    if (best < 0) break;
+    x = uWallInv0[best].xyz * x.x + uWallInv1[best].xyz * x.y + uWallInv2[best].xyz * x.z;
+    kind = timesOf(kind, int(uWallInv1[best].w + 0.5));
+  }
+  return x;
+}
+`;
+const WALLS_GLSL = `layout(std140) uniform WallBlock {
+  vec4 uWallW[${MAX_WALLS}];
+  vec4 uWallInv0[${MAX_WALLS}];
+  vec4 uWallInv1[${MAX_WALLS}];
+  vec4 uWallInv2[${MAX_WALLS}];
+};
+uniform int uWallCount;
+`;
+/** The picture's color at the place z of the piece, in a copy of that kind: read, turned as the copy has it and as the film stands, and lit. `upp`: the surface's measure of one pixel there. */
+const SHOW_GLSL = `
+${FIELD_LOOK_GLSL}
+vec4 shown(vec2 z, int kind, float upp, float cov, float soft, float light) {
+  vec2 p = (z - uGrid.xy) / uGrid.z - 0.5;
+  float texel = uGrid.z * (uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)));      // (how wide a texel is on the surface)
+  vec4 k = texelFetch(uKinds, ivec2(0, kind), 0);
+  vec3 col = uLook == 0 ? ringsAt(p, kind, k, upp, texel) : uLook == 1 ? gemsAt(p, kind, k, upp, texel) : uLook == 2 ? stormAt(p, kind, k, texel) : uLook == 3 ? statesAt(p, kind, k) : netsAt(p, kind, k);
+  // (where many copies fall on a pixel they are one tone, whatever each has there: without it the far ones were noise by a rim and toward a point at infinity)
+  col = mix(col, uEven, smoothstep(0.18, 0.6, upp / uPiece));
+  return vec4(clamp(col, 0.0, 1.0) * mix(1.0, light, uDark > 0.5 ? 1.0 : 0.6) * cov * soft + (uDark > 0.5 ? 0.0 : 1.0) * vec3(0.953, 0.980, 0.973) * cov * (1.0 - soft), cov);
+}
+`;
+
+export const FIELD_FS = {
+  H: FIELD_HEAD + PLACE.H.told + SHOW_GLSL + `
+void main() {
+${PLACE.H.at}  int kind = uFrom;
+  for (int step = 0; step < 96; step++) {
+    if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
+    int best = worstWall(q);
+    if (best < 0) break;
+    q = overWall(q, best);
+    kind = timesOf(kind, int(uWallInv1[best].w + 0.5));
+  }
+  o = shown(q.xy / (1.0 + q.z), kind, upp, cov, soft, 1.0);
+}`,
+  E: FIELD_HEAD + WALLS_GLSL + PLACE.E.told + homeOver('dot(x.xy, w.xy) - 0.5 * dot(w.xy, w.xy)') + `uniform vec2 uMiddle, uAxes;               // (the piece's own point, and how its frame is turned: field-piece.js, at and turn)
+uniform vec3 uRim;                       // (a rosette's: its middle, from the piece's own point, and how far out it goes; 0: none)
+uniform ivec2 uRound;                    // (after how many of its slides a kind comes round, either way; 0: there are none)
+` + SHOW_GLSL + `
+void main() {
+${PLACE.E.at}  float upp = wallpaperUpp > 0.0 ? wallpaperUpp : 1.0 / max(1e-4, scale * uDpr);
+  vec3 x = vec3(xm - uMiddle, 1.0);
+  int kind = 0;
+  if (uRim.z > 0.0) { float out_ = length(x.xy - uRim.xy) - uRim.z; cov *= smoothstep(0.0, -0.12 * uRim.z, out_); if (cov <= 0.002) discard; }
+  if (uRound.x > 0) {
+    ivec2 n = ivec2(floor(vec2(uInv.x * x.x + uInv.y * x.y, uRound.y > 0 ? uInv.z * x.x + uInv.w * x.y : 0.0) + 0.5));
+    x.xy -= float(n.x) * uE1 + float(n.y) * uE2;
+    int i = n.x % uRound.x, j = uRound.y > 0 ? n.y % uRound.y : 0;
+    kind = timesOf(int(texelFetch(uTimes, ivec2(i < 0 ? i + uRound.x : i, uKindCount), 0).r + 0.5), int(texelFetch(uTimes, ivec2(j < 0 ? j + uRound.y : j, uKindCount + 1), 0).r + 0.5));
+  }
+  x.xy = by(uAxes, x.xy);
+  x = homeOf(x, kind);
+  o = shown(x.xy, kind, upp, cov, soft, globe * far);
+}`,
+  S: FIELD_HEAD + WALLS_GLSL + PLACE.S.told + 'uniform vec3 uOwn;\n' + homeOver('dot(x, w - uOwn)') + SHOW_GLSL + `uniform mat3 uIntoPiece;
+void main() {
+${PLACE.S.at}  int kind = 0;
+  vec3 x = homeOf(normalize(uIntoPiece * (uPicToDom * pScreen)), kind);
+  o = shown(x.xy / (1.0 + x.z), kind, upp, cov, soft, globe);
+}`,
+};

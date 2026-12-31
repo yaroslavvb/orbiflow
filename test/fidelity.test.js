@@ -3912,7 +3912,7 @@ test('non-fluid LOD-switch / quality-switch pop detection, generator-mark ghosti
       getFluid: () => ({
         hasDomain: () => true,
         isActive: () => true,
-        isWaves: () => false,
+        standsIn: () => false,
         isPainting: () => false,
         isRunning: () => true,
         getGlContext: () => ({ gl, emptyVao }),
@@ -4451,7 +4451,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
   assert.ok((pf.getSkipLog().flush('manual')?.fidelity?.ghostFrames || 0) > 0, '3D + Peirce ghosting recorded on skipLog episode');
   pf.getSkipLog().close();
 
-  // 4. waves-gl telemetry forwarding with plain stats object at waves().gl (matching fluid-loop.js:1548,1571)
+  // 4. what a print with a renderer of its own says of its last frame (fluid-loop.js, getOwnGL), where that one has no count of its own: the Ripples
   const wavesFstate = { didMove: true, fluidShutNow: true, zoomChanged: false, hadSlide: false, hadPhase: false, restSnap: false, drewNonFluid2: false, drewSurface3: false };
   const wavesCamAcc = createCameraAccumulator();
   const wavesPan = [0, 0];
@@ -4462,16 +4462,15 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
     isDark: () => false, getModel: () => wavesModel, getPrint: () => ({ kind: 'waves' }),
     getDisc: () => ({ moving: () => false, holding: () => false, Rpx: () => 280, rect: () => ({ width: 800, height: 600 }), blurInfo: () => ({ blurActive: false }), marksShown: () => ({ off: true }) }),
     getFluid: () => ({
-      hasDomain: () => true, isActive: () => true, isWaves: () => true, isRunning: () => true, consumeTransitions: () => [],
-      // Real fluid-loop.js exposes fluidGL.stats() (without flowTaps) even when isWaves() is true
+      hasDomain: () => true, isActive: () => true, standsIn: () => true, isRunning: () => true, consumeTransitions: () => [],
+      // Real fluid-loop.js exposes fluidGL.stats() (without flowTaps) while the engine rests
       stats: () => ({ shut: null }),
-      apiSlice: () => ({
-        waves: () => ({
-          gl: {
-            ms: 1.5, w: 800, h: 600, frames: 12,
-            shutTaps: 90, blurActive: true, blurTaps: 90, effectiveTaps: 90, blurPasses: 2, blurJitter: false,
-            fboPasses: 3, compiles: 0, totalCompiles: 4, fboAllocs: 0, totalFboAllocs: 2,
-          },
+      getOwnGL: () => ({
+        canvas: { className: 'waves-gl', width: 800, height: 600 },
+        stats: () => ({
+          ms: 1.5, w: 800, h: 600, frames: 12,
+          shutTaps: 90, blurActive: true, blurTaps: 90, effectiveTaps: 90, blurPasses: 2, blurJitter: false,
+          fboPasses: 3, compiles: 0, totalCompiles: 4, fboAllocs: 0, totalFboAllocs: 2,
         }),
       }),
     }),
@@ -4495,7 +4494,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
   assert.equal(wGm.totalFboAllocs, 2);
 
   // Feed 8x Play motion through afterFrameFidelity even with fluidShutNow=true:
-  // waves().gl 2-pass 90-tap non-jittered shutter overrides fluidGL fallback and attenuates ghosting (< 0.40)
+  // the 2-pass 90-tap non-jittered shutter of its own renderer overrides fluidGL fallback and attenuates ghosting (< 0.40)
   const wavesT0 = performance.now() + 5000;
   for (let i = 0; i < 6; i++) {
     wavesPan[0] += 0.14;
@@ -4504,7 +4503,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
       { blurNow: false, activeDraw: true, camAcc: wavesCamAcc, cameraSnap: { sphereView: wavesModel.st.view, peircePan: [...wavesPan] } },
     );
   }
-  assert.equal(pfWaves.fidelity.get().ghost.ghostFrames, 0, '2-pass 90-tap waves shutter in plain waves().gl stats attenuates Play ghosting even with fluidShutNow=true');
+  assert.equal(pfWaves.fidelity.get().ghost.ghostFrames, 0, '2-pass 90-tap waves shutter in the stats of its own renderer attenuates Play ghosting even with fluidShutNow=true');
   assert.ok(pfWaves.fidelity.get().ghost.maxScore < 0.40, `expected attenuated waves ghostMax < 0.40, got ${pfWaves.fidelity.get().ghost.maxScore}`);
 
   pf.meter.clearSurfaceProbe();
@@ -4513,7 +4512,7 @@ test('3D ghosting across all 3D panes (#c3, #unfc, #zipc), zoom cadence jerks vs
   pfWaves.meter.clearFidelityReadbackTimer();
 });
 
-test('Ripples/waves self-animation drifts suppress steady rim/luma/thickness pops while catching abrupt jumps and blanks', () => {
+for (const [source, renderPath] of [['waves', 'waves-gl'], ['fields', 'fields-gl']]) test(`the ${source === 'waves' ? 'Ripples' : 'Waves'}' own drift suppresses steady rim/luma/thickness pops while catching abrupt jumps and blanks`, () => {
   const w = 32, h = 32;
   const makeFrame = (bright) => {
     const rgba = new Uint8Array(w * h * 4);
@@ -4534,24 +4533,24 @@ test('Ripples/waves self-animation drifts suppress steady rim/luma/thickness pop
   const steadyLevels = [100, 130, 160, 190];
   for (const b of steadyLevels) {
     now += 300;
-    tracker.sampleCanvasPixels(makeFrame(b), w, h, { t: now, source: 'waves', renderPath: 'waves-gl', moving: false });
+    tracker.sampleCanvasPixels(makeFrame(b), w, h, { t: now, source, renderPath, moving: false });
   }
-  assert.equal(tracker.get().pops, 0, `expected 0 pops on steady waves drift, got ${JSON.stringify(pops)}`);
+  assert.equal(tracker.get().pops, 0, `expected 0 pops on steady drift, got ${JSON.stringify(pops)}`);
 
   // Abrupt brightness drop/jump (d1 flips sharply vs dPrev) MUST still fire a pop
   now += 300;
-  tracker.sampleCanvasPixels(makeFrame(20), w, h, { t: now, source: 'waves', renderPath: 'waves-gl', moving: false });
+  tracker.sampleCanvasPixels(makeFrame(20), w, h, { t: now, source, renderPath, moving: false });
   now += 400;
-  assert.ok(tracker.get().pops >= 1, 'abrupt non-steady jump on waves must still emit a pop');
+  assert.ok(tracker.get().pops >= 1, 'abrupt non-steady jump must still emit a pop');
 
   // Abrupt blank screen MUST still emit blank-pop even on drifting source
   const blank = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) blank[i * 4 + 3] = 255;
   now += 300;
-  tracker.sampleCanvasPixels(blank, w, h, { t: now, source: 'waves', renderPath: 'waves-gl', moving: false });
+  tracker.sampleCanvasPixels(blank, w, h, { t: now, source, renderPath, moving: false });
   now += 400;
   assert.equal(tracker.pops(), pops.length);
-  assert.ok(pops.some((p) => p.kind === 'blank-pop'), 'blank frame on waves must still emit blank-pop');
+  assert.ok(pops.some((p) => p.kind === 'blank-pop'), 'blank frame must still emit blank-pop');
 });
 
 test('a steady dye pair prepares the optional Time + Color program before the first offset', () => {

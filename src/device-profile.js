@@ -101,7 +101,7 @@
 //   D.warmSphereMarks (src/disc.js)                   a phone, by the window alone (500 px or less). It warms what the
 //                                                     line above draws: on a desk with a window that narrow the marks
 //                                                     are warmed at a phone's size and drawn at a desk's
-//   areaMost (src/waves-gl.js), ensure (src/unfoldview.js)     a coarse pointer
+//   areaMost (src/pixel-print.js), ensure (src/unfoldview.js)  a coarse pointer
 //   touchy (src/page-sig-field.js, its pad of keys)   a coarse pointer, asked again at every use: the query is kept,
 //                                                     and its answer follows a mouse that is attached later
 //   shortSide (src/page-layout.js)                    a coarse pointer inside a layout query: a wide and short touch

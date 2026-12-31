@@ -412,8 +412,8 @@ test('the figure\'s painter: an engine\'s canvas that has the picture to itself 
       s.print.unfold({ t: 1, tile: 0 });
       assert.deepEqual([s.next(), s.next(), s.next()].map((r) => r.worn.map(([how]) => how)), [['canvas'], [], ['bytes']], sig);
     }
-    // (the Ripples run too, by an engine of theirs; the strands are drawn anew only where a hand has asked for another picture, and it is not to wait)
-    for (const [kind, by, how] of [['waves', 'waves-gl', ['canvas', undefined, 'bytes']], ['pebbles', 'chain-gl', ['canvas', 'canvas', 'canvas']]]) {
+    // (the Ripples and the Waves run too, each by an engine of its own; the strands are drawn anew only where a hand has asked for another picture, and it is not to wait)
+    for (const [kind, by, how] of [['waves', 'waves-gl', ['canvas', undefined, 'bytes']], ['fields', 'fields-gl', ['canvas', undefined, 'bytes']], ['pebbles', 'chain-gl', ['canvas', 'canvas', 'canvas']]]) {
       const s = painter('3333', { kind, by });
       assert.deepEqual([s.next(), s.next(), s.next()].map((r) => r.worn[0]?.[0]), how, kind);
     }

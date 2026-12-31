@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { beside, budgetPage, cellOf, cellsOf, dearest, edgesOf, judged, nightOrder, NUMBERS, openedAs, overOf, overWords, packed, PHASES, sampleOf, told, unpacked, viewsOf } from '../tools/lib/budget.mjs';
 import { countingPage, mapOf, UNITS } from '../tools/lib/frame-count.mjs';
+import { LATER_PRINTS } from '../tools/lib/sharp-layers.mjs';
 import { listsOf } from '../tools/lib/sharp-layers-lists.mjs';
 
 const lists = await listsOf(), views = viewsOf(lists), file = JSON.parse(fs.readFileSync(new URL('../data/budgets.json', import.meta.url), 'utf8')), budgets = unpacked(file.cells), named = (re) => views.filter((v) => re.test(v.name));
@@ -30,6 +31,13 @@ test('a print and a chart that are added to the page are in the table with no ot
   const more = viewsOf({ prints: [...lists.prints, 'moss'], chartsOf: (kind) => [...lists.chartsOf(kind), ...(kind === 'H' ? ['gnomon'] : [])], has: (sig, print) => print === 'moss' || lists.has(sig, print) }), sample = sampleOf(more);
   assert.ok(more.filter((v) => v.name.endsWith('/moss')).length > 30); assert.equal(more.filter((v) => /^pattern\/3333\/gnomon\//.test(v.name)).length, lists.prints.filter((p) => lists.has('3333', p)).length + 1);
   assert.ok(sample.some((v) => /print=moss/.test(v.hash)) && sample.some((v) => /chart=gnomon/.test(v.hash)));
+});
+
+test('a print that came to the list later, as the Waves did, has views of its own wherever the others have them, Time + Color too, and leaves theirs, their order and the ones that the gate asks for as they were', () => {
+  const later = Object.keys(LATER_PRINTS), isLater = (v) => later.includes(new URLSearchParams(v.hash).get('print')), before = viewsOf({ ...lists, prints: lists.prints.filter((p) => !later.includes(p)) });
+  assert.deepEqual(views.filter((v) => !isLater(v)), before);
+  assert.deepEqual(sampleOf(views).filter((v) => !isLater(v)).map((v) => v.name), sampleOf(before).map((v) => v.name)); assert.equal(sampleOf(views).filter(isLater).length, later.length, 'and one of each');
+  for (const p of later) assert.deepEqual([...new Set(views.filter((v) => new URLSearchParams(v.hash).get('print') === p).map((v) => v.name.split('/')[0]))].sort(), ['far', 'more', 'pattern', 'surface', 'surface-scissors', 'tc', 'unfold-copies', 'unfold-end', 'unfold-opens', 'unfold-tile', 'zip'], p);
 });
 
 test('the gate\'s sample is small, begins with what the page opens and with the generators lit, and has every stage, surface, chart and print', () => {

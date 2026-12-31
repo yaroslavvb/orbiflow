@@ -908,7 +908,7 @@ const inline = {
   ),
   // src/disc.js, D.warmSphereMarks
   warmIsPhone: () => typeof window !== 'undefined' && Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 500,
-  // src/waves-gl.js, areaMost; src/unfoldview.js, ensure
+  // src/pixel-print.js, areaMost (src/waves-gl.js until Wed 30 Dec 2026); src/unfoldview.js, ensure
   coarse: () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches,
   // src/fluid-loop.js
   isTabletGl: (isPhoneGl) => !isPhoneGl && ((typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1)),

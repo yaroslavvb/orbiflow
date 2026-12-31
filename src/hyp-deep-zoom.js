@@ -893,7 +893,7 @@ function promoteMode2To1(d, S_soFar) {
 
 /**
  * Shared GLSL snippet providing cancellation-free deep-zoom hyperbolic chart projection
- * across fluid-shaders-display.js, domain-gl.js, waves-gl.js, fluid-shock-gl.js, and chain-gl.
+ * across fluid-shaders-display.js, domain-gl.js, pixel-place.js (the Waves and the Ripples), fluid-shock-gl.js, and chain-gl.
  *
  * When `uDeepAxis.z == 0.0`, callers fall through verbatim to their existing code path.
  */

@@ -20,12 +20,13 @@ export const createLoopState = () => Object.seal({
   fluidDomain: null, fluidDomainKey: '',
 
   // ---- what streams into it
-  jetSet: null,                              // the jets and the wells, or the Ripples' pebbles (`waves`)
+  jetSet: null,                              // the jets and the wells, the Waves' equation on its piece (`fields`), or the Ripples' pebbles (`waves`)
   jetClock: 0,                               // its time, seconds
   turnGain: 0,                               // how much is shown of the ink that is going to be caught: nothing till the engine holds a period of film, then all of it
   turnBack: null,                            // for each jet, whether it stands in a copy that runs backwards
   turnCatches: false,                        // whether those jets catch: they blow like the others till the solve finds the flow, and lay nothing from then on
-  wavesHeld: false,                          // for the checks and for stills: the Ripples' clock stands at a moment that was asked for (orbiflow.waves().seek)
+  fieldLook: { equation: null, size: null, shape: null },   // the Waves' equation, how large its waves are, and its own third number (fields.js; null: as the page opens)
+  wavesHeld: false,                          // for the checks and for stills: the Waves' or the Ripples' clock stands at a moment that was asked for (orbiflow.waves().seek)
 
   // ---- what the next frame owes
   fluidNeedsRender: true, fluidOverlayDirty: true,

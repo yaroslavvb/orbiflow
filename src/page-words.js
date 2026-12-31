@@ -10,6 +10,7 @@ import { cutsOf, piecesOf, sigOf, sigText } from './model.js';
 import { describe, edgedByMirror } from './describe.js';
 import { escHtml, kindOfCut } from './cut-card.js';
 import { isFixedCut } from './page-ask.js';
+import { nameOfPrint } from './page-print-menu.js';
 
 /** What the scissors say on a surface that has nothing to cut and nothing to adjust (they are gray there). */
 const RIGID_SAYS = 'No adjustable parameters';
@@ -122,7 +123,7 @@ export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl
 
   /** What of the print in front this surface does not have, after the page's own line; '' where nothing is missing. */
   function printNote() {
-    const flow = fluidy() && !parts.fluid.hasDomain() ? ` <i>(${print.kind === 'waves' ? 'Ripples' : print.kind === 'jets' ? 'Jets' : 'Fluid'} print is not available on this surface — showing chainmail.)</i>` : '';
+    const flow = fluidy() && !parts.fluid.hasDomain() ? ` <i>(${nameOfPrint(print.kind)} print is not available on this surface — showing chainmail.)</i>` : '';
     const weave = print.kind === 'kagome' ? parts.scene.getKagomeState() : null;
     if (!weave || weave.ok) return flow;
     return flow + (weave.reason === 'overlaps' || weave.reason === 'euclidean' ? ' <i>(The weave’s bands crowd one another here.)</i>' : weave.reason === 'no-crossings' ? ' <i>(No two of this weave’s bands cross here.)</i>' : ' <i>(This weave has no band on this surface.)</i>');

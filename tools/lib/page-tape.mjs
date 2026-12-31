@@ -989,7 +989,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     });
     const fluid = part('fluid', {
       isRunning: () => !!cfg.fluid && !!(H.fluidRunning || H.moving || H.play), getNeedsRender: () => !!cfg.fluid && !!H.fluidDirty,
-      hasDomain: () => !!cfg.fluid, isActive: () => !!cfg.fluid, isPainting: () => false, isWaves: () => !!cfg.waves,
+      hasDomain: () => !!cfg.fluid, isActive: () => !!cfg.fluid, isPainting: () => false, isWaves: () => !!cfg.waves, isFields: () => false, standsIn: () => !!cfg.waves, getOwnGL: () => null,
       stepAndRender: () => { self.work(cost.fluid); }, wasShut: () => false,
       getOverlayDirty: () => !!H.overlayDirty, setOverlayDirty: (v) => { H.overlayDirty = !!v; },
       domain: () => (cfg.fluid ? { kind: 'stand-in' } : null), stepForShot: () => {}, markDirty: () => {},

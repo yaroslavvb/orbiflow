@@ -55,7 +55,7 @@ export function pastClass({ isPhone, gpuClass }, renderer) {
  * the pictures, is idle for most of it (a card that needs 60 ms and more is behind whatever the pictures are). One that does not tell
  * its time may be held up by anything (a print that lost one picture in twenty over a minute lost a quarter for three seconds of it),
  * so it has to lose more: .15 of them, and on a locked desk a quarter. Where the browser could tell and the painter in sight does not
- * ask (`canTell`: the Clocks, the Ripples, a figure alone, in Chrome), the lock holds.
+ * ask (`canTell`: the Clocks, the Waves, the Ripples, a figure alone, in Chrome), the lock holds.
  */
 export function arrears({ gpuClass }, { dFrames, dLost, cardMs, canTell = false }) {
   const locked = gpuClass === 'desktop_high', told = cardMs > 0;
@@ -90,8 +90,8 @@ export function lateness({ isPhone, isTouch }, { dFrames, dCardLate, dAtWork = -
  * How much softer a picture gets, a step at a time: the part of its width that it has left, and that of a side of its ink's grid.
  * The pixels go first, for the ink of the Jets is coarser than they are and nobody sees them go. They are more than half of what a
  * moving picture takes the card, and a quarter to a third of it at rest. There the ink's grids take the most (the ink itself, its
- * sparks, and where time runs backwards the walks to the film), and that is the last step. (The Ripples have a picture of .9 to .7 of
- * the size only while it moves, on a canvas that keeps its own.)
+ * sparks, and where time runs backwards the walks to the film), and that is the last step. (The Waves and the Ripples have a picture of
+ * .9 to .7 of the size only while it moves, on a canvas that keeps its own.)
  */
 export const SOFTER = Object.freeze([[1, 1], [0.9, 1], [0.8, 1], [0.7, 1], [0.7, 0.75]].map(([size, ink]) => Object.freeze({ size, ink })));
 /**

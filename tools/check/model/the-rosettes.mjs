@@ -53,9 +53,9 @@ section('the rosettes', async () => {
     // [typed, the surface, its address, its print, its prints] (the Clocks stand on a rosette that has the Jets since Fri 11 Dec 2026: a scroll in each wedge;
     // Draw stands on every rosette since Sun 13 Dec 2026: it needs no fluid, only the wedge)
     const rows = [
-      ['5.', '5•', 'k=5.', 'jets', 'jets,scrolls,clocks,draw'], ['*5.', '*5•', 'k=*5.', 'jets', 'jets,scrolls,clocks,draw'], ['.', '•', 'k=.', 'jets', 'jets,scrolls,clocks,draw'], ['*.', '*•', 'k=*.', 'jets', 'jets,scrolls,clocks,draw'],
-      ['(12).', '(12)•', 'k=.12.', 'jets', 'jets,scrolls,clocks,draw'], ['7•', '7•', 'k=7.', 'jets', 'jets,scrolls,clocks,draw'], ['s3.', '*3•', 'k=*3.', 'jets', 'jets,scrolls,clocks,draw'], ['*6.', '*6•', 'k=*6.', 'jets', 'jets,scrolls,clocks,draw'],
-      ['*7.', '*7•', 'k=*7.', 'scrolls', 'scrolls,draw'], ['(14).', '(14)•', 'k=.14.', 'scrolls', 'scrolls,draw'], ['2.', '2•', 'k=2.', 'jets', 'jets,scrolls,clocks,draw'],
+      ['5.', '5•', 'k=5.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['*5.', '*5•', 'k=*5.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['.', '•', 'k=.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['*.', '*•', 'k=*.', 'jets', 'jets,fields,scrolls,clocks,draw'],
+      ['(12).', '(12)•', 'k=.12.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['7•', '7•', 'k=7.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['s3.', '*3•', 'k=*3.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['*6.', '*6•', 'k=*6.', 'jets', 'jets,fields,scrolls,clocks,draw'],
+      ['*7.', '*7•', 'k=*7.', 'scrolls', 'scrolls,draw'], ['(14).', '(14)•', 'k=.14.', 'scrolls', 'scrolls,draw'], ['2.', '2•', 'k=2.', 'jets', 'jets,fields,scrolls,clocks,draw'],
     ];
     const wrong = [], fields = [];
     for (const [text, sig, address, print, prints] of rows) {
@@ -68,7 +68,7 @@ section('the rosettes', async () => {
     ok(!wrong.some((t) => /^(\*7\.|\(14\)\.|2\.):/.test(t)), 'a rosette of more than twelve symmetries (∗7•, (14)•) has no fluid: it opens in Scrolls, the first of the two prints of figures its list holds (it has no Clocks either, which stand on the fluid\'s piece; under the two stands Draw, since Sun 13 Dec 2026, which needs none), bare as the key stood in the Jets before it (marks=0 in its address); and the next rosette typed (2•) has the Jets again');
   }
 
-  // -- its prints, and no others (Jets, Scrolls, Clocks and Draw)
+  // -- its prints, and no others (Jets, Waves, Scrolls, Clocks and Draw)
   {
     await type('5.', '5•');
     await jetsUp(R);
@@ -81,10 +81,10 @@ section('the rosettes', async () => {
     const f = await state(R);
     await R.evaluate(() => window.orbiflow.setPrint('jets')); await jetsUp(R);
     const j = await state(R);
-    // (the page's own long list, of which a rosette shows these four: the Quotient and the Pants, which came to it on 19 and 20 Dec 2026, have nothing to show of one)
-    const four = ['jets', 'scrolls', 'clocks', 'draw'], want = MENU_IDS.map((id) => (four.includes(id) ? id : id + ':no')).join(' ');
+    // (the page's own long list, of which a rosette shows these five: the Quotient and the Pants, which came to it on 19 and 20 Dec 2026, have nothing to show of one; the Waves, since 30 Dec, go by the piece that the Jets have)
+    const five = ['jets', 'fields', 'scrolls', 'clocks', 'draw'], want = MENU_IDS.map((id) => (five.includes(id) ? id : id + ':no')).join(' ');
     ok(listed === want && afterWeave === 'jets' && c.print === 'commas' && c.address === 'k=5.&print=commas&marks=0' && cInk > 4 && f.print === 'fluid' && f.address === 'k=5.&print=fluid&marks=0' && j.print === 'jets' && j.address === 'k=5.&print=jets',
-      'the rosette offers Jets, Scrolls, Clocks and Draw. Weave leaves it unchanged. Commas and Fluid remain available by name, with their addresses and marks preserved.', `(${listed}; the Weave asked for: ${afterWeave}; ${c.address}; ${f.address}; ${j.address})`);
+      'the rosette offers Jets, Waves, Scrolls, Clocks and Draw. Weave leaves it unchanged. Commas and Fluid remain available by name, with their addresses and marks preserved.', `(${listed}; the Weave asked for: ${afterWeave}; ${c.address}; ${f.address}; ${j.address})`);
   }
 
   // -- the hand: the point is tied to the middle of the picture by a leash (2.304, the same at every zoom), and a

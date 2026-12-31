@@ -7,7 +7,7 @@ import { section, ok, waitFrames, openBare, state, rest } from '../harness.mjs';
 section('Space pauses Play, then the print', async () => {
   const read = (pg) => pg.evaluate(() => {
     const f = window.orbiflow, s = f.state(), addr = new URLSearchParams(s.address);
-    const t = s.print === 'clocks' ? f.clocks().t : s.print === 'waves' ? f.waves().t : s.print === 'draw' ? f.draw().t
+    const t = s.print === 'clocks' ? f.clocks().t : s.print === 'fields' ? f.fields().t : s.print === 'waves' ? f.waves().t : s.print === 'draw' ? f.draw().t
       : s.print === 'jets' ? f.jets()?.clock : s.print === 'fluid' ? f.fluid().stepCount : null;
     const key = document.getElementById('go2').getAttribute('aria-pressed');
     const animBtn = document.getElementById('anim-pause');
@@ -38,7 +38,7 @@ section('Space pauses Play, then the print', async () => {
     await pg.keyboard.press('Space');
     const pausedAgain = await watch(pg, true);
     ok(paused.frozen && paused.print === print && Math.abs(paused.t - t) < 1e-6 && stays && resumed && pausedAgain,
-      `${print === 'clocks' ? 'Clocks' : print === 'draw' ? 'Draw\'s wheels' : 'Ripples'} reopen at the held instant and Space toggles resume and pause`, `(${t} → ${paused.t} s)`);
+      `${{ clocks: 'Clocks', draw: 'Draw\'s wheels', fields: 'Waves', waves: 'Ripples' }[print]} reopen at the held instant and Space toggles resume and pause`, `(${t} → ${paused.t} s)`);
   };
   const go = (pg) => pg.waitForFunction(() => window.orbiflow.play()?.done > 0, null, { timeout: 10000 });
   const ipad = contextOf(pickDevices('ipad-chrome')[0]);
@@ -64,6 +64,14 @@ section('Space pauses Play, then the print', async () => {
     ok(await watch(page, false, { expectPlaying: true }), 'the animation button resumes the Ripples while Play keeps turning');
     await page.tap('#go2');
     ok(await watch(page, false), 'the Pause button stops just the turn');
+    await ctx.close();
+  }
+  { // The Waves, which came on Wed 30 Dec 2026, in the seat of the Jets as the Ripples are.
+    const { page, ctx } = await openBare(ipad, 'k=632&print=fields&marks=0');
+    await page.waitForFunction(() => window.orbiflow.fields().t > 0);
+    await page.keyboard.press('Space');
+    ok(await watch(page, true), 'iPad, 632 at rest, Space stops the Waves');
+    await reopen(page);
     await ctx.close();
   }
   { // Draw's wheels and balls run as the Clocks do (since Sun 13 Dec 2026): Space holds them, and the address opens them where they were held.

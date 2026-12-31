@@ -1,6 +1,6 @@
 // gpu-report.js — What the renderer of the visible pane counted of its last frame: passes, draws, compiles, and the time where it can be told.
 
-import { readWavesGl } from './waves-probe.js';
+import { readOwnGL } from './waves-probe.js';
 
 const count = (v) => (Number.isFinite(v) ? v : 0);
 
@@ -14,26 +14,25 @@ export function createGpuReport({
     renderW: el?.width || 0, renderH: el?.height || 0,
   });
 
-  /** The Waves': their renderer's own count (`counted`, or what `wGl` gives), or what it says of its last frame. */
-  function ofWaves({ wGl, wStats }, counted) {
-    const own = counted || (typeof wGl?.getGpuMetrics === 'function' ? wGl.getGpuMetrics() : null);
-    const renderW = own?.renderW || wGl?.w || c2El?.width || 0, renderH = own?.renderH || wGl?.h || c2El?.height || 0;
+  /** The Waves' or the Ripples': their renderer's own count, or what it says of its last frame (waves-probe.js). */
+  function ofOwn({ path, stats, canvas }, own) {
+    const renderW = own?.renderW || canvas?.width || c2El?.width || 0, renderH = own?.renderH || canvas?.height || c2El?.height || 0;
     if (own) return Object.assign(own, { renderW, renderH });      // (made anew at each question; a copy would lose the way to its fences, gpu-monitor.js)
     return {
-      source: 'waves-gl', gpuMs: null, fboPasses: count(wStats?.fboPasses),
-      drawCalls: (wGl?.frames > 0 || getFrameDrawCount() > 0) ? 1 : 0,
-      totalCompiles: count(wStats?.totalCompiles), totalFboAllocs: count(wStats?.totalFboAllocs),
-      compiles: count(wStats?.compiles), fboAllocs: count(wStats?.fboAllocs), timerSupported: false,
+      source: path, gpuMs: null, fboPasses: count(stats?.fboPasses),
+      drawCalls: (stats?.frames > 0 || getFrameDrawCount() > 0) ? 1 : 0,
+      totalCompiles: count(stats?.totalCompiles), totalFboAllocs: count(stats?.totalFboAllocs),
+      compiles: count(stats?.compiles), fboAllocs: count(stats?.fboAllocs), timerSupported: false,
       renderW, renderH,
-      ...(Number.isFinite(wStats?.shutTaps) ? { shutTaps: wStats.shutTaps } : {}),
+      ...(Number.isFinite(stats?.shutTaps) ? { shutTaps: stats.shutTaps } : {}),
     };
   }
 
-  /** A flow's, while one draws the pattern: the Waves', or the dye solver's. */
+  /** A flow's, while one draws the pattern: that of the print's own renderer, or the dye solver's. */
   function ofFlow() {
     const fluid = getFluid();
     if (!fluidy() || !fluid?.hasDomain?.() || !fluid.isActive?.()) return null;
-    return fluid.isWaves?.() ? ofWaves(readWavesGl(fluid), fluid.getWavesMetrics?.()) : fluid.getGpuMetrics?.();
+    return fluid.standsIn?.() ? ofOwn(readOwnGL(fluid), fluid.getOwnMetrics?.()) : fluid.getGpuMetrics?.();
   }
 
   /** The Surface's: its stage's, or its guest's. Beside a pattern (`alone` false) only a stage that counts. */

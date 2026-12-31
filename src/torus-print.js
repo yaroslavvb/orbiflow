@@ -187,11 +187,13 @@ const ALL_OF_IT = Object.freeze([1, 1]);
 const FINER_BY = 0.97;
 /** The picture that a figure wears has so many px to its side at the most; and has as many once a hand that has brought it nearer rests. */
 const FINEST = 2048;
+/** Does it flow, and is it as wide everywhere as the surface has it, the same from near by as from far off? (The Jets, the Fluid and the Waves. Not the Ripples, whose rings are so many px wide in any picture) */
+const flowsTrue = (kind) => isFlow(kind) && radialWorn(kind);
 /** Does it flow, or is it laid copy by copy (the Scrolls, the Clocks, Draw)? Then it is another picture at another size, and the Pattern lays no light on its globe with it. */
 const flowsOrCopies = (kind) => isFlow(kind) || usesScrollLayout(kind);
 
-/** A canvas of the stage that an engine draws in WebGL: the Jets', the Ripples', the strands'. */
-const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'waves-gl'].some((c) => layer.classList.contains(c));
+/** A canvas of the stage that an engine draws in WebGL: the Jets', the Waves', the Ripples', the strands'. */
+const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'fields-gl', 'waves-gl'].some((c) => layer.classList.contains(c));
 
 // The same painters and living simulation that supply Pattern draw on the
 // off-screen stage. Sample immediately, before WebGL discards its buffers.
@@ -550,8 +552,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     near = plain && same === true ? nearCopies(model, plain, mesh, shape.home, shape.figure && shape.partsOf(plain), handed) : null;
     if (near && !reachesPast(mesh, mul(model.st.view, shape.home), near.reach, 0.05)) near = null;
   }
-  /** Does the closed figure wear a flow that is the same in every copy of the surface? (Not the Ripples, whose rings are so many px wide in any picture, and are not made of ink) */
-  const flowsAlike = () => shape?.kappa === 1 && !rule && !!cell && page.print.torusMode === 'paint' && engineDraws(page.print.kind) && !paneDraws() && alike(page.view.m) === true;
+  /** Does the closed figure wear such a flow, and one that is the same in every copy of the surface? */
+  const flowsAlike = () => shape?.kappa === 1 && !rule && !!cell && page.print.torusMode === 'paint' && flowsTrue(page.print.kind) && !paneDraws() && alike(page.view.m) === true;
   /**
    * A flow runs on, and has one picture for all of the figure. So that stands where the figure has the most pixels of it, wherever the Pattern or the figure's own sheet has its middle; but with the scissors on it is in sight, in the small
    * pane, and stands as it does there. (On a card of the first class, and not in WebKit: elsewhere a picture that stands nearer has a window of finer ink, and that takes time)
@@ -610,8 +612,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    */
   let asks = [];
   function inkAsked(atBest = false) {
-    // (on a card that has no finer ink to give nobody works out how much of it is wanting)
-    if (!coatInk(stage.card?.(), begunLate(), 0, 1)) return 0;
+    // (on a card that has no finer ink to give nobody works out how much of it is wanting; nor for the Waves, which have none and are as fine in any picture as that is)
+    if (!engineDraws(page.print.kind) || !coatInk(stage.card?.(), begunLate(), 0, 1)) return 0;
     const mesh = flowsAlike() && isShut() ? shape.mesh.at(1) : null, piece = mesh && flowPiece();
     if (piece?.kind !== 'H' || piece.tc || !piece.domHalf) return 0;
     // (once for a piece and a drawing: under a slider that has another mesh in every picture, as large as the one before, and to ask each time took the script a half to one and a half ms of it. And the last few are kept, for as the scissors and

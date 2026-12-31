@@ -112,7 +112,7 @@ for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawEl
     }
     give(ms);
     // (as large as a picture, on the canvas of the print that is up)
-    if (!target && !isAhead && !card.first && w * h > 40000 && /^(?:fluid|chain|waves)/.test(canvasOf(this))) card.first = canvasOf(this);
+    if (!target && !isAhead && !card.first && w * h > 40000 && /^(?:fluid|fields|chain|waves)/.test(canvasOf(this))) card.first = canvasOf(this);
   });
 }
 

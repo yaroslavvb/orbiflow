@@ -12,7 +12,7 @@ test('the views are all of the net\'s, and those where a meter had gone wrong: a
   assert.equal(new Set(views.map((v) => v.name)).size, views.length);
   assert.equal(views.length, gridOf(lists).length + named(/^aside\//).length);
   for (const print of lists.prints) assert.ok(named(/^pattern\//).some((v) => v.name.endsWith(`/${print}`)), print);
-  for (const stage of ['surface', 'surface-scissors', 'unfold-opens', 'unfold-tile', 'unfold-copies', 'unfold-end', 'zip']) assert.equal(named(new RegExp(`^${stage}/`)).length, 11, stage);
+  for (const stage of ['surface', 'surface-scissors', 'unfold-opens', 'unfold-tile', 'unfold-copies', 'unfold-end', 'zip']) assert.equal(new Set(named(new RegExp(`^${stage}/`)).map((v) => v.name.split('/')[1])).size, 11, `${stage}: every shape`);
   for (const chart of ['log', 'area', 'soft', 'band', 'peirce', 'ring']) assert.ok(named(new RegExp(`^pattern/[^/]+/${chart}/`)).length >= lists.prints.length, chart);
   assert.ok(named(/^aside\//).some((v) => /print=clocks/.test(v.hash) && /tab=surface/.test(v.hash)));
   assert.ok(named(/^aside\//).filter((v) => /pan=/.test(v.hash)).length >= 8);

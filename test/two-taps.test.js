@@ -328,7 +328,7 @@ test('the way back of a tapped turn is soft: it slows down, turns round and rest
 test('a reader of the screen hears of it under every print, but where a drag draws and two taps are two dabs', () => {
   const said = (printKind, mode, { isWaves = false, has = true } = {}) => {
     let words = ''; const isEngine = ['jets', 'fluid'].includes(printKind), isClocks = printKind === 'clocks';
-    createFluidUi({ deps: { getPrintKind: () => printKind, stage2: null, fluidBarEl: null, canvas: { setAttribute: (_, v) => { words = v; } } }, loop: { fluidDomain: has ? {} : null, jetsMode: mode, clocksMode: mode, fluidMode: mode }, ask: { inkMode: () => mode, isWaves: () => isWaves, pencilHere: () => !isWaves, isFluidPrint: () => isEngine, isClocksOverlay: () => isClocks && !isWaves, usesFluidLayer: () => isEngine || isClocks } }).sync();
+    createFluidUi({ deps: { getPrintKind: () => printKind, stage2: null, fluidBarEl: null, canvas: { setAttribute: (_, v) => { words = v; } } }, loop: { fluidDomain: has ? {} : null, jetsMode: mode, clocksMode: mode, fluidMode: mode }, ask: { inkMode: () => mode, isWaves: () => isWaves, isFields: () => false, standsIn: () => isWaves, pencilHere: () => !isWaves, isFluidPrint: () => isEngine, isClocksOverlay: () => isClocks && !isWaves, usesFluidLayer: () => isEngine || isClocks } }).sync();
     return words.includes(TWICE_SAYS);
   };
   // (the Fluid's own way, to draw, stands while any other print is on)

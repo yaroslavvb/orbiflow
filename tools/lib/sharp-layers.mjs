@@ -379,32 +379,39 @@ const KINDS = [
 const SHAPES = ['3333', 'o3x', '*642', '23i', 'fff', 'oo', '2222', 'o', '*532', '22i', '5.'];
 /** The places on Unfold's way: the figure opening, the flat tile, among the copies, the end. */
 const STOPS = [['opens', 0.3], ['tile', 0.5], ['copies', 0.75], ['end', 1]];
+/** The Surface's stages, by what their address says. */
+const STAGES = [['surface', 'dec=0'], ['surface-scissors', 'dec=1'], ['zip', 'dec=0&zip=1.5'], ...STOPS.map(([place, unf]) => [`unfold-${place}`, `dec=0&unf=${unf}`])];
 const HANDS = ['scroll', 'turn', 'zoom', 'place'];
 /** The charts that came once the views had their budgets (data/budgets.json): each stands at a turn of its own, for one more in the round would put every view after it in another print, whose budget nobody has. */
 const LATER = { inverted: 0, geodesic: 4, 'tube ring': 5 };
+/**
+ * And the prints that did: the Waves (Wed 30 Dec 2026). In the Pattern a print's motion goes by its place among the others, and the stages of the Surface go through the prints by turns, so a line that is new in the middle of the list
+ * would put every view after it in another motion or another print. So these stand at a turn of their own as well, and have views of their own on the Surface: each shape in one stage, the stages one after another. All of them come
+ * behind the others', for a night takes the list in parts, by the places in it.
+ */
+export const LATER_PRINTS = { fields: 1 };
 
 /**
  * The views of the net, each { name, hash, motions, act }: name is <stage>/<surface>/<chart>/<print>, or <stage>/<surface>/<print> for the Surface; a cell is a view and one of its motions.
  *   the Pattern   every print of the list in every chart of every kind, each in one motion in its turn, and the Pebbles in all five; and over every chart what the page lays on the picture: the names and what is
  *                 chosen, with the scissors on, and a generator that is lit, over four painters in turn
  *   the Surface   closed, with and without the scissors; at four places of Unfold's way; and Zip it up; under the four motions of a hand, each surface and stage in another print
- * `lists`: { prints, chartsOf(kind) }, from the page's own sources, so that a print or a chart that comes to them is a cell the same day.
+ * `lists`: { prints, chartsOf(kind) }, from the page's own sources, so that a print or a chart that comes to them is a cell the same day. (One that comes to stay goes into LATER or LATER_PRINTS, before its budgets are set)
  */
 export function gridOf({ prints, chartsOf }) {
-  const views = [], add = (name, hash, motions, act = '') => views.push({ name, hash, motions, act }), all = [...HANDS, 'play'], over = ['pebbles', 'jets', 'weave', 'clocks'];
+  const views = [], late = [], add = (name, hash, motions, act = '') => (name.split('/').pop() in LATER_PRINTS ? late : views).push({ name, hash, motions, act }), all = [...HANDS, 'play'], over = ['pebbles', 'jets', 'weave', 'clocks'];
+  const known = prints.filter((p) => !(p in LATER_PRINTS)), turnOf = (p) => LATER_PRINTS[p] ?? known.indexOf(p);
   let turn = 0;
   for (const { sig, kind, few } of KINDS) for (const chart of few ? chartsOf(kind).filter((c) => !chartsOf('centro').includes(c)) : chartsOf(kind)) {
     const at = `k=${sig}&chart=${chart}`, nth = LATER[`${kind} ${chart}`] ?? LATER[chart] ?? turn++, print = over[nth % over.length];
-    prints.forEach((p, i) => add(`pattern/${sig}/${chart}/${p}`, `${at}&print=${p}&dec=0`, p === 'pebbles' ? all : [all[(nth + i) % all.length]], p === 'draw' ? 'draw' : ''));
+    for (const p of prints) add(`pattern/${sig}/${chart}/${p}`, `${at}&print=${p}&dec=0`, p === 'pebbles' ? all : [all[(nth + turnOf(p)) % all.length]], p === 'draw' ? 'draw' : '');
     add(`scissors/${sig}/${chart}/${print}`, `${at}&print=${print}&dec=1`, HANDS, nth % 3 ? 'choose:0,1' : '');
     add(`lit/${sig}/${chart}/${print}`, `${at}&print=${print}&dec=0`, [all[nth % all.length]], 'lit:');
   }
-  const shown = prints.filter((p) => p !== 'draw');
-  for (const sig of SHAPES) for (const [stage, words] of [['surface', 'dec=0'], ['surface-scissors', 'dec=1'], ['zip', 'dec=0&zip=1.5'], ...STOPS.map(([place, unf]) => [`unfold-${place}`, `dec=0&unf=${unf}`])]) {
-    const print = shown[turn++ % shown.length];
-    add(`${stage}/${sig}/${print}`, `k=${sig}&print=${print}&tab=surface&${words}`, stage === 'zip' ? HANDS.filter((h) => h !== 'turn') : HANDS);   // (Zip it up takes no twist)
-  }
-  return views;
+  const shown = known.filter((p) => p !== 'draw'), onSurface = (sig, print, [stage, words]) => add(`${stage}/${sig}/${print}`, `k=${sig}&print=${print}&tab=surface&${words}`, stage === 'zip' ? HANDS.filter((h) => h !== 'turn') : HANDS);   // (Zip it up takes no twist)
+  for (const sig of SHAPES) for (const stage of STAGES) onSurface(sig, shown[turn++ % shown.length], stage);
+  for (const p of prints.filter((p) => p in LATER_PRINTS)) SHAPES.forEach((sig, i) => onSurface(sig, p, STAGES[(i + LATER_PRINTS[p]) % STAGES.length]));
+  return [...views, ...late];
 }
 /** Part k of n of a list, `3/12`: every n-th of it, so that each part is of every kind. */
 export function partOf(views, words) {

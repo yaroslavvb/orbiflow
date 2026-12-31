@@ -1,5 +1,5 @@
-// all-patterns-wired.test.js — verifies all 13 prints ('chain', 'commas', 'scrolls', 'pinwheels', 'drops', 'weave',
-// 'kagome', 'pebbles', 'rings', 'ripples', 'fluid', 'jets', 'waves') across ALL 99 geometric famous orbifolds, ALL 75 orbifolds in
+// all-patterns-wired.test.js — verifies all 14 prints ('chain', 'commas', 'scrolls', 'pinwheels', 'drops', 'weave',
+// 'kagome', 'pebbles', 'rings', 'ripples', 'fluid', 'jets', 'fields', 'waves') across ALL 99 geometric famous orbifolds, ALL 75 orbifolds in
 // data/supported-surfaces.json, pure-boundary orbifolds (fff, ffff, ***, xxx, f*, fx, *|*|*),
 // and 22f, plus sphereGroup(st) and #print template options.
 import test from 'node:test';
@@ -22,13 +22,14 @@ import { buildFluidDomain, domainShapeKey } from '../src/fluid-domain.js';
 import { buildJets, jetPackets, MAX_JETS } from '../src/jets.js';
 import { MAX_BETWEEN } from '../src/jet-between.js';
 import { buildWaves, packWaves, dropsAt, WAVE_TUNE, WAVE_ROOM } from '../src/waves.js';
+import { buildFields, EQUATIONS } from '../src/fields.js';
 import { keyOf } from '../src/tree.js';
 import { SOURCE } from '../tools/build-famous.mjs';
 import { pageSrc, uiSrc } from './support/page-src.js';
 
 const showcase = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
 
-const ALL_PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'fluid', 'jets', 'waves'];
+const ALL_PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'fluid', 'jets', 'fields', 'waves'];
 const PURE_BOUNDARY = ['fff', 'ffff', '***', 'xxx', 'f*', 'fx', 'ff', '*|*|*', 'ff*', 'f*x', '**x', '**xx', '****', 'xxxx'];
 
 const finiteAll = (arr) => Array.isArray(arr) && arr.every((x) => Number.isFinite(x));
@@ -229,6 +230,15 @@ function checkAllPrintsForModel(m, label) {
       for (let k = 0; k < 4 * n; k++) assert.ok(Number.isFinite(wA[k]) && Number.isFinite(wB[k]), `${label} [ripples]: finite rings`);
     }
     assert.ok(rings > 0, `${label} [ripples]: something is in the water`);
+
+    // 11. waves (Wed 30 Dec 2026, the print `fields`): and a field for each equation, on a grid that the card has room for, with waves of a length that the surface has room for; and neither jets nor
+    // wells, which the loop asks of whatever stands in their seat (what the fields are: fields.test.js)
+    for (const { id, shape } of EQUATIONS) {
+      const field = buildFields(m, dom, null, { equation: id, size: 1, shape: null }), said = `${label} [waves, ${id}]`;
+      assert.deepEqual([field.fields, field.kind, field.equation, field.shape, field.tc, field.jets.length + field.wells.length], [true, dom.kind, id, shape.value, null, 0], said);
+      assert.ok(field.grid.w >= 8 && field.grid.h >= 8 && Math.max(field.grid.w, field.grid.h) <= 300, `${said}: ${field.grid.w} by ${field.grid.h} texels`);
+      assert.ok(field.wave > 0 && Number.isFinite(field.wave) && field.period > 0 && field.forms > 0 && Number.isFinite(field.forms) && finiteAll(Array.from(field.num ?? [])), `${said}: finite numbers`);
+    }
   }
 }
 
@@ -292,7 +302,8 @@ test('page.template.html and page.js expose print options compatible with all th
   // The menu and the link vocabulary differ. Keep the retired prints in
   // the geometry sweep above and verify the actual choices here.
   const inList = [...pageHtml.matchAll(/class="print-opt"[^>]*data-print="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(inList, ['jets', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'pants', 'draw']);
+  assert.deepEqual(inList, ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'pants', 'draw']);
+  assert.match(pageHtml, /data-print="fields"[^>]*>(?:(?!<\/button>)[\s\S])*class="print-name">Waves</, 'the Waves by their name, which is no print\'s id');
   assert.match(pageHtml, /data-print="draw"[^>]*>(?:(?!<\/button>)[\s\S])*class="print-name">Draw</, 'by the name he gave it');
   assert.ok(!/pinwheels/i.test(pageHtml), 'the Pinwheels are named nowhere in the template');
   assert.ok(!/print-note|data-dim/.test(pageHtml), 'and no entry of it is tagged or grayed');
@@ -300,7 +311,7 @@ test('page.template.html and page.js expose print options compatible with all th
   assert.match(pageHtml, /class="print-opt"[^>]*data-print="jets"[^>]*aria-checked="true"/, 'and it is the Jets, what the page opens in');
   const pageJs = pageSrc() + '\n' + uiSrc(), read = (file) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
   assert.match(pageJs, /function listed\(kind\) \{\s*\n\s*if \(!PRINTS\.includes\(kind\)\) return;/, 'page.js still lists a print an address names');
-  assert.deepEqual(PRINTS, ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks', 'draw'], 'and still knows the Fluid, the Ripples, and the old commas (and the Clocks, which came on Fri 11 Dec 2026, Draw, on Sun 13 Dec, and the Pants, on Sat 19 Dec), and no Geodesics');
+  assert.deepEqual(PRINTS, ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'fields', 'waves', 'clocks', 'draw'], 'and still knows the Fluid, the Ripples, and the old commas (and the Clocks, which came on Fri 11 Dec 2026, Draw, on Sun 13 Dec, the Pants, on Sat 19 Dec, and the Waves, on Wed 30 Dec), and no Geodesics');
   assert.deepEqual([entryOf('kagome'), entryOf('commas')], ['weave', 'drops'], 'the Kagome weave is listed under the Weave, the old commas under the Commas');
   assert.deepEqual(PRINTS.filter((kind) => !inList.includes(entryOf(kind))), ['commas', 'pinwheels', 'drops', 'rings', 'ripples', 'fluid', 'waves'], 'these are in no list: an address alone opens them');
   assert.equal(FIGURE_PRINT, MOTIFS[0], 'a frieze, and a rosette without a fluid, open in the first print of figures');

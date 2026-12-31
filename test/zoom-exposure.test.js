@@ -57,7 +57,7 @@ test('the Jets on the plane: the pose before says the size the picture had, and 
     const disc = { get zoom() { return zoom; }, cx: () => cx, cy: () => cy, Rpx: () => 420 * zoom, get scaleE() { return base * zoom; } };
     const shutter = createFluidShutter({
       deps: { getChartKind: () => 'plane', getUhpAngle: () => 0, getRiemannView: () => null, getDisc: () => disc, getMotionShutter: () => 2 },
-      loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'E' } }, isWaves: () => false, devLoop: { isPhone: false },
+      loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'E' } }, standsIn: () => false, devLoop: { isPhone: false },
     });
     const pace = { openSec: 2 / 60, stepSec: STEP, frameT: STEP }, pic = () => ({ kind: 'E', Vi: V, M: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
     const placeOf = (px, py, vi, z, mx, my) => { const u = (px - mx) / (base * z), v = (my - py) / (base * z); return [vi[0] * u + vi[1] * v + vi[2], vi[3] * u + vi[4] * v + vi[5]]; };
@@ -100,7 +100,7 @@ test('the Jets in a frieze\'s ring have a zoom about the hand, and beside it the
 test('the Jets in the half-plane have a zoom exposed as on every chart; two fingers that slid and stop fade as one does; and a zoom of a millionth beside a slide adds nothing to its way', () => {
   let zoom = 1.4, M = [1, 0, 0, 0, 1, 0, 0, 0, 1], clock = 5000;
   const disc = { get zoom() { return zoom; }, cx: () => 400, cy: () => 300, Rpx: () => 280 * zoom, deep: () => null }, now = performance.now; performance.now = () => clock;
-  const shutter = createFluidShutter({ deps: { getChartKind: () => 'uhp', getUhpAngle: () => 0, getRiemannView: () => null, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'H' } }, isWaves: () => false, devLoop: { isPhone: false } });
+  const shutter = createFluidShutter({ deps: { getChartKind: () => 'uhp', getUhpAngle: () => 0, getRiemannView: () => null, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'H' } }, standsIn: () => false, devLoop: { isPhone: false } });
   const pace = { openSec: 2 / 60, stepSec: STEP, frameT: STEP }, boost = (b) => { const c = Math.sqrt(1 + b * b); return [c, 0, b, 0, 1, 0, b, 0, c]; };
   const picture = (by, slid, holding = false) => { clock += 1000 / 60; zoom *= Math.exp(by); return shutter.expose({ kind: 'H', M }, pace, 800, 600, { zoomLogDelta: by, zoomDx: 0, zoomDy: 0, holding, ...(slid && { deltaH: boost(slid) }) }); };
   try {
@@ -294,7 +294,7 @@ test('a zoom that dies away is itself to the last picture, far in too: what stan
   }
   // the fluids' shutter, by the hand's own account
   let zoom = 14, cx = -3300, cy = 300, clock = 5000; const now = performance.now, hand = [660, 280], R = 282, pace = { openSec: 2 / 60, stepSec: STEP, frameT: STEP }, disc = { get zoom() { return zoom; }, cx: () => cx, cy: () => cy, Rpx: () => R * zoom, deep: () => null };
-  const shutter = createFluidShutter({ deps: { getChartKind: () => 'disc', getUhpAngle: () => 0, getRiemannView: () => null, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'H' } }, isWaves: () => false, devLoop: { isPhone: false } });
+  const shutter = createFluidShutter({ deps: { getChartKind: () => 'disc', getUhpAngle: () => 0, getRiemannView: () => null, getDisc: () => disc, getMotionShutter: () => 2 }, loop: { fluidDomainKey: 'k', fluidDomain: { kind: 'H' } }, standsIn: () => false, devLoop: { isPhone: false } });
   const picture = (by, slid = [0, 0]) => { const f = Math.exp(by), was = [cx, cy]; clock += 1000 / 60; zoom *= f; cx = hand[0] + f * (cx - hand[0]) + slid[0]; cy = hand[1] + f * (cy - hand[1]) + slid[1]; return shutter.expose({ kind: 'H', M: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, pace, W, H, { zoomLogDelta: Math.log(f), zoomDx: cx - was[0], zoomDy: cy - was[1] }); };
   performance.now = () => clock;
   try {

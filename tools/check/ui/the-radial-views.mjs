@@ -238,7 +238,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
   // 5. Every print is drawn in them: a link opens one there, and one that is chosen in such a view keeps it. (Draw on 19 Dec 2026, the Clocks on the 20th and the Scrolls on the 22nd, each taken in the
   //    log-radial disc, threw him back into Poincaré's, until Sun 27 Dec. A print that comes without them has the four gray, "Not with this print": page-charts.js, whyNotView, and test/views-list-forms.test.js.)
   {
-    const bad = [], KEEP = ['jets', 'clocks', 'weave', 'quotient', 'pebbles', 'draw', 'waves', 'kagome', 'scrolls'];
+    const bad = [], KEEP = ['jets', 'fields', 'clocks', 'weave', 'quotient', 'pebbles', 'draw', 'waves', 'kagome', 'scrolls'];
     const { ctx, page: P } = await openBare(desk, 'k=3333&print=scrolls&chart=log');
     await rest(P).catch(() => {});
     const s0 = await state(P);
@@ -252,7 +252,7 @@ section('his ask of Sat 19 Dec 2026: the four radial views (equidistant, log-rad
     const l = await held(P);
     await ctx.close();
     ok(bad.length === 0 && s0.chart === 'log' && s0.print === 'scrolls' && l.whole && !l.gray.length,
-      'a link opens the Scrolls in the log-radial disc, every other print that is chosen there keeps the view and is drawn in it, Draw and the Ripples among them, and no view of the list is gray',
+      'a link opens the Scrolls in the log-radial disc, every other print that is chosen there keeps the view and is drawn in it, Draw, the Waves and the Ripples among them, and no view of the list is gray',
       bad.length ? bad.join('; ') : `(${KEEP.join(', ')})`);
   }
 

@@ -32,7 +32,7 @@ import { copiesOn, sheetsOf } from './tc-inks.js';
 import { tcGet, tcSet, tcClear, tcParse, tcInfo, tcLive, tcStep } from './tc-store.js';
 import { shaderCompile } from './shader-compile.js';
 import { subtilingInfo } from './subtiling.js';
-import { PRINTS, figured } from './print-kinds.js';
+import { PRINTS, figured, takesStep } from './print-kinds.js';
 import { pantsInfo } from './pants-print.js';
 import { isRadialChart, radialParam, radialStartNow } from './radial-chart.js';
 import { roomsNow } from './rooms.js';
@@ -90,16 +90,18 @@ const fluidApi = ({ parts: { fluid, printMenu: { setNozzle, getViscosity, setVis
   hold: (k) => { if (k !== undefined) fluid.setHold(k); return fluid.holdStats(); },
 });
 
-/** The jets' colours and wells and the Ripples' inks stand in the address: it is written as one is set. */
-function inkSetters({ page, parts: { fluid, url: { address } } }) {
+/** The jets' colours and wells, the Waves' equation with its numbers, and the Ripples' inks stand in the address: it is written as one is set. */
+function inkSetters({ page, parts: { fluid, printMenu, url: { address } } }) {
   const told = (set) => (v) => { const got = set(v); if (page.view.m) address(); return got; };
-  return { setJetStyle: told((patch) => fluid.setJetStyle(patch)), setJetWells: told((n) => fluid.setJetWells(n)), setWaveInks: told((mode) => fluid.setWaveInks(mode)) };
+  return { setJetStyle: told((patch) => fluid.setJetStyle(patch)), setJetWells: told((n) => fluid.setJetWells(n)), setWaveInks: told((mode) => fluid.setWaveInks(mode)), setFieldLook: told((patch) => printMenu.setFieldLook(patch ?? { equation: null, size: null, shape: null })) };
 }
-const inkApi = ({ setJetStyle, setJetWells, setWaveInks, parts: { fluid } }) => ({
+const inkApi = ({ setJetStyle, setJetWells, setWaveInks, setFieldLook, parts: { fluid } }) => ({
   jetStyle: askOrSet(() => fluid.getJetStyle(), setJetStyle),
   jetWells: askOrSet(() => fluid.getJetWells(), setJetWells),
   // (the Ripples' colours: `kind`, one for each kind of feature, or `own`, every feature its own)
   waveInks: askOrSet(() => fluid.getWaveInks(), setWaveInks),
+  // (the Waves: { equation, size, shape }, the equation by its id, how large its waves are, and its own number, fields.js. What is given is set, and null, for one of them or for all, is as the page opens. What they are doing is orbiflow.fields())
+  fieldLook: askOrSet(() => fluid.getFieldLook(), setFieldLook),
 });
 
 const timeColorApi = ({ page, parts: { fluid, timeColor: { tcDialog, tcOverlay, currentLoopProblem } } }) => ({
@@ -110,10 +112,11 @@ const timeColorApi = ({ page, parts: { fluid, timeColor: { tcDialog, tcOverlay, 
   tc: (text) => {
     const m = page.view.m;
     if (text !== undefined && m) { const a = text ? tcParse(String(text)) : null; if (a) tcSet({ ...a, sig: tcSigOf(m) }); else tcClear(); }
-    const a = tcGet(), d = fluid.getDomain();
+    // (the Waves are on the surface's own piece, and have the plan in their set: fields.js)
+    const a = tcGet(), d = fluid.getDomain(), on = d?.tc ?? fluid.getJetSet()?.tc ?? null;
     return {
       text: m ? tcAddressText(m) : '', sig: a.sig, n: a.n, m: a.m, set: a.set, generic: !!a.generic, step: tcStep(a),
-      info: { ...tcInfo(), loopProblem: currentLoopProblem() || '' }, index: d && d.tc ? d.tc.N : 1, copies: copiesOn(d), sheets: sheetsOf(d), kind: d ? d.kind : null, period: d && d.tc ? d.tc.period * d.tc.beats : 0, beat: d && d.tc ? d.tc.period : 0,
+      info: { ...tcInfo(), loopProblem: currentLoopProblem() || '' }, index: on ? on.N : 1, copies: copiesOn(d), sheets: sheetsOf(d), kind: d ? d.kind : null, period: on ? on.period * (takesStep(page.print.kind) ? on.beats : 1) : 0, beat: on ? on.period : 0,
       card: tcDialog.state(), over: tcOverlay.state(),
     };
   },
@@ -354,6 +357,7 @@ const stateApi = ({
       jetsViscosity: getViscosity(),
       jetsMultiscale: getMultiscale(),
       waveInks: fluid.getWaveInks(),
+      fieldLook: fluid.getFieldLook(),
       printTuning: isPrintTuning(),
       quality: meter.qualityName(),
       meterFit: meter.getMeterFit(),

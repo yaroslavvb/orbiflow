@@ -83,7 +83,8 @@ function wrongIn(a, b) {
 const again = (address, opens) => [key('Escape'), key('Escape'), run(`o.path.close(); o.path.set({ rate: 1, dir: null }); o.tcCard(false); o.tc(''); o.goOn(false); o.setPrintPaused(false); o.unfold.close(); o.zip.close(); document.activeElement?.blur()`, 1),
   run(`window.home ??= o.state().address; if (o.state().address !== window.home) location.hash = '#k=237&print=quotient&tab=pattern&dec=0'`, 3), run(`if (o.state().address !== window.home) location.hash = ${JSON.stringify(`#${address}`)}`, 8), opens];
 /** (So many at the least, where a state that is not there again would go unseen.) */
-const LEAST = { 'the page as it opens': 12, 'the long one, with the settings of the Jets': 19, 'Time + Color, its first tab': 14, 'its second': 17, 'the drawing bar': 23, 'the scissors': 11, 'the board of drawings': 9 };
+// (the key of Unfold stands in the stage that is put away as the page opens, and is none of them)
+const LEAST = { 'the page as it opens': 11, 'the long one, with the settings of the Jets': 19, 'Time + Color, its first tab': 14, 'its second': 17, 'the drawing bar': 23, 'the scissors': 11, 'the board of drawings': 9 };
 /** (What a press leads away from the page with, or shuts: the book and the (i) card have Space themselves.) */
 const AWAY = /^(famous-key|info-btn|fps-hide)$/;
 

@@ -15,7 +15,7 @@ const said = (r) => `${r.path}, light ${r.light.map((v) => v.toFixed(3)).join(' 
 section('his note of Mon 14 Dec 2026, 22:45 ("around the infinity point there are two black circles, um, which look weird"): by a point at infinity every print of the page\'s list has the same mark, whole, over one tone, and the mirrors run on to it', async () => {
   const err0 = errors.length, { ctx, page } = await stepped(`${cuspBelow('23∞', 1.5)}&print=chain&marks=1&dec=0`, 'laptop', [readTheCusp]);
   const look = async (sig, deep, more) => {
-    await page.evaluate(async ([hash, flows]) => { const S = window.__step; location.hash = hash; await S.breathe(); await S.frames(20); await S.pictured(); await S.frames(flows ? 30 : 12); await S.made(); }, [`${cuspBelow(sig, deep)}&dec=0&${more}`, /print=(jets|fluid|waves)/.test(more)]);
+    await page.evaluate(async ([hash, flows]) => { const S = window.__step; location.hash = hash; await S.breathe(); await S.frames(20); await S.pictured(); await S.frames(flows ? 30 : 12); await S.made(); }, [`${cuspBelow(sig, deep)}&dec=0&${more}`, /print=(jets|fluid|fields|waves)/.test(more)]);
     return aboutTheCusp(page);
   };
   {

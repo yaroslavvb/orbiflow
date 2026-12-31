@@ -26,8 +26,8 @@ function oneFinger() {
   };
   const lab = (c, i) => { const X = f((0.4124 * c[i] + 0.3576 * c[i + 1] + 0.1805 * c[i + 2]) / 0.9505), Y = f(0.2126 * c[i] + 0.7152 * c[i + 1] + 0.0722 * c[i + 2]), Z = f((0.0193 * c[i] + 0.1192 * c[i + 1] + 0.9505 * c[i + 2]) / 1.089); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
   const apart = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 3) { const p = lab(a, i), q = lab(b, i); s += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); } return 3 * s / a.length; };
-  const fluid = () => /^(jets|waves)$/.test(O.state().print);
-  /** Was the last picture that `go` made a blurred one? (The Jets and the Ripples count theirs.) */
+  const fluid = () => /^(jets|fields|waves)$/.test(O.state().print);
+  /** Was the last picture that `go` made a blurred one? (The Jets, the Waves and the Ripples count theirs.) */
   const blurs = async (go) => { const was = O.fluidShutter().shut; await go(); return fluid() ? O.fluidShutter().shut > was : !!O.motion.blurInfo().blurActive; };
   let on = null, x = 0, y = 0;
   /** An event has the stepped clock's time: by the machine's own, a finger that had stood for sixteen pictures was let go at a run. */
@@ -72,9 +72,9 @@ section('a moving picture has the light and the lines of the one at rest, as its
   const put = (what, good, line) => { seen[what].push(line); if (!good) bad[what].push(line); };
   for (const [device, tier, steps, slow, turned, pinched] of [
     ['ipad-chrome', 0, [
-      ...views(HYP, 'disc', ['quotient', 'jets', 'waves', 'draw']), ...views(HYP, 'klein', ['chain']), ...views(HYP, 'band', ['weave', 'jets']), ...views(HYP, 'log', ['pebbles']),
-      ...views(FLAT, 'plane', ['weave', 'jets', 'waves']), ...views(FLAT, 'proj', ['quotient', 'weave', 'commas']), ...views(FLAT, 'riemann', ['rings', 'waves']), ...views(RING, 'ring', ['chain']),
-      ...views(BALL, 'globe', ['quotient', 'draw']), ...views(BALL, 'stereo', ['waves', 'clocks', 'draw']), ...views(BALL, 'lambert', ['draw', 'scrolls']),
+      ...views(HYP, 'disc', ['quotient', 'jets', 'fields', 'waves', 'draw']), ...views(HYP, 'klein', ['chain']), ...views(HYP, 'band', ['weave', 'jets']), ...views(HYP, 'log', ['pebbles']),
+      ...views(FLAT, 'plane', ['weave', 'jets', 'fields', 'waves']), ...views(FLAT, 'proj', ['quotient', 'weave', 'commas']), ...views(FLAT, 'riemann', ['rings', 'fields', 'waves']), ...views(RING, 'ring', ['chain']),
+      ...views(BALL, 'globe', ['quotient', 'draw']), ...views(BALL, 'stereo', ['fields', 'waves', 'clocks', 'draw']), ...views(BALL, 'lambert', ['draw', 'scrolls']),
       ...views(BALL, 'peirce', ['chain'], '&marks=1'), ...views(BALL, 'globe', ['clocks', 'draw', 'jets'], '&marks=1'), ...views(BALL, 'lambert', ['clocks'], '&marks=1'), ...views('k=*532', 'projdisc', ['scrolls'], '&marks=1'),
     ], [...views(HYP, 'disc', ['draw', 'clocks', 'scrolls']), ...views(HYP, 'klein', ['weave']), ...views(HYP, 'disc', ['draw', 'clocks'], '&marks=0&z=20'), ...views(RING, 'ring', ['clocks'])],
     [...views(HYP, 'disc', ['weave', 'kagome'])], [...views(HYP, 'disc', ['weave', 'quotient']), ...views(HYP, 'klein', ['kagome'])]],

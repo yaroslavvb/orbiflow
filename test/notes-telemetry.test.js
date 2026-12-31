@@ -4,6 +4,7 @@
 // written beside the note. (The clips below are made up, in the shapes the reader of his notes gives.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EQUATIONS } from '../src/fields.js';
 import {
   clusters, describeSolver, devicesNamed, effectiveStartOf, extractSolver, fold, forAnotherProject, formatNote, hasBackRefCue, isForPage, isSleepSpanning,
   mentionsPage, noteEvidence, openingCue, parseNotes, queryUrl, readings, summarize, toRead, windowOf, zonedParts, zonedToUtcMs,
@@ -92,9 +93,11 @@ test('a clip that speaks of the page further in, or follows a note, is listed to
     'Oh yes, when I press play on the Poincaré disc the circles disappear',
     'The Voronoi on 442 jumps to stripes',
     'The swirls all stop for a moment when I let go',                          // (the name of the Clocks since Mon 28 Dec 2026)
+    'The waves in the second one are too fast', 'Maybe add another differential equation there',   // (a print since Wed 30 Dec 2026)
     'I\'m looking at Star X symmetry right now and under zoom it alternates between blurry and sharp',
   ]) { assert.ok(!isForPage(t), t); assert.ok(mentionsPage(t), t); }
-  for (const t of ['Requests for coffee: two, please.', 'I should call the dentist tomorrow.']) assert.ok(!mentionsPage(t), t);
+  // (nor do the names of the Waves' equations, which are words of any day)
+  for (const t of ['Requests for coffee: two, please.', 'I should call the dentist tomorrow.', 'There is a heat wave coming', ...EQUATIONS.map(({ name }) => `They told me about the ${name.toLowerCase()} yesterday`)]) assert.ok(!mentionsPage(t), t);
   const day = parseNotes([
     '13:24 [Michelle|Jon Nilsen,|I\'m Joel] Nielsen. I\'m looking at four star two',
     '13:27 And two to X and it\'s quite blurry right now. Surely that can be improved',   // follows the note: read it

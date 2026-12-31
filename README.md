@@ -56,6 +56,7 @@ orbiflow/
 │   ├── perceptual-audit.mjs
 │   ├── jets-sweep.mjs        # Every slider of every surface, end to end: does a jet jump? (no browser)
 │   ├── waves-sweep.mjs       # The same for the Ripples' pebbles
+│   ├── fields-sweep.mjs      # Every equation of the Waves on every surface, on this machine's own card: does it stand, does a wall show?
 │   ├── clocks-slide.mjs      # The same for the Clocks' scroll (hyperbolic surfaces). The page calls the Clocks Swirls
 │   ├── clocks-room.mjs       # The Clocks on every pre-coded surface: has a scroll the room its piece has? (no browser)
 │   ├── clocks-sweep.mjs      # The Clocks in a browser: at rest, dragged fast and slowly, let go, under Play

@@ -836,6 +836,9 @@ One more came with the notes, and is kept here because it is a rule of the pictu
 The notes disagree here, or a rule above goes past his words. Do not settle these by guessing; ask, or keep what
 stands and say so.
 
+- **A figure of the Waves that a hand has slid to** (Thu 31 Dec 2026, Hub #676). Under the slider of the size, and under a Length, the Quantum's lace, the Crystal and the Spirals go on from the picture that is there, so that nothing leaps.
+  A link or a reload forms them from their own beginning, and that is another figure of the same equation: principle 5 says that a link opens what he saw. Shall the figure under the hand stay, as now, or shall it go over softly to the one
+  that the link has once the hand lets go? For the Quantum there is a third way: worked out from its own beginning at every step, which is as smooth by the numbers, and then the two are one.
 - **Which models have a star** (Wed 30 Dec 2026, Hub #663). He asked for one where a model is "copies of the surface or other modification". Copies have it. Two other ways in which a picture is not the whole
   truth have none: an end that runs on for ever and is cut off at a pale rim, as on the catenoid for `ff` (the page's own figures are cut off so too), and a surface that passes through itself, as Boy's
   does (its red line says so). A star on both would put one on 118 of the 207 models of the wall, where 59 have one now. Shall either have it?

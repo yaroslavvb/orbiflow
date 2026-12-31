@@ -44,14 +44,16 @@ const toldOf = ({ comes, most }) => comes.map(({ t, light }) => `${t.toFixed(2)}
 // How far it is to the next place, and in what time, over the catalogue: test/play-legs.test.js. Here the light itself: a patch of 64 px in the middle of the picture, in the page as he had it, as each center comes there.
 section('his note of Sun 27 Dec 2026, 20:27: at speed 1 Play goes from one center to the next in a period of the print, and each is in bloom in the middle as it comes', async () => {
   const HIS = 'k=*642&p=k0-k1-k2&c=&print=jets&tc=c2.0.0.1_t2.0.0.1&v=0_-1.1874803101_1.5144306439_-0.2689554741&dir=300&play=1';
-  for (const [what, hash, every, secs] of [
+  for (const [what, hash, every, secs, blooms = true] of [
     ['his view: a flower that opens, blue and orange by turns, half a period after the last one', HIS, 3, 20],
     ['the same without Time + Color: the six-center\'s own round is 4.6 s', HIS.replace(/&tc=[^&]*/, ''), 4.6, 26],
+    // (and in the Waves, whose crests go out from the same centers by the same law. What stands in the middle as one goes out is the equation's: a light or a dark)
+    ['the Waves in his view', HIS.replace('print=jets', 'print=fields'), 3, 20, false],
   ]) {
     const seen = await film(hash, secs), { comes, most, uneven, leg } = seen, later = comes.slice(2), gaps = gapsOf(later), told = toldOf(seen);
     ok(leg && Math.abs(leg.way - 1.7627) < 1e-3 && Math.abs(leg.time - every) < 1e-3, `${what}: the way to the next six-center takes ${every} s`, JSON.stringify(leg));
     ok(later.length >= 3 && gaps.every((g) => Math.abs(g - every) < 0.06), 'and that is how far apart they come, from the third on', `(${gaps.map((g) => g.toFixed(2)).join(' ')} s)`);
-    ok(later.length >= 3 && later.every(({ light }) => light > 0.3 * most), 'each is in bloom as it comes to the middle', `(the light there as each comes, of the most that there is: ${told})`);
+    if (blooms) ok(later.length >= 3 && later.every(({ light }) => light > 0.3 * most), 'each is in bloom as it comes to the middle', `(the light there as each comes, of the most that there is: ${told})`);
     ok(uneven < 1e-3, 'and the pace is even by then', `(by ${uneven.toExponential(1)})`);
   }
 });

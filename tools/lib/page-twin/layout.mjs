@@ -144,6 +144,7 @@ const FIXED = {
 function computed(el, name) {
   if (name.startsWith('--')) return variable(el, name);
   if (name === 'background-color') return backgroundOf(el);
+  if (name === 'visibility') return inherited(el, name, 'visible');            // (the pane that is not in front is put out of sight by this, with all that stands in it)
   const said = styleFor(el).get(name);
   if (said) return said;
   if (name === 'display') return 'block';
