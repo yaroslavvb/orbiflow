@@ -8,7 +8,7 @@
 import { inkMouths, inkLongs, inkPlaces, inkReach, inkFar, inkShift, inkAt } from './jet-packets.js';
 import { TUNE } from './jet-look.js';
 import { PLACES_WIDE, LISTS, STRETCH, STRETCHES, HALF_STEP } from './fluid-walk-shaders.js';
-import { freeTargets, wrapOf } from './fluid-kept-gl.js';
+import { freeTargets, wrapOf, onlyNews } from './fluid-kept-gl.js';
 import { apply3, mul3, transpose3, len3, sub3 } from './gl-math.js';
 
 /** A jet's ink is worth nothing farther out than so many of its radii: e to the minus nine. (A well's has a rim, a hair past which there is none) */
@@ -79,7 +79,7 @@ const isSame = (a, b) => a.o === b.o || (a.well === b.well && a.o.name === b.o.n
 const GONE = 32;
 
 /** `createFbo` as the engine's. */
-export function createMouths({ gl, createFbo }) {
+export function createMouths({ gl, createFbo, say = onlyNews(gl) }) {
   const sheets = new Map();                                              // (small tables of numbers, written from here: { tex, w, h } by name)
   let set = null, key = '', of = null, live = 0, places = null, placedFor = '', nearFbo = null, awayFbo = null, homeFbo = null, partnerFbo = null, homes = 0, both = new Float32Array(0);
   // (how far the mouths reach, for the two films of a walk: uSpan, uSpanBy, uSpanLeast. Of each table that laidAfter wrote it is worked out once: a frame asks for the same two as the one before)
@@ -115,7 +115,7 @@ export function createMouths({ gl, createFbo }) {
     lists.forEach((list, k) => list.forEach((p, i) => numbers.set(p, 4 * (PLACES_WIDE * rows * k + i))));
     put('places', PLACES_WIDE, rows * LISTS, numbers);
   }
-  const bind = (loc, name, unit) => { if (loc == null) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, sheets.get(name).tex); gl.uniform1i(loc, unit); };
+  const onUnit = (name, unit) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, sheets.get(name).tex); return unit; }, bind = (loc, name, unit) => { if (loc != null) say.uniform1i(loc, onUnit(name, unit)); };
   function letGo() {
     freeTargets(gl, [nearFbo, awayFbo, homeFbo, partnerFbo, ...sheets.values()]);
     forget();
@@ -135,8 +135,8 @@ export function createMouths({ gl, createFbo }) {
     const { internal, format, type } = ctx.dyeFmt, table = () => createFbo(res, res, internal, format, type, gl.NEAREST);
     if (n > 1) { homeFbo = table(); homes = 1; }
     partnerFbo = table();
-    gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, n); gl.uniform3f(u.uP0, ...apply3(Bi, p0)); bind(u.uTurns, 'turns', 1);
-    [homeFbo, partnerFbo].forEach((f, half) => { if (f) { gl.uniform1i(u.uFrom, half * n); ctx.blit(f.fbo, res, res); } });
+    gl.useProgram(prog); setPiece(u); say.uniform1i(u.uRes, res); say.uniform1i(u.uCount, n); say.uniform3f(u.uP0, ...apply3(Bi, p0)); bind(u.uTurns, 'turns', 1);
+    [homeFbo, partnerFbo].forEach((f, half) => { if (f) { say.uniform1i(u.uFrom, half * n); ctx.blit(f.fbo, res, res); } });
   }
 
   return {
@@ -159,8 +159,8 @@ export function createMouths({ gl, createFbo }) {
       const { internal, format, type } = ctx.dyeFmt, { prog, u } = near;
       // (how far a place is from the mouths is asked for between the cells, and past the sides, where a flat piece begins again)
       nearFbo = createFbo(res, res, internal, format, type, gl.NEAREST); awayFbo = createFbo(res, res, internal, format, type, gl.LINEAR, wrapOf(gl, domain));
-      gl.useProgram(prog); setPiece(u); gl.uniform1i(u.uRes, res); gl.uniform1i(u.uCount, n); gl.uniform1f(u.uLeast, least); gl.uniform1f(u.uRoom, roomOf(of)); bind(u.uPlaces, 'places', 1);
-      [nearFbo, awayFbo].forEach((f, k) => { gl.uniform1i(u.uIsAway, k); ctx.blit(f.fbo, res, res); });
+      gl.useProgram(prog); setPiece(u); say.uniform1i(u.uRes, res); say.uniform1i(u.uCount, n); say.uniform1f(u.uLeast, least); say.uniform1f(u.uRoom, roomOf(of)); bind(u.uPlaces, 'places', 1);
+      [nearFbo, awayFbo].forEach((f, k) => { say.uniform1i(u.uIsAway, k); ctx.blit(f.fbo, res, res); });
       [false, true].forEach((isWell, k) => { reachBy[k] = Math.max(0, ...of.spans.filter((_, j) => of.mouths[j].well === isWell).map((x) => 1 / x)); });
       if (page) bakeWays(ctx, home, page, res, setPiece);
       const rowOf = of.mouths.map((m) => (was ? was.findIndex((w) => isSame(w, m)) : -1)), wide = 4 * STRETCHES;
@@ -190,17 +190,17 @@ export function createMouths({ gl, createFbo }) {
     /** And told to a program of the walk, on the units from `unit` on (six of them); `home`: the hyperbolic plane's own table, else the ball's. */
     tell(u, unit, home = null) {
       bind(u.uPlaces, 'places', unit); bind(u.uLaid, 'laid', unit + 1);
-      if (u.uNear != null) gl.uniform1i(u.uNear, nearFbo.attach(unit + 2));
-      if (u.uAway != null) gl.uniform1i(u.uAway, awayFbo.attach(unit + 5));
-      if (u.uSpan != null) { gl.uniform2fv(u.uSpan, reaches); gl.uniform2f(u.uSpanBy, ...reachBy); gl.uniform1f(u.uSpanLeast, reachLeast); }
+      if (u.uNear != null) say.uniform1i(u.uNear, nearFbo.attach(unit + 2));
+      if (u.uAway != null) say.uniform1i(u.uAway, awayFbo.attach(unit + 5));
+      if (u.uSpan != null) { gl.uniform2fv(u.uSpan, reaches); say.uniform2f(u.uSpanBy, ...reachBy); say.uniform1f(u.uSpanLeast, reachLeast); }
       const table = home || (homes ? homeFbo : null);
-      if (u.uHomes != null) gl.uniform1i(u.uHomes, table ? 1 : 0);
+      if (u.uHomes != null) say.uniform1i(u.uHomes, table ? 1 : 0);
       // (a sampler that is not asked still needs a picture of its kind)
-      if (u.uHome != null) gl.uniform1i(u.uHome, (table || nearFbo).attach(unit + 3));
+      if (u.uHome != null) say.uniform1i(u.uHome, (table || nearFbo).attach(unit + 3));
       if (u.uTurns != null) bind(u.uTurns, homes ? 'turns' : 'places', unit + 4);
     },
     /** The ball's: by which motion a place of the page comes to the ring's place that has the ink blown there, for a program that shows it (fluid-turn-shaders.js, TURN_BLOWN_S_GLSL). On two units. */
-    tellPartner(u, unit) { gl.uniform1i(u.uPartner, partnerFbo.attach(unit)); bind(u.uTurns, 'turns', unit + 1); },
+    tellPartner(u, unit) { gl.uniform1i(u.uPartner, partnerFbo.attach(unit)); if (u.uTurns != null) gl.uniform1i(u.uTurns, onUnit('turns', unit + 1)); },
     drop: letGo,
     lost: forget,
     bytes: () => [nearFbo, awayFbo, homeFbo, partnerFbo].reduce((sum, f) => sum + (f ? 8 * f.w * f.h : 0), 0) + [...sheets.values()].reduce((sum, { w, h }) => sum + 16 * w * h, 0),

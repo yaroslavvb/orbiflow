@@ -25,6 +25,7 @@ import { inkMouths, inkReach, inkAt, inkRate, inkPlaces } from '../src/jet-packe
 import { nearMirror } from '../src/nozzle.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
 import { edgesOf } from '../src/fluid-turn-gl.js';
+import { onlyNews } from '../src/fluid-kept-gl.js';
 import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, LISTS, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
 import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
@@ -774,6 +775,14 @@ function mouthsOn({ d, set, page, turn }, t, EVERY) {
   return { ...piece, uRosette: [0, 0, 0], uHomes: 0, uHome: NONE, uTurns: NONE, uSpan: told.uSpan, uSpanBy: told.uSpanBy, uSpanLeast: told.uSpanLeast, uLeast: least, uInkRate: [rate, rate], uSpots: [60, 60], ...samplers };
 }
 const LAYER = { uTurned: 0, uLut: NONE, uGM: [1, 0, 0, 1], uGT: [0, 0], uW2: 0, uRow2: 0, uT2: [1, 0, 1], uDrawn: 0, uHueN: 0, uHueN2: 0, uApart: 0, uHue: Array(32).fill(0), uEdgeN: 0, uIA2: NONE, uIB: NONE };
+
+test('two programs that are told the same in picture after picture are told what is news alone: a number that a place has is not sent again, nor one to a place that a program does not have', () => {
+  const sent = [], gl = Object.fromEntries(['uniform1i', 'uniform1f', 'uniform2f', 'uniform3f', 'uniform4f'].map((name) => [name, (at, ...v) => sent.push([name, at.is || at, ...v])])), say = onlyNews(gl), a = { is: 'a' }, b = { is: 'b' };
+  say.uniform1i(a, 3); say.uniform1i(b, 3); say.uniform1i(a, 3); say.uniform1i(a, 4); say.uniform1i(a, 3); say.uniform2f(b, 1, 2); say.uniform2f(b, 1, 2); say.uniform2f(b, 1, 3); say.uniform1f(null, 1); say.uniform1f(undefined, 1);
+  assert.deepEqual(sent, [['uniform1i', 'a', 3], ['uniform1i', 'b', 3], ['uniform1i', 'a', 4], ['uniform1i', 'a', 3], ['uniform2f', 'b', 1, 2], ['uniform2f', 'b', 1, 3]]);
+  // (a number that is none is no number that a place has)
+  sent.length = 0; say.uniform1f(a, NaN); say.uniform1f(a, NaN); assert.equal(sent.length, 2);
+});
 
 test('at a program\'s first draw, which is made ahead with all its uniforms nought, a walk goes through no stretch: every loop of the film\'s programs begins at a number that stands in it, or at the stretch that now is in, which is never more than the walk has', () => {
   // (Wed 30 Dec 2026: a start that was told by a division by nought was the least whole number less one, which is the greatest. The card hung for two thousand million rounds, and the page had lost it. In the shaders run here no whole number runs over: so a start that is none is the fault)

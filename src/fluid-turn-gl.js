@@ -45,7 +45,7 @@ import { STRETCH, STRETCHES, HALF_STEP, EDGES } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
 import { inkRate } from './jet-packets.js';
 import { setTablePiece, setTableMotion } from './fluid-hold-gl.js';
-import { freeTargets, waitedPrograms, wrapOf } from './fluid-kept-gl.js';
+import { freeTargets, waitedPrograms, wrapOf, onlyNews } from './fluid-kept-gl.js';
 import { FILM_KEPT, filmAt, isFilm, filmOf, filmSoon } from './fluid-turn-film.js';
 import { ROSETTE_INK_OUT } from './fluid-sparks-gl.js';
 
@@ -499,7 +499,7 @@ function createRing({ gl, createFbo, forgotten }) {
  *                             mean, and `lag`: how long ago the film's moment was (tc-turn.js, turnLag) }
  */
 export function createTurnGL({ gl, program, createFbo }) {
-  const programs = waitedPrograms(program), mouths = createMouths({ gl, createFbo });
+  const programs = waitedPrograms(program), say = onlyNews(gl), mouths = createMouths({ gl, createFbo, say });
   let films = true, clock = 0, gain = 0, nozzle = 0, jets = NO_JETS, on = false, made = false, baked = false, stuck = false, problem = '', filmKey = '';
   let shown = 0, bakes = 0, misses = 0, own = null;
   const band = { ink: 1, own: 1, flow: 1 }, mat3 = new Float32Array(9);
@@ -562,6 +562,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     }
     const { u } = p;
     gl.useProgram(p.prog);
+    // (this program is the hand's as well, which tells it other things: so by the card's own words)
     if (u.uFoldSim != null) gl.uniform1i(u.uFoldSim, ctx.foldSimFbo.attach(0));
     if (u.uHasFoldSim != null) gl.uniform1i(u.uHasFoldSim, 0);
     setTablePiece(gl, u, ctx, ctx.domainBox(domain), walls);
@@ -641,30 +642,30 @@ export function createTurnGL({ gl, program, createFbo }) {
    * pass there may stand the very picture that it draws into, and a browser refuses such a draw. (A bare OpenGL lets it go by. In Chrome the ink that is going to be caught stayed black on every print that stood.)
    */
   function setPartner(u, turn, domain, other) {
-    gl.uniform1i(u.uMode, KIND[domain.kind]);
-    gl.uniform1i(u.uLut, domain.kind === 'H' ? lutSim.attach(2) : other);
+    say.uniform1i(u.uMode, KIND[domain.kind]);
+    say.uniform1i(u.uLut, domain.kind === 'H' ? lutSim.attach(2) : other);
     if (domain.kind === 'E') {
       const F = turn.flat;
-      gl.uniform4f(u.uGM, F.M[0], F.M[1], F.M[2], F.M[3]);
-      gl.uniform2f(u.uGT, F.t[0], F.t[1]);
-      gl.uniform1i(u.uOpen, domain.rosette ? 1 : 0);
+      say.uniform4f(u.uGM, F.M[0], F.M[1], F.M[2], F.M[3]);
+      say.uniform2f(u.uGT, F.t[0], F.t[1]);
+      say.uniform1i(u.uOpen, domain.rosette ? 1 : 0);
     }
   }
   /** How the piece lies in its own coordinates, for a program of the walk (fluid-walk-shaders.js, PIECE_GLSL). */
   function setPiece(ctx, u, domain, ball) {
-    gl.uniform1i(u.uMode, KIND[domain.kind]);
+    say.uniform1i(u.uMode, KIND[domain.kind]);
     if (domain.kind === 'E') {
       const { inv, e1, e2 } = domain;
-      if (u.uInv != null) gl.uniform4f(u.uInv, inv[0], inv[1], inv[2], inv[3]);
-      if (u.uE1 != null) { gl.uniform2f(u.uE1, e1[0], e1[1]); gl.uniform2f(u.uE2, e2[0], e2[1]); }
+      if (u.uInv != null) say.uniform4f(u.uInv, inv[0], inv[1], inv[2], inv[3]);
+      if (u.uE1 != null) { say.uniform2f(u.uE1, e1[0], e1[1]); say.uniform2f(u.uE2, e2[0], e2[1]); }
     } else if (domain.kind === 'H') {
       const box = ctx.domainBox(domain);
-      gl.uniform2f(u.uDomCenter, box.cx, box.cy);
-      gl.uniform2f(u.uDomHalf, box.hx, box.hy);
+      say.uniform2f(u.uDomCenter, box.cx, box.cy);
+      say.uniform2f(u.uDomHalf, box.hx, box.hy);
     } else ball.setPage(u);
-    if (u.uFrieze != null) gl.uniform1i(u.uFrieze, domain.frieze ? 1 : 0);
-    if (u.uOpen != null) gl.uniform1i(u.uOpen, domain.rosette ? 1 : 0);
-    if (u.uRosette != null) { const { rim, fade } = domain.rosette || { rim: 0, fade: 0 }; gl.uniform3f(u.uRosette, 0.5 * rim, 0.5 * fade, rim ? ROSETTE_INK_OUT : 0); }
+    if (u.uFrieze != null) say.uniform1i(u.uFrieze, domain.frieze ? 1 : 0);
+    if (u.uOpen != null) say.uniform1i(u.uOpen, domain.rosette ? 1 : 0);
+    if (u.uRosette != null) { const { rim, fade } = domain.rosette || { rim: 0, fade: 0 }; say.uniform3f(u.uRosette, 0.5 * rim, 0.5 * fade, rim ? ROSETTE_INK_OUT : 0); }
   }
   /** The mouths of the jets there are now, told to the card. Gives whether it had the room. */
   function ensureMouths(ctx, turn, domain, piece, ball) {
@@ -685,12 +686,12 @@ export function createTurnGL({ gl, program, createFbo }) {
     const rows = mouths.write(ways.map((w) => ring.laid(w.ink)).filter(Boolean), rates, domain.kind === 'H' ? null : least);
     return { rows, tell(u) {
       setPiece(ctx, u, domain, ball);
-      gl.uniform1f(u.uStretch, ring.stretch());
-      gl.uniform1i(u.uWinds, ring.winds().attach(8));
+      say.uniform1f(u.uStretch, ring.stretch());
+      say.uniform1i(u.uWinds, ring.winds().attach(8));
       gl.uniform3fv(u.uWindAt, winds);
-      gl.uniform2f(u.uSpots, ...spots);
-      gl.uniform2f(u.uInkRate, ...rates);
-      gl.uniform1f(u.uLeast, least);
+      say.uniform2f(u.uSpots, ...spots);
+      say.uniform2f(u.uInkRate, ...rates);
+      say.uniform1f(u.uLeast, least);
       mouths.tell(u, 9, domain.kind === 'H' ? lutHome : null);
     } };
   }
@@ -702,18 +703,18 @@ export function createTurnGL({ gl, program, createFbo }) {
   function setBeside(u, domain, ball, beside) {
     const walls = domain.kind === 'E' ? null : ball ? ball.page.edges : domain.walls;
     if (walls && walls !== edgesFor) { const list = ball ? walls.slice(0, EDGES) : edgesOf(walls); list.forEach((e, i) => edges.set(e, 3 * i)); edgesFor = walls; edgeN = list.length; }
-    gl.uniform1i(u.uEdgeN, walls ? edgeN : 0);
+    say.uniform1i(u.uEdgeN, walls ? edgeN : 0);
     if (!walls || !edgeN) return;
     gl.uniform3fv(u.uEdges, edges);
-    gl.uniform2f(u.uBeside, ...beside.map((x) => x + 1 / (domain.kind === 'H' ? lutHome.w : NEAR_RES)));
+    say.uniform2f(u.uBeside, ...beside.map((x) => x + 1 / (domain.kind === 'H' ? lutHome.w : NEAR_RES)));
   }
   /** The film's flow at a moment: its flows, on the unit 3, and which two of them stand round that. */
   function setFlow(u, { b1, b2, w2 }, much) {
-    gl.uniform1i(u.uFlows, ring.flows().attach(3));
-    gl.uniform3f(u.uAt, b1.a, b1.b, clamp01(b1.mix));
-    gl.uniform3f(u.uAt2, b2 ? b2.a : 0, b2 ? b2.b : 0, b2 ? clamp01(b2.mix) : 0);
-    gl.uniform1f(u.uW2, w2);
-    gl.uniform1f(u.uGain, much);
+    say.uniform1i(u.uFlows, ring.flows().attach(3));
+    say.uniform3f(u.uAt, b1.a, b1.b, clamp01(b1.mix));
+    say.uniform3f(u.uAt2, b2 ? b2.a : 0, b2 ? b2.b : 0, b2 ? clamp01(b2.mix) : 0);
+    say.uniform1f(u.uW2, w2);
+    say.uniform1f(u.uGain, much);
   }
 
   function fitWind(ctx, wrap) {
@@ -741,10 +742,10 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (!into) return null;
     gl.useProgram(p.prog);
     setPartner(u, turn, domain, 0);
-    gl.uniform1i(u.uRes, SIM);
-    gl.uniform1i(u.uVelocity, vel.attach(0));
+    say.uniform1i(u.uRes, SIM);
+    say.uniform1i(u.uVelocity, vel.attach(0));
     setFlow(u, now, much);
-    if (domain.kind === 'E') { const { A } = turn.flat; gl.uniform4f(u.uGA, A[0], A[1], A[2], A[3]); }
+    if (domain.kind === 'E') { const { A } = turn.flat; say.uniform4f(u.uGA, A[0], A[1], A[2], A[3]); }
     ctx.blit(into.fbo, SIM, SIM);
     return into;
   }
@@ -873,7 +874,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     if (!makeInk(ctx, domain, (c, programs, ...of) => ring.walkInk(c, programs, all - 1 - k, k === 0, ...of))) return false;
     if (k < all - 1) return true;
     if (!freshLayers(ctx, turn, domain, ball)) return false;
-    if (ball) { const p = programFor('show', ball), { u } = p; ball.takeInk(p, () => { setMeeting(u, 1); gl.uniform2f(u.uMuch, 1, 0); gl.uniform1f(u.uGain, 1); mouths.tellPartner(u, 3); gl.uniform1f(u.uFine, ball.fine()); }); ctx.setVp(0, 0); } else {
+    if (ball) { const p = programFor('show', ball), { u } = p; ball.takeInk(p, () => { setMeeting(u, 1); say.uniform2f(u.uMuch, 1, 0); say.uniform1f(u.uGain, 1); mouths.tellPartner(u, 3); say.uniform1f(u.uFine, ball.fine()); }); ctx.setVp(0, 0); } else {
       take(gl, ctx, programFor('shot'), blownFbo, ctx.dyeFbo.write);
       ctx.dyeFbo.swap();
     }
@@ -919,8 +920,8 @@ export function createTurnGL({ gl, program, createFbo }) {
       list.forEach(([hue, shift], i) => hueBuf.set([hue, shift], 16 * half + 2 * i));
       return list.length;
     });
-    gl.uniform1i(u.uHueN, n);
-    if (u.uHueN2 != null) gl.uniform1i(u.uHueN2, n2);
+    say.uniform1i(u.uHueN, n);
+    if (u.uHueN2 != null) say.uniform1i(u.uHueN2, n2);
     if ((n || n2) && u.uHue != null) gl.uniform2fv(u.uHue, hueBuf);
   }
   /**
@@ -939,18 +940,18 @@ export function createTurnGL({ gl, program, createFbo }) {
     walk.tell(u);
     setPartner(u, turn, domain, 3);
     setBeside(u, domain, ball, besideLayer(beside));
-    gl.uniform1i(u.uTurned, isCaught ? 1 : 0);
-    gl.uniform2f(u.uSides, into.w, into.h);
+    say.uniform1i(u.uTurned, isCaught ? 1 : 0);
+    say.uniform2f(u.uSides, into.w, into.h);
     const ia = ring.ink(w1.ink).attach(3);
-    gl.uniform1i(u.uIA, ia); gl.uniform1i(u.uIA2, w2 ? ring.ink(w2.ink).attach(4) : ia);
-    gl.uniform1i(u.uIB, drawn ? drawn.attach(5) : ia); gl.uniform1i(u.uDrawn, !drawn ? 0 : isCaught ? 1 : 2);
-    gl.uniform3f(u.uT1, ...ring.timesOf(w1));
-    gl.uniform3f(u.uT2, ...(w2 ? ring.timesOf(w2) : [1, 0, 1]));
-    gl.uniform1f(u.uW2, much);
-    gl.uniform1i(u.uRow2, walk.rows);
+    say.uniform1i(u.uIA, ia); say.uniform1i(u.uIA2, w2 ? ring.ink(w2.ink).attach(4) : ia);
+    say.uniform1i(u.uIB, drawn ? drawn.attach(5) : ia); say.uniform1i(u.uDrawn, !drawn ? 0 : isCaught ? 1 : 2);
+    say.uniform3f(u.uT1, ...ring.timesOf(w1));
+    say.uniform3f(u.uT2, ...(w2 ? ring.timesOf(w2) : [1, 0, 1]));
+    say.uniform1f(u.uW2, much);
+    say.uniform1i(u.uRow2, walk.rows);
     // (where time moves the colours too the two films are a beat apart and in other colours, so each is recoloured by itself: turnOdd says which way)
     const isApart = isCaught && !!turn.step, odd = isApart && turnOdd(clock, turn.at * turn.part, turn.period);
-    if (u.uApart != null) gl.uniform1i(u.uApart, isApart ? 1 : 0);
+    if (u.uApart != null) say.uniform1i(u.uApart, isApart ? 1 : 0);
     setHues(u, isCaught && (odd ? turn.huesOn : turn.hues), isApart && (odd ? turn.hues : turn.huesOn));
   }
   /** So many cells of a layer beside the piece, or of the film's where these are wider, in parts of the picture. */
@@ -978,22 +979,22 @@ export function createTurnGL({ gl, program, createFbo }) {
 
   /** What the picture is told of the two inks: the layers, on the units from `unit` on, and how much is shown of each. */
   function setMeeting(u, unit) {
-    gl.uniform1i(u.uBlown, blownFbo.attach(unit)); gl.uniform1i(u.uCaught, caughtFbo.attach(unit + 1));
-    gl.uniform2f(u.uMuch, clamp01(band.own), clamp01(band.ink));
-    gl.uniform1f(u.uGain, gain);
+    say.uniform1i(u.uBlown, blownFbo.attach(unit)); say.uniform1i(u.uCaught, caughtFbo.attach(unit + 1));
+    say.uniform2f(u.uMuch, clamp01(band.own), clamp01(band.ink));
+    say.uniform1f(u.uGain, gain);
   }
   /** The picture of a flat or a hyperbolic piece, of its two layers. */
   function overPiece(ctx, domain, { own: its, stars, shine }) {
     const { prog, u } = programs.get('show'), out = pieceFbo;
     gl.useProgram(prog);
-    gl.uniform1i(u.uOwn, its.attach(0));
+    say.uniform1i(u.uOwn, its.attach(0));
     setMeeting(u, 1);
     setPiece(ctx, u, domain, null); setBeside(u, domain, null, besideLayer(BESIDE.shown));
     // (where a place beside a piece of the hyperbolic plane comes home. A flat one asks no table, and its sampler is told the unit of a picture that stands there anyhow)
     const home = domain.kind === 'H' ? lutHome.attach(4) : 1;
-    gl.uniform1i(u.uHomes, domain.kind === 'H' ? 1 : 0); gl.uniform1i(u.uHome, home); gl.uniform1i(u.uTurns, home);
-    gl.uniform1i(u.uStars, (stars || its).attach(3)); gl.uniform1f(u.uShine, stars ? shine : 0);
-    gl.uniform2f(u.uSides, out.w, out.h);
+    say.uniform1i(u.uHomes, domain.kind === 'H' ? 1 : 0); say.uniform1i(u.uHome, home); say.uniform1i(u.uTurns, home);
+    say.uniform1i(u.uStars, (stars || its).attach(3)); say.uniform1f(u.uShine, stars ? shine : 0);
+    say.uniform2f(u.uSides, out.w, out.h);
     ctx.blit(out.fbo, out.w, out.h);
     return out;
   }
@@ -1005,7 +1006,7 @@ export function createTurnGL({ gl, program, createFbo }) {
     const most = ball.fine(), each = fine > 0 ? Math.min(most, 2 ** (Math.ceil(8 * Math.log2(fine)) / 8)) : most, of = `${ball.stands()}|${shown}|${gain}|${band.own}|${band.ink}|${each}`;
     if (cube && of === cubeOf) return cube;
     const p = programFor('show', ball), { u } = p;
-    cube = ball.show(p, () => { setMeeting(u, 1); mouths.tellPartner(u, 3); gl.uniform1f(u.uFine, each); });
+    cube = ball.show(p, () => { setMeeting(u, 1); mouths.tellPartner(u, 3); say.uniform1f(u.uFine, each); });
     cubeOf = of;
     ctx.setVp(0, 0);
     return cube;
