@@ -61,7 +61,7 @@ export function tcPlanOn(model, base, waits = false) {
   if (!model || !base || base.tc) return null;
   const sig = tcSigOf(model);
   if (!tcApplies(sig, waits)) return null;
-  if (model.st && model.st.colorSym) { tcSetInfo({ sig, problem: 'This surface has a colouring of its own.', index: 1 }); return null; }
+  if (model.st && model.st.colorSym) { tcSetInfo({ sig, problem: 'This surface has a coloring of its own.', index: 1 }); return null; }
   try { return tcPlan(base, sig, tcLinkOf(model), true); } catch { tcSetInfo({ sig, problem: 'The offsets could not be worked out on this surface.', index: 1 }); return null; }
 }
 
@@ -99,7 +99,7 @@ export function buildFluidDomain(model) {
   const uid = tcUid();
   const refuse = (problem) => { tcSetInfo({ sig, problem, index: 1 }); tcRefused = { sig, uid, key: base.key, at: nowMs() }; return base; };
   if (tcRefused && tcRefused.sig === sig && tcRefused.uid === uid && tcRefused.key !== base.key && nowMs() - tcRefused.at < tcRetryMs) return base;
-  if (model.st && model.st.colorSym) return refuse('This surface has a colouring of its own.');
+  if (model.st && model.st.colorSym) return refuse('This surface has a coloring of its own.');
   const link = tcLinkOf(model);
   let plan;
   try { plan = tcPlan(base, sig, link); } catch { return refuse('The offsets could not be worked out on this surface.'); }

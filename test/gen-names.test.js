@@ -293,8 +293,8 @@ test('n-1223-110112: a row of Time + Color says what its generator is once, by o
           assert.equal(word, what.antipodal ? 'point reflection' : KIND_WORDS[what.type], says);
           assert.ok(r.chip.includes(genIconHtml(nm.icon)), `${says}: with its mark`);
           // (a generator of a feature has the feature's name; the others the mark alone, and their number after the word)
-          if (nm.ends.length) assert.ok(r.name === nm.label && !/ \d+$/.test(r.what) && r.title === `${nm.label}: ${r.what} · right-click to centre`, says);
-          else assert.ok(r.name === '' && (nm.n ? r.what.endsWith(' ' + nm.n) : !/ \d+$/.test(r.what)) && r.title.toLowerCase() === `${r.what} · right-click to centre`, says);
+          if (nm.ends.length) assert.ok(r.name === nm.label && !/ \d+$/.test(r.what) && r.title === `${nm.label}: ${r.what} · right-click to center`, says);
+          else assert.ok(r.name === '' && (nm.n ? r.what.endsWith(' ' + nm.n) : !/ \d+$/.test(r.what)) && r.title.toLowerCase() === `${r.what} · right-click to center`, says);
           seen.set(what.antipodal ? 'antipodal' : what.type, (seen.get(what.antipodal ? 'antipodal' : what.type) || 0) + 1);
         });
       }

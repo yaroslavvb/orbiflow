@@ -139,10 +139,10 @@ export function sayJoin(pieces, k) {
   const g = pieces.groups[step.groups[0]], n = g.parts.length, one = n === 1, kind = g.kinds.length === 1 ? g.kinds[0] : null;
   if (g.type === 'point') {
     const what = kind === 'cone' ? 'cone point' : kind === 'cusp' ? 'cusp' : 'point';
-    return one ? `The wedge is zipped to the middle. Its two coloured sides are a pair still to zip: the ${what}.` : `The wedges are zipped to the middle. The two coloured sides of each are a pair still to zip: a ${what}.`;
+    return one ? `The wedge is zipped to the middle. Its two colored sides are a pair still to zip: the ${what}.` : `The wedges are zipped to the middle. The two colored sides of each are a pair still to zip: a ${what}.`;
   }
-  if (g.type === 'handle') return one ? 'The five-sided piece is zipped to the middle. Its coloured sides are two pairs still to zip: the handle.' : 'The five-sided pieces are zipped to the middle. The coloured sides of each are two pairs still to zip: a handle.';
-  if (g.type === 'cross') return one ? 'The crosscap wedge is zipped to the middle. Its two coloured sides point the same way: a crosscap.' : 'The crosscap wedges are zipped to the middle. The two coloured sides of each point the same way: a crosscap.';
+  if (g.type === 'handle') return one ? 'The five-sided piece is zipped to the middle. Its colored sides are two pairs still to zip: the handle.' : 'The five-sided pieces are zipped to the middle. The colored sides of each are two pairs still to zip: a handle.';
+  if (g.type === 'cross') return one ? 'The crosscap wedge is zipped to the middle. Its two colored sides point the same way: a crosscap.' : 'The crosscap wedges are zipped to the middle. The two colored sides of each point the same way: a crosscap.';
   const rim = kind && KIND[kind] ? KIND[kind][0] : 'rim';
   return one ? `The band is zipped to the middle. Its two ends are a pair still to zip; what lies between stays open: the ${rim}.` : `The bands are zipped to the middle. The two ends of each are a pair still to zip; what lies between stays open: a ${rim}.`;
 }

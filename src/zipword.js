@@ -156,8 +156,8 @@ export function sayStart(patch, joined = false) {
   if (patch.rosette) return `One patch: a wedge of the plane, ${turnPart(patch.rosette.n)} wide, drawn as a triangle. Its far side, the edge without an arrow, stays open: the plane runs out there for ever. The two sides that meet at the point are the pair to zip, tail to tail and head to head.`;
   if (joined) return `Now it is one patch, a polygon with ${word(n)} edges, to zip pair by pair. The bold pair is next.`;
   const rest = patch.free ? (patch.free === 1 ? 'The edge without an arrow stays open. The others' : `The ${word(patch.free)} edges without an arrow stay open. The others`) : 'They';
-  if (pairs === 1) return `One patch: a polygon with ${word(n)} edges. ${rest} are a pair, of one colour, to be zipped together, tail to tail and head to head.`;
-  return `One patch: a polygon with ${word(n)} edges. ${rest} go in ${word(pairs)} pairs, two of a colour, and each pair is zipped together, tail to tail and head to head. The bold pair is next.`;
+  if (pairs === 1) return `One patch: a polygon with ${word(n)} edges. ${rest} are a pair, of one color, to be zipped together, tail to tail and head to head.`;
+  return `One patch: a polygon with ${word(n)} edges. ${rest} go in ${word(pairs)} pairs, two of a color, and each pair is zipped together, tail to tail and head to head. The bold pair is next.`;
 }
 
 /** What a zip makes, in a few words (what its button says to a screen reader). */
