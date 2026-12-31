@@ -95,7 +95,8 @@ const PIECE_FNS = {
   xx:    (L) => [{ ends: [{ c: 1, kind: 'cross', len: L }, { c: 2, kind: 'cross', len: L }], shape: 'ball' }],
   '22*': () => [{ ends: [{ f: 0 }, { f: 1 }, { c: 1 }], shape: 'ball' }],
   '22x': (L) => [{ ends: [{ f: 0 }, { f: 1 }, { c: 1, kind: 'cross', len: L }], shape: 'ball' }],
-  '*2222': (a) => [{ ends: [], shape: 'plate', plate: { corners: [2, 2, 2, 2], aspect: a / (AREA / a), arcs: [{ len: a }] } }],
+  // (its first corner stands at the lower left, as in the pattern: so the side from there to the second one is the wide one, as long as the Length says)
+  '*2222': (a) => [{ ends: [], shape: 'plate', plate: { corners: [2, 2, 2, 2], first: 3, aspect: a / (AREA / a), arcs: [{ len: a }] } }],
   '2*22':  (a) => [{ ends: [], shape: 'plate', plate: { corners: [2, 2], interiorCones: [2], aspect: a / ((2 * AREA) / a), arcs: [{ len: a }] } }],
   '*632': () => [{ ends: [], shape: 'plate', plate: { corners: [6, 3, 2] } }],
   632:    () => BALL3_E, 442: () => BALL3_E, 333: () => BALL3_E,

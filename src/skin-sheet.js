@@ -120,7 +120,7 @@ function joined(lines) {
 /**
  * The sheet of a surface on the page's figure of it at home: { scene, home, pose, pos (in the figure's own world), centre, radius, rails, seams, featOf }; null where
  * it does not lie on it. rails: its mirrors' rims; seams: the lines it passes through itself along (a cross-cap's). featOf(cls): the end of the
- * surface ({ f } or { k }) that the class cls of the sheet's marked points stands on.
+ * surface ({ f } or { k }) that the class cls of the sheet's marked points stands on; numberOf(cls): the same feature by its number (model.js, featuresOf), of a flat or a round surface's.
  */
 function* sheetOf(model, rest, plain = false) {
   const key = sheetKeyOf(model);
@@ -159,7 +159,7 @@ function* laid(scene, P, feats) {
   const stand = (arr) => { const out = new Float32Array(arr.length); for (let i = 0; i < arr.length; i += 3) { p[0] = arr[i]; p[1] = arr[i + 1]; p[2] = arr[i + 2]; place.toWorld(p, q); for (let k = 0; k < 3; k++) out[i + k] = q[k]; } return out; };
   const lineOf = (arr) => { const a = stand(arr); return Array.from({ length: a.length / 3 }, (_, i) => [a[3 * i], a[3 * i + 1], a[3 * i + 2]]); };
   return {
-    pos: stand(scene.pos.subarray(0, 3 * scene.n)), featOf: (cls) => (feats[at.get(cls)] || {}).end,
+    pos: stand(scene.pos.subarray(0, 3 * scene.n)), featOf: (cls) => (feats[at.get(cls)] || {}).end, numberOf: (cls) => at.get(cls),
     rails: joined(scene.edges.filter((e) => e.mirror).map((e) => lineOf(e.out))), seams: (place.pinch || []).map((l) => ({ points: lineOf(l), closed: false })),
   };
 }
@@ -353,9 +353,10 @@ const placed = {
   },
   * E(model, sheet, key) {
     // (a slider of Length stretches the print on the figure: the way it lies is the one the surface opens with)
-    const f = (cls) => (sheet.featOf(cls) || {}).f, open = isOpenScene(sheet.scene) ? openMap(model, sheet.scene.hyp.W) : null;
-    if (!open && !folds.has(key)) folds.set(key, flatMap(sheet.home, sheet.scene, f));
-    const as = folds.get(key), map = open ? { M: null } : as && flatMap(model, sheet.scene, f, as);
+    // (and which corner is which goes by the features' numbers. A mirror's corner is an end { k } and was asked for its f until Wed 30 Dec 2026: ∗2222's print had each of them at the next one's name)
+    const open = isOpenScene(sheet.scene) ? openMap(model, sheet.scene.hyp.W) : null;
+    if (!open && !folds.has(key)) folds.set(key, flatMap(sheet.home, sheet.scene, sheet.numberOf));
+    const as = folds.get(key), map = open ? { M: null } : as && flatMap(model, sheet.scene, sheet.numberOf, as);
     if (!map) return null;
     const { xy } = sheet.scene.M, n = xy.length >> 1, uv = new Float32Array(2 * n), places = new Float64Array(3 * n), { pos, norm, tri, tile } = meshOf(sheet, key);
     const [a, b, x, c, d, y] = map.M || [], at = open || ((p, q, out, o) => { out[o] = a * p + b * q + x; out[o + 1] = c * p + d * q + y; });
@@ -366,7 +367,7 @@ const placed = {
     return { mesh: { pos, norm, uv, places, tri, tile, piece: pieceOf(sheet) }, home: [1, 0, mx, 0, 1, my, 0, 0, 1], from: [1, 0, -mx, 0, 1, -my, 0, 0, 1], wide, sheet };
   },
   * S(model, sheet, key) {
-    const R = roundMap(model, sheet.scene, (cls) => (sheet.featOf(cls) || {}).f), X = sheet.scene.hyp.W && sheet.scene.hyp.W.mesh.X;
+    const R = roundMap(model, sheet.scene, sheet.numberOf), X = sheet.scene.hyp.W && sheet.scene.hyp.W.mesh.X;
     if (!R || !X) return null;
     // (the tile's middle stands at the pole of its own frame, and of the flat picture)
     const uv = new Float32Array(2 * sheet.scene.n), { pos, norm, tri, tile } = meshOf(sheet, key);

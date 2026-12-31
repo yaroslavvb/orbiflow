@@ -191,7 +191,7 @@ function lensOutline({ contour, cornerPts, edgeRanges }, slots, sx, sy) {
  * kind: 'corner' | 'hfStart' | 'hfEnd', order?, cornerIdx?, ideal?, ax? (the axis of a corner at infinity), hf? }.
  * Of corners alone:
  */
-function cornerVerts(slots, rawArcs, openK, sx, sy) {
+function cornerVerts(slots, rawArcs, openK, sx, sy, first = 0) {
   const K = slots.length, verts = [];
   let baseV = [], axes = null;
   const wants = slots.map((s) => (s.order === Infinity ? 0 : Math.PI / s.order));
@@ -205,7 +205,8 @@ function cornerVerts(slots, rawArcs, openK, sx, sy) {
     const s1 = Math.sin(e[1]), s2 = Math.sin(e[2]);
     baseV = [[0, 0], [s2, 0], [s1 * Math.cos(e[0]), s1 * Math.sin(e[0])]];
   } else if (K === 4 && slots.every((s) => s.order === slots[0].order)) {
-    baseV = [[0.85 * sx, -0.85 * sy], [0.85 * sx, 0.85 * sy], [-0.85 * sx, 0.85 * sy], [-0.85 * sx, -0.85 * sy]];
+    // (first: which of the four the first corner is, counted counter-clockwise from the lower right)
+    baseV = [[1, -1], [1, 1], [-1, 1], [-1, -1]].map((_, i, all) => [0.85 * sx * all[(i + first) % 4][0], 0.85 * sy * all[(i + first) % 4][1]]);
   } else {
     const w = wants.map((x) => 1 / (x + 0.9)), W = w.reduce((s, x) => s + x, 0);
     let a = -Math.PI / 2 - (Math.PI * w[0]) / W;
@@ -434,7 +435,7 @@ export function buildPlatePose(p, view, L) {
   else if (K === 1 && slots[0].order === Infinity) openDropOutline(out);
   else if (K === 1) dropOutline(out, slots[0]);
   else if (K === 2 && !hasHF) lensOutline(out, slots, sx, sy);
-  else polygonOutline(out, hasHF ? funnelVerts(slots, rawArcs) : cornerVerts(slots, rawArcs, openK, sx, sy));
+  else polygonOutline(out, hasHF ? funnelVerts(slots, rawArcs) : cornerVerts(slots, rawArcs, openK, sx, sy, cfg.first));
 
   // The horns: one at every corner at infinity, beyond the mouth the two edges leave open there (hornsOf).
   const horns = hornsOf(contour);

@@ -200,8 +200,8 @@ test('what is seen of an open ball from within has its finer parts once a hand h
 
 test('a plan of the finer parts of a ball is looked for no longer than one can be better than the best so far', () => {
   // (where too few parts are left for the inside, the outside makes do with one fewer, and with one fewer again, down to one. That went on after a plan had left nothing out, and after the outside alone had left out as much as the best one in all:
-  // the plan is thought out in turns of 4 ms, and until it stands all of the ball is soft. Here the pieces of work are counted: 262, 188 and 219 of them, for 406, 289 and 296. Found by the second reader of this, Mon 28 Dec 2026)
-  for (const [sig, tc, tile, n, near, most, [width, height, size]] of [['332', 'c3.1.0', 0.6, 87, 1, 320, [1376, 838, 1160]], ['*332', 'c2.1.1.1', 0.6, 20, 1.5, 235, [1376, 838, 1160]], ['*532', 'c2.1.1.1', 0.9, 8, 2.25, 255, [1705, 1026, 2048]]]) try {
+  // the plan is thought out in turns of 4 ms, and until it stands all of the ball is soft. Here the pieces of work are counted: 262, 175 and 219 of them, for 406, 243 and 296. Found by the second reader of this, Mon 28 Dec 2026. ∗332 is turned another way here since its print stands as its names do, Wed 30 Dec)
+  for (const [sig, tc, tile, n, near, most, [width, height, size]] of [['332', 'c3.1.0', 0.6, 87, 1, 320, [1376, 838, 1160]], ['*332', 'c2.1.1.1', 0.6, 22, 1.5, 210, [1376, 838, 1160]], ['*532', 'c2.1.1.1', 0.9, 8, 2.25, 255, [1705, 1026, 2048]]]) try {
     const pane = { width, height, openW: width, density: 2 }, S = openSheet(sig, { tile, size: [width, height], kind: 'scrolls', ready: (m) => tcSet({ ...tcParse(tc), sig: tcSigOf(m) }) }); let work = 0;
     S.parts.openHand.put({ by: spin([Math.cos(n), Math.sin(n), 0.4], 1.6 + ((n * 0.7) % 1.5)), ...(near > 1 && { zoom: near, off: [0, 0] }) }); S.wake(); S.frames(4); S.print.rested(); S.wake(); S.frames(4);
     const told = { ...S.told, parts: null, partsIn: null }, parts = whole(finerPartsInSteps(told, pane, { size }, function* () { work++; })), look = sightOf({ ...told, parts }, pane, size); let within = 0, soft = 0;
