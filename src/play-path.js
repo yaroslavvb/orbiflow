@@ -48,19 +48,20 @@ export const isOwnPath = (p) => !p || (p.rate === 1 && p.dir === null);
 /**
  * The path's words in an address: none for the page's own. `way`, where it is wanted (play-controller.js, pathTold): which copy of its line Play goes along, as Orbiflow Mini reads it too (play-told.js); and with one number more, 1, where that is no line that the path would
  * lead to from here, but a line all the same: a build that does not know that goes by the path alone.
+ * It is 2 where a swipe has led Play off a way with a name: Play has the pace of such a way still (`byName`: play-view.js, goSpeed).
  */
 export function pathTokens(p) {
   const out = [];
   if (p && p.rate !== 1) out.push('rate=' + p.rate);
   if (p && p.dir !== null) out.push('dir=' + p.dir);
-  if (p?.way) out.push('way=' + p.way.map((v) => String(+v.toFixed(10))).join('_') + (p.isItself ? '_1' : ''));
+  if (p?.way) out.push('way=' + p.way.map((v) => String(+v.toFixed(10))).join('_') + (p.isItself ? (p.byName ? '_2' : '_1') : ''));
   return out;
 }
 
-/** The path an address names (get: a name → its value or null), and `way` and `isItself`, where it says so. */
+/** The path an address names (get: a name → its value or null), and `way`, `isItself` and `byName`, where it says so. */
 export function pathOf(get) {
   const [x, y, w, more, ...rest] = (get('way') || '').split('_').map(Number), way = [x, y, w], path = normPath({ rate: get('rate'), dir: get('dir') });
-  return Math.abs(Math.hypot(...way) - 1) < 1e-3 && (more === undefined || more === 1) && !rest.length ? { ...path, way, ...(more ? { isItself: true } : null) } : path;
+  return Math.abs(Math.hypot(...way) - 1) < 1e-3 && (more === undefined || more === 1 || more === 2) && !rest.length ? { ...path, way, ...(more ? { isItself: true } : null), ...(more === 2 ? { byName: true } : null) } : path;
 }
 
 /**

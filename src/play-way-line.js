@@ -1,11 +1,12 @@
 // play-way-line.js — the line Play goes along when its path names a way or an angle: lineOfPath. lineNow() is the line of
-// the path as it stands, the page's own (play-own-line.js) where the path names none.
+// the path as it stands, the page's own (play-own-line.js) where the path names none. isOnChosen(q): does a ride go along
+// the way that he chose by its name?
 
 import { isHalfPlane } from './plan-pattern.js';
 import { euclidChartGeom } from './euclid-chart.js';
 import { apply3 } from './gl-math.js';
 import { frameOfLine, findLocalPatternLine } from './play-line.js';
-import { angOf, pickDir, isOwnPath, applyPath } from './play-path.js';
+import { angOf, pickDir, isOwnPath, applyPath, parseWayDir } from './play-path.js';
 import { reversed } from './play-keep.js';
 import { tiltOf } from './play-view.js';
 import { slideOn, matDiff, unitPt } from './hyp.js';
@@ -18,7 +19,8 @@ import { seenIso, toPicIso } from './play-iso.js';
 import { cuspNear, horoFeature, horoStep, itemOf, mirrorNear, refineFrameToPatternLine } from './play-way-near.js';
 import { createWayAngle, horoUp } from './play-way-angle.js';
 import { inTime } from './play-onto.js';
-import { goingSlide } from './play-state.js';
+import { isAlong, isMiddles } from './play-told.js';
+import { goingSlide, pathMeant } from './play-state.js';
 
 const TURN = 2 * Math.PI;
 
@@ -51,6 +53,19 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
       case 'cut': return pickCutTarget(m, meta, param);
       default: return lineOfSpin(m, kind, baseLine);
     }
+  }
+
+  /** The same as a ride has it: with the name of the way that it is. */
+  const lineByName = (way, baseLine) => { const line = lineOfPath(way, baseLine); return line && way.kind !== 'deg' ? { ...line, named: way.token } : line; };
+
+  /**
+   * Does the ride q go along the way that he chose by its name, whichever copy of that it is on, and whichever way round? (Spin is about the middle of the view, and about no place of the ball. And a way that this view has not, the half-plane's horocycle on the disc say, is kept for one that has it)
+   */
+  function isOnChosen(q) {
+    const m = deps.page.view.m, way = parseWayDir(state.chosen.dir);
+    if (m.kind === 'S' && way.kind === 'spin') return isMiddles(q.axis);
+    const own = lineOfPath(way, null);
+    return !own || isAlong(m, q, own, () => getTcBase(m));
   }
 
   /** A tube's ring goes round, against the clock as the band goes to the left, which is Play's own way there: and so under a turn about a point of 22f, which would open it. (The flat strips' ring goes round under theirs too: page-camera.js, turnFlat) */
@@ -126,7 +141,8 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     }
     const near = glideNear(m, item);
     if (!near) return null;
-    if (m.kind === 'H') return { ...frameOfLine(near.n), len: 2 * near.len, genLen: near.len };
+    // (and how far the glides of the surface go, for the name stands for all of them: play-told.js, isGlidesOwn)
+    if (m.kind === 'H') return { ...frameOfLine(near.n), len: 2 * near.len, genLen: near.len, glides: weaves.weaveNow(m).classes.filter((c) => c.glide).map((c) => c.len) };
     const len = baseLine?.len || 0;
     return { t: near.t, p: near.p, len, genLen: near.step || (len > 0 ? len / 2 : 0) };
   }
@@ -148,7 +164,7 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
     const ctx = { kind: m.kind, uhp: onHalfPlane(m), rosette: !!deps.isRosette(m), frieze: m.kind === 'E' && !!deps.isFrieze(m) };
     if (withDirs) {
       if (m.kind === 'E' && !ctx.rosette && !ctx.frieze) ctx.dirs = weaves.pathDirs();
-      ctx.resolveDir = lineOfPath;
+      ctx.resolveDir = lineByName;
     }
     return ctx;
   };
@@ -189,10 +205,10 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
   }
 
   const lineNow = (opts = null) => {
-    const line = goLine(opts);
-    const applied = isOwnPath(state.path) ? line : applyPath(line, state.path, pathCtx());
+    const line = goLine(opts), path = pathMeant(state);
+    const applied = isOwnPath(path) ? line : applyPath(line, path, pathCtx());
     return riemannizeLine(applied, deps.page.view.m);
   };
 
-  return { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter };
+  return { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter, isOnChosen };
 }

@@ -58,10 +58,10 @@ export function createPlayController(deps) {
   const picks = createWayPicks({ deps, view, weaves, getTcBase });
   const { buildOrbifoldWays, pathWays } = createPlayWays({ deps, view, weaves, getTcBase });
   const { wayMatrix, placeMatrix, wayPlace, wayTarget, mirrorWay } = createWayMatrix({ deps, view, picks, getLitBase, buildOrbifoldWays });
-  const { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
+  const { pathCtx, riemannizeLine, lineNow, lineOfPress, lineBack, leadsPast, dialCenter, isOnChosen } = createWayLine({ deps, state, view, weaves, picks, goLine, getTcBase, buildOrbifoldWays });
   const { pathLineTicks, pathTicks, ownDir, activeDir, pathDial } = createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter });
   const meters = createPlayMeters({ deps }), { watchMotion, finishMotion, measureMotion } = meters;
-  const { ownStep, ride, carryTurn, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view });
+  const { ownStep, ride, carryTurn, reframe, carryPlay, leaveView } = createPlayCarry({ deps, state, view, isOnChosen });
   const { syncPaneRebase, lapFrom, relap, lapView } = createPlayLaps({ deps });
   const { startBlend, stepBlend } = createPlayBlend({ deps, ownStep, lapFrom });
   const { applyUhpLeadToPlay, stepLead } = createPlayLead({ deps, state, view, ownStep, lapFrom });
@@ -97,16 +97,19 @@ export function createPlayController(deps) {
 
   /**
    * The path for the page's address, { rate, dir }; and `way`, where Play goes along another line than a page opened there would take by these: a hand has carried it aside or turned it about, or a swipe has led off it (QUEUE.md, item 72, until Wed 30 Dec 2026: a reload took the nearest).
-   * So a short address stays short. It is tried as that page will read it, where nothing goes yet.
+   * So a short address stays short. It is tried as that page will read it, where nothing goes yet. (By an angle alone it would go at the pace of a dot, and a ball that a swipe has led off a point goes five times as fast)
    */
   function pathTold() {
-    const path = getPath(), m = deps.page.view.m, { play, held } = state, isYetToGo = held && !held.q, q = slideThere() ?? (isYetToGo ? view.lineStopped(m) : null);
+    const path = getPath(), byName = typeof path.dir === 'number' && state.chosen.byName, m = deps.page.view.m, { play, held } = state, isYetToGo = held && !held.q, q = slideThere() ?? (isYetToGo ? view.lineStopped(m) : null);
     const disc = deps.getDisc(), way = q && m && m.kind !== 'B' ? wayOf(q, m, disc) : null;
     // (a page that was opened on the Surface, by an address that has the word: no slide has set out yet)
-    if (!way) return isYetToGo && state.told ? { ...path, ...state.told } : path;
+    if (!way) return isYetToGo && state.told ? { ...path, ...state.told, byName } : path;
+    if (byName) return { ...path, way, isItself: true, byName };
     const isIts = (line) => !!line && Math.abs(lengthOf(line) - lengthOf(q)) < 1e-5 && isSameWay(wayOf(rideLine(line), m, disc), way), had = { play, stoppedWay: state.stoppedWay };
     Object.assign(state, { play: null, stoppedWay: null });
-    try { const plain = lineNow(); return isIts(plain) ? path : !(m.kind === 'H' && typeof path.dir === 'number') && isIts(lineAsTold(m, plain, { way })) ? { ...path, way } : { ...path, way, isItself: true }; } finally { Object.assign(state, had); }
+    // (a cut between two mirrors lies in the pattern both ways round, and a page takes the one or the other by the tile from which the picture is told: a link along one of ∗|∗|∗ went back, now and then)
+    const isEither = /^cut/.test(path.dir) && Object.values(m.st.cuts || {}).some((c) => c.arc !== undefined || c.halfFunnel !== undefined);
+    try { const plain = lineNow(); return isIts(plain) && !isEither ? path : !(m.kind === 'H' && typeof path.dir === 'number') && isIts(lineAsTold(m, plain, { way })) ? { ...path, way } : { ...path, way, isItself: true }; } finally { Object.assign(state, had); }
   }
 
   function handOnPlay() {
@@ -230,7 +233,7 @@ export function createPlayController(deps) {
   /** A slide's frame: what a hand has done to it, then its own step, then what the step has brought it to. */
   function stepSlide(q, dt) {
     const m = deps.page.view.m, chartKind = deps.page.view.chartKind;
-    const now = { m, disc: deps.getDisc(), chartKind, isUhp: isHalfPlane(chartKind), uhpAngle: tiltOf(deps), dt };
+    const now = { m, disc: deps.getDisc(), chartKind, isUhp: isHalfPlane(chartKind), uhpAngle: tiltOf(deps), dt }, was = q.named;
     takeSwipe(q, now);
     seeNumbers(q, m);
     steerLine(q, now);
@@ -264,8 +267,8 @@ export function createPlayController(deps) {
     if (q.lap) relap(q, by);
     lapView(q, m);
     leaveView(q, m);
-    // (the address was written as the dot was pressed, with the picture beside its line yet)
-    if (isLed && !q.over) tellAddress();
+    // (the address was written as the dot was pressed, with the picture beside its line yet; or as the hand had let go, and what a swipe has led to is known once the picture rests)
+    if ((isLed && !q.over) || q.named !== was) tellAddress();
     if (q.done >= q.until) { stopPlay(); return false; }
     if (!(Math.abs(deps.page.view.gone[8]) < 1e9)) deps.resetGone();
     return true;
@@ -334,6 +337,8 @@ export function createPlayController(deps) {
     wayNow: () => { const q = goingSlide(state); return q && wayOf(q, deps.page.view.m, deps.getDisc()); },
     goLine,
     getPath,
+    /** The path's `dir` as he chose it, whatever a hand has made of it since: where Reload leads (page-places.js, centreOnWay). */
+    chosenDir: () => state.chosen.dir,
     pathTold,
     setPath,
     aimAgain,

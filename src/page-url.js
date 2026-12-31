@@ -173,7 +173,9 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     const m = page.view.m, back = asMiniHasIt(m, parts.charts.placeInMiddle()), its = back ?? m, plan = tcAddressText(m) ? planOn(m) : null, law = plan && back ? tcTextIn(plan, back) : null;
     const stands = miniView(its, ask.activeChart(), ask.zoomTold(), parts.disc, parts.play.isOn() ? parts.play.wayNow() : null);
     const moved = its === m ? null : { v: viewToken(its), copy: law ? law.copy : tcCopyWord(tcStanding(its.st), null, false) };
-    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(m), marks: marksOn(), tc: law?.text || null, stands: { ...moved, ...stands } }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
+    // (by the name of Spin a ball goes about any axis there, once round in a period, as it does here once a hand has led it off a way with a name. By an angle it would go straight that way, at another pace)
+    const spun = m.kind === 'S' && parts.play.isOn() && parts.play.pathTold().byName ? { dir: 'spin' } : null;
+    return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(m), marks: marksOn(), tc: law?.text || null, stands: { ...moved, ...stands, ...spun } }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
   }
   return { noteFresh, fullAddress, miniAddress, address, touch, flush, waits, addressNow, openLook };
 }

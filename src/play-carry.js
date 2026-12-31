@@ -6,7 +6,7 @@
 //   reframe(S)      and that the picture is told in another frame from now on, which no hand and no Play has moved
 //   carryTurn(M)    and of every motion M of any surface: a turn that was tapped goes on about its own mark
 //   carryPlay(q)    a flat or a round slide, asked at each frame how the view was turned since the last
-//   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next; and the number of the path says where it goes
+//   leaveView(q, m) and at the end of the frame the view it leaves, to ask that by at the next; and the path says where it goes: dirNow
 
 import { isHalfPlane } from './plan-pattern.js';
 import { isOfTubes } from './chart-kinds.js';
@@ -36,7 +36,7 @@ function axisWith(axis, W, V) {
   return n > 0.5 && Number.isFinite(n) ? [b[0] / n, b[1] / n, b[2] / n] : axis;
 }
 
-export function createPlayCarry({ deps, state, view }) {
+export function createPlayCarry({ deps, state, view, isOnChosen }) {
   const { riemannViewOf } = view;
   // (how many steps of the picture Play itself is making just now: its line does not ride along with those; see ride)
   let own = 0;
@@ -143,8 +143,10 @@ export function createPlayCarry({ deps, state, view }) {
     const W = q.viewWas, V = m && m.st && m.st.view;
     if (!turned(W, V)) return;
     // (and a ball that he moves is his to place: it is led over to its way no farther)
-    if (m.kind === 'S' && q.axis) { q.axis = axisWith(q.axis, W, V); q.over = null; }
-    else if (m.kind === 'E' && q.orbit && q.orbitAt) {
+    if (m.kind === 'S' && q.axis) {
+      q.axis = axisWith(q.axis, W, V); q.over = null;
+      if (state.chosen.dir === 'spin') q.named = undefined;                  // (it goes on about the same axis of the ball, his word of 14 Dec 2026, and that may be the middle's no more)
+    } else if (m.kind === 'E' && q.orbit && q.orbitAt) {
       const dt = W[0] * W[4] - W[1] * W[3];
       if (Math.abs(dt) > 1e-12) {
         const ox = ((W[4] * (q.orbitAt[0] - W[2]) - W[1] * (q.orbitAt[1] - W[5])) / dt);
@@ -167,23 +169,38 @@ export function createPlayCarry({ deps, state, view }) {
    * The path's angle while Play goes along q on the disc or on a plane: what it was for as long as Play goes the way that it went when it was told, and where Play goes now once a hand has turned the picture, or a swipe that way. The card lights its dot by it, and the address says it:
    * until Wed 30 Dec 2026 both had the angle of before, and opened again, or stopped and set going, the picture went another way. (On a ball they say it since the day before.) What counts is how far the heading has turned, for an angle means the closed line that runs nearest to it;
    * once it has turned the number goes with it, also while the picture still runs on from a swipe. A dot's number stands for the way that the picture is led over to: a hand may end that half way, and then Play goes on another one.
-   * And Left and Right of a strip change places as a swipe turns it about. (On Riemann's sphere the angle is that of a line of the plane, which a hand on the ball leaves as it is)
+   * (On Riemann's sphere the angle is that of a line of the plane, which a hand on the ball leaves as it is)
    */
   function pathNow(q, m, { dir, rate }) {
-    if ((dir === 'cw' || dir === 'ccw') && q.t && deps.isFrieze(m)) return q.t[0] > 0 === rate > 0 ? 'cw' : 'ccw';
-    if (typeof dir !== 'number' || !isAngled(deps, m) || q.axis || q.lead || q.blend) return dir;
+    if (dir === null || !isAngled(deps, m) || q.axis || q.lead || q.blend) return dir;
     const to = q.over?.to, way = computePlayDirDeg(to ? { kind: 'go', F: to, Fi: inv(to) } : q, m.kind), now = way === null ? null : way + (m.kind === 'H' ? (turnOf(deps) * 180) / Math.PI : 0) + (rate < 0 ? 180 : 0);
-    q.heads ??= now;
+    if (typeof dir === 'number') q.heads ??= now; else q.heads = false;
     if (now === null || q.over || (q.heads !== false && apart(now, q.heads) <= 0.75)) return dir;
     q.heads = false;
     return Math.round((now + 720) % 360) % 360;
   }
   /** The same on a ball, whose ways lead from center to center (play-ball.js). */
-  const ballPathNow = (q, path) => (typeof path.dir === 'number' && !q.over ? numberOf(q, path, q.pan ? sheetOf(deps.getSphereChart()) : null) : path.dir);
+  const ballPathNow = (q, path) => (path.dir !== null && !q.over ? numberOf(q, path, q.pan ? sheetOf(deps.getSphereChart()) : null) : path.dir);
+
+  /**
+   * What the path says of the way that Play goes. It has the name that he chose in the list for as long as Play goes along that way of the surface: along any copy of it, for a hand may turn the picture, slide it or bring a nearer copy, and either way round. Else it has the angle, like
+   * the path of a dot. Until Thu 31 Dec 2026 a name stayed whatever a swipe had done: ∗642 round ∗6, 532 round P5 and oo along o₁ all went on at −56 degrees after one, with the old name lit in the list and in the address, and an older page and Orbiflow Mini went by that.
+   * And Left and Right of a strip change places as a swipe turns it about.
+   */
+  function dirNow(q, m) {
+    const { path, chosen } = state;
+    if (typeof chosen.dir === 'string') {
+      // (while a swipe still turns it into its way it is on none)
+      if (q.named === undefined && !(q.steered || q.blend || q.lead)) q.named = isOnChosen(q) ? chosen.dir : null;
+      if (/^c?cw$/.test(q.named) && q.t && deps.isFrieze(m)) q.named = q.t[0] > 0 === path.rate > 0 ? 'cw' : 'ccw';
+      if (q.named) return q.named;
+    }
+    return m.kind === 'S' ? ballPathNow(q, path) : pathNow(q, m, path);
+  }
 
   function leaveView(q, m) {
     // (a dot that has just been pressed has yet to be taken: while a hand is at the picture, or what that threw runs on)
-    const { path } = state, dir = q.resync && !q.steered ? path.dir : m.kind === 'S' ? ballPathNow(q, path) : pathNow(q, m, path);
+    const { path } = state, dir = q.resync && !q.steered ? path.dir : dirNow(q, m);
     if (dir !== path.dir) state.path = { ...path, dir };
     if (m.kind === 'E' && q.axis) {
       const rv = riemannViewOf();
