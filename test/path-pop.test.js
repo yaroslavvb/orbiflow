@@ -583,6 +583,8 @@ function cardOver(sig, opts) {
     lit: () => { pathPop.sync(); return dom.waysBox.children.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.way); },
     /** Where the straight arrow points, in degrees; null: there is none. */
     pointsAt: () => { pathPop.sync(); const el = dom.dial.children.find((x) => x.className.startsWith('path-arrow') && !x.className.includes('orbit')); if (!el || el.style.display === 'none') return null; const [x, y] = el.getAttribute('d').match(/L (\S+) (\S+)/).slice(1).map(Number); return (Math.atan2(-y, x) * 180) / Math.PI; },
+    /** The bent arrow: does it go as a clock does, and how far is it turned, in degrees as a clock goes; null: there is none. */
+    bent: () => { pathPop.sync(); const el = dom.dial.children.find((x) => x.className.includes('path-orbit')); return !el || el.style.display === 'none' ? null : { isClock: !/A 22 22 0 1 0/.test(el.getAttribute('d')), turned: +(el.getAttribute('transform')?.match(/-?[\d.]+/)?.[0] ?? 0) }; },
     dots: () => { pathPop.sync(); return dom.dial.children.find((c) => c.className === 'path-ticks-group').children.filter((c) => c.style.display !== 'none' && c.className.split(' ').includes('on')).map((c) => (Math.atan2(-c.getAttribute('cy'), +c.getAttribute('cx')) * 180) / Math.PI); },
   };
 }
@@ -636,5 +638,18 @@ test('another chart under the card has other arrows: Spin goes against the clock
   for (const [first, then] of [['riemann', 'inverted'], ['inverted', 'riemann']]) {
     const c = cardOver('442', { chart: first }), words = { riemann: ['scale(-1 1)', 'Spin around pole axis'], inverted: ['', 'Spin around infinity'] };
     try { for (const chart of [first, then, first]) { c.rig.take(chart); c.lit(); assert.deepEqual([c.arrow('spin'), c.title('spin')], words[chart], `${chart}, and the card was opened in ${first}`); } } finally { c.end(); }
+  }
+});
+
+test('the bent arrow of the dial goes the way that the arrow of the key goes, and is turned that way as Play goes on: Spin with the clock round infinity on the inverted plane, and against it on every ball', () => {
+  // (until the afternoon of Thu 31 Dec 2026 it went against the clock on the inverted plane too, beside a key and over a picture that go with it)
+  for (const [sig, chart, id, isClock] of [['442', 'inverted', 'spin', true], ['*632', 'inverted', 'spin', true], ['442', 'riemann', 'spin', false], ['532', 'globe', 'spin', false], ['*7.', 'riemann', 'cw', true], ['*7.', 'riemann', 'ccw', false], ['ii', 'ring', 'cw', true], ['ii', 'ring', 'ccw', false]]) for (const rate of [1, -1]) {
+    const c = cardOver(sig, { chart }), what = `${sig} ${chart}, ${id} at ${rate}`, isNow = isClock === rate > 0;
+    try {
+      c.ctrl.setPath({ rate, dir: id }, true); assert.equal(c.ctrl.goOn(true), true); c.rig.run(10); const a = c.bent(); c.rig.run(8); const b = c.bent(); assert.deepEqual([a?.isClock, b?.isClock], [isNow, isNow], what);
+      // (that of a strip's ring stands still)
+      if (chart !== 'ring') assert.ok(Math.abs(b.turned - a.turned) > 0.5 && b.turned > a.turned === isNow, `${what}: turned by ${a.turned}, and then by ${b.turned}`);
+      if (rate > 0) assert.equal(c.arrow(id) === '', isClock, `${what}: the arrow of the key`);
+    } finally { c.end(); }
   }
 });

@@ -58,7 +58,8 @@ export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, way
     const isOrbit = p.dir !== null && way?.kind === 'orbit';
     return {
       p, isDeg, way, at, shown, isOrbit,
-      cw: isOrbit && (p.dir === 'cw' ? p.rate > 0 : p.rate < 0),
+      // (Spin goes against the clock too, but round infinity on the inverted plane, as its key says: play-ways.js)
+      cw: isOrbit && (p.dir === 'cw' || (p.dir === 'spin' && !!way.name && !way.name.icon.isBack)) === p.rate > 0,
       orbitDeg: dState && Number.isFinite(dState.orbitDeg) ? dState.orbitDeg : 0,
       points,
     };
