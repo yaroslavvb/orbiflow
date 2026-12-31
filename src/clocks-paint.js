@@ -91,6 +91,32 @@ function strokeEdges(h, laid, dark, finer = 1) {
 const pathFor = (paths, px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
 const fillSizes = (g, paths, ink, share = 1) => { for (let b = 0; b <= SIZES; b++) if (paths[b]) { g.fillStyle = css(ink, share * (b === SIZES ? 1 : clockBody(sizePx(b)))); g.fill(paths[b]); } };
 
+/**
+ * The cells of a scroll by the rung that they begin on, for the time that they are laid as they are: { of: rung → where each stands in the list, long: the longest of them along the ladder }. A front is on one rung or two. (Until Wed 30 Dec 2026 each of its slices looked at every cell of the scroll: by
+ * the ends of Mercator's strip, in the Clocks of ∗532 on a phone, that was 400,000 lines of script a picture)
+ */
+const RUNGS = new WeakMap();
+function rungsOf(cs) {
+  let by = RUNGS.get(cs);
+  if (by) return by;
+  RUNGS.set(cs, by = { of: new Map(), long: 0 });
+  for (let q = 0; q < cs.length; q += 12) {
+    const s0 = cs[q + 8], s1 = cs[q + 9], k = Math.floor(s0);
+    if (!(s1 > s0)) continue;
+    by.long = Math.max(by.long, s1 - s0);
+    if (by.of.has(k)) by.of.get(k).push(q); else by.of.set(k, [q]);
+  }
+  return by;
+}
+/** Each cell of cs that has a part between the places lo and hi: each(q, from, to). `whole`: the rungs [from, to) that are laid already. */
+export function cellsBetween(cs, lo, hi, each, whole = null) {
+  const { of, long } = rungsOf(cs);
+  for (let k = Math.floor(lo - long); k < hi; k++) {
+    if (whole && k >= whole[0] && k < whole[1] && long <= 1) continue;
+    for (const q of of.get(k) ?? []) { const from = Math.max(lo, cs[q + 8]), to = Math.min(hi, cs[q + 9]); if (to > from + 1e-9) each(q, from, to); }
+  }
+}
+
 /** Of the cell at q of cs (a cell round a branch point runs from the place cs[q + 8] to the place cs[q + 9] along the band, its first two corners on the one side of it) the part between the places lo and hi, into the path g. */
 function cellPart(g, cs, q, lo, hi) {
   const s0 = cs[q + 8], s1 = cs[q + 9], fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
@@ -194,12 +220,7 @@ function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
       if (!sl) continue;
       if (it.cells) {
         const cs = it.cells, path = to.of(it.at);
-        for (let q = 0; q < cs.length; q += 12) {
-          const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(sl.r0, s0), hi = Math.min(sl.r1, s1);
-          if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
-          cellPart(path, cs, q, lo, hi);
-          any = true;
-        }
+        cellsBetween(cs, sl.r0, sl.r1, (q, lo, hi) => { cellPart(path, cs, q, lo, hi); any = true; });
         continue;
       }
       if (frontFactor * (it.px || 0) < 0.4) continue;
@@ -250,14 +271,8 @@ function paintFull(g, items, b, k, share, frontFactor, keeps) {
 function fullCells(path, it, solids) {
   const { cells: cs } = it, rungs = it.rungs || [], fullLo = Math.ceil(solids[0][0] - 1e-9), fullHi = Math.floor(solids[0][1] + 1e-9);
   for (const [k, one] of rungs) if (k >= fullLo && k < fullHi) path.addPath(one);
-  for (const [rLo, rHi] of solids) {
-    for (let q = 0; q < cs.length; q += 12) {
-      const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(rLo, s0), hi = Math.min(rHi, s1);
-      if (!(hi > lo + 1e-9) || !(s1 > s0)) continue;
-      if (it.rungs && fullHi > fullLo && s0 >= fullLo - 1e-6 && s1 <= fullHi + 1e-6) continue;       // (laid whole)
-      cellPart(path, cs, q, lo, hi);
-    }
-  }
+  const whole = it.rungs && fullHi > fullLo ? [fullLo, fullHi] : null;
+  for (const [rLo, rHi] of solids) cellsBetween(cs, rLo, rHi, (q, lo, hi) => { if (!whole || cs[q + 8] < fullLo - 1e-6 || cs[q + 9] > fullHi + 1e-6) cellPart(path, cs, q, lo, hi); }, whole);
 }
 
 /** Every so many rungs the full part of a scroll that stays as it was traced is traced anew as far as there: from the foot, or from there to the eye. */

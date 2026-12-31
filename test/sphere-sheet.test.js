@@ -18,6 +18,7 @@ import { tcGroup } from '../src/tc-kernel.js';
 import { apply3, mul3 } from '../src/tc-group.js';
 import { buildClocks, SCROLLS } from '../src/clocks.js';
 import { liftInSquare } from '../src/clocks-square.js';
+import { cellsBetween } from '../src/clocks-paint.js';
 import { sheetHand } from '../src/peirce-table.js';
 import { createDrawInk } from '../src/draw-ink.js';
 import { computeViewportPptGrid } from '../src/fluid-ppt.js';
@@ -294,6 +295,51 @@ test('a scroll is whole on every sheet: no piece of its band is left out for bei
       }
     }
   }
+});
+
+// (Wed 30 Dec 2026: the ball leans on the strip since that day, and a scroll lies over each of its ends. One was 8,000 to 14,000 cells, out to where no picture goes; a ball's took 40 to 85 ms to be laid, for 5 to 15 on Peirce's square)
+test('a scroll that lies over an end of Mercator\'s strip is there from side to side as far up as a picture can show, in few enough cells; and one that does not has none above its outline', () => {
+  const chart = 'mercator'; let over = 0, beside = 0;
+  for (const sig of [...PRINTED, '*332', '*432', '*223', '2*3']) for (const lod of [1, 3]) {
+    const set = buildClocks(tcGroup(baseFluidDomain(makeModel(sig))), null, null, false), M = SCROLLS[lod], src = set.bodies[lod]; let all = 0;
+    for (const P of copiesOn(sig, chart)) {
+      const { cells } = liftInSquare(carried(chart), P, M, src), n = src.length, foot = ((M.tip + M.rl.length - 1) % n + n) % n, on = src.map((x) => { const q = apply3(P, x), l = Math.hypot(...q); return q.map((v) => v / l); });
+      // (its outline as it is drawn, clocks-outline.js, smoothRun: a curve through its places, and straight across the foot. Told by its chords it goes by the other side of an end that it comes within a hundredth of)
+      const ball = on.flatMap((p, i) => { const [h, q, g] = [-1, 1, 2].map((d) => on[(i + d + n) % n]); return Array.from({ length: 16 }, (_, j) => { const t = j / 16, r = 1 - t; return p.map((x, k) => (i === foot ? r * x + t * q[k] : r * r * r * x + 3 * r * r * t * (x + (q[k] - h[k]) / 6) + 3 * r * t * t * (q[k] - (g[k] - x) / 6) + t * t * t * q[k])); }); }).map((q) => { const l = Math.hypot(...q); return q.map((x) => x / l); });
+      all += cells.length / 12;
+      for (const end of [1, -1]) {
+        // (which way round the end the outline goes, and how near it comes: told on the ball)
+        let round = 0, high = 0;
+        ball.forEach((a, i) => { const [u, v] = s2ToMerc(a), d = s2ToMerc(ball[(i + 1) % ball.length])[0] - u; round += d - 2 * Math.PI * Math.round(d / (2 * Math.PI)); high = Math.max(high, end * v); });
+        // (round both ends at once goes a scroll that lies over neither)
+        const inside = Math.abs(round) > 3 && ball.reduce((sum, p) => sum + p[1], 0) * end > 0;
+        for (const v of [high + 0.4, 8.6, 9.9, 10.9]) if (v > high + 0.3) for (let u = -3.1; u < 3.14; u += 0.31) {
+          // (a cell across the seam stands on one side of it, and the strip has it on the other a turn away)
+          const here = [u - 2 * Math.PI, u, u + 2 * Math.PI].some((x) => { for (let q = 0; q < cells.length; q += 12) { let c = 0; for (let i = 0; i < 8; i += 2) c += Math.sign((cells[q + ((i + 2) & 7)] - cells[q + i]) * (end * v - cells[q + i + 1]) - (cells[q + ((i + 3) & 7)] - cells[q + i + 1]) * (x - cells[q + i])); if (Math.abs(c) >= 3) return true; } return false; });
+          assert.equal(here, inside, `${sig}, ${lod}: ${inside ? 'nothing' : 'something'} at ${u.toFixed(2)}, ${(end * v).toFixed(1)}, where the outline goes up to ${high.toFixed(1)}`);
+        }
+        if (inside) over++; else beside++;
+      }
+      for (let q = 0; q < cells.length; q += 12) assert.ok(cells[q + 9] > cells[q + 8] && cells[q + 9] <= Math.floor(cells[q + 8] + 1e-6) + 1 + 1e-6 && cells[q + 8] >= 0 && cells[q + 9] < M.rl.length, 'each cell is on one rung');
+    }
+    assert.ok(all < 19000, `${sig}, ${lod}: ${all} cells`);          // (∗532 had 32,438)
+  }
+  assert.ok(over >= 30 && beside > 1000, `${over} over an end, ${beside} beside one`);
+});
+
+test('the part of a scroll\'s cells between two places of its ladder, found by the rung, is what looking at every cell finds, in the same order', () => {
+  let parts = 0;
+  for (const [sig, chart] of [['432', 'mercator'], ['*532', 'mercator'], ['332', 'peirce'], ['x', 'lee']]) for (const P of copiesOn(sig, chart)) {
+    const M = SCROLLS[2], { cells } = liftInSquare(carried(chart), P, M, buildClocks(tcGroup(baseFluidDomain(makeModel(sig))), null, null, false).bodies[2]), last = M.rl.length - 1;
+    if (!cells.length) continue;
+    for (let i = 0; i < 40; i++) {
+      const lo = i % 4 ? last * rnd() : 0, hi = i % 5 ? lo + (i % 3 ? 0.4 : 9) * rnd() : last, got = [], all = [];
+      cellsBetween(cells, lo, hi, (q, from, to) => { got.push([Math.floor(cells[q + 8]), q, from, to].join()); });
+      for (let q = 0; q < cells.length; q += 12) { const from = Math.max(lo, cells[q + 8]), to = Math.min(hi, cells[q + 9]); if (to > from + 1e-9) all.push([Math.floor(cells[q + 8]), q, from, to]); }
+      assert.deepEqual(got, all.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(String)); parts += got.length;
+    }
+  }
+  assert.ok(parts > 5000, String(parts));
 });
 
 test('a line he drew goes on over the edge of a copy of the ball and round a knot: a wheel is whole wherever it stands on a sheet', () => {
