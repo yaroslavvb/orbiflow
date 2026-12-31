@@ -1,6 +1,7 @@
 // fluid-zoom-core.js — What the zoom windows of the three geometries (fluid-zoom-gl.js, fluid-hyp-zoom-gl.js and
 // fluid-sphere-zoom-gl.js) keep alike beside their passes: the state of a window and its answers, when it opens, stays and
-// fades (evaluateSyncGate), how its picture comes in, the steps its size goes by, and how a queue of splats is packed for it.
+// fades (evaluateSyncGate), how its picture comes in, the steps its size goes by, as a zoom goes on and once it has come to rest
+// (createSide), and how a queue of splats is packed for it.
 // Its programs and targets are fluid-zoom-runtime.js's, its shaders fluid-zoom-shaders.js's, and its step fluid-zoom-step.js's.
 
 import { packInkWas } from './stream-ink.js';
@@ -201,8 +202,59 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
   return Math.max(SNAP_MIN_HALF, Math.min(SNAP_MAX_HALF, Math.pow(2, step / octSteps)));
 }
 
+/** For so many pictures a view has stood once it has come to rest: two more than the page takes a zoom to go on for (160 ms: fluid-loop.js, noteZoom), for then the piece's own ink may go to another grid, and that is a pass of its own. */
+const RESTED = 12;
+/** And what it asks of the window has gone no farther than this meanwhile (a logarithm): on Riemann's sphere, and where a picture turns, the wish is another at every place. */
+const STILL = 0.03;
+/** For less than so many times as fine a window is not laid anew. */
+const WORTH = 1.06;
+/** Nine places from one end of the view to the other, but for a thirtieth of it at each. (To the very ends a window over a disc beside the controls gained a third less by all this) */
+const ACROSS = Array.from({ length: 9 }, (_, i) => 0.03 + (0.94 * i) / 8);
+/** How wide a window has to be to have all of the view in it: `sideAt(s, t)` tells it of the place that lies so far across the view and so far down, in parts of it (0 where a window is of no use). */
+export const sideOfView = (sideAt) => Math.max(...ACROSS.flatMap((s) => ACROSS.map((t) => sideAt(s, t))));
+
 /**
- * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides),
+ * The side of a window, or of its texel, in a picture: `sideFor(snap, want, held, view, need)`, in the place of the window's own steps, `snap(want, held)`.
+ *
+ * Those hold a side while a zoom goes on, until the wish has gone far past the next step, so that a gentle one has nothing laid anew. Where the zoom came to rest nothing took that back: ∗642's disc, brought to 3.6 times on his laptop, stood at 2.3 px of the screen to a texel of
+ * ink, and the same address opened has 1.26. "Blurry" and "soft" are the words that he says most often of a picture that he has brought nearer (his ask of Sat 26 Dec 2026, "go through requests and keep improving the main orbiflow app"). So once the view has stood for RESTED
+ * pictures, whether the picture slides, plays or stands, the side is chosen once more: that of a window that opens now, for what a hand has come to is to be as fine as what its link opens; and where the window is the finer already it keeps its side, but for so much as
+ * the view reaches beyond it (after a zoom out it may be a thirtieth too small, and its corners fall to the piece's own ink). It is laid anew for that out of its own ink, as at any other step, on the grid that it has: nothing is seen of it but that what flows in from there on is finer.
+ *
+ *   snap(want, held)   the window's own steps: the side for a wish, `held` the one that it has now, 0 where it has none (it opens, or was shut, or lies on another chart)
+ *   view               the frame that asks: its zoom, its pane (W, H), and whether two fingers have hold of it (`pinched`: a pinch that has only paused is not over). None: no rest is told, and the side goes by the steps alone.
+ *   need()             the side by which the window has all of the view in it, sharp to its ends (sideOfView): asked at a rest alone. Mostly it is the wish or a little less, for a wish has something to spare, and a side that is no smaller holds the view still. Where it is more, the wish leaves the ends
+ *                      of the view out: over a disc that stands aside, beside the open controls say, a link's window has the middle four fifths of the pane, and on Riemann's sphere less. The wider window of a zoom had most of the rest too, and one as fine as a link's gave that up,
+ *                      sharp until then, to ink three times as coarse, in one picture. So at a rest it is laid no finer than so that it has them
+ *
+ * A window that is kept as it is for a while, under a fast motion say, does not ask in those pictures, or asks with a view that is `pinched`, or the one picture in which its side is another would pass it by. `st.isRest` says of the side given last whether a rest made it another.
+ * (All three windows have their state from createZoomState, and with it this: the ball's takes it as `sideFor(snapSphereSpan, wantHalfR, sameDomain ? curHalfR : 0, view)`, with its `need` where its plan leaves some of the view out, and is handed the view with all else that it is told, by
+ * applyChildStep of fluid-display-child.js.)
+ */
+function createSide(st) {
+  let zoom = 0, W = 0, H = 0, wish = 0, stood = 0;
+  const isSame = (view) => !view.pinched && view.zoom === zoom && view.W === W && view.H === H;
+  /** Has the view of this picture stood for as long as makes a rest? In one picture of each. */
+  function comesToRest(view, want) {
+    if (isSame(view) && Math.abs(Math.log(want / wish)) < STILL) return ++stood === RESTED;
+    ({ zoom, W, H } = view); wish = want; stood = 0;
+    return false;
+  }
+  function atRest(side, fine, want, need) {
+    const most = Math.max(fine, need);
+    return side > WORTH * most ? most : Math.max(side, Math.min(want, need));
+  }
+  function sideFor(snap, want, held, view = null, need = null) {
+    const side = snap(want, held), rests = view && comesToRest(view, want) ? atRest(side, snap(want, 0), want, need ? need() : want) : side;
+    st.isRest = rests !== side;
+    return rests;
+  }
+  // (rests: does the view stand in this picture, and has stood for as long as makes a rest? Asked before the side, by what is chosen before it)
+  return { sideFor, rests: (view) => !!view && stood >= RESTED - 1 && isSame(view) };
+}
+
+/**
+ * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides), its side in a picture, and whether the view has come to rest (sideFor, rests: createSide),
  * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled); and pollReady, the runtime's own but where a film alone is seen. `film`: what shows a film of its two inks here (createZoomFilm).
  */
 export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, film }) {
@@ -215,6 +267,7 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, f
     stateAge: minDwellS,
     dyeReprojections: 0,
     needsStepAfterShift: false,
+    isRest: false,
     curViscosity: 0.5,
     curBaseVelFade: 0.985,
     curBaseCurl: 28.0,
@@ -286,5 +339,5 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, f
       },
     };
   }
-  return { st, stands, pollReady, methods };
+  return { st, stands, pollReady, ...createSide(st), methods };
 }

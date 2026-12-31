@@ -18,6 +18,8 @@ const ENTER_ZOOM = 1.25;
 const EXIT_ZOOM = 1.08;
 const ENTER_PPT = 1.45;
 const EXIT_PPT = 1.22;
+/** The window asked for is so many times as wide as the view needs, for its steps let it be so much too small (fluid-child-plan.js, HYP_WIN_OPAQUE). */
+const SPARE = 1.03;
 /** How far the shape of a new grid is ahead of the window's own as one comes nearer (the logarithm of so much), how many pictures a zoom is taken to go on, and for how long the last grid is held, ms: fitGrid. */
 const SHAPE_AHEAD = 0.16, PICTURES_AHEAD = 4, HELD_MS = 1000;
 
@@ -39,10 +41,10 @@ const familyOf = (key) => key.split('|').slice(0, 3).join('|');
 
 /**
  * `base`: the sizes the window was made with (hypZoomBase); `walls`: createHypWalls; `anchorS`: the record of the step's
- * anchor, whose anchorDirty is set where the window's picture has moved; `fill(target, parentTex, w, h, isVel, parentRes,
+ * anchor, whose anchorDirty is set where the window's picture has moved; `sideFor`: its side in a picture, as a zoom goes on and once it rests, and `rests`, whether it does (fluid-zoom-core.js, createSide); `fill(target, parentTex, w, h, isVel, parentRes,
  * from, simTime)`: the pass that fills a picture of the window anew; `grain`: how coarse its ink is (fluid-hyp-grain.js).
  */
-export function createHypSync({ rt, st, pollReady = rt.pollReady, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
+export function createHypSync({ rt, st, pollReady = rt.pollReady, sideFor, rests = () => false, dev, base, win, grid, walls, anchorS, maxTexSize, fill, grain }) {
   let lastCamera = I3, lastMiddle = I3, pausedAnchor = null, lastRequested = null, stood = grid.dyeRes, wentTo = null, isNewly = false, zoomWas = 0, home = 0, chosen = [0, 0];   // (stood, zoomWas, home, chosen: fitGrid)
   // (what the gate's lever is handed, with the window's own thresholds, and its answers: hypGateTimes)
   const gateS = { domain: null, enterPpt: ENTER_PPT, exitPpt: EXIT_PPT, ENTER_PPT, EXIT_PPT, minDwellS: HYP_ZOOM_MIN_DWELL_S, exitCooldownS: 0 };
@@ -54,10 +56,10 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, dev, base, win
     sameDomain: false, sameFamily: false, stillFrames: 0, deepRest1024: false, maxDyeRes: 0, isUhp: false,
     wantHalfR: 0.5, curHalfR: 0, wantRes: 0, even: false, paneAr: 0,
     // … the piece and the camera of this frame, and where the frame wants the window (aim)
-    domain: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
-    round: 0, keepsInk: false, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
+    domain: null, view: null, dt: 0, kin: false, wasActive: false, hasPrev: false, shrink: false, M: I3, MDet: 1, Cinv: I3, ink: null,
+    round: 0, keepsInk: false, whole: null, mode: 0, custom: false, wantHalfX: 0, wantHalfY: 0, wantAr: 1, center: null, feather: 0.085,
     // … and what becomes of it (fitGrid, snapSides, judgeMove). was: the picture that a window has kept whose grid is another now
-    resized: false, anew: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
+    isRest: false, resized: false, anew: false, was: null, halfX: 0, halfY: 0, halfR: 0, preserve: false, coldInit: false, octaveChanged: false, keepGrid: false, reproject: false,
   };
   // (what a filling starts from: the window's picture as it lay, `fresh` where there is none, the piece's shift since, and how
   //  coarse its ink may have lain and still be the window's own; ink: that picture, where it is not the one that is filled)
@@ -107,7 +109,7 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, dev, base, win
   }
 
   /** Where this frame wants the window: the camera under it, the piece's shift since the window was filled, its chart and sides. aside: it is about a place beside the chart's middle, or in the picture of a camera by the rim (fluid-child-plan.js). */
-  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, feather = 0.085, perm = null, round = 0, keepsInk = false, paneAr = 0 }) {
+  function aim(camera, { C = I3, Cinv = null, isUhp = false, isBand = false, aside = C?.[8] > 1, winMode = 0, winCenter = null, winHalf = null, whole = null, feather = 0.085, perm = null, round = 0, keepsInk = false, paneAr = 0 }) {
     const childC = isMat3(C) ? C : I3;
     lastCamera = camera.slice(); lastMiddle = childC;
     f.Cinv = isMat3(Cinv) ? Cinv.slice() : hypInv(childC);
@@ -141,12 +143,15 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, dev, base, win
     f.wantHalfY = f.custom ? winHalf[1] : f.wantHalfR;
     f.center = (f.custom && winCenter) ? [winCenter[0], winCenter[1]] : [0, 0];
     f.feather = f.custom && feather > 0 ? feather : 0.085;
-    f.paneAr = paneAr;
+    f.paneAr = paneAr; f.whole = whole;
     f.wantAr = f.custom ? Math.max(0.25, Math.min(4, f.wantHalfX / Math.max(1e-5, f.wantHalfY))) : 1;
   }
 
   /** The side of a texel that the frame's own sides ask of the grid as it stands. */
   const wantPitch = () => Math.max((2 * f.wantHalfX) / grid.dyeW, (2 * f.wantHalfY) / grid.dyeH);
+  /** … and that of one that has all of the picture, which `whole` tells where the frame's own sides leave the picture's ends out. */
+  const needPitch = () => f.whole?.((x, y) => Math.max((2 * x) / grid.dyeW, (2 * y) / grid.dyeH)) ?? wantPitch() / SPARE;
+  const needHalfR = () => f.whole?.(Math.max) ?? f.wantHalfR / SPARE;
   /** The least shift that counts: half a texel of the window. */
   const leastShift = () => Math.max(1e-4, 0.5 * (win.halfR || 0.5) / Math.max(64, grid.dyeRes));
 
@@ -178,10 +183,12 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, dev, base, win
    * a zoom has the shape a little ahead; and the grid of a moment ago is taken back where that will do. Until Tue 29 Dec 2026 a zoom of Klein's disc in and out had six new ones, 687 MB in 24 pictures.
    */
   function fitGrid() {
-    const { custom, wantAr, highWall } = f, { SIM_RES } = base, keeps = f.keepsInk && f.wasActive && st.targetBlend > 0.5 && win.halfR > 0;
+    // (while the zoom stands another grid has the ink too. A tablet has its finer one some six pictures into a rest: until Thu 31 Dec 2026 the window came in anew there, over the piece's own soft ink, for half a second after every zoom)
+    const { custom, wantAr, highWall } = f, { SIM_RES } = base, isRest = f.isRest = rests(f.view), keeps = (f.keepsInk || f.zoom === zoomWas) && f.wasActive && st.targetBlend > 0.5 && win.halfR > 0;
     // (the grid as it stands, in the lever's own terms: a side of the square with as many texels. By the longer side of a window that is wider than high
-    // the grid was made anew at 1.45 times and again at 1.60)
-    f.DYE_RES = stood;
+    // the grid was made anew at 1.45 times and again at 1.60. Between the two a desk's window keeps the one that it has, the lesser or the greater, so that a zoom goes over them once. One that comes to rest there has the greater, as where a link opens it, and
+    // its picture is laid into that: until Thu 31 Dec 2026 3333 at one and a half times stood at 1.8 px of the screen to a texel of ink for a link's 1.1)
+    f.DYE_RES = isRest ? base.BASE_DYE_RES : stood;
     const budget = hypZoomDyeRes(dev, f);
     f.resized = false; f.was = null;
     const sideCap = highWall && !f.even ? Math.min(maxTexSize, budget) : maxTexSize;
@@ -231,13 +238,15 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, dev, base, win
   /** The window's sides, in steps of a sixth of an octave with hysteresis, so that a gentle zoom never churns. */
   function snapSides() {
     if (!f.custom) {
-      f.halfR = f.halfX = f.halfY = snapHypSpan(f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0);
+      f.halfR = f.halfX = f.halfY = sideFor(snapHypSpan, f.wantHalfR, !f.shrink && f.kin ? win.halfR : 0, f.view, needHalfR);
       win.pitch = (2 * f.halfR) / grid.dyeW;
       return;
     }
     // (by the pitch, 2 * half / res, which its two sides have alike)
     const allowHyst = !f.shrink && f.kin && f.mode === win.mode && !f.resized && !f.anew && win.pitch > 0;
-    let pitch = snapPitch(wantPitch(), allowHyst ? win.pitch : 0);
+    let pitch = sideFor(snapPitch, wantPitch(), allowHyst ? win.pitch : 0, f.view, needPitch);
+    // (on another grid than before it has all of the picture's ends too that the last window had)
+    if (f.isRest && f.resized && f.was) pitch = Math.max(pitch, Math.min(needPitch(), win.pitch));
     // (a whole number of texels goes into a round of the picture: a texel past its end is one of the window's own again, and no mean of two)
     if (f.round > 0 && 2 * f.wantHalfX > f.round) pitch = f.round / Math.ceil(f.round / pitch - 1e-6);
     f.halfX = 0.5 * pitch * grid.dyeW;
@@ -314,21 +323,21 @@ export function createHypSync({ rt, st, pollReady = rt.pollReady, dev, base, win
 
   return {
     /**
-     * A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted, the piece's pictures, and
-     * how many CSS px the plane's unit takes in the window's middle (unitPx), and how many texels a side show the window sharp
-     * at a zoom of 1 (wantRes: hypZoomDyeRes).
+     * A frame's window. `opts`: the camera (M; C and Cinv: the crop's own), the zoom, the sides wanted (`whole`: what tells the side of one that has all of the picture, where those have not), the piece's pictures, and
+     * how many CSS px the plane's unit takes in the window's middle (unitPx), how many texels a side show the window sharp
+     * at a zoom of 1 (wantRes: hypZoomDyeRes), and the frame that asks (view: createSide).
      */
     frame(domain, opts) {
       const {
         M = I3, wantHalfR = 0.5, zoom = 1, parentPpt = 0, parentVelTex, parentDyeTex, parentDyeRes = 512, simTime = 0, dt = 1 / 60,
-        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0, unitPx = 0, wantRes = 0,
+        forceFadeOut = false, dyeOnly = false, enterPpt = ENTER_PPT, exitPpt = EXIT_PPT, minDwellS = HYP_ZOOM_MIN_DWELL_S, exitCooldownS = 0, unitPx = 0, wantRes = 0, view = null,
       } = opts;
       if (!flag('fluid.hypZoom') || !domain || domain.kind !== 'H' || !pollReady()) {
         st.active = false; st.blendAlpha = 0; st.targetBlend = 0; st.detailTimer = 0;
         st.stateAge = HYP_ZOOM_MIN_DWELL_S; st.needsStepAfterShift = false;
         return false;
       }
-      f.domain = domain; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes;
+      f.domain = domain; f.view = view; f.wantHalfR = wantHalfR; f.zoom = zoom; f.forceFadeOut = forceFadeOut; f.dyeOnly = dyeOnly; f.wantRes = wantRes;
       f.dt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
       gateS.domain = domain; gateS.enterPpt = enterPpt; gateS.exitPpt = exitPpt; gateS.minDwellS = minDwellS; gateS.exitCooldownS = exitCooldownS;
       st.stateAge = Math.min(10, st.stateAge + f.dt);

@@ -86,7 +86,7 @@ function placeUhpWindow(ctx, frame) {
     if (m > maxCoord) maxCoord = m;
   }
   const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.08)));
-  return { C, Cinv, wantHalfR, vCenter };
+  return { C, Cinv, wantHalfR, vCenter, whole: (sideOf) => sideOf(maxCoord / 0.822, maxCoord / 0.822) };       // (0.822 of a window is whole here: fluid-child-plan.js, measureReach)
 }
 
 /** The two halves of the window's sides, where it has two (null: a square of the disc), no longer in the disc than the reach that it is given. */
@@ -123,7 +123,7 @@ const FARTHEST = 0.92, ROOM = 0.19;
 function holdAll(plan, within, room = 0) {
   if ((plan.winMode || WIN_DISC) !== WIN_DISC || !plan.winHalf) return;
   plan.winHalf = plan.winHalf.map((half, k) => Math.min(FARTHEST, Math.max(half, within[k] / HYP_WIN_OPAQUE, within[k] + room)));
-  plan.wantHalfR = Math.max(plan.wantHalfR, ...plan.winHalf);
+  plan.wantHalfR = Math.max(plan.wantHalfR, ...plan.winHalf); plan.whole = null;
 }
 
 /**
@@ -239,7 +239,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: hypChildEnterPptOut.isUhpH, isBand: G.chartId === BAND_ID, aside: hypPlan.aside ?? hypPlan.C[8] > 1,
       winMode,
       winCenter: hypPlan.winCenter || null,
-      winHalf: halvesOf(hypPlan, wantHalfR),
+      winHalf: halvesOf(hypPlan, wantHalfR), whole: hypPlan.whole || null,
       feather: hypPlan.feather || 0.085,
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr, hypPlan.round),

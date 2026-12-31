@@ -105,14 +105,14 @@ export function createFluidHypZoomGL(
   const film = createZoomFilm(gl, rt, HYP_ZOOM_TURN_SHOW_FS);
   coarse.setRuntime(rt);
 
-  const { st, stands, pollReady, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: HYP_ZOOM_MIN_DWELL_S, activeCutoff: 0.002, film });
+  const { st, stands, pollReady, sideFor, rests, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: HYP_ZOOM_MIN_DWELL_S, activeCutoff: 0.002, film });
   const mat3Scratch = new Float32Array(9);
   const pack = createSplatPack();
   // (what the anchor's lever in step is handed, and its memory: hypAnchorCadence of src/plan-fluid-parts.js)
   const anchorS = { ...base, anchorDirty: true, iters: 0, anchorTick: 0, renewed: false, inkIn: false };
   const parentCrispNow = () => (st.multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp);
   const grain = createInkGrain();
-  const sync = createHypSync({ rt, st, pollReady, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow, grain });
+  const sync = createHypSync({ rt, st, pollReady, sideFor, rests, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow, grain });
 
   /** Where the window lies on its chart. */
   function bindWin(u) {
