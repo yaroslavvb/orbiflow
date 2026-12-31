@@ -39,13 +39,15 @@ function cover([rib, most], far, pixel) {
   const wide = Math.min((2 * rib) / pixel, most);
   return clamp(Math.min(wide, wide / 2 - far / pixel + 0.5), 0, 1);
 }
-function flagAt({ hue, side, ray, seam }, pixel) {
+// Up a cusp, where a piece has less room than they need, they let go, and its tones run into one.
+function flagAt({ hue, side, ray, seam, room }, pixel) {
   const [light, deep] = tones[hue];
-  const plain = blend(deep, light, 0.5 + 0.5 * side * Math.min(1, (2 * Math.min(ray, seam)) / pixel));
-  const thin = Math.max(
-    cover([EDGE_RIB, EDGE_WMAX], ray, pixel),
-    cover([BOUND_RIB, BOUND_WMAX], seam, pixel),
-  );
+  const near = Math.min(ray, seam, room / 8);
+  const plain = blend(deep, light, 0.5 + 0.5 * side * Math.min(1, (2 * near) / pixel));
+  const least = (ray < Infinity ? 13 : 8) * pixel;
+  const thin =
+    Math.min(1, room / least) *
+    Math.max(cover([EDGE_RIB, EDGE_WMAX], ray, pixel), cover([BOUND_RIB, BOUND_WMAX], seam, pixel));
   return blend(
     plain,
     deep.map((v) => v / 2),
@@ -111,7 +113,8 @@ await probe(async (open) => {
       read,
       spots.map((s) => s.at),
     );
-    const wrong = spots.filter(({ color }, i) => off(color, pixels[i]) > 6);
+    // Up a cusp the tones run into each other by the size of a pixel, which the rule takes the same both ways.
+    const wrong = spots.filter(({ color }, i) => off(color, pixels[i]) > (view.up ? 8 : 6));
     const where = `${view.print} of ${view.sig}${view.up ? ' up a cusp' : ''}`;
     assert.ok(spots.length > 100, `${where} has ${spots.length} places`);
     assert.equal(wrong.length, 0, `${where} is wrong at ${wrong.length} of ${spots.length} places`);
@@ -132,10 +135,10 @@ await probe(async (open) => {
     { sig: '3*2' },
     { sig: '532', chart: 'peirce' },
     { sig: '*5.' },
-    { sig: '23i', up: 4 },
-    { sig: 'iiii', up: 4 },
-    { sig: 'oii', chart: 'band', up: 4 },
-    { sig: '*23i', chart: 'log', up: 4 },
+    { sig: '23i', up: 4, count: 2400 }, // few places there have one color all around
+    { sig: 'iiii', up: 4, count: 2400 },
+    { sig: 'oii', chart: 'band', up: 4, count: 2400 },
+    { sig: '*23i', chart: 'log', up: 4, count: 2400 },
     { sig: '2*i' },
     { sig: 'ix', chart: 'ring' },
   ])

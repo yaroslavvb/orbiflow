@@ -46,8 +46,8 @@ export const close = (a, b, label = '', error) => assert.ok(same(a, b, error), `
 export const along = ({ frame, motion }, seconds) => compose(frame, motion(seconds), inv(frame));
 
 // What Quotient paints at a frame of the cell, by the steps of its shader: the hue, light (1) or
-// deep (−1), and how far the nearest ray, seam and cut are, for a short way. Beyond the waist of a
-// funnel there is only how far that is.
+// deep (−1), how far the nearest ray, seam and cut are, for a short way, and how much room two sides
+// that meet in a cusp leave there. Beyond the waist of a funnel there is only how far that is.
 export function pieceAt({ G, tiles: { entry, list } }, frame) {
   let p = apply(entry, placeOf(frame));
   let side = G.hand(frame);
@@ -67,7 +67,14 @@ export function pieceAt({ G, tiles: { entry, list } }, frame) {
   const off = ray ? ray[2] * (ray[0] * p[1] - ray[1] * p[0]) : Infinity;
   const inside = tile.sides.map(({ line }) => -dot(line, p));
   const [seam, cut] = [inside.slice(0, 3), inside.slice(3)].map((list) => Math.min(...list));
-  return { hue: tile.hue, side: side * Math.sign(off), ray: Math.abs(off), seam, cut };
+  const rooms = tile.sides.slice(0, 3).flatMap(({ line: [x, y, z] }, i, { length }) => {
+    const j = (i + 1) % length;
+    const [u, v, w] = tile.sides[j].line;
+    const isCusp = G.curvature < 0 && Math.abs(z * w - x * u - y * v - 1) < 1e-4;
+    return isCusp ? [Math.asinh(inside[i]) + Math.asinh(inside[j])] : [];
+  });
+  const room = Math.min(...rooms);
+  return { hue: tile.hue, side: side * Math.sign(off), ray: Math.abs(off), seam, cut, room };
 }
 
 // What Pebbles paints in the middle of a frame of the cell, by the steps of its shader: the ink
