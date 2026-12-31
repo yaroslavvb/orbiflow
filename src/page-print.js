@@ -42,10 +42,10 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     if (!on) disc.letGo();
     if (on) slotMain.insertBefore(stage2, stage3El); else slotSmall.append(stage2);
   }
-  /** Has the stage the edges to show over the Pattern, or its last picture on its way out? (page.css) */
+  /** Has the stage the edges to show over the Pattern, or its last picture on its way out? And do the marks come up over a flow by themselves? (page.css) */
   function markEdges() {
-    const { lined, goes } = parts.loop.torusPrint;
-    for (const [what, on] of [['lines', lined], ['goes', goes]]) if (on !== what in workEl.dataset) { if (on) workEl.dataset[what] = ''; else delete workEl.dataset[what]; }
+    const { lined, goes, rises } = parts.loop.torusPrint;
+    for (const [what, on] of [['lines', lined], ['goes', goes], ['rises', rises]]) if (on !== what in workEl.dataset) { if (on) workEl.dataset[what] = ''; else delete workEl.dataset[what]; }
   }
   // Unfold's end: the Pattern comes into the pane, or leaves it, in the same turn of the page that draws it there, or draws the sheet in its place. What is drawn ahead (ahead.js) is seen a picture after
   // a change of the document that was made without it: on the way back the pane stood empty for that one, and at the end the picture that the figure had worn stood in it, drawn out from a square to the

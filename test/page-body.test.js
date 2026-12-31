@@ -267,7 +267,7 @@ test('the scissors with another model in front: the page\'s own shape comes ther
     assert.ok(figure.apart > 0);
     assert.equal(views.front(), own, `${name}: its rims still close`);
     // (Zip it up opened while they close has the stage for itself: nobody asks for a picture of the model until it is shut. Until the evening of that day the stage was drawn without end under it)
-    const asked = { n: 0 }; parts.print = { syncTorus() { asked.n++; } }; parts.guests.zipNow = () => ({ shows: () => true }); page.pane.dirty3 = false;
+    const asked = { n: 0 }; parts.print = { syncTorus() { asked.n++; } }; parts.guests.zipNow = () => ({ shows: () => true, covers: () => true }); page.pane.dirty3 = false;
     views.drawing(); assert.deepEqual([page.pane.dirty3, asked.n], [false, 0], `${name}: under Zip it up`);
     parts.guests.zipNow = () => null; views.drawing(); assert.deepEqual([page.pane.dirty3, asked.n], [true, 0], `${name}: they go on closing`);
     figure.stand(0, Infinity);

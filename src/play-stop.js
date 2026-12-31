@@ -3,6 +3,9 @@
 //   stopPlay()           the ride ends, or the wait for it. Outside a frame the repaint is left for the next one (deps.deferStop)
 //   flushPendingStop()   what a stop left is done now: before the next frame, and before anything else that Play does
 //   clearPlay()          Play is put down and nothing is told: for a move of the page, which takes it up again after that (page-places.js), or for another surface
+//   lineOn(q, m)         the line of the slide q, for the next one that sets out from where the picture stands: { dir, viewKey, at, line }, as play-state.js has lastStoppedLine; null: it has yet to take one
+//   tellAddress()        the address is written once a frame has time for it
+//   stillPicture(but)    whatever else moved the picture, a throw or a glide, has done with it: Play sets out, or takes another way. but: 'zoom', that goes on
 
 import { inv } from './hyp.js';
 import { scale3 } from './gl-math.js';
@@ -12,10 +15,17 @@ import { computePlayDirDeg } from './play-meters.js';
 import { rideLine } from './play-ride.js';
 import { standNow } from './play-ball.js';
 
-export function createPlayStop({ deps, state, view, meters, syncGo }) {
-  const { playViewKey, playPoseSig } = view;
+export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo }) {
+  const { playViewKey, playPoseSig, standsAt } = view;
   const repaint = () => { deps.refreshPreview(); deps.fluidMarkDirty(); deps.markDirty2(); };
-  const writeAddress = () => { if (deps.deferAddress) deps.deferAddress(); else deps.address(); };
+  const tellAddress = () => { if (deps.deferAddress) deps.deferAddress(); else deps.address(); };
+
+  /** (A zoom goes on under a turn that is tapped: the mark may be tapped again in the middle of one) */
+  function stillPicture(but = null) {
+    deps.clearGlide();
+    deps.unslide();
+    deps.getDisc()?.stop(but);
+  }
 
   function flushPendingStop() {
     const fn = state.pendingStop;
@@ -26,12 +36,14 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
   function stopPlay() {
     flushPendingStop();
     // (a slide that waits stops as one that goes does: its line is kept for the next press)
-    if (state.held) { state.play = state.held.q; state.held = null; if (!state.play) { syncGo(); writeAddress(); return; } }
+    if (state.held) { state.play = state.held.q; state.held = null; if (!state.play) { syncGo(); tellAddress(); return; } }
     if (!state.play) return;
     const q = state.play;
     meters.finishMotion(q);
     const m = deps.page.view.m;
     state.play = null;
+    // (what a hand has done to the picture since the last frame, its line has yet to go along with)
+    if (m && q.kind === 'go' && !q.pan) carryPlay(q);
     if (m && m.kind === 'E' && m.euclid) deps.fenceFlat();
     // (the picture is settled before the line is kept: it is then told from the tile under its middle, other numbers
     // for the same picture, and those are the numbers it rests with)
@@ -39,7 +51,7 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
     keepForNext(q, m);
     syncGo();
     if (!deps.page.hand.inTick && deps.deferStop) {
-      state.pendingStop = () => { deps.panePush(false); repaint(); writeAddress(); };
+      state.pendingStop = () => { deps.panePush(false); repaint(); tellAddress(); };
       deps.markDirty2();
       deps.request();
       return;
@@ -47,7 +59,7 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
     if (!deps.page.hand.inTick) deps.panePush(false);
     repaint();
     deps.request();
-    writeAddress();
+    tellAddress();
   }
 
   function keepForNext(q, m) {
@@ -61,23 +73,16 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
       hadDrag: !!q.hadDrag,
     };
     keepWay(q, m);
-    if (m.kind !== 'H' || !q.F || q.hadDrag) return;
-    // (the line is one of the screen's: it holds for as long as the picture has not moved. What says so is the
-    // page's record of the picture's motion, which only a motion changes. Until Wed 9 Dec 2026 it was the
-    // picture's own numbers, root and view, read before the stop settled them: on 433 every stop told the
-    // picture from another tile, the line was let go, and the next press looked for a line anew. His note of
-    // Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction".)
-    const F = q.lead?.prev || q.F;
-    state.lastStoppedLine = {
-      dir: state.path.dir,
-      viewKey,
-      gone: deps.page.view.gone.slice(),
-      F: F.slice(),
-      Fi: inv(F),
-      len: q.len || 0,
-      genLen: q.genLen || 0,
-      lockKind: q.lockKind || null,
-    };
+    state.lastStoppedLine = lineOn(q, m);
+  }
+
+  function lineOn(q, m) {
+    if (q.kind !== 'go' || q.resync || q.blend || (q.steered && m.kind !== 'E')) return null;
+    // (the line is one of the screen's: it holds for as long as the picture has not moved. His note of Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction". Until Wed 30 Dec 2026 it was kept on the hyperbolic plane alone, and only
+    // where no hand had moved the picture under Play: after a drag a stop and a start took the nearest line, and after a swipe over a wallpaper the picture went back to the way of before)
+    // (on a plane it is still turning into the way of a swipe, and goes straight that way then)
+    const F = q.lead?.prev || q.F, line = { ...rideLine(q), ...(q.steered ? { t: q.swipeDir.slice(), len: 0 } : null), ...(F ? { F: F.slice(), Fi: inv(F) } : null), legs: null };
+    return { dir: state.path.dir, viewKey: playViewKey(m), at: standsAt(m), line: q.legs && !q.legs.list ? view.freeFar(line) : line };
   }
 
   /**
@@ -97,5 +102,5 @@ export function createPlayStop({ deps, state, view, meters, syncGo }) {
     Object.assign(state, { pendingStop: null, play: null, held: null, lastStoppedLine: null });
   }
 
-  return { stopPlay, flushPendingStop, clearPlay };
+  return { stopPlay, flushPendingStop, clearPlay, lineOn, tellAddress, stillPicture };
 }

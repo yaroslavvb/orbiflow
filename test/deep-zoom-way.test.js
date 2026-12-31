@@ -61,7 +61,7 @@ function picture(sig, chart, W, H, turn = 0, camAcc = quiet(), open = W) {
     page: { view, hand: { inTick: false, glide: null }, choice: { pv: null }, pane: {} },
     ask: { activeSphereChart: noop, activeEuclidChart: noop, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
     parts: {
-      disc, fluid: none, url: none, cuts: none, play: { getPlay: () => play?.getPlay() ?? null, ride: (S) => { steps.push(S); play?.ride(S); }, reframe: (S) => { steps.push(S); play?.reframe(S); } }, layout: { shown2: () => front }, print: { lent: () => false }, charts: { bandNow: () => view.bandDepth },
+      disc, fluid: none, url: none, cuts: none, play: { getPlay: () => play?.getPlay() ?? null, ride: (S) => { steps.push(S); play?.ride(S); }, reframe: (S) => { steps.push(S); play?.reframe(S); } }, layout: { shown2: () => front }, print: { lent: () => false }, charts: { bandNow: () => view.bandDepth, bandBack: () => null },
       pane: { pane: none, settleAll: () => settle(m), panePush: noop }, meters: { governor: none }, loop: { camAcc, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: noop, torusPrint: {} }, openHand: none,
       aim: { railUhp: (a, b) => b, aimedDisc: () => null, railAlong: () => null, aims: () => false, aim: {}, aimKept: noop, aimNow: noop },
     },

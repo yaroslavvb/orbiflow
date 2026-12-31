@@ -284,7 +284,8 @@ export function polyMaxRadii(finalPoly) {
   return [rMaxKlein, rMaxP];
 }
 
-export function polyBoundingBox(finalPoly, rBox, maxY = 0.98) {
+/** The box of the fluid's grid round the piece: as large as the piece and `beside` of its width more on every side of it, `least` of the disc at the least. */
+export function polyBoundingBox(finalPoly, rBox, maxY = 0.98, { beside, least } = { beside: 0.07, least: 0.04 }) {
   if (!finalPoly || !finalPoly.P || !finalPoly.P.length) {
     return { domCenter: [0, 0], domHalf: [rBox, rBox] };
   }
@@ -302,8 +303,8 @@ export function polyBoundingBox(finalPoly, rBox, maxY = 0.98) {
     if (own[i] < 0) sampleIdealArc(a, b, 5, 1, 4, includePt);
     else includePt(kleinToPoincare([0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])]));
   }
-  const padX = Math.max(0.04, 0.07 * (maxX - minX));
-  const padY = Math.max(0.04, 0.07 * (maxYVal - minY));
+  const padX = Math.max(least, beside * (maxX - minX));
+  const padY = Math.max(least, beside * (maxYVal - minY));
   return clampDomBox(Math.max(-0.98, minX - padX), Math.min(0.98, maxX + padX), Math.max(-maxY, minY - padY), Math.min(maxY, maxYVal + padY), maxY);
 }
 

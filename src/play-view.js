@@ -3,6 +3,7 @@
 //   playViewKey(m)              the surface with its numbers, and the chart it is on
 //   playPoseSig(m)              how the picture stands there; playViewSig(m) is the part of it that the surface's own state has
 //   playCacheKey(m, chart, …)   both, as a line that was worked out is kept by
+//   standsAt(m), lineStopped(m)  how it stands, for whoever has to know whether it has moved since; and the line that Play stopped on, where it has not, nor the path been given another way
 //   euclidChart()               which chart a flat surface is on
 //   onBall(), onMap()           a flat surface on Riemann's sphere, which Play turns; a round one on a map that covers the plane (a sheet)
 //   onInverted()                a flat surface on the inverted plane: Play goes on the plane itself there, round infinity, and that stays where a hand has put it
@@ -10,7 +11,10 @@
 //   inRing(), ringKappaNow()    a frieze closed to a ring, and how many of its units go to a radian there; onTubeRing(): a tube on its own
 //   playPxPerUnit(m, line)      how many pixels the middle of the picture goes for one unit of a slide along the line
 //   goSpeed(line)               Play's pace along it, in units a second; paceNow(q, dt, free) that of a slide that goes, in this frame
+//   sincePlace(q, p), afterPlace(line, secs, gone)   how long ago a slide left a place, the point p or another, and where one along the line would be as long after its own, at Play's speed (play-legs.js)
 //   tiltOf(deps), turnOf(deps)  how far the half-plane stands turned in the picture's frame, and that frame on the screen, radians
+//   isAngled(deps, m)           may a way of Play lie at any angle in this view? On the band, a strip and their rings there are two, and in the half-plane its up and its level are the chart's own
+//   isOwnView(m)                the same, and on no ball that lies over a plane, nor on a sheet of a ball: in all the charts of which this is true the surface shows one picture, so that a line goes on from one to the next
 //   turnedWay(way, by)          a way, [x, y], turned by so much: from the screen into the frame by -turnOf, and back
 
 import { isHalfPlane } from './plan-pattern.js';
@@ -34,6 +38,7 @@ import { isRingChart } from './ring-chart.js';
 
 export const tiltOf = (deps) => (typeof deps.getUhpAngle === 'function' ? deps.getUhpAngle() : deps.page.view.uhpAngle) || 0;
 export const turnOf = (deps) => (typeof deps.getFrameTurn === 'function' ? deps.getFrameTurn() : 0) || 0;
+export const isAngled = (deps, m) => (m.kind === 'H' ? !isHalfPlane(deps.page.view.chartKind) && !liesLevel(deps.page.view.chartKind) : m.kind === 'E');
 export const turnedWay = ([x, y], by) => { const c = Math.cos(by), s = Math.sin(by); return [c * x - s * y, s * x + c * y]; };
 
 const round9 = (v) => {
@@ -141,6 +146,12 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return base;
   };
 
+  const isOwnView = (m) => (m.kind === 'S' ? !onMap() : isAngled(deps, m) && !(m.kind === 'E' && (onBall() || onInverted())));
+
+  /** (On the hyperbolic plane it is the page's record of the picture's motion, which only a motion changes: the picture's own numbers are others for the same picture once a stop has settled it on another tile) */
+  const standsAt = (m) => (m.kind === 'H' ? deps.page.view.gone.join() : playPoseSig(m));
+  const lineStopped = (m) => { const was = state.lastStoppedLine; return was && was.dir === state.path.dir && was.viewKey === playViewKey(m) && was.at === standsAt(m) ? was.line : null; };
+
   const inRing = () => {
     const m = deps.page.view.m;
     return !!m && m.kind === 'E' && deps.isFrieze(m) && euclidChart() === 'ring';
@@ -208,7 +219,7 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   const goSpeed = (line = null) => {
     const m = deps.page.view.m, ref = line || goingSlide(state), { dir } = state.path;
     if (dir !== null && ref) {
-      const own = legs.paceOf(ref), genLen = ref.genLen > 0 ? ref.genLen : ref.len;
+      const own = legs.paceOf(ref, rateNow()), genLen = ref.genLen > 0 ? ref.genLen : ref.len;
       if (own > 0) return rateNow() * own * shareDeep(ref);
       if (typeof dir === 'string' && genLen > 0 && Number.isFinite(genLen)) return ((rateNow() * genLen) / TC_PERIOD) * shareDeep(ref);
     }
@@ -228,5 +239,5 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, onBall, onInverted, onMap, riemannViewOf, playPoseSig, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, forgetLegs: legs.forget };
+  return { playViewKey, euclidChart, onBall, onInverted, onMap, isOwnView, riemannViewOf, playPoseSig, standsAt, lineStopped, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, sincePlace: legs.sincePlace, afterPlace: (line, secs, gone) => legs.afterPlace(line, secs, rateNow(), gone), forgetLegs: legs.forget, freeFar: legs.freeFar };
 }

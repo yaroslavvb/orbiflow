@@ -2,7 +2,7 @@
 // changes, handed to the engine with the ink that stays, and, while a slider changes the surface at every frame, rebuilt in
 // slices after a frame is handed over, no more often than a rebuild costs (slider-pace.js).
 
-import { baseFluidDomain, buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
+import { ABOUT, baseFluidDomain, buildFluidDomain, domainShapeKey, pieceAbout, shapeOfKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { tcTakeUp, tcToldFrom } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
@@ -73,17 +73,16 @@ const otherLaw = (a, b) => ((a && a.tc && a.tc.uid) || 0) !== ((b && b.tc && b.t
 export function createLoopDomain({ deps, host, loop, ask, settings, solve, strokeRound, fluidGL, devLoop, showEngine, ui }) {
   const { perf, spans, reqFrame, scheduleLater, unscheduleLater, isPrintPaused } = host;
   const { standsIn, isFields, isJetsOn, isClocksOverlay, usesFluidLayer, overlayEngaged, engineLive } = ask;
-  /** The piece for the surface as it is. The Waves are worked out on its own piece whatever an assignment costs, and tell its copies from that (field-piece.js); or on the piece that the page keeps for them over a cut. */
-  const pieceFor = (m) => (isFields() ? deps.getOwnPiece?.(m) ?? baseFluidDomain(m) : buildFluidDomain(m));
 
   let fluidDomainTopo = '';
   let lastDomainRebuildFrame = -999, lastDomainKeyChangeFrame = -999, lastSeenDomainKey = '';
   // The rebuild that waits: the pose its ink is taken over from, what is made of it so far, whether its next slice is asked for.
   let deferredDomainPending = false, pendingOldPicToDom = null, stagedRebuild = null, slackQueued = false;
+  let asideSince = -1;                                     // (the step at which a piece that is to lie about another place began to wait: isCarryComing)
   // (what the rebuild that is staged has taken so far, and what the last whole one took: slider-pace.js goes by it)
   let rebuildCostMs = 0, lastRebuildCostMs = null;
   // (what a slider makes of a hyperbolic piece, shown at every picture while the fluid stays on that one)
-  const slides = createSlideShow({ loop, fluidGL, goesOver: (m, a, b) => goesOver(m, a, b, null, true), isApart: () => standsIn() || isClocksOverlay(), isByLength: () => !standsIn() && showsLength(loop.fluidDomain, deps.getChartKind?.()), getLevel: () => (typeof deps.getTier === 'function' ? deps.getTier() : 0) });
+  const slides = createSlideShow({ loop, fluidGL, pieceNow: (m) => pieceNow(m), goesOver: (m, a, b) => goesOver(m, a, b, null, true), isApart: () => standsIn() || isClocksOverlay(), isByLength: () => !standsIn() && showsLength(loop.fluidDomain, deps.getChartKind?.()), getLevel: () => (typeof deps.getTier === 'function' ? deps.getTier() : 0) });
   // (for the meters)
   let pendingSlackMs = 0, slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, slackCommits = 0;
 
@@ -99,6 +98,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     stagedRebuild = null;
     deferredDomainPending = false;
     pendingOldPicToDom = null;
+    asideSince = -1;
   }
 
   function resetDomainEmpty(nextKey) {
@@ -112,6 +112,35 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     ui.sync();
     return null;
   }
+
+  // ---- which piece it is to be
+
+  /**
+   * Where the piece is to lie: about the place that a closed figure which wears the print is read about (torus-print.js, flowPlace), or null: about the surface's own middle, as the Pattern has it. So has a piece of several copies ("Time + Color"), and the Waves and the Ripples, which have no ink.
+   * And a flow that was stopped there stays there: it has the window of finer ink that it was seen by, and on another piece it would have none, nor ever make any (test/stopped-print.test.js).
+   */
+  const placeNow = (m, key) => (m.kind === 'H' && shapeOfKey(key) === key && !standsIn() && !isClocksOverlay() && !(isPrintPaused() && isOnOwn(m, key)) ? deps.getFlowPlace?.() ?? null : null);
+  /** Has the fluid the surface's own piece now, in whatever shape a slider has made of it since? */
+  const isOnOwn = (m, key) => !!loop.fluidDomain && !loop.fluidDomain.own && fluidDomainTopo === domainTopologyKey(m, key);
+  /** The key of the piece that the surface as it is has now … */
+  function keyNow(m) { const key = domainShapeKey(m); return placeNow(m, key) ? key + ABOUT : key; }
+  /** The last one about a place, and the surface's own beside it: the scissors come and go, and the tabs, and Unfold, with nothing of the surface another. To seek the walls of the one and of the other anew took a T4's machine 30 to 60 ms in the picture of the press, on 237 and ∗237. */
+  let aside = null;
+  /**
+   * … and that piece. (Its key says which of the two it is: where a piece about that place has no finer ink for the figure it is the surface's own.) The Waves are worked out on the surface's own whatever an assignment costs, and tell its copies
+   * from that (field-piece.js); or on the one that the page keeps for them over a cut.
+   */
+  function pieceNow(m) {
+    if (isFields()) return deps.getOwnPiece?.(m) ?? baseFluidDomain(m);
+    const key = domainShapeKey(m), C0 = placeNow(m, key), { fluidDomain: now } = loop;
+    if (aside?.own.key !== key) aside = null;
+    if (!C0) return now?.own && aside ? aside.own : buildFluidDomain(m);
+    // (told of none as well, where it has more walls there than the card holds: else it was sought again for every picture)
+    const at = aside?.C0 === C0 ? aside : pieceAbout(m, C0, now?.key === key ? now : aside?.own), isFiner = deps.isFinerThere(at);
+    aside = at ?? aside; return at && isFiner ? at : at?.own ?? buildFluidDomain(m);
+  }
+  /** Are two keys those of one surface in one shape, whose pieces lie about two places? Nothing moves then, and no slider is at work. */
+  const isMoved = (a, b) => a !== b && a.replace(ABOUT, '') === b.replace(ABOUT, '');
 
   // ---- a piece takes the place of the one before
 
@@ -140,6 +169,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
         over: remap,
         burst: pieceBurst(devLoop, burstIn),
         chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
+        worn: deps.getWornInk?.() ?? 0,
       });
       if (!preserve) { loop.needsSeed = true; loop.seedRemaining = 0; }
     }
@@ -157,18 +187,20 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
 
   const sliceIn = { printKind: '' };
   function stageDomain(m) {
-    const nextKey = domainShapeKey(m);
-    if (nextKey === loop.fluidDomainKey) {
+    const wantKey = keyNow(m);
+    if (wantKey === loop.fluidDomainKey) {
       clearDeferredDomain();
       return false;
     }
-    const nextTopo = domainTopologyKey(m, nextKey);
+    const nextTopo = domainTopologyKey(m, wantKey);
     if (nextTopo !== fluidDomainTopo) return false;
-    const next = slides.pieceOf(nextKey) || pieceFor(m);
+    const next = slides.pieceOf(wantKey) || pieceNow(m);
     if (!next) {
-      resetDomainEmpty(nextKey);
+      resetDomainEmpty(wantKey);
       return false;
     }
+    const nextKey = next.key;
+    if (nextKey === loop.fluidDomainKey) { clearDeferredDomain(); return false; }
     // (the ink goes over from where it lies in this very picture. Until Sun 27 Dec 2026 it was taken as it had lain when the rebuild was put off, some nine pictures before: on the band it was not turned with its line, and where a hand
     // had moved the picture meanwhile it fell back by as much)
     const over = goesOver(m, loop.fluidDomain, next, captureOldPicToDom(laidAt(m, loop.fluidDomain, next)) ?? pendingOldPicToDom);
@@ -194,7 +226,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     commitDomain(m, staged.domain, staged.key, staged.topo, true, over, staged.jets);
     if (ui.isStale()) ui.sync();
 
-    if (domainShapeKey(m) !== staged.key) {
+    if (keyNow(m) !== staged.key) {
       deferredDomainPending = true;
       pendingOldPicToDom = captureOldPicToDom();
     } else {
@@ -262,15 +294,24 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     deferredDomainPending = true;
   }
 
-  // Whether the rebuild for a surface that a slider changes is put off, to the slack after this frame or to a later one.
-  function putOff(m, oldPicToDom) {
+  // Whether what carries a piece to another place is still being made (fluid-gl-compile.js, carryAwaited): the figure wears the piece that there is till then, and no picture stands for it. That is so in a visit's first seconds; and nobody waits
+  // longer than for 240 steps.
+  function isCarryComing() {
+    if (!fluidGL.carryAwaited?.()) return false;
+    if (asideSince < 0) asideSince = loop.stepFrame;
+    return loop.stepFrame - asideSince < 240;
+  }
+
+  // Whether the rebuild for a surface that a slider changes is put off, to the slack after this frame or to a later one. (`isAside`: the piece is to lie about another place, and there is nothing else to wait for: isMoved)
+  function putOff(m, oldPicToDom, isAside) {
+    if (isAside && isCarryComing()) { holdBack(oldPicToDom); return true; }
     const sinceRebuild = loop.stepFrame - lastDomainRebuildFrame;
     const sinceChange = loop.stepFrame - lastDomainKeyChangeFrame;
     if (flag('fluid.sliderDomainSlack') && scheduleLater) {
       holdBack(oldPicToDom);
       // Start the next search for the Ripples or the Waves as soon as the previous one is
       // done. The engine has no picture to take over between searches.
-      if (!slackQueued && (slides.may() ? slides.isDue(sinceChange) : standsIn() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
+      if (!slackQueued && (isAside || (slides.may() ? slides.isDue(sinceChange) : standsIn() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1))) {
         slackQueued = true;
         scheduleLater('fluid.domain', runSliderSlackSlice, 0.01);
       }
@@ -290,8 +331,10 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     perf.startSpan(spans.domain);
     try {
       const prev = loop.fluidDomain;
-      const next = pieceFor(m);
+      const next = pieceNow(m);
       if (!next) return resetDomainEmpty(nextKey);
+      // (the Waves' own piece may have been made under another assignment, and be called by that)
+      if (!standsIn()) nextKey = next.key;
       const keep = preserve && !(isPrintPaused() && isJetsOn() && !standsIn() && otherLaw(prev, next));
       // (another assignment on the same surface, "Time + Color": its piece may have a middle of its own, fluid-domain-kernel.js,
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
@@ -315,8 +358,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   function ensure(preserve = false, oldPicToDom = null, opts = null) {
     const m = deps.getModel();
     if (!usesFluidLayer() || !m) return null;
-    const nextKey = domainShapeKey(m);
-    if (loop.fluidDomainKey === nextKey && (loop.fluidDomain || !pieceFor(m))) {
+    const nextKey = keyNow(m);
+    if (loop.fluidDomainKey === nextKey && (loop.fluidDomain || !pieceNow(m))) {
       clearDeferredDomain();
       lastSeenDomainKey = nextKey;
       // (the offsets are said for the piece that the print stands on, and the pencil's ink over the Clocks lies on another one since a Cut. Until Sat 26 Dec 2026 the two said them anew in turn, twice in every picture, and the
@@ -325,9 +368,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       return loop.fluidDomain;
     }
 
-    const force = !!(opts && opts.force);
+    const force = !!(opts && opts.force), isAside = isMoved(nextKey, loop.fluidDomainKey);
     const nextTopo = domainTopologyKey(m, nextKey);
-    if (nextKey !== lastSeenDomainKey) {
+    if (nextKey !== lastSeenDomainKey && !isAside) {
       lastSeenDomainKey = nextKey;
       lastDomainKeyChangeFrame = loop.stepFrame;
     }
@@ -336,16 +379,18 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     // Waiting for the simulation's upload slot held the old lengths for
     // seven steps, then applied the whole change in one frame. General
     // hyperbolic pieces still need a wall search and a walk of the copies.
-    const directWaves = standsIn() && (m.kind === 'E' || (m.kind === 'H' && m.st.elementary));
+    // (nor does the way back to the surface's own piece, as the figure goes: the picture is another one anyway, and the first of the Pattern has it)
+    const directWaves = standsIn() && (m.kind === 'E' || (m.kind === 'H' && m.st.elementary)), isBack = isAside && !nextKey.endsWith(ABOUT);
     if (
       !force &&
+      !isBack &&
       preserve &&
       !directWaves &&
       flag('fluid.deferSliderDomain') &&
       loop.fluidDomain &&
       loop.fluidDomain.kind === m.kind &&
       fluidDomainTopo === nextTopo &&
-      putOff(m, oldPicToDom)
+      putOff(m, oldPicToDom, isAside)
     ) return loop.fluidDomain;
 
     return rebuildNow(m, nextKey, nextTopo, preserve, oldPicToDom);
@@ -354,7 +399,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   return {
     ensure, captureOldPicToDom,
     /** What the engine is to show in this picture in the place of its own piece, while a slider moves (fluid-loop-slide.js); null: that one. */
-    slideNow: () => { const m = deps.getModel(); return deferredDomainPending ? slides.now(m, domainShapeKey(m)) : slides.rest(); },
+    slideNow: () => { const m = deps.getModel(), key = keyNow(m); return deferredDomainPending && !isMoved(key, loop.fluidDomainKey) ? slides.now(m, key) : slides.rest(); },
     /** The fluid is on the piece of now, and the picture has yet to show all of its ink (fluid-loop-slide.js, rest). */
     isComing: slides.isComing,
     /** The picture is of another view than the last one, in the middle of a pull: the fluid is to go over with it (fluid-loop-slide.js). */

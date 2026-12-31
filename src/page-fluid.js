@@ -53,10 +53,15 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getDev: () => (parts.meters ? parts.meters.governor.dev : null),
     isShown2: () => parts.layout.patternNeeded(),
     isToBeWorn: () => print.torusMode === 'coming',
-    /** How many cells a side the closed figure that wears the flow asks of the piece's ink; 0: none does. */
-    getWornInk: () => parts.loop?.torusPrint?.inkAsked?.() || 0,
-    /** And within how much of the picture's disc it reads that: 1, anywhere. */
-    getWornWithin: () => parts.loop?.torusPrint?.inkWithin?.() ?? 1,
+    /** How many cells a side the closed figure that wears the flow asks of the piece's ink; 0: none does. (`atBest`: whatever the level of the quality is) */
+    getWornInk: (atBest) => parts.loop?.torusPrint?.inkAsked?.(atBest) || 0,
+    /** And how far across and up from the picture's middle it reads that (torus-print.js, inkWithin). */
+    getWornWithin: () => parts.loop?.torusPrint?.inkWithin?.(),
+    /** Is the picture that is drawn one of the several that it wears of a flow that is stopped? */
+    isOneOfSeveral: () => !!parts.loop?.torusPrint?.isOneOfSeveral?.(),
+    /** Where the fluid's piece is to lie for it, or null; and whether a piece there has the finer ink for it (torus-print.js). */
+    getFlowPlace: () => parts.loop?.torusPrint?.flowPlace?.() ?? null,
+    isFinerThere: (piece) => parts.loop.torusPrint.isFinerThere(piece),
     isDecomposing: () => page.layout.decomposing,
     // (is a hand where one press asks for programs that no picture has had need of: fluid-gl-compile.js, mayComeAhead. And 'worn': is the Surface in sight, whose figure may ask for a finer ink in the first picture of all)
     handNear: (what) => (what === 'sliders' ? page.layout.decomposing : what === 'worn' ? parts.layout.shown3() : what === 'views' || what === 'figure' || what === 'piece' ? !!parts.copies?.isNear(what) : what === 'else' ? isElsewhere() : isChoosing()),

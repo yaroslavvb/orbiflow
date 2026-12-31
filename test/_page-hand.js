@@ -39,7 +39,7 @@ export function pageOn(t, sig, chart, { turn = 0, W = 900, H = 620 } = {}) {
   const hears = (S) => { gone = mul(S, gone); }, camera = createPageCamera({
     page, ask: { activeSphereChart: none, activeEuclidChart: none, lockedRosette: () => false, patZoomMin: () => 0.35, patZoomMax: () => Infinity, clampPatZoom: (z) => Math.max(0.35, z) },
     parts: {
-      disc, fluid: all, url: all, cuts: all, play: { getPlay: () => null, ride: hears, reframe: hears }, layout: { shown2: () => true }, print: { lent: () => false }, charts: { bandNow: () => view.bandDepth }, pane: { pane: all, settleAll: () => settle(m), panePush: none }, meters: { governor: all },
+      disc, fluid: all, url: all, cuts: all, play: { getPlay: () => null, ride: hears, reframe: hears }, layout: { shown2: () => true }, print: { lent: () => false }, charts: { bandNow: () => view.bandDepth, bandBack: () => null }, pane: { pane: all, settleAll: () => settle(m), panePush: none }, meters: { governor: all },
       loop: { camAcc, isFluidBare: () => false, isBareFluidRimCurrent: () => false, beforePan: () => camAcc.beforePan({}), torusPrint: {} }, openHand: all, aim: { railUhp: (a, b) => b, aimedDisc: () => null, railAlong: () => null, aims: () => false, aim: {}, aimKept: none, aimNow: none },
     },
   });

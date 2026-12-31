@@ -296,5 +296,12 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     return clocksView.worn(px);
   }
 
-  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder, scrollsWorn, isNear };
+  /** Where this print has its ink in a copy, if that is at a few places only (ink-side.js); null where it has it all over, undefined while that is not known yet. */
+  function inkPlaces() {
+    if (!usesScrollLayout(print.kind)) return null;
+    parts.cuts.ensureGeoFresh(); clocksSync();
+    return (print.kind === 'draw' ? drawView : clocksView).ink() ?? undefined;
+  }
+
+  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder, scrollsWorn, inkPlaces, isNear };
 }

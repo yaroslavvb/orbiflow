@@ -50,14 +50,14 @@ section('his note of Fri 11 Dec 2026, 16:40, of the Surface: "The pattern visual
       await mainTab(P, 'surface'); await rest(P);
       for (const [name, guest] of OVER) {
         const up = await putUp(P, device, guest), r = await row(P);
-        if (!(up && r.main === 'surface' && r.guest === (guest || '') && r.back.shown && r.back.hit && same(r.back, p.back) && r.full.shown && r.full.hit && same(r.full, p.full) && !r.play.shown && !r.own.shown && r.back.name === 'Reset view' && p.back.name === 'Centre the pattern' && r.group === 'The surface' && p.group === 'The pattern' && r.sideways <= 0)) {
+        if (!(up && r.main === 'surface' && r.guest === (guest || '') && r.back.shown && r.back.hit && same(r.back, p.back) && r.full.shown && r.full.hit && same(r.full, p.full) && !r.play.shown && !r.own.shown && r.back.name === 'Reset view' && p.back.name === 'Center the pattern' && r.group === 'The surface' && p.group === 'The pattern' && r.sideways <= 0)) {
           rows.push(`${device.id}, ${name}${up ? '' : ' (did not open)'}: the arrow at ${at(r.back)} ("${r.back.name}") where the pattern's is at ${at(p.back)}; the whole screen's key at ${at(r.full)} where it is at ${at(p.full)}; Play ${r.play.shown ? 'shown' : 'away'}; an arrow in the corner ${r.own.shown ? 'too' : 'not'}; the keys' group is "${r.group}"; ${r.sideways} px too wide`);
         }
         await away(P, guest);
       }
       await mainTab(P, 'pattern'); await waitFrames(P, 3);
       const q = await row(P);
-      if (!(q.play.shown && same(q.back, p.back) && same(q.full, p.full) && q.back.name === 'Centre the pattern' && !q.own.shown)) rows.push(`${device.id}, the pattern again: Play ${q.play.shown ? 'shown' : 'AWAY'}, the arrow at ${at(q.back)} ("${q.back.name}")`);
+      if (!(q.play.shown && same(q.back, p.back) && same(q.full, p.full) && q.back.name === 'Center the pattern' && !q.own.shown)) rows.push(`${device.id}, the pattern again: Play ${q.play.shown ? 'shown' : 'AWAY'}, the arrow at ${at(q.back)} ("${q.back.name}")`);
       // (a bad orbifold has its figure and its diagram, and Play over neither)
       await P.evaluate(() => { window.orbiflow.setMain('surface'); }); await P.fill('#custom-in', '23'); await P.evaluate(() => document.getElementById('custom-in').blur());
       await P.waitForFunction(() => window.orbiflow.state().sig === '23', null, { timeout: 6000 }).catch(() => null); await rest(P);
@@ -121,7 +121,7 @@ section('his note of Fri 11 Dec 2026, 16:40, of the Surface: "The pattern visual
       const { ctx: xc, page: P } = await openBare(contextOf(device), 'k=3333&print=pebbles&marks=0&tab=surface&dec=1', false);
       await rest(P);
       const r = await row(P), wide = device.viewport.width >= 900;
-      if (!(r.back.shown && r.back.hit && r.full.shown && r.full.hit && !r.play.shown && r.own.shown === wide && r.back.name === (wide ? 'Centre the pattern' : 'Reset view') && (!wide || (r.own.hit && r.own.name === 'Reset view')))) rows.push(`${device.id}: the row's arrow ${at(r.back)} ("${r.back.name}"), the corner's ${r.own.shown ? at(r.own) : 'not shown'}, Play ${r.play.shown ? 'shown' : 'away'}`);
+      if (!(r.back.shown && r.back.hit && r.full.shown && r.full.hit && !r.play.shown && r.own.shown === wide && r.back.name === (wide ? 'Center the pattern' : 'Reset view') && (!wide || (r.own.hit && r.own.name === 'Reset view')))) rows.push(`${device.id}: the row's arrow ${at(r.back)} ("${r.back.name}"), the corner's ${r.own.shown ? at(r.own) : 'not shown'}, Play ${r.play.shown ? 'shown' : 'away'}`);
       await xc.close();
     }
     ok(rows.length === 0, 'with the scissors on, a wide screen has both pictures up and an arrow for each, the pattern\'s in the row and the figure\'s in its corner; the Pixel 10 has the figure alone, with its arrow in the row', rows.join('; '));

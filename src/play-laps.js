@@ -1,7 +1,7 @@
 // play-laps.js — a slide along a closed line comes back to where it set out. There the picture is stood where it stood, so
 // that hours of Play lose no digit and no copy of the pattern is ever far off.
 //
-//   lapFrom(q)        a hyperbolic slide's laps are counted from here: the poses that one may end in (lapAlts)
+//   lapFrom(q, was)   a hyperbolic slide's laps are counted from here: the poses that one may end in (lapAlts); or from another place of its line, was: { alts, at }, its poses and how far on from there this is, less than a length either way (play-onto.js)
 //   relap(q, by)      it has gone `by` further. At the end of a lap the picture is stood on one of those
 //   lapInFrame(lap, S)  the picture is told in another frame from now on (play-carry.js, reframe), and the lap goes on
 //   lapView(q, m)     a flat or a round slide's laps, counted, and its view brought near again
@@ -74,11 +74,11 @@ export function createPlayLaps({ deps }) {
     if (ps && ps.paneOn && ps.paneB) ps.setPaneB(mul(ps.paneB, mul(inv(before), after)));
   };
 
-  function lapFrom(q) {
+  function lapFrom(q, was = null) {
     const m = deps.page.view.m;
     q.anchor = null;
     q.lap = m && m.kind === 'H' && q.len > 0 && !q.orbit && (!q.horo || !!q.X)
-      ? { alts: lapAlts(m), at: 0, next: q.len, miss: 0, len: q.len }
+      ? { alts: lapAlts(m), at: 0, next: was?.at < 0 ? 0 : q.len, miss: 0, len: q.len, ...was }
       : null;
   }
 

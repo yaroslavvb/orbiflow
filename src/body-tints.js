@@ -15,7 +15,7 @@
 //               TINT.cross  where a cross-cap passes through itself: past by[1] along the axis, and nearer to it than by[0], by[2] of a mirror's red
 //        ink    the colour as one number, 0xrrggbb; INK: that of a neck's band, RED: a mirror's
 //   tintTable(tints, chosen, open) -> { n, at, way, by }            the same as the card is told it, four numbers a row. An end that is chosen has its ring lit. open(c): how far the cut c stands open, 0 to 1: the pale bands on
-//                                                                   either side of a crown's neck are the bare figure's rims of that cut, and go as it has its own
+//                                                                   either side of a crown's neck, and the ring round a tube of two mirrors, are the bare figure's rims of that cut, and go as it has its own
 //   layBare(G, printed, deco, th)                                   and what the bare figure has there that is no colour of the shape: a pane of glass in a mirror's mouth on a ball, and no red rail round it; a bead at each corner in its
 //                                                                   colour; the rails of a half funnel's skirt; a cross-cap's line with a bead at either end. G, deco, th: as gl3-mesh.js has them. They go with the pieces
 
@@ -28,6 +28,8 @@ export const TINT = Object.freeze({ tip: 1, thorn: 2, horn: 3, spire: 4, neck: 5
 export const TINTS = 32;
 /** How thick the ring in ink is that the bare figure has round a waist, half of it: on a tube, on a half funnel's mouth and round a tube of two mirrors (gl3-mesh.js, CUFF). */
 const CUFF = 0.03, MOUTH = 0.021, WAIST = 0.02;
+/** The cut that the last of these stands for (model.js, view). It runs where the pattern has the waist, and between unlike mirrors that is another height of the tube: until Wed 30 Dec 2026 the ring stayed at the middle, beside the open cut. */
+const WAIST_CUT = 1;
 /** A neck's band is so much of its way from the foot to the rim (gl3-shaders.js: vT.x < 0.17). */
 const BAND = 0.17;
 /** The gap between a neck and the cup of a crown that stands on it, and how high the pale foot of that cup is (rim.js, cupOf; gl3-mesh.js, emitCrown). */
@@ -66,7 +68,10 @@ export function tintsOf(pose, colorOf) {
       const tb = p.tube, { turn, put: on } = tubePlace(p), mid = on([0, 0, 0]);
       // (the ring at the waist of f∗23 hangs a hair low: gl3-mesh.js, emitAnnulus)
       for (const f of tb.funnels || []) if (f.way) put(f.key, TINT.neck, mid, turn([0, 0, f.way]), [...(tb.body ? [-1.6 * CUFF, 0.4 * CUFF] : [0, CUFF]), FAR, 1]);
-      if (tb.variant === 'annulus' && tb.style !== 'funnel' && tb.corners2?.length) put('', TINT.neck, mid, turn([0, 0, 1]), [-WAIST, WAIST, FAR]);
+      if (tb.variant === 'annulus' && tb.style !== 'funnel' && tb.corners2?.length) {
+        put('', TINT.neck, mid, turn([0, 0, 1]), [-WAIST, WAIST, FAR]);
+        out.at(-1).rimOf = WAIST_CUT;
+      }
     }
   }
   return out.slice(0, TINTS);

@@ -1095,10 +1095,12 @@ export function encodeDeepUrlParams(d, stView, colorPerm = null, baseUnit = 400,
   return parts;
 }
 
-/** A motion of the plane, told in this camera's frame, as an address tells it: from the pane's radius over the rim, as the view is. back: and read again from there. */
+/** The motion that leads from this camera's frame to the one that an address tells the picture in, from the pane's radius over the rim; null where they are one. */
+export const deepToTold = (d) => (!d || d.mode === 2 || d.vRefPx === deepUnit(d) ? null : deepRise({ ...d, vRefPx: deepUnit(d) }, d));
+/** A motion of the plane, told in this camera's frame, as an address tells it, as the view is. back: and read again from there. */
 export function deepMotionTold(d, M, back = false) {
-  if (!d || d.mode === 2 || d.vRefPx === deepUnit(d)) return M;
-  const S = deepRise({ ...d, vRefPx: deepUnit(d) }, d), Si = inv(S);
+  const S = deepToTold(d), Si = S && inv(S);
+  if (!S) return M;
   return back ? mul(Si, mul(M, S)) : mul(S, mul(M, Si));
 }
 

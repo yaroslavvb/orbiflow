@@ -35945,7 +35945,7 @@ By principle: 0, the whole catalog and some 1,200 other symbols for names, place
 **Known.**
 
 - A link of a view that plays along a named line does not say which copy of the line it is on, so about one in four goes another way when it is opened again.
-- On Riemann's sphere an angle of the dial is that of the plane on the ball, not of the picture, once a hand has turned the ball. In the full app it is that of the picture. Which it should be is his to say.
+- On Riemann's sphere an angle of the dial is that of the plane on the ball, not of the picture, once a hand has turned the ball. In the full app it is that of the picture. Which it should be is his to say. (*Thu 31 Dec 2026:* of an angle that is not so. The full app too tells it from the ball, by his note of Mon 14 Dec, 21:38. What the dot and the arrow of the dial are to show is what is left to ask: `DESIGN_PRINCIPLES.md`, "His to decide".)
 - M from the full app does not say the copy of the pattern that the view is on (`copy=`), so after a drag the inks can still differ on that way.
 - The full app says Swirls where Mini says Clocks.
 
@@ -37323,6 +37323,186 @@ By principle: 0, the class; 8, first pictures; 10, the meters count alike.
 
 **Waiting for his look** · the iPad, first visit after the release: [the opening](https://yaroslavvb.github.io/orbiflow/).
 
+## Wed 30 Dec 2026 · after n-1227-202729, spoken Sun 27 Dec, 20:27 · `QUEUE.md`, item 72 · Play keeps the beat at every speed, and its dial and the address say where it goes · Hub #661
+
+> when I select the speed, it should connect to the period … when I have the flower blooming, I want every time I switch, it switches from one to another, and they both bloom in the center of the screen
+
+And of 8 December: *"Every time I press play and stop, it starts scrolling in a different direction"*.
+
+**What was wrong.** Speed 1 has kept the beat since 27 December. Seven things had stayed behind.
+
+1. *At speeds above 1 the centers came unevenly where two distances take turns.* The fives of `∗532` stand 63 and 117 degrees apart. At speed 4 they came 1.73 and 1.07 s after one another, not 1.5. Play took 0.7 s to go over to the next pace, whatever its speed, and began only as a center stood in the middle.
+2. *On three hyperbolic surfaces one leg went more than twice as fast as the next.*
+3. *After a hand had turned, dragged or swiped the picture under Play the old dot stayed lit*, on the disc and on the planes.
+4. *Loaded again, or stopped and set going, Play took another copy of its line.*
+5. *On the band the picture came to lean* after long slides.
+6. *Left and Right of Play lit nothing on four of the seven strips*, nor the two turns on any `∗n•`.
+7. *Another pace, or another round chart, sent Play another way.* After a swipe over `442` to 62 degrees it turned to 45 at speed 2. Of the hyperbolic plane's rides from center to center every second one lost its line in a look at Klein's disc.
+
+**Class.** Every dot and every named way, both ways round, with and without an assignment of time, at any speed. For the dial, the address and the next press: every view in which a way may lie at any angle, the strips, the balls, the cusps; a turn, a drag, and a swipe while its picture still runs on; another pace, another round chart, a page that opens on the Surface, and a view that Orbiflow Mini sends. For the band: every hyperbolic surface that is told by its tiles. For the lights: every strip and every rosette.
+
+**Built.**
+
+- **The pace goes by the place** ([`src/play-tempo.js`](src/play-tempo.js)). Half of the change comes before a center and half after it, and the paces are chosen so that each leg has its way in its time. No step is seen: at speed 4 the pace changes by 4 % a picture at the most.
+- **In step at every speed at which Play and the print meet.** The print keeps its own clock. So at 2 every second flower is open in the middle, at 4 every fourth, always the same ones.
+- **A leg more than twice as fast as the slowest takes a period more**, as on a ball: `∗552` with halves of the period, `335` with thirds, `∗335` with halves. The other 17,752 ways of the catalogue keep their times.
+- **The lit dot, the angle in the address and the next press go by where Play goes now.** Where no dot lies there the dial has one more. That holds where Play keeps clear of a cusp too. Reload goes by the dot that he chose, from center to center as that did.
+- **The address says which copy of the line it is** (`way=`), but only where a page opened there would take another ([`src/play-told.js`](src/play-told.js)). Older pages and Orbiflow Mini pass over what they do not know. The three numbers that Mini writes there are read now for its dots too.
+- **Play stays on its line** at any other pace, and in another round chart and back: the disc, Klein's and the radial views, a plane and its projective disc. Along one that lies far aside, clear of a cusp, it goes on as fast as it went.
+- **The band's line is put back** each time the picture comes to a tile where it stood before ([`src/band-line.js`](src/band-line.js), `createLineKept`), by less than one can see. So it does not matter how far up or down a hand has gone since.
+- **Left and Right light the least slide of the strip, and the turns the least turn.** A lit slide lies within the band; on `∞∗` it lay beside it.
+
+| | before | now |
+| --- | ---: | ---: |
+| `∗532`, dot at 71°, speed 2: seconds apart | 3.30, 2.45 | 3.00, 3.00 |
+| speed 4 | 1.73, 1.07 | 1.50, 1.50 |
+| speed 8 | 0.88, 0.50 | 0.75, 0.75 |
+| `∗732`, 90°, speed 4 | 1.71, 1.16 | 1.50, 1.50 |
+| `∗552` with halves, one leg to the other | 2.49 times as fast | 1.20 |
+| the path's number is another way than Play goes, 216 rides under a hand | 144 | 0 |
+| another dot is lit | 155 | 0 |
+| 1,936 rides, opened again by their own address: along another line | 766 | 0 |
+| stopped and set going: along another line | 703 | 0 |
+| `22f` on the band, 10,000 px on: its line beside its place | 2.2, lost | 0 |
+| another round chart and back, hyperbolic rides from center to center: another line, or none | 31 of 64 | 0 of 77 |
+| views that Mini sends from the middle of such a way: another line, or none | 182 of 210 | 12 of 210 |
+
+**Checked.**
+
+- *Plain Node*, over a third of the ways of the catalogue: 12,000 rides at ten speeds, from a quarter to sixteen times, both ways round. No center came more than 8 ms off its time. At speed 1 every one was open, 3,807 of 3,807. Ways whose legs are alike go at speed 1 as they went, to twelve digits, but for two on which a leg now ends one picture later. On every hyperbolic surface with a closed line the band is after 100 units along it the picture that it was.
+- *A second reader*, by lot: 2,760 rides at twelve speeds, the speed changed on the way, told by the picture alone: every center within 6 ms of its time. 3,400 old links at speed 1: the lines and the legs of before. 90,000 random acts of a hand, the dial, the card and Reload: nothing threw, the lit dot stood where Play went, and 32,000 addresses opened on the very way, but for ten at exact ties and at cusps.
+- *Units*: 19 new tests, and 18 of the second reader's. Each part taken out again by itself fails one. The 149 files that reach Play pass.
+- *Browser*: 58 sections on Play, its card, the lists, hands, swipes, addresses, the strips and the band, on small Intel chips and on an NVIDIA card. What fails there twice fails on clean main there too: a flick by the clock, and the pull of the card's longest list. The new sections pass, 27 of 27; on the page before 12 of the first 23 fail. After the second reading 28 of them ran once more, six on the last source: what fails twice fails on clean main too, and one on Reload's list ran out of its time after 70 checks that pass.
+- *By eye*, beside the page before: the band of `642` after 10,000 px, the dial after a turn and a swipe, and what lights on the strips, on the ring of `∗22∞` and on `∗5•`.
+
+By principle: 0, the classes above; 1, each view; 5, a link and a reload go along the very line; 7, the pace goes over softly (from one picture to the next by 4 % at speed 4, by 11 % at 16), and no press makes the picture leap; 9, no word was added.
+
+**Known.** At speed 2 and more not every center can be open, for the print has one flower in its period; at a speed such as 1.15 the flowers drift past the middle by turns. Where two distances take turns the picture's own speed does too: at speed 8 `∗532` goes from 400 to 1,150 px a second and back every second and a half. One address in 250 opens on the right line and out of step: a long closed line is not always found again. `∗7•` and up light nothing, for Time + Color has no group for them. After a swipe a named way stays lit in the list, though Play goes elsewhere. On Riemann's sphere the lit dot is an angle of the plane, so it stays as a hand rolls the ball.
+
+**Not tried.** His devices, Safari, a real finger or trackpad, the whole suites.
+
+**Waiting for his look** · the laptop: [`∗532` at speed 4](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&dir=71&rate=4&play=1) and [`∗732`](https://yaroslavvb.github.io/orbiflow/#k=*732&print=jets&dir=90&rate=4&play=1): the centers come evenly, and one in four is open. [`∗642` under Play](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&dir=300&play=1): turn it with Shift and a drag, then hold Play's key and look at the dot. [`642` on the band](https://yaroslavvb.github.io/orbiflow/#k=642&chart=band&print=chain): two fingers along it for a minute. [`∗∞∞`](https://yaroslavvb.github.io/orbiflow/#k=*ii&print=drops): hold Play's key, and the pointer over Left.
+
+## Wed 30 Dec 2026 · p-a87f4f8c-1230-1449, typed about 14:49 · `QUEUE.md`, item 72 · A dot that is pressed late leads the picture over, on the disc and the planes too · Hub #661
+
+> yes to both
+
+to: *"If you press a dot on Play's dial a little late, on the disc or a plane, the next centers pass beside the middle. Mini moves the picture over so they pass through it. Should the full app do the same?"* (The other question was of the inks in Mini, where nothing is to be done.) And of 27 December: *"every time I switch, it switches from one to another, and they both bloom in the center of the screen"*.
+
+**What was wrong.** A dot meant whichever line lay near the middle as it was pressed. On `∗642`, between two flowers, all the next ones then went by beside the middle, by up to 0.87 of a unit, a third of the pane, and the first of them up to 2.3 s off its bloom. And the dial had other dots at every moment.
+
+**Class.** Every dot that leads to a next center, on every hyperbolic surface and every plane, in every chart whose dial is about a point. Pressed at rest and under Play, at any moment, again on the way over, after a hand, while a flick runs on or a hand holds the picture; on a page that a link has opened, and after Reload; at every speed and backwards; with and without an assignment of time.
+
+**Built** ([`src/play-onto.js`](src/play-onto.js)).
+
+- **The dial is about the nearest center.** Its dots stand evenly round that at any moment. While Play goes it stays with the kind of center that Play goes from and to.
+- **A press leads the picture over to where it would be by now, had it left that center at the beat by the new dot.** So the very next center comes through the middle, on its beat and open. A center that is still to come comes first, and Play leaves it by the new way.
+- **The picture bends and turns no corner.** The way that it went dies away in a third of a second, as in Mini. It is there by the next beat where that leaves it the time, and after three seconds at the most. Only for a dot that leads back, or nearly, does it stand for a moment, to turn round.
+- **Where Play only went past the nearest center**, as among the sevens of `∗237`, the next one comes at the next beat. If the picture would have to go back for that, Play waits instead, and the second is on its beat at the latest.
+- **From rest** the picture goes over the shortest way and finds its step as after any start.
+- **On a way of some periods** it goes to the nearest of its beats.
+- **A press while a flick runs on stills the picture**, as a start of Play does, and is taken from there. While a hand holds it the dot waits for that.
+- **The dot is one after Reload too**, and so is the lit dot of a page that a link has opened, once it is pressed. (A number in an address means a line near the middle, as it did.)
+- **The browser's bar** is written once more when the picture is there: loaded again, Play goes over the centers.
+- **The lit dot, pressed again, leads back** a picture that a hand has moved aside. A hand on the way over has the picture where it puts it: his word of 14 December.
+
+Unchanged: a dot with its center in the middle, every link, the generators' own keys, the lists of Play and of Reload's places. Where the dial means another thing it does so still: in the half-plane the four points of the compass, on the band, the strips and their rings Left and Right, on a rosette its turns. On Riemann's sphere a way turns the ball, and past 16 times the next centers are far outside the pane.
+
+| late presses under Play at speed 1, by a print's clock: 277 rides before, 279 now, from 30 kinds of center | before | now |
+| --- | ---: | ---: |
+| the second center more than 0.02 of a unit beside the middle | 224 | 1 |
+| the farthest beside | 2.95 | 0.12 |
+| the first center more than 0.1 s off its bloom | 175 | 26 |
+| the second | 27 | 1 |
+| `∗642`'s Jets, pressed half way: the centers beside the middle, px | 42 to 67 | 1.3 |
+| how far apart they come, s (4.6) | 3.6, 1.4 by turns | 4.6 |
+
+**Checked.** In plain Node from 30 kinds of center on 27 surfaces, at ten moments: after the way over each next center is less than 0.0001 beside the middle, at speeds 1 and 4 and backwards. (The one ride at 0.12 is by a dot of `222222` whose line goes by its centers so, as it does when pressed on time.) By lot over the catalogue, 158 late presses: the second center is beside the middle in 5, and on the page before in 113 of 135. Ridden on for two lengths of its line the picture found itself again in 922 of 925 rides; the three are on `22∗∞`, as before. 48,000 random acts at the dial: nothing threw, and no way over took more than three seconds. Seven new tests, six of which fail on the source before, and the second reader's (above). In Chrome the film of `∗642` in the Jets with a second dot pressed half way, and his view of 27 December with half a period of delay: 7 of 7, and 3 of 7 on the page before. I looked at stills of the first at the next two beats, beside the page before: the flower stands open in the middle, where it stood between two. The second reader looked at five beats each on `442`, `∗632`, `3333`, `732`, `433` and `2222`: the flower within a pixel of the middle, every 4.60 s, and open. Before, none came within 14 px on four of the six. A press costs 1 to 5 ms, as it did.
+
+By principle: 0, the class above; 5, a link of the way over has the very line, as far beside the middle as that still is, and once it is there the bar says so; 7, no press makes the picture leap; 9, no word was added.
+
+**Known.** Where the centers lie far apart a late press moves the picture fast. At speed 1 it goes by 21 px from one picture to the next at the most in 99 presses of 100, and by 26 at the farthest; at speed 4 by 58 and 68 (`3333`, `234567`), where Play itself goes by 10 to 19. The pace swells and dies away: it changes by 4 px at the most from one picture to the next. A dot whose line runs beside its centers takes the picture to that line, so they go by beside the middle: 0.12 on `335` after every such press, and up to 0.83 on `25∞` (more than 0.1 in 9 of 260 presses by lot), 0.66 on `2∞∞` (13 of 166) and 0.31 on `222222` (one of 334). One larger dot in ten leads to no next center and goes straight on, as before. A dot pressed on the hyperbolic plane while a second finger holds the picture goes straight on in two of five, for its angle is none of the dial's once that has let go. For up to three seconds after a press the bar has the moment of the press. Where an assignment gives the turns about a center a time of their own, as halves do on `∗642`'s first mirror, the petals of a flower open by turns. A dot to another petal is up to half a period out of step then and finds it by the fourth center, as it does when pressed with the center in the middle.
+
+**Not tried.** His devices, Safari, a real finger or pencil on the dial, the whole suites.
+
+**Waiting for his look** · the laptop: [`∗642` under Play](https://yaroslavvb.github.io/orbiflow/#k=*642&print=jets&dir=300&play=1): hold Play's key, and press another dot half way between two flowers. The next one opens in the middle.
+
+## Wed 30 Dec 2026, from his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app" · `QUEUE.md`, items 64, 71, 72, 74 and 77 · Seven places where the picture changed at a stroke or showed nothing, and one that was not there · Hub #662
+
+**Class.** Lines of the queue on principle 7, no change he did not make, each looked at over the list that its case belongs to.
+
+| | What one saw | The list | Before | Now |
+| --- | --- | --- | ---: | ---: |
+| 1 | A closed shape is bare as it opens in the Swirls, the Scrolls and Draw | 163 closed shapes, two prints | 36 and 48 with under 3 % of what one sees in ink | none: 7.8 % at the least where it was mended, 3.2 on the others |
+| 2 | By day the foot of the half-plane flashes lighter as a hand comes down | nine surfaces, five prints, day and night | the worst row by 50 of 100, by night 18; the middle view by 30 and 7 | 12, by night 10; 5 and 5. Where a cusp comes down the Rings by day as before, by 26 |
+| 3 | On Klein's disc a mark is round at rest and pressed under a hand | some 60 views, as on a laptop's and an iPad's card | not there | |
+| 4 | At Unfold's end a flow stops for a tenth of a second, and is seen twice for 0.4 s, there and back | six surfaces, five charts | light laid over the flow: 4,041 | 467, the marks' own |
+| 5 | Under the scissors a letter stands at each tip of a flat shape in the Jets, the Fluid, the Ripples and Draw | three shapes, laptop and phone | 4 words | 0 |
+| 6 | As Zip's patch comes the figure under it drops its print at a stroke, and on the way to Unfold the patch goes at one | five surfaces | 93 to 332 of 1,000 px in one picture | 1 to 10 |
+| 7 | Under Plain and the scissors a white ring stands beside the cut of a tube | six tubes | on three | on none |
+| 8 | Past a Length of 6.3 the colors of `ff` and `f∗` come and go | 321 Lengths, eleven assignments | gone at 2 (at 23 on 29 December) | at none |
+
+**What was wrong, and what was built.**
+
+1. A body is cut open in front, so the middle of its tile, where the one scroll of a copy stands, is at the back. Where next to none of the ink is in sight, the eye stands round there now, as high as before ([`src/ink-side.js`](src/ink-side.js)). A shape opens so. One that is in sight goes round in 0.8 s once such a print is there, and back with another. One that a hand has turned stays, and so does one under a slider, a pencil or Unfold. The address names no eye that no hand has moved, and the telemetry counts that turn as no hand's.
+2. At rest one painter laid every copy down to the rim, each with an edge a pixel soft and lines as wide as a screen can show: a dark strip. The painter under a hand has the print's own light there. By the disc's rim the first has had that since 27 December. Now it has it here: the smallest copies go out by their size, the dark lines round them long before, and the ground has their light (`smallOf`, [`src/chain-gl-rim.js`](src/chain-gl-rim.js)). How far up was set beside a hand's picture of the same place, by its colors. So at rest the lowest 4 to 12 px are another picture by day (up to 25 under figures), with paler lines up to 44 (59 round figures); by night the lowest 2 to 11, with paler lines round stones up to 23, and figures and the Rings are as they were. Where a cusp's lobe comes down, as on `23∞`, bare or as one stone, the lines alone go. On the band, and where the cell is too large for the painter under a hand, as `oo` on a laptop, one painter has both pictures, and they are as they were.
+3. They are round both ways, in every print, and were on the page of 29 December. Below 0.8 of the zoom most prints have them pressed, at rest as well.
+4. The stage's last picture stood over the Pattern so that the marks came softly, and the flow stood in it. A flow goes on at once now. The marks alone come up over it, by one strength on all their canvases.
+5. The shape was given the small pane's canvas, names and all. It has it now as it was before them. On a phone, where nobody sees that pane, none is laid.
+6. The figure keeps its print until it is out of sight, and by his own hand the patch fades, from where it is if it was still on its way in.
+7. The ring stands for the cut, and the scissors open that at another height. It goes as the cut opens.
+8. Two walls of the piece were made neat twice over, which far out costs their last digits. They stay what they were made.
+
+**Checked.** By principle: 0, the lists above. 3, item 2: one light at rest and in motion. 4, item 1: a first view with the motif in sight. 7, items 2, 4 and 6 picture by picture on one clock. 8, the ink's side is asked for as a shape comes into sight in such a print, 2 to 5 ms on the Intel where it stays and 5 to 30 where it turns, and the half-plane lays fewer copies. 9, no word was added.
+
+- *Unit tests*: 24 new. One holds what must not change; each of the others fails on the source before, or with its own line taken out. Of the 240 files that name what was changed, and of those near the last mends once more, only what fails on the page before fails.
+- *Chrome on lab machines*: 61 sections near by, and 35 again after the last mends. What fails there fails on the page before too, on the same machine. The check of the foot holds `∗642` to 12 of 100 by itself, and it has 8; it had been set beside `642`, which had 25. `∗237` is held to 14, as before, and has 12, of which 8 are its mirrors. Another waits now for the patch to fade.
+- *Pixel by pixel*, for item 2: 33 views on one card, at rest and under a hand. Nothing but the half-plane's foot has changed by one level: at rest, and under the scissors in motion too, where the same painter has both. Then 90 views there, day and night: none is farther from the hand's picture than before, in light or in color. And 14 where one painter has both pictures, on the band as well: alike. On the six round charts nothing flashed, and nothing does: 42 views.
+- *Stills* of all eight, before and after, looked at.
+
+**Not tried**: his devices, Safari, a real finger; what item 1 takes on a phone.
+
+**Known.** By day a sharp small band is darker than the same band mixed as light, so up to 12 of 100 are left at the foot. The Swirls and Draw, whose marks are on unless he puts them away, still stand for a tenth of a second as Unfold ends and are seen twice after it. As Unfold ends the picture grows sharper from one picture to the next, as it did with the marks off. Past a Length of 6.84 the Jets have no colors on `ff` and `f∗`, and say so.
+
+**Waiting for his look** · the laptop: [`oo` in the Swirls](https://yaroslavvb.github.io/orbiflow/#k=oo&print=clocks&tab=surface), then Voronoi, then the Swirls again; [`222` in Draw](https://yaroslavvb.github.io/orbiflow/#k=222&print=draw&tab=surface); [`237` in the half-plane, by day](https://yaroslavvb.github.io/orbiflow/#k=237&print=pebbles&chart=uhp&marks=0&theme=light), a slow drag; [`632` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets&tab=surface&marks=1), Unfold and back; [`2222` in the Jets, scissors on](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets&tab=surface&dec=1); [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=weave&tab=surface), Zip it up from Unfold's strip, and back.
+
+## Wed 30 Dec 2026 · After a click the keyboard goes on doing what it says, a pinch is the picture's wherever the pointer is, and a pair of pants is called one · his word on Space, Sat 12 Dec, 17:24, and his ask of Sat 26 Dec, "go through requests and keep improving the main orbiflow app" · found by a reader at the laptop, no new note of his · Hub #670
+
+> basically, space is there to pause things
+
+**What was seen.** A print taken from the list with the mouse, then Space: the list opens again and the Jets go on. After the key of the whole screen Space gave the page back. After a Length was drawn, or with Play's card up, G, Space, +, −, 0, C and M did nothing. Two fingers that parted over the bar made the whole page larger, and nothing over the picture brought it back. Escape left the board of the drawings up after a drag on the model. One slider of the Jets touched, the others stayed away. The first key after a drag put a line round the whole window, and it stayed. And the board said "Sphere" over a plane, a cone and a tube.
+
+**What it was.** A browser leaves the keyboard on what a hand has pressed, and Space presses that again. A slider counted as a field that is typed in. Only the picture took a pinch. The board heard Escape with the keyboard inside it alone. Nothing told the list that the hand had let go. The line was the browser's own, round a canvas as large as the window. The figure's name knew handles, crosscaps and mirrors, and nothing else.
+
+**Class.** All that can be pressed in 15 states of the page, by a mouse and by a finger; every slider; everything a pointer can stand on; the three pictures that can have the keyboard; the names of all the catalogue; every string of the page.
+
+**Built.**
+
+- One rule for the keyboard ([`src/page-keyboard.js`](src/page-keyboard.js)). Space is a key's where the Tab key has brought the keyboard to it, or an arrow has gone along an open menu. After a press of a hand it pauses what is in front, or goes on with it. It is so with Play's key and the pause key too: Space never pressed those before, for whoever had come there by Tab. A slider keeps the arrows, Home, End and the page keys; a typed field keeps all. Left and right, dead after a click on the key of a list, go through the book there too.
+- Escape puts the board away, and what its star tells, wherever the keyboard is.
+- A pinch on a trackpad goes to the picture in front, over the bar and every card; over the book and the ⓘ card nothing happens. On glass two fingers magnify the page over a card, as before.
+- The list of the prints is whole again as the slider is let go; after two fingers on a trackpad 0.6 s after their last stroke.
+- No line round the window. The Tab key puts a ring round the middle of the picture, in the small pane under the scissors too, and the next press takes it away.
+- The figure has the ⓘ card's name: Plane, Cone, Disc, Strip, Cylinder, Möbius band, Pair of pants. A ball is a sphere with what it has on it, its funnels too.
+- Time + Color says "offset" everywhere, "Center" stands beside "Color", nine views are "Nine", and "Rigid mirror disc" stands where a point lies inside the mirror.
+
+| | before | now |
+| --- | ---: | ---: |
+| of 140 controls, after how many Space, G, + or 0 went wrong (the whole page in Node) | 126 | 0 |
+| the same in Chrome over 61, by a mouse; by a finger | 45; 44 | 0; 0 |
+| of 12 places, over how many a pinch magnified the page | 10 | 0 |
+| of 148 surfaces, how many were called a sphere and are none; kept silent on their funnels | 71; 10 | 0; 0 |
+
+**Checked.** By principle: 0, the class, asked of the page itself; 2, one place each for Space and the pinch (Escape is heard in eleven modules still); 6, no key is dead; 7, the furniture stands still; 9, the names and one spelling. New: [`test/keys-after-a-press.test.js`](test/keys-after-a-press.test.js), two tests in `test/page-says.test.js`, four browser sections; each fails on the page of before. My own section found one thing more: Chrome keeps a key lit for a sixth of a second after a tap, and Space coming up pressed it. Of the 176 unit files that name what changed one waits for the join, and one wants a git folder, which the lab machines have not. 49 more browser sections, 843 checks: eight wrong, and the same eight on clean main.
+
+**Read a second time.** Every key of the keyboard, after a press of the hand and after the Tab key, on 169 controls in 19 states of the page in Chrome, on 47 of them by a finger too at the iPad's size and on 30 at a phone's, beside the page of before: 11,685 presses; and 5,864 in Node. After a click Space pressed a key again on 126 of the 169, now on none; and nothing is lost to somebody who has the keyboard alone. Four things had got worse, and are mended. Between two strokes of two fingers on a slider the whole list flashed up over the picture. With the scissors on in Spacesheep's frame the ring was wider than its pane, 1,055 px of 1,009, and in the small pane 295 of 292: two lines were left of it. In a browser that draws in a few strong colors alone there was no ring. Home did nothing on Play's dial. And Control with Tab, which goes to another tab, counts no longer as the Tab key. Then 36 faults were put back into the source, one at a time: 13 were seen by no test in Node. Ten have their check now. (The test which says that the arrows go through the book after a click on the key of a list had asked a key that opens nothing.)
+
+**Kept.** After a path is chosen in Play's card the first Space puts the card away, the next stops Play (his note of Wed 23 Dec).
+
+**Not tried.** His devices, a real trackpad, and Safari itself: its pinch, which comes by other events, and its way of giving the keyboard to no key that is clicked were made in Node, where the whole table is right with them too. A screen reader: by the source of Chrome and of WebKit its press reaches the page as a hand's, so Space after it pauses; its own press works as ever. The trackpad of an iPad tells of a pinch as its glass does, and is left to the browser over a card like that.
+
+**Waiting for his look** · the laptop: [the Jets of 632](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets). Take a print, press Space; hold the key of the prints, draw a slider, let go, press G; pinch with the pointer on the bar. And [the drawings of fff](https://yaroslavvb.github.io/orbiflow/#k=fff&tab=surface).
+
 ## Wed 30 Dec 2026, about 21:30, typed · "Come up with and implement another layer" · p-6d07219c-1230-2130 · The Waves: five differential equations whose films keep to the colors and the times of the symmetries · Hub #676
 
 > Come up with and implement another layer, maybe motivated by some animations in https://yaroslavvb.github.io/animated-groups-fable/, come up with an interesting one with some extra choices of layers using other differential equations. Differential equations that obey the color and time symmetries . Edit as another layer in addition to Jets. Maybe have Landa-Ginzburg or something. I basically want to play around with novel animations after specifying orbifolds/symmetries
@@ -37364,3 +37544,4 @@ And at about 23:10, while it was being built:
 **Not tried.** His devices, Safari.
 
 **Waiting for his look** · the laptop: [the Pool on a surface of two handles](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fields&tab=surface); [the Crystal on `∗442`, whose every mirror swaps the two colors](https://yaroslavvb.github.io/orbiflow/#k=*442&print=fields&eq=crystal&tc=c2.1.1.1); [the Quantum on `23∞`](https://yaroslavvb.github.io/orbiflow/#k=23i&print=fields&eq=quantum); [the Pool on `632` in two colors](https://yaroslavvb.github.io/orbiflow/#k=632&print=fields&tc=c2.1.0); [the Spirals on `333`, three colors and three times](https://yaroslavvb.github.io/orbiflow/#k=333&print=fields&eq=spirals&tc=c3.1.1_t3.1.1).
+

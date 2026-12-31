@@ -16,15 +16,17 @@ import { tightenCuspedCoreBox, extractDomainCusps, nearestCusps } from './fluid-
 const REACHES = [5.4, 6.8, 8.2];
 /** And how far for a closed surface whose piece is not whole by then: seven handles have walls to copies 9.9 away, a ring with four corners on each of its edges to 13.9. */
 const FAR_REACHES = [9.4, 10.6, 11.8, 13, 14];
+/** The grid's box about a piece that a closed figure wears: closer than about the surface's own (polyBoundingBox), for each cell beside the piece makes those on it wider. A step reads over a wall within that, and the piece's far tips lie in it whole. */
+const CLOSE = Object.freeze({ beside: 0.03, least: 0.01 });
 const NUDGE_X = 0.137;
 const NUDGE_Y = 0.059;
 const NUDGE_FLAT_Y = 0.15;
 
 /**
  * The piece of a hyperbolic surface, in the frame with the piece's own point at the origin; null where it has none.
- * `frame`: a print's own point and axes (fluid-domain.js, scrollLayoutDomain).
+ * `frame`: a print's own point and axes (fluid-domain.js, scrollLayoutDomain). `about`: another middle than its own, the motion that takes the hexagon of its home pair of pants there (fluid-domain.js, pieceAbout).
  */
-export function hyperbolicDomain(model, key, frame) {
+export function hyperbolicDomain(model, key, frame, about = null) {
   const st = model.st;
   const geo = model.geo || geometry(st);
   if (st.elementary) return tubeDomain(st, key);
@@ -33,9 +35,9 @@ export function hyperbolicDomain(model, key, frame) {
   const measure = areasOf(st), fits = measure.compact && mayFit(st), domPants = homeOfPiece(st, geo, measure);
   let p0 = ownPoint(geo.hex[domPants]);
   // (a print's frame may stand five units off after a cut, and more. It is a motion to its last digits as it is made, and tidy left 1e-9 for 1e-12 there: its far walls were a tenth of a unit and more beside their places)
-  const C0 = frame ? mul(scrollIsometry(frame), toOrigin(p0)) : toOrigin(p0);
+  const C0 = about ?? (frame ? mul(scrollIsometry(frame), toOrigin(p0)) : toOrigin(p0));
   const C0inv = inv(C0);
-  if (frame) p0 = apply(C0inv, ORIGIN);
+  if (frame || about) p0 = apply(C0inv, ORIGIN);
 
   let { els, poly } = findPiece(st, geo, domPants, C0, C0inv, measure), walls = collectPolyWalls(els, poly, false);
   // (a polygon that was left with a side open may be whole by its walls all the same, for each brings its partner along: that piece stays as it is)
@@ -53,7 +55,7 @@ export function hyperbolicDomain(model, key, frame) {
   const rBox = hasIdeal ? 0.97 : gridRadius(rMaxP);
   const area = (st.F || 0) > 0 || !(bend > 0.2) ? Math.max(2.5, bend) : bend;
   const splatRadius = brushRadius(rMaxP, walls.length, area);
-  const { domCenter, domHalf } = polyBoundingBox(poly, rBox, 0.98);
+  const { domCenter, domHalf } = polyBoundingBox(poly, rBox, 0.98, about ? CLOSE : undefined);
   const areaFinal = ownArea === null ? area : ownArea;
   const inradius = hasIdeal ? 0 : smallTileInradius(rMaxP, areaFinal);
 
@@ -85,7 +87,7 @@ export function hyperbolicDomain(model, key, frame) {
   if (cusped(st)) {
     domain.allCusps = extractDomainCusps(st, geo, domPants, C0, domain);
     domain.cusps = nearestCusps(domain.allCusps);
-    if (domain.cusps.length > 0 && poly && poly.P && poly.P.length >= 3) tightenCuspedCoreBox(domain, poly);
+    if (domain.cusps.length > 0 && poly && poly.P && poly.P.length >= 3) tightenCuspedCoreBox(domain, poly, about ? CLOSE : undefined);
   }
 
   if (st.colorSym === 'star238c' && walls.length === 3) {
@@ -121,7 +123,9 @@ function tubeDomain(st, key) {
   const seen = new Seen(2e-3);
   seen.add([0, 0, 1], false);
   const takeElem = (G) => {
-    const g = tidy(mul(mul(C0, G), C0inv));
+    // (a far one is kept as it is made, and so is its wall below: it is right to its last digits. Until Wed 30 Dec 2026 both were made neat, which far out costs the last seven of them, and twice over more: past a Length of 6.3 the way back
+    // over a wall of f∗ ended up to five thousandths beside the way there, and at some Lengths no colour fitted)
+    const made = mul(mul(C0, G), C0inv), g = made[8] < FAR_KEPT ? tidy(made) : made;
     const w = [g[2], g[5], g[8]];
     if (!(w[2] > 1 + 1e-6) || !(w[2] <= Z_FAR) || !Number.isFinite(w[0] + w[1] + w[2])) return;
     const flip = det(g) < 0;
@@ -140,7 +144,7 @@ function tubeDomain(st, key) {
     }
   }
   const poly = clipKleinDomain(els);
-  const walls = collectPolyWalls(els, poly, true);
+  const walls = collectPolyWalls(els, poly, true, FAR_KEPT);
   if (!walls) return null;
 
   let rMaxP = polyMaxRadii(poly)[1];

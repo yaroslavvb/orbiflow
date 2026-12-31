@@ -7,7 +7,7 @@
 //   cutName(id)              a cut as a sentence names it
 
 import { cutsOf, piecesOf, sigOf, sigText } from './model.js';
-import { describe } from './describe.js';
+import { describe, edgedByMirror } from './describe.js';
 import { escHtml, kindOfCut } from './cut-card.js';
 import { isFixedCut } from './page-ask.js';
 import { nameOfPrint } from './page-print-menu.js';
@@ -112,7 +112,7 @@ export function createPageWords({ page, ask, parts, dom: { $, iosGuest, cutBtnEl
     if (m.kind === 'B') return 'Bad orbifold: no constant-curvature tiling';
     if (m.kind === 'S') return `Spherical orbifold: rigid (${SPHERE_DRAGS[activeSphereChart()] || SPHERE_DRAGS.globe})`;
     if (m.kind === 'E' && m.euclid) return m.st.rosette ? 'Rosette: rigid' : m.st.frieze ? 'Frieze strip: rigid' : cutsOf(m).length ? 'Flat orbifold: adjust its shape on the card' : 'Flat orbifold: rigid';
-    if (!canCarve(m)) return cutsOf(m).length ? 'Adjust the shape on the cards' : 'Rigid mirror polygon: nothing to cut';
+    if (!canCarve(m)) return cutsOf(m).length ? 'Adjust the shape on the cards' : `Rigid ${edgedByMirror(m.st.orders.length)}: nothing to cut`;
     // (what to tap is said here and nowhere else: beside the features' own buttons, in both panes, and it goes on to the
     //  next step. A line on the figure, the status line's tail, the empty place of the cards and the scissors' own name
     //  said it as well)

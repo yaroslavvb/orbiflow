@@ -218,7 +218,8 @@ export const PRINTED_FRAGMENT = `
 uniform vec4 uFrame;
 uniform bool uSheet, uCopies, uTurning;
 uniform mat3 uSource;
-uniform float uDiscReach, uLens, uNear, uPole, uFineLens;
+uniform float uDiscReach, uNear, uPole, uFineLens;
+uniform vec4 uLens;                                       // so many times nearer than at zoom 1 the picture was drawn, across and down, of its own two sides; and how far beside its middle that of the disc stands in it (torus-print.js, spot)
 uniform vec2 uHeld;                                       // 1 where a flat picture ends at its edge, across a strip and round a rosette, and does not begin again there
 uniform highp sampler2D uFine, uBefore;
 uniform float uOld;                                       // how much there is still of the picture that was worn before this one, of the same tile (gl3.js, recolour)
@@ -244,7 +245,7 @@ vec2 readAt(vec2 p) {
   return p;
 }
 /** Where a place of the disc, or of the globe, lies in a picture of it that was drawn so many times nearer. */
-vec2 laidIn(vec2 p, float lens) {
+vec2 laidIn(vec2 p, vec2 lens) {
   // (a picture that is Klein's disc itself has no reach, and says so by a minus)
   if (uDiscReach < 0.0) p *= 2./(1. + dot(p,p));
   if (uDiscReach > 0.0) {
@@ -258,10 +259,10 @@ vec2 laidIn(vec2 p, float lens) {
     }
   }
   // (the ball's equal-area picture has the whole of it)
-  if (lens < 0.) p *= -1./sqrt(1. + dot(p, p));
+  if (lens.x < 0.) p *= -1./sqrt(1. + dot(p, p));
   return vec2(0.5) + vec2(0.47,-0.47)*lens*p;
 }
-vec2 laid(vec2 p) { return uFrame.z == 0. ? mix(p, clamp(p, .002, .998), uHeld) : laidIn(p, uLens); }
+vec2 laid(vec2 p) { return uFrame.z == 0. ? mix(p, clamp(p, .002, .998), uHeld) : laidIn(p, uLens.xy) + uLens.zw; }
 vec2 sampleAt(vec2 p) { return laid(readAt(p)); }
 ${SKIN_GLSL}${SCROLL_SKIN_GLSL}
 in vec2 vPic; in vec3 vPlace, vNear; centroid in vec3 vInside; in vec3 vBall;
@@ -415,7 +416,7 @@ vec4 finely(vec4 there, vec2 p, vec2 at) {
   float own = 0.;
   if (uPartsAll.w != 0.) {
     if (uFrame.z == 0.) at = (vec3(p,1.) * uPartsFrom).xy;
-    else { vec2 px = vec2(textureSize(uTorus, 0)); own = along(dFdx(at)*px, dFdy(at)*px); float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), uPartsAll.w); }
+    else { vec2 px = vec2(textureSize(uTorus, 0)); own = along(dFdx(at)*px, dFdy(at)*px); float r = uFrame.z*dot(p,p); vec3 q = vec3(2.*p,1.+r) * uPartsFrom; at = laidIn(q.xy/(q.z + 1. - r), vec2(uPartsAll.w)); }
   }
   // (how it changes from pixel to pixel is taken here, before one pixel goes another way than the next)
   vec2 ax = dFdx(at), ay = dFdy(at);
@@ -755,7 +756,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (u.uShift) gl.uniform2f(u.uShift, ...f.shift);
     if (u.uPole) gl.uniform1f(u.uPole, f.pole);
     if (u.uDiscReach) gl.uniform1f(u.uDiscReach, frame.cell?.pole === 0 ? -1 : frame.cell?.reach || 0);
-    if (u.uLens) gl.uniform1f(u.uLens, lensOf(frame.cell));
+    if (u.uLens) { const lens = lensOf(frame.cell), { sides: [across, down] = [1, 1], aside = [0, 0] } = frame.cell ?? {}; gl.uniform4f(u.uLens, lens / across, lens / down, ...aside); }
     if (u.uHeld) gl.uniform2fv(u.uHeld, frame.cell?.ends || [0, 0]);
     gl.uniform1i(u.uSheet, +f.full); gl.uniform1i(u.uCopies, +copy);
     if (u.uEndPart) gl.uniform1i(u.uEndPart, 0);

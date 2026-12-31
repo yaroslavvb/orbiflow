@@ -340,7 +340,7 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
     gl.uniform1f(u.uSeepCap, ctx.seepCap);
     gl.uniform1i(u.uSeepReach, reachScaled);
   }
-  ctx.blitPiece(targetFbo, ctx.DYE_RES);
+  if (u.uRows) ctx.blitRows(targetFbo, ctx.DYE_RES, u.uRows); else ctx.blitPiece(targetFbo, ctx.DYE_RES);
 }
 
 /** The ink, and what a hand has drawn that the film does not have yet; but not where the print stands (fluid-gl-film.js, turnStands). */

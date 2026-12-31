@@ -9,14 +9,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlayRig, pointsOf, kindsOf, bring, far } from './support/play-rig.js';
+import { timesOf } from './support/times-of.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { applyView } from '../src/model.js';
 import { ORIGIN, apply, slide } from '../src/hyp.js';
 import { norm3 } from '../src/gl-math.js';
 import { stepSphere } from '../src/sphere.js';
 import { baseFluidDomain, buildFluidDomain, tcPlaceOf, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
-import { tcGens, tcLocate, tcRows, tcTurnings } from '../src/tc-kernel.js';
-import { offsetsNear, offsetsWith } from '../src/tc-group.js';
+import { tcLocate } from '../src/tc-kernel.js';
 import { TC_PERIOD, tcClear, tcFresh, tcParse, tcSet } from '../src/tc-store.js';
 import { buildJets, jetLook, setJetLook } from '../src/jets.js';
 import { jetBloom, jetFlash, jetPackets } from '../src/jet-packets.js';
@@ -46,15 +46,6 @@ function withTime(sig, text = '', more = {}) {
   };
   put(text);
   return { ...rig, sig, now, put, plan: () => print.tc };
-}
-
-/** Assignments of time that fit the surface: halves, thirds, quarters and sixths of the period, each with the first generator that can have one, and one that turns time round. */
-function timesOf(m) {
-  const base = baseFluidDomain(m), k = tcGens(base, 0)?.length ?? 0, none = new Array(k).fill(0), out = [], letters = [...none.keys()];
-  for (const n of k ? [2, 3, 4, 6] : []) { const d = letters.map((i) => offsetsWith(tcRows(base), none, n, i, 1)).find((x) => x?.some(Boolean)); if (d) out.push(`t${n}.${d.join('.')}`); }
-  const rev = k && tcTurnings(base).list[1], d = rev && offsetsNear(tcRows(base, 0, rev), none, 2);
-  if (d) out.push(`t2.${letters.map((i) => (rev[i] ? 'r' : '') + d[i]).join('.')}`);
-  return out;
 }
 
 const go = ({ ctrl }, dir, rate = 1) => { ctrl.setPath({ rate, dir }, true); assert.equal(ctrl.goOn(true), true); return ctrl.getPlay(); };
@@ -108,7 +99,8 @@ test('there is a leg to each place like the first in the whole length of a way, 
       seen.dots++; if (q.len > 8) seen.long++; if (Math.abs(first[0].off) > 0.15) seen.past++;
     }
   }
-  assert.ok(seen.dots > 150 && seen.long > 40 && seen.past > 10, JSON.stringify(seen));
+  // (the dial is about the nearest center since the evening of 30 Dec, and by the number alone, as a link has it, a few of its dots lead by none from here: test/play-onto.test.js has them pressed)
+  assert.ok(seen.dots > 140 && seen.long > 40 && seen.past > 10, JSON.stringify(seen));
 });
 
 /** The parts of the period by which the copies round the middle are late, at so many places of a ring, each as `t` or `tr`; and `by` later. */
@@ -271,16 +263,86 @@ test('where they come at very unlike distances the far one takes a period more: 
   assert.ok(seen > 6, `${seen} such ways`);
   // (nor does the pace leap where the first leg ends while Play is still setting out: 2∗2 on Lee's triangle at eight times, from 12.5 to 6.4 in one picture)
   const rig = withTime('2*2', '', { chart: 'lee' }), q = go(rig, 270, 8), paces = []; rig.run(60, () => { paces.push(q.v); rig.now.t += 1 / 60; });
-  assert.ok(new Set(q.legs.list.map(({ way, time }) => (way / time).toFixed(3))).size > 1 && paces.slice(2).every((v, i) => Math.abs(v / paces[i + 1] - 1) < 0.03), paces.map((v) => v.toFixed(2)).join(' '));
+  // (3 in a hundred till Wed 30 Dec 2026: then the far one took 0.87 s and the near one 0.54, where each has 0.75)
+  assert.ok(new Set(q.legs.list.map(({ way, time }) => (way / time).toFixed(3))).size > 1 && paces.slice(2).every((v, i) => Math.abs(v / paces[i + 1] - 1) < 0.05), paces.map((v) => v.toFixed(2)).join(' '));
 });
 
-test('on a ball a far leg that is late by a half of the period takes a whole one more, and goes no more than twice as fast as the near one; every hyperbolic surface keeps its times', () => {
+test('a leg that is late by a half or a third of the period and more than twice as fast as the slowest takes a whole one more; every other way of the catalogue keeps its times', () => {
   const legs = (sig, text, dir, id = '') => { const rig = withTime(sig, text); if (id) bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p); return go(rig, dir ?? rig.ctrl.pathLineTicks()[0]).legs.list.map(({ way, time }) => `${way.toFixed(2)} in ${Math.round(100 * time) / 100}`); };
   // (∗332 from three to three: 110 degrees the near way, and 250 once round its back, which had taken 3 s too)
   assert.deepEqual(legs('*332', 't2.1.1.1', null, 'f0').slice(0, 2).sort(), ['1.91 in 3', '4.37 in 9']);
-  // (as on the page of before the ball's dial: ∗552 with halves by two of its mirrors, 335 with thirds by one of its dots)
-  for (const dir of ['mirror.0', 'mirror.1']) assert.deepEqual(legs('*552', 't2.1.1.1', dir).slice(0, 2).sort(), ['1.68 in 3', '4.19 in 3'], dir);
-  assert.deepEqual(legs('335', 't3.0.1', 133).sort(), ['2.87 in 6', '2.87 in 6', '3.82 in 4', '3.82 in 8']);
+  // (on the hyperbolic plane since Wed 30 Dec 2026: ∗552 with halves went the far one 2.5 times as fast as the near one, 4.19 in 3 s; 335 with thirds one of 3.82 in 4; and on ∗335 with halves it was a near one, 2.87 in 3 beside 3.82 in 9)
+  for (const dir of ['mirror.0', 'mirror.1']) assert.deepEqual(legs('*552', 't2.1.1.1', dir).slice(0, 2).sort(), ['1.68 in 3', '4.19 in 9'], dir);
+  assert.deepEqual(legs('335', 't3.0.1', 133).sort(), ['2.87 in 6', '2.87 in 6', '3.82 in 10', '3.82 in 8']);
+  assert.deepEqual(legs('*335', 't2.1.1.1', 22, 'k0').sort(), ['2.87 in 6', '2.87 in 9', '3.82 in 6', '3.82 in 9']);
+  // (and those that are less unlike have the times that they had: a period, and what the next flower is late by)
+  assert.deepEqual([legs('*732', '', 90, 'k0'), legs('*532', '', 71, 'f0').slice(0, 2), legs('*237', '', 'mirror.0').slice(0, 2)].map((list) => list.map((x) => x.replace(/.* in /, ''))), [['6', '6'], ['6', '6'], ['6', '6']]);
+  let ways = 0, unlike = 0;
+  for (const sig of some(precoded(), 5)) for (const text of ['', ...timesOf(createPlayRig(sig).m)]) { const rig = withTime(sig, text); for (const dir of waysOf(rig)) { const paces = (go(rig, dir).legs.list ?? []).map(({ way, time }) => way / time), most = Math.max(...paces) / Math.min(...paces); rig.ctrl.stopPlay(); if (!paces.length) continue; assert.ok(most < 2.01, `${sig} ${text} ${dir}: ${most}`); ways++; if (most > 1.01) unlike++; } }
+  assert.ok(ways > 500 && unlike > 20, `${ways} ways, ${unlike} of them with unlike legs`);
+});
+
+/**
+ * Play goes along `dir` at `rate` for so long that it has found its step, and then for `more` seconds or some three legs. → of each leg that ends then: { took, ask, late, miss }: how long it was, how long it should be, how long after the bloom of its copy it ends, and how far from the middle the nearest center of the kind `id`
+ * stands then in the picture itself; and the greatest change of the pace from one picture to the next, a part of it.
+ */
+function beats(rig, dir, rate, { id = null, more = 20, every = TC_PERIOD } = {}) {
+  const q = go(rig, dir, rate), speed = Math.abs(rate) === 0.33 ? 1 / 3 : Math.abs(rate), { m, now } = rig, out = [], longest = Math.max(...q.legs.list.map(({ time }) => time)) / speed, settled = Math.max(26, 5 * longest), secs = Math.max(more, 3.5 * longest);
+  let t = 0, was = { end: undefined }, last = NaN, most = 0;
+  const from = now.t;
+  rig.run(Math.round((settled + secs) * 60), () => {
+    const { end, bloom, list, k } = q.legs;
+    if (was.end !== undefined && end !== was.end) {
+      // (it was there within the last picture: the pace says when)
+      const past = Math.max(0, was.done - was.end) / was.v, at = t - 1 / 60 - past, near = id ? Math.min(9, ...pointsOf(m, 1).filter((c) => c.id === id).map((c) => far(m, c.p))) : 0;
+      if (at > settled) out.push({ took: at - last, ask: was.ask, late: off(from + at - was.bloom, every), miss: Math.max(0, near - ((t - at) * q.v)) });
+      last = at;
+    }
+    if (t > settled && was.v) most = Math.max(most, Math.abs(q.v / was.v - 1));
+    was = { end, bloom, done: q.done, v: q.v, ask: list[k].time / speed }; t += 1 / 60; now.t = from + t;
+  });
+  return { q, out, most };
+}
+/** So much of its pace Play may win or lose from one picture to the next, at each speed: at 8 it goes from the least to the most and back in a second and a half. */
+const SOFT = { 0.5: 0.02, 1: 0.022, 2: 0.027, 4: 0.045, 8: 0.09 };
+
+test('n-1227-202729, at every speed: "the time to get to it at speed one should be exactly one period", and at 4 a fourth of it: each next center comes after its leg\'s time over the speed, to within a picture, also where two distances come by turns, both ways; and the pace goes over softly', () => {
+  // (until Wed 30 Dec 2026 the fives of ∗532 came 1.73 and 1.07 s apart at speed 4, for 1.5, and the sevens of ∗732 1.71 and 1.16. Every way whose two distances are unlike was so, a thirteenth of all, at every speed but 1)
+  const seen = { rides: 0, centers: 0, unlike: 0 };
+  for (const [sig, id] of [['*532', 'f0'], ['432', 'f1'], ['332', 'f2'], ['3*2', 'f0'], ['*732', 'k0'], ['*237', 'k1'], ['*335', 'k0'], ['*552', 'k0'], ['2*32', 'k0'], ['*632', 'f1'], ['3*3', 'f0'], ['442', 'f2'], ['*642', 'k0'], ['3333', 'f0']]) {
+    const make = (text) => { const rig = withTime(sig, text); bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p); return rig; };
+    for (const text of ['', timesOf(make('').m)[0]].filter((x) => x !== undefined)) {
+      const unlike = (list) => Math.max(...list.map(({ way, time }) => way / time)) > 1.01 * Math.min(...list.map(({ way, time }) => way / time)), ways = make(text), dirs = waysOf(ways).filter((dir) => { const { legs } = go(ways, dir); ways.ctrl.stopPlay(); return legs.list && legs.list.length < 9; }), legsOf = (dir) => { const { legs } = go(ways, dir); ways.ctrl.stopPlay(); return legs.list; };
+      const dir = dirs.find((d) => unlike(legsOf(d))) ?? dirs[0];
+      for (const rate of [0.5, 1, 2, 4, 8, -4]) {
+        const rig = make(text), { q, out, most } = beats(rig, dir, rate, { id: Math.abs(q0(rig, dir)) < 1e-6 ? id : null }), what = `${sig} ${text} ${dir} at ${rate}`;
+        assert.ok(out.length >= 2, `${what}: ${out.length} centers`);
+        for (const { took, ask, miss } of out) assert.ok(Math.abs(took - ask) < 1 / 60 && miss < 0.02, `${what}: ${took.toFixed(3)} s for ${ask.toFixed(3)}, ${miss.toFixed(3)} from the middle; ${out.map((x) => x.took.toFixed(3)).join(' ')}`);
+        assert.ok(most < SOFT[Math.abs(rate)], `${what}: the pace changes by ${most} from one picture to the next`);
+        seen.rides++; seen.centers += out.length; if (unlike(q.legs.list)) seen.unlike++;
+      }
+    }
+  }
+  assert.ok(seen.rides > 140 && seen.centers > 1500 && seen.unlike > 80, JSON.stringify(seen));
+});
+/** How far beside the middle the way runs. */
+function q0(rig, dir) { const q = go(rig, dir); rig.ctrl.stopPlay(); return q.F ? apply(q.Fi, ORIGIN)[1] : q.axis ? q.axis[2] : 0; }
+
+test('"they both bloom in the center of the screen", at every speed: the print has a clock of its own, so at 2 each second center is open as it comes, at 4 each fourth and at 8 each eighth, whatever moment Play set out at; with his halves half as many, and at a half and a third of the speed each', () => {
+  // (at any speed but those under 1 Play found no step till Wed 30 Dec 2026: at 4 the centers of ∗642 came at some moment of their round, now 1.2 s after a bloom, now 0.4 before it, and none need ever have been open)
+  let rides = 0;
+  for (const [sig, id, dir, text, open] of [
+    ['*642', 'k0', 300, '', { 0.33: 1, 0.5: 1, 1: 1, 2: 2, 3: 3, 4: 4, 8: 8 }], ['*642', 'k0', 300, HIS_TIME, { 0.33: 1, 0.5: 2, 1: 1, 2: 4, 4: 8 }], ['*532', 'f0', 71, '', { 0.5: 1, 1: 1, 2: 2, 4: 4, 8: 8 }], ['*732', 'k0', 90, '', { 1: 1, 2: 2, 4: 4 }], ['*22(13)', 'f2', 1, '', { 2: 2, 4: 4 }],
+    // (a third less than a period, where the next flower is as much late: at 4 two such ways are a third of a round, and every second one is open)
+    ['3333', '', 90, 't3.1.0.0', { 0.5: 3, 1: 1, 2: 3, 4: 2 }],
+  ]) for (const [rate, nth] of Object.entries(open)) for (const start of [0.4, 2.9, 4.7]) {
+    const rig = withTime(sig, text); if (id) bring(rig.m, kindsOf(rig.m).find((x) => x.id === id).p); rig.now.t = start;
+    const { out, q } = beats(rig, dir, +rate, { more: 8 * nth + 14 / +rate }), full = out.map(({ late }) => Math.abs(late) < 0.03), first = full.indexOf(true), what = `${sig} ${text} ${dir} at ${rate}, from ${start}: ${out.map(({ late }) => late.toFixed(2)).join(' ')}; ${q.legs.list.map(({ time }) => time).join(' ')}`;
+    assert.ok(first >= 0 && first < nth, what);
+    if (q.legs.list.every(({ time }) => Math.abs(time - q.legs.list[0].time) < 1e-6)) assert.ok(full.every((x, i) => x === ((i - first) % nth === 0)), `every ${nth}: ${what}`);
+    rides++;
+  }
+  assert.ok(rides > 60, `${rides} rides`);
 });
 
 test('a dot leads from a center to the next one like it, and not past it: also where the weave knows no line there', () => {
@@ -330,8 +392,8 @@ test('Play goes on at the pace of what is on: another assignment, another speed,
   rig.put('t2.r1.0.0'); secs(1);
   assert.ok(Math.abs(own() - step / 6) < 1e-6 && Number.isNaN(rig.ctrl.getPlay().legs.bloom), 'a mirror that turns time round');
   secs(20); assert.ok(Math.abs(rig.ctrl.getPlay().v / own() - 1) < 1e-3, `${rig.ctrl.getPlay().v / own()} of its own pace`);
-  // (at four and eight times a way takes less than a second: there the new pace came by and by, in ten seconds and more)
-  for (const rate of [2, 4, 8]) { rig.put(''); rig.ctrl.setPath({ rate, dir: 300 }, true); secs(1); rig.put(HIS_TIME); secs(3); assert.ok(Math.abs(rig.ctrl.getPlay().v / (rate * own()) - 1) < 0.02, `at ${rate}, three seconds after his halves are put on: ${rig.ctrl.getPlay().v} for ${rate * own()}`); }
+  // (at four and eight times a way takes less than a second: there the new pace came by and by, in ten seconds and more. In three it has it now, but for what it still goes faster or slower to be in step, and in eight it is)
+  for (const rate of [2, 4, 8]) { rig.put(''); rig.ctrl.setPath({ rate, dir: 300 }, true); secs(1); rig.put(HIS_TIME); for (const [n, most] of [[3, 0.34], [5, 0.02]]) { secs(n); assert.ok(Math.abs(rig.ctrl.getPlay().v / (rate * own()) - 1) < most, `at ${rate}, ${n} seconds on after his halves are put on: ${rig.ctrl.getPlay().v} for ${rate * own()}`); } }
   rig.put(''); secs(1); rig.ctrl.setPath({ rate: 2, dir: 300 }, true);
   secs(1); assert.ok(Math.abs(rig.ctrl.getPlay().v / (2 * own()) - 1) < 0.34, 'twice as fast at once');
   rig.ctrl.setPath({ rate: 1, dir: 300 }, true); secs(1);

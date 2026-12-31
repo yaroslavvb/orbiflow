@@ -2266,8 +2266,9 @@ test('T1.5 + T1.7 + T1.8 + T1.9: wheel firstFrameMs/events/maxGapMs, inputCadenc
   const initialDir = playCtrl.playSummary().dirDeg;
   assert.ok(Number.isFinite(initialDir), `expected finite dirDeg, got ${initialDir}`);
   // Rotate heading 90 degrees while playing to simulate unexpected heading change on next play:on without drag
+  // (the line of a stop is taken up again since Wed 30 Dec 2026, but for that of a slide which has yet to choose one)
   const q0 = playCtrl.getPlay();
-  q0.t = [-q0.t[1], q0.t[0]];
+  q0.t = [-q0.t[1], q0.t[0]]; q0.resync = true;
   playCtrl.stopPlay();
   assert.equal(playCtrl.goOn(true), true);
   assert.equal(flips.length, 1);

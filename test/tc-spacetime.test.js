@@ -1075,7 +1075,7 @@ test('the card is wired for it: both ways of time on every generator, and what a
   assert.match(ui, /offsetsWith\(v\.rows, v\.rev, 2, gen, back\)/, 'a press takes with it the fewest generators that must follow');
   assert.match(ui, /follows?', to fit the group|'follow' : 'follows'\}, to fit the group/, 'and the card says who followed');
   assert.match(ui, /offsetsNear\(rows, cur, m\)/, 'the offsets after a change of the turnings: the nearest that fit');
-  assert.match(ui, /delays? changed to fit the symmetry/);
+  assert.match(ui, /offsets? changed to fit the symmetry/);
   assert.match(ui, /put\(\{ time: [^}]*rev: \[\] \}\)/, 'Clear on the Time tab takes the turnings off too');
   // the period's row goes by the rows of the turnings that are on
   assert.match(ui, /under this reversal/);

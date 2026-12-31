@@ -95,8 +95,8 @@ test('and by the ink on a card alone that has finer ink for a figure: a phone an
   // (the way home of its 700 triangles was worked out there for every picture of Play and of a slider)
   const m = makeModel('oo'), shape = printedUnfold(m, { disc: true }), mesh = shape.mesh.at(1), near = nearCopies(m, skinPrint(m, 'quotient', { dark: true }), mesh, shape.home), piece = buildFluidDomain(m), said = [];
   const bare = sampleOf(m, 2048, { near, cell: { disc: true, reach: 0, lens: 1 / Math.tanh((near.reach + 0.3) / 2) } }), picture = createPrintMeter()(bare, 3164, 1770).ppt;
-  let asked = 0;
-  const fluid = { isActive: () => true, hasDomain: () => true, getFidelityMetrics: () => ({ childActive: false, dyeRes: 256, source: 'fluid-h' }), getDomain: () => { asked++; return piece; } };
+  let asked = 0, says = { childActive: false, dyeRes: 256, source: 'fluid-h' };
+  const fluid = { isActive: () => true, hasDomain: () => true, getFidelityMetrics: () => says, getDomain: () => { asked++; return piece; } };
   const count = (card) => {
     asked = 0;
     const quality = createSurfaceQuality({ page: { view: { m } }, c3El: { width: 3164, height: 1770 }, getStage: () => null, guests: { active: () => false }, meter: { fidelity: { sampleMetrics: ({ ppt }) => said.push(ppt) } } });
@@ -104,6 +104,11 @@ test('and by the ink on a card alone that has finer ink for a figure: a phone an
   };
   const laptop = count('desktop_high'); assert.ok(asked > 0 && laptop > 2 * picture, `${laptop} by an ink of 256 cells, and ${picture} by the picture`);
   for (const card of ['tablet_high', 'mobile_mid', 'mobile_low', 'desktop_igpu']) { assert.equal(count(card), picture, card); assert.equal(asked, 0, card); }
+  // (and by the pixels that the engine has drawn that picture with there: a fourth of the stage's on a lower level of the quality. Until Thu 31 Dec 2026 a late card's figure was said to be as sharp as ever)
+  for (const [out, times] of [[1, 1], [2.048, 2.048], [3.3, 3.3], [undefined, 1]]) {
+    says = { childActive: false, dyeRes: 65536, source: 'fluid-h', canvasUpscale: out }; const ppt = count('desktop_high');
+    assert.ok(Math.abs(ppt / picture / times - 1) < 0.03, `${out}: ${ppt} for ${picture}`); assert.equal(count('tablet_high'), picture, `${out}, on a tablet`);
+  }
 });
 
 test('and the figure is looked at again once the stage has laid its mesh, though neither it nor the eye is another', () => {

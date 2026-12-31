@@ -86,6 +86,29 @@ test('the Pattern in front, then the Surface and a long pull, and the Pattern ag
   }
 });
 
+// A print that runs is read off the small pane as it stands there, and the names of the ends stand on the topmost canvas of that: until Wed 30 Dec 2026 a letter on a dark plate lay at each tip of 2222 in the four of them.
+test('a shape in a print that runs is given what stands on the pane\'s canvas before the names are laid there; and on a phone, where nobody sees that pane, none are', async () => {
+  // (the names are words on the topmost canvas of the pane, and go with it to whatever that is laid on. So many are on the picture that the shape is given, each time. The light theme has them laid anew)
+  const LISTEN = () => {
+    const P = CanvasRenderingContext2D.prototype, { fillText, drawImage, fillRect, clearRect } = P, top = document.getElementById('c2'), W = (window.heard = { laid: 0, handed: [] }), { disc, stage } = window.orbiflow, draw = disc.draw, wear = stage.setTorusTile;
+    disc.draw = (o) => { top.words = 0; return draw(o); };
+    P.fillText = function (...a) { if (this.canvas === top) { top.words++; W.laid++; } return fillText.apply(this, a); };
+    P.drawImage = function (from, ...more) { this.canvas.words = Math.max(this.canvas.words ?? 0, from.words ?? 0); return drawImage.call(this, from, ...more); };
+    P.fillRect = function (...a) { if (this.canvas !== top) this.canvas.words = 0; return fillRect.apply(this, a); };
+    P.clearRect = function (...a) { if (this.canvas !== top) this.canvas.words = 0; return clearRect.apply(this, a); };
+    stage.setTorusTile = (tile, ...more) => { if (tile) W.handed.push(tile.words ?? 0); return wear(tile, ...more); };
+  };
+  const HEARD = () => { const { laid, handed } = window.heard; window.heard.laid = 0; return JSON.stringify([[laid, handed.splice(0)]]); };
+  for (const [print, device] of [['jets', 'laptop'], ['fluid', 'laptop'], ['waves', 'laptop'], ['draw', 'laptop'], ['jets', 'pixel-10'], ['draw', 'pixel-10']]) {
+    const [[[laid, handed]], [[, later]]] = await walk(device, `${CUT}&print=${print}`, [inPage(LISTEN), press('setTheme', 'light'), next(40), inPage(HEARD), pull('len1', 1.2, 2, 6), next(3), inPage(HEARD)]), words = `${print} on the ${device}: ${laid} words laid, and so many on each picture of the shape: ${handed}; under a slider: ${later}`;
+    if (device === 'laptop') assert.ok(laid >= 4, words); else assert.equal(laid, 0, words);
+    assert.ok(handed.length && later.length >= 6 && [...handed, ...later].every((n) => n === 0), words);
+  }
+  // (and the tab brings them all at once, as in any print)
+  const [[first, names]] = await walk('pixel-10', `${CUT}&print=jets`, [pull('len1', 1.2, 2, 6), press('setMain', 'pattern'), says]);
+  assert.deepEqual(first.at(-1).names, [4]); assert.ok(names.length === 4 && names.every(([a]) => a === 1), JSON.stringify(names));
+});
+
 // (it goes with the largest copy of its funnel, disc-paint-2d.js, and 22f has two alike: which of them that is goes by the last digit, and where it was the other one as the tab was pressed the name was gone until the pattern was moved. On the page
 // of before it was so on the Pixel 9 and in the frame, and not on the Pixel 10)
 test('a page that opens with the Surface in front: the first look at the Pattern has the name of a funnel, too, on each of the phones', async () => {

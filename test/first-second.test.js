@@ -80,7 +80,7 @@ test('the first picture waits for no program that only a picture that moves is d
 
 // (what brings the ink over to another grid is one of those that come later, and the quality steps down two seconds into this visit: asked for in that picture it held the page for 0.14 s)
 test('the ink goes over to another grid once the program for it is there, and no picture waits for that', async () => {
-  const [visit] = await opened('--seconds', '3', '--address', '#k=3333&chart=uhp&print=jets'), its = visit.told.filter((x) => x.on === 'fluid-gl' && x.at > 0 && x.size > 11000 && x.size < 12000);
+  const [visit] = await opened('--seconds', '3', '--address', '#k=3333&chart=uhp&print=jets'), its = visit.told.filter((x) => x.on === 'fluid-gl' && x.at > 0 && x.size > 11000 && x.size < 12500);
   assert.deepEqual([visit.errors, asked(visit)], [[], []]);
   assert.deepEqual(its.map(({ what, isAhead }) => [what, !!isAhead]), [['link', false], ['draw', true], ['draw', true]]);
 });
@@ -128,10 +128,13 @@ test('on a card that links beside its line no first draw after the first picture
   assert.ok(lost(early) <= 8 && longest(early) < 60, `${lost(early)} pictures lost in the first second, the longest stand ${longest(early).toFixed(0)} ms`);
 });
 
+/** One of the programs by which a flow and its ink go over from one piece to another, by their sizes here: REMAP_FS (11,927 signs until Thu 31 Dec 2026) and SYNC_DYE_FS. */
+const isCarrier = (x) => x.on === 'fluid-gl' && [122, 52].includes(Math.round(x.size / 100));
+
 test('what only a slider under the scissors draws with is drawn with on such a card once a hand is at their key, and not in a visit that touches none', async () => {
-  // (REMAP_FS and SYNC_DYE_FS, by their sizes here: 0.29 s of this card)
-  const isByHand = (x) => x.on === 'fluid-gl' && (Math.round(x.size / 100) === 119 || Math.round(x.size / 100) === 52), sliders = ['--press', '#tab-surface@2500', '--press', '#dec@3300'], [[looked], [cut], [back]] = await Promise.all([
-    opened('--device', 'laptop', '--links', 'beside', '--seconds', '6', '--address', '#k=oo&print=jets'), opened('--device', 'laptop', '--links', 'beside', '--seconds', '5', '--address', '#k=oo&print=jets', ...sliders), opened('--device', 'laptop', '--links', 'beside', '--back', '--seconds', '5', '--address', '#k=oo&print=jets'),
+  // (REMAP_FS and SYNC_DYE_FS, by their sizes here: 0.29 s of this card. The scissors on a flat surface: the closed figure of a hyperbolic one has a use for them itself, below)
+  const isByHand = isCarrier, sliders = ['--press', '#tab-surface@2500', '--press', '#dec@3300'], [[looked], [cut], [back]] = await Promise.all([
+    opened('--device', 'laptop', '--links', 'beside', '--seconds', '6', '--address', '#k=oo&print=jets'), opened('--device', 'laptop', '--links', 'beside', '--seconds', '5', '--address', '#k=2222&print=jets', ...sliders), opened('--device', 'laptop', '--links', 'beside', '--back', '--seconds', '5', '--address', '#k=oo&print=jets'),
   ]), drawn = ({ told }) => told.filter((x) => x.what === 'draw' && isByHand(x));
   assert.deepEqual([looked.errors, cut.errors, back.errors], [[], [], []]);
   assert.deepEqual([drawn(looked), drawn(back)].map((list) => list.map((x) => `${x.size} at ${x.at.toFixed(0)}`)), [[], []], 'nobody has asked for it');
@@ -139,6 +142,19 @@ test('what only a slider under the scissors draws with is drawn with on such a c
   // (as the scissors come on, behind what the figure itself is drawn with for the first time)
   const at = drawn(cut).map((x) => Math.round(x.at));
   assert.ok(at.length >= 2 && at.every((x) => x >= 3300 && x < 4800), `after the scissors, pressed at 3300: ${at}`);
+});
+
+// (the figure of a hyperbolic surface wears the flow from about a place of its own, and the piece goes there as it comes into sight: it was all made in the picture of that moment, 262 ms of this card, and the page stood for 333 where it had stood for 183 at the most)
+test('and the piece that goes to a place of its own as the Surface is pressed under the Jets waits for them: they come one in a picture, and no picture stands for what the fluid makes', async () => {
+  const views = ['oo', '3333'], runs = await Promise.all(views.map((k) => opened('--device', 'laptop', '--links', 'beside', '--seconds', '6', '--address', `#k=${k}&print=jets`, '--press', '#tab-surface@2500')));
+  for (const [i, [{ told, stands, errors }]] of runs.entries()) {
+    const drawn = told.filter((x) => x.what === 'draw' && x.on === 'fluid-gl' && x.at >= 2500), carried = drawn.filter(isCarrier);
+    assert.deepEqual(errors, [], views[i]);
+    assert.deepEqual(drawn.filter((x) => !x.isAhead).map((x) => `${x.size} signs at ${x.at.toFixed(0)}`), [], `${views[i]}: none is drawn with for the first time as a picture needs it`);
+    assert.ok(carried.length >= 4 && new Set(carried.map((x) => Math.round(x.at))).size === carried.length, `${views[i]}: ${carried.map((x) => `${x.size} at ${x.at.toFixed(0)}`)}`);
+    // (from the moment on in which the figure itself is there: its own first draws take a quarter of a second each on this card)
+    assert.ok(longest(stands.filter((s) => s.at > 3000)) < 215, `${views[i]}: it stands for ${longest(stands.filter((s) => s.at > 3000)).toFixed(0)} ms`);
+  }
 });
 
 // (a press comes no later for it: in the crowd of the first moments the figure was there after 0.37 s, and the Weave out of the Jets after 1.03. Of a press in the middle of a long first draw chance has a say, so three moments are taken together)

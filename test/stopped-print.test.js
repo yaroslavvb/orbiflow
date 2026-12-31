@@ -72,6 +72,16 @@ test('a flow that is stopped on the Surface comes to rest: the Jets, the Fluid a
   }
 });
 
+test('the pictures of that rest have the ink as it is, and none of its average, which is brighter and is in the coarser ones alone: on a card that has finer ink for the figure, and on the others as it was', async () => {
+  // (for some hours of Wed 30 Dec 2026, when the ink of 23∞ had 2,048 cells a side for 1,408, a stop laid a row of teeth across its thin streams where one picture met the next)
+  const HEARS = run(`const gl = ${CANVAS}.getContext("webgl2"), tell = gl.uniform1f; const l = []; gl.uniform1f = function (where, v) { if (where?.uniform_ === "uCoarser") l.push(v); return tell.call(this, where, v); }; window.levels = l`);
+  for (const [device, has] of [['laptop', false], ['ipad-chrome', true]]) {
+    const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'the pictures of a rest', device, address: '#k=23i&print=jets&tab=surface&dec=0', theme: 'dark', steps: [...rest(60), HEARS, ...rest(4), run('return `runs ${levels.splice(0).map((v) => Math.round(v))}`'), run(STOP), ...rest(120), run('return `rests ${o.motion.coat().painted}: ${levels.map((v) => Math.round(v))}`')] } });
+    assert.equal(fell, undefined); const said = lines.filter((l) => /^ {2}gives "(runs|rests) /.test(l)).map((l) => l.slice(9, -1)), [, painted, all] = said[1].match(/^rests (\d+): (.*)$/), without = all.split(',').filter((v) => +v > 16).length;
+    assert.ok(+painted > 1 && without === (has ? 0 : +painted), `${device}: ${without} of the ${painted} without it, ${said[1]}`); assert.ok(said[0].slice(5).split(',').every((v) => +v < 4), `${device}: and as it runs it has it, ${said[0]}`);
+  }
+});
+
 test('on a surface that is all funnel a print that stands is read off the one picture that it has: its rings are so many px wide in every picture, as the Ripples\' are', async () => {
   // (for some hours of Tue 29 Dec 2026 the ring at the waist of ff in the Chain went from 11 px of the laptop's screen to 2 as the page came to rest. A surface with an area of its own has its sharp pictures in the same print)
   for (const [sig, look] of [['ff', /^soft 0 of 0$/], ['f*', /^soft 0 of 0$/], ['3333', /^sharp ([1-9]\d*) of \1$/]]) {

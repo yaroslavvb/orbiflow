@@ -33,12 +33,12 @@
 import { apply3, mul3 } from './tc-group.js';
 import { fix0, clock, inThisFrame, printStage, BAKED_MOST, layGround, sized, wipe, pieceFrames, chartMiddle, deepKey, exposeSphere, stepOnBall } from './print-canvas.js';
 import { createFigureAudit } from './figure-pop.js';
-import { tcGroup } from './tc-kernel.js';
+import { tcGroup, tcLocate } from './tc-kernel.js';
 import { isGeoStale } from './tree.js';
 import { clockInk } from './ink-palette.js';
 export { clockInk };
 import { carrier } from './chart-carrier.js';
-import { clocksOn, CLOCK_PERIOD } from './clocks.js';
+import { clockAt, clocksOn, CLOCK_PERIOD } from './clocks.js';
 import { createClocksWalk } from './clocks-walk.js';
 import { createClocksLayout } from './clocks-layout.js';
 import { createClocksPaint, kindsAt } from './clocks-paint.js';
@@ -612,6 +612,14 @@ export function createClocksView(deps) {
       last = { ...last, t, ...ofSet() };
       lastDrawAt = clock();
       return (told = { set, t, view, runs, isMade: set.kind !== 'H' || fold.isShown(), still, dark, ground, expo, kinds: kindsAt(set, still, t, false, expo), toPiece: mul3(F.toPieceM, view) });
+    },
+    /** Where a copy has its ink (ink-side.js): the one scroll, as far as it reaches. null: not known yet. */
+    ink() {
+      const m = deps.getModel(), base = deps.getBase();
+      if (!on || !m || !base || base.kind !== m.kind || isGeoStale(m) || standOn(m, base)) return null;
+      const F = pieceFrames(deps, m, base, set.on ? set.tc : null);
+      const here = set, full = whenFull();
+      return F && { set, toPiece: mul3(F.toPieceM, m.st.view), discs: [{ c: set.q, r: set.r }], inside: (q) => clockAt(here, tcLocate, q, full).inside };
     },
     /** How far a scroll reaches from its middle, by the measure of the plane; 0: there is none. */
     reach: () => (on && set ? set.r : 0),

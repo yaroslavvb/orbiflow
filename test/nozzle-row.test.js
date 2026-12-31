@@ -45,7 +45,7 @@ function rowOn(print = { kind: 'jets', surfacePrint: '' }, make = createNozzleRo
   const page = { print, view: { m: { kind: 'H' } } }, told = [], sizes = [], fluid = { size: JETS_NOZZLE, getNozzle: () => fluid.size, setNozzle: (v) => { sizes.push(v); return (fluid.size = nozzleOf(v)); }, getViscosity: () => 0.75 };
   const row = make({
     $: (id) => els[id] ?? null, page, getFluid: () => fluid, getSkipLog: () => ({ recordEvent: (op, of) => told.push([op, of.from, of.to]) }),
-    list: { setPrintTuning: (on, el) => told.push(['the rest makes way', on, el.id]) }, touch: () => told.push('touch'), address: () => told.push('address'),
+    list: { setPrintTuning: (on, el) => told.push(['the rest makes way', on, el.id]), restPrintTuning: () => told.push(['the fingers rest']) }, touch: () => told.push('touch'), address: () => told.push('address'),
   });
   const range = els['nozzle-range'], fire = (type, more = {}) => range.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), more));
   /** The hand has the slider's knob at `v`. */
@@ -116,9 +116,9 @@ test('two fingers on a trackpad slide it, from anywhere over the row, and that i
   for (let i = 0; i < 30; i++) wheel(4);
   assert.deepEqual([r.fluid.size, r.out()], [0.2, '0.20']);
   assert.deepEqual(r.heard('the rest makes way')[0], ['the rest makes way', true, 'print-nozzle']);
-  assert.deepEqual([r.heard('nozzle'), r.heard('address')], [[], []]);
+  assert.deepEqual([r.heard('nozzle'), r.heard('address'), r.heard('the fingers rest')], [[], [], []]);
   clock.tick(260);
-  assert.deepEqual([r.heard('nozzle'), r.heard('address')], [[['nozzle', 0.8, 0.2]], ['address']]);
+  assert.deepEqual([r.heard('nozzle'), r.heard('address'), r.heard('the fingers rest')], [[['nozzle', 0.8, 0.2]], ['address'], [['the fingers rest']]]);
 });
 
 test('set by the page\'s own object it is what the row shows and the address says, held to the slider\'s steps; and no size at all is the one that the page opens with', () => {

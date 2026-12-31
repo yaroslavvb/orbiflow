@@ -319,7 +319,7 @@ test('the page: the Pants in the list beside Quotient, their slider like the Jet
   assert.match(html, /<div class="print-visc" id="print-cut" hidden>/, 'their slider is a line of the list, as the Jets\' are, and not there until the Pants are on');
   assert.match(html, /<input type="range" id="cut-range" min="0" max="0" step="1" value="0" list="cut-stops" aria-label="Cut into pairs of pants" title="Cut" disabled>/);
   assert.match(html, /<label class="print-visc-lab" for="cut-range" title="Cut"><svg[\s\S]*?<\/svg><span class="jsr">Cut<\/span><\/label>/, 'an icon, with its word for a reader of the screen');
-  assert.match(ui, /wheelSlide\(cutRangeEl, \{ over: printCutEl, onStart: tuneCut \}\);/, 'two fingers on a trackpad slide it (principle 2)');
+  assert.match(ui, /hearHand\(list, cutRangeEl, printCutEl, tuneCut\);/, 'two fingers on a trackpad slide it (principle 2)');
   assert.match(ui, /const hidden = !names \|\| names\.length < 2;/, 'a surface with one cut has no slider: nothing to press that does nothing (principle 6)');
   assert.match(ui, /cutRangeEl\.addEventListener\('change', \(\) => address\(\)\);/, 'and the address has it when the hand lets go (principle 5)');
   for (const sig of ['23i', '3333', 'x2222', '333', '532', '22i', '7.']) { const m = makeModel(parseSignature(sig)); assert.equal(noPrintOn(m, 'pants'), !hasPants(m), `${sig}: not listed where a surface has no pairs of pants`); }
