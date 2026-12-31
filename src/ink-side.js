@@ -1,11 +1,11 @@
 // ink-side.js — the side of a closed figure that its ink is on, in a print that has it at a few places of a copy only: the Swirls, the Scrolls, and Draw. Pure: no DOM, no WebGL.
 //
 // A body is cut open in front, and its tile lies as what stands behind does (skin-hand.js). So the middle of the tile, where the one scroll of a copy stands and where a first drawing does, is at the back of most closed figures, and
-// under some. Of 163 figures 34 opened in the Swirls with less than a thirtieth of what one saw of them in ink, and oo, ooo and 222222 with none; in Draw it was every other one. That is a bare figure, and looks like a print that is
+// under some. Of 163 figures 36 opened in the Swirls with less than a thirtieth of what one saw of them in ink, oo, ooo and 222222 with none, and with a first drawing 48. That is a bare figure, and looks like a print that is
 // broken (QUEUE.md, item 64; Wed 30 Dec 2026). So where next to none of the ink is in sight of the eye that a figure opens to, that eye stands round there: as little farther round as it takes to look at the ink from NEAR of straight
-// on, and as high as before, so that the figure stands upright as ever. (page-draw3.js asks it once of a surface in a print, and gl3.js, homeAt, goes.)
+// on, and as high as before, so that the figure stands upright as ever. (page-draw3.js asks it as the figure comes into sight and in another print, and gl3.js, homeAt, goes.)
 //
-//   eyeTo(shape, ink, home, now)   the eye { az, el } that sees the ink of the closed figure `shape`, in the place of the one at `home`: that of `now`, if there is one and it does; null where the one at `home` does, or none would.   ink: { set, toPiece, discs: [{ c, r }],
+//   eyeTo(shape, ink, home, now)   the eye { az, el } that sees the ink of the closed figure `shape`: that of `now`, where the eye stands, if that does; null where the one at `home` does, or none would; else one in its place.   ink: { set, toPiece, discs: [{ c, r }],
 //                             inside }, as the views of these prints tell it (clocks-view.js and draw-view.js, ink): in the piece, about where it lies, and is there ink at a place of the pattern (without that: all over the discs)
 //   inkSeen(shape, ink, eye)  how much of what one sees of the figure is ink, 0 to 1
 
@@ -84,9 +84,10 @@ function roundTo(to, { az, el }) {
 }
 
 export function eyeTo(shape, ink, home, now = null) {
-  const looks = looksOf(shape, ink), seen = ({ az, el }) => seenBy(looks, axesOf(viewOf(az, el))), has = seen(home);
-  if (has >= SEEN) return null;
+  const looks = looksOf(shape, ink), seen = ({ az, el }) => seenBy(looks, axesOf(viewOf(az, el)));
   if (now && seen(now) >= SEEN) return now;
+  const has = seen(home);
+  if (has >= SEEN) return null;
   // (which side of the sheet is out nobody asks: from the wrong one the figure itself hides its ink)
   const way = wayOut(looks);
   for (const to of way ? [way, way.map((v) => -v)] : []) { const eye = roundTo(to, home); if (seen(eye) > Math.max(SEEN, BETTER * has)) return eye; }

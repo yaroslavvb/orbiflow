@@ -86,20 +86,26 @@ export function createPageDraw3({
     }
   }
 
-  // stoodFor, stoodIn: the surface and the print whose ink the eye's home was asked of;  seen: the surface whose figure was in sight in the turn before
-  let stoodFor = null, stoodIn = '', seen = null;
-  /** A figure opens on the side that its ink is on, and stands round to it where another print of it is put on, if no hand has turned it: asked once of a surface in a print, for neither a slider nor a stroke of the pencil is to turn it. */
+  // stoodFor, stoodIn: the surface and the print that the eye's home was last asked for;  seen: the surface whose figure was in sight in the turn before
+  let stoodFor = null, stoodIn = null, seen = null;
+  /**
+   * A figure opens on the side that its ink is on, and stands round to it where another print of it is put on, if no hand has turned it. It is asked as the figure comes into sight and in another print, and no more: neither a slider nor a stroke of
+   * the pencil is to turn it. Where it shows its ink as it stands, it stays (eyeTo). So it does beside the Pattern, in its two colours: its print is not taken off, and is there again with the tab. (The shape that the scissors cut shows its ink from
+   * wherever the whole one does: of all of them, Wed 30 Dec 2026, a tenth of what one sees at the least)
+   */
   function standToInk() {
-    const m = page.view.m, wears = page.print.torusMode === 'paint', kind = wears ? page.print.kind : '';
-    if (stoodFor === m && stoodIn === kind) return;
-    const known = inkPlaces(), ink = wears && known, shape = ink && closedShape();
-    if (known === undefined || (ink && !shape)) return;                        // (not known yet, or Unfold or Zip it up is open, which begins and ends where the figure stands, in a print of its own)
+    const m = page.view.m, mode = page.print.torusMode, kind = mode === 'paint' ? page.print.kind : '';
+    if (mode === 'beside' || (stoodFor === m && stoodIn === kind)) return;
+    const known = inkPlaces(), ink = kind && known, shape = closedShape();
+    // (not known yet, or the figure has the print of before on it still, or Unfold or Zip it up is open, which begins and ends where the figure stands, in a print of its own)
+    if (known === undefined || shape === undefined || (ink && !shape)) return;
+    const now = stoodFor === m ? stage.home : null;
     stoodFor = m; stoodIn = kind;
-    stage.homeAt?.(ink ? eyeTo(shape, ink, HOME_EYE, seen === m ? stage.home : null) : null, seen === m);
+    stage.homeAt?.(ink ? eyeTo(shape, ink, HOME_EYE, now) : null, seen === m);
   }
 
   function renderSurface(ctx) {
-    if (!page.view.m || !shown3()) { seen = null; return; }
+    if (!page.view.m || !shown3()) { seen = stoodIn = null; return; }
     // (under Unfold's opaque sheet the figure is not worked out anew, and waits, stale, until it is seen again; the
     // stage has its turn all the same, for the eye: a hand on the sheet turns the stage's camera. So too while the next
     // surface's figure is being made, or another drawing of this one: the stage has the one before; where that was never drawn, the canvas keeps its picture)

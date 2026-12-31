@@ -1,7 +1,7 @@
 // ink-side.test.js — a closed figure whose print has its ink at a few places only opens on the side that this is on (src/ink-side.js), and the eye goes round to it when such a print is put on, if no hand has turned the figure (page-draw3.js, gl3.js).
 //
 // QUEUE.md, item 64: "On the Surface of oo the Clocks and Draw have nothing in sight from the side that it opens on" (mended Wed 30 Dec 2026). The class is every print of that kind, the Swirls, the Scrolls and Draw, on every closed figure. All 163 of
-// them were asked that day, and 36 turn in the Swirls and 48 with a first drawing. Here stand some of each kind of figure, with the numbers of the page before.
+// them were asked that day, and 36 turn in the Swirls and 48 with a first drawing. Here stand some of each kind of figure, with the numbers of the page before. (On the whole page, with its own views and its own address: test/ink-side-page.test.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { figureOf } from './_figure-scrolls.js';
@@ -44,9 +44,9 @@ test('a closed figure that shows next to nothing of its ink from where it opens 
   }
 });
 
-/** The page's Surface with a figure on it (surface-drawn.test.js), and a print that has its ink where `ink()` says. eye(): where it stands; turn(): one turn of the loop -> how far the eye went in it, in degrees */
+/** The page's Surface with a figure on it (surface-drawn.test.js), and a print that has its ink where `ink()` says. eye(): where it stands; turn(): one turn of the loop -> how far the eye went in it, in degrees; hands: what the page's record says that a hand did */
 function openSurface(t, { sig, kind }) {
-  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), heard = new Map(), gl = createProxyMockGl(), figure = figureOf(sig), inks = inksOf(figure), asked = { n: 0 };
+  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), heard = new Map(), gl = createProxyMockGl(), figure = figureOf(sig), inks = inksOf(figure), asked = { n: 0 }, hands = [];
   const canvas = { width: 0, height: 0, style: {}, parentElement: null, setAttribute() {}, setPointerCapture() {}, releasePointerCapture() {}, addEventListener: (type, f) => heard.set(type, [...(heard.get(type) || []), f]), getContext: (k) => (k === 'webgl2' ? gl : null), getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) };
   gl.canvas = canvas;
   const globals = swapGlobals({ window: { devicePixelRatio: 2, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) } });
@@ -55,7 +55,7 @@ function openSurface(t, { sig, kind }) {
   page.view.m = figure.model; page.layout.decomposing = false; page.print.torusMode = 'paint'; page.print.kind = kind;
   const viewNow = () => ({ orders: page.view.m.st.orders, pieces: piecesOf(page.view.m), cuts: cutsOf(page.view.m) });
   page.figure.L = page.figure.now3 = build(viewNow());
-  const parts = { loop: { fstate: { drewSurface3: false } }, pacer, url: { touch() {} }, cuts: {}, meters: { recordFrame() {}, endStreak() {}, syncMon: { idle() {} }, getSkipLog: () => null } };
+  const parts = { loop: { fstate: { drewSurface3: false } }, pacer, url: { touch() {} }, cuts: {}, meters: { recordFrame() {}, endStreak() {}, syncMon: { idle() {} }, getSkipLog: () => ({ recordAction: (what) => { hands.push(what); } }) } };
   const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? canvas : null) } });
   const surface = createPageDraw3({
     page, stage, still: false, RGB: [[1, 0, 0]], spans: {}, ensureLayoutFresh() {}, viewOf: viewNow, cutNo: () => '', getDrawing: null, shown3: () => shows.on, touch() {}, pageFidelity: { getLastGlRendererSeen: () => true },
@@ -68,7 +68,7 @@ function openSurface(t, { sig, kind }) {
   };
   const fire = (type, own) => { for (const f of heard.get(type) || []) f({ type, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, timeStamp: clock.now(), preventDefault() {}, stopPropagation() {}, ...own }); };
   const put = (k) => { page.print.kind = k; page.pane.dirty3 = true; }, isAt = (eye) => DEG * qangle(stage.q, viewOf(eye.az, eye.el)) < 0.01;
-  return { page, stage, figure, turn, turns: (n) => Array.from({ length: n }, () => turn()), fire, put, asked, shows, isAt, home: (k) => eyeTo(figure.shape, inks[k], EYE0) };
+  return { page, stage, figure, inks, hands, turn, turns: (n) => Array.from({ length: n }, () => turn()), fire, put, asked, shows, isAt, home: (k) => eyeTo(figure.shape, inks[k], EYE0) };
 }
 
 test('it opens there with its first picture, and stands round to it, and back, by and by, as the print changes; a print of the same side asks for no step', (t) => {
@@ -88,6 +88,41 @@ test('it opens there with its first picture, and stands round to it, and back, b
   F.stage.view = { az: +there.az.toFixed(3), el: +there.el.toFixed(3), zoom: 1, roll: 0 }; F.turns(2);
   F.put('chain'); F.turns(70);
   assert.ok(F.isAt(EYE0));
+  assert.deepEqual(F.hands, [], 'and no hand is said to have turned it');
+});
+
+test('whatever ends that way, and is no hand on the figure, leaves the eye at its home, and not half way round for good', (t) => {
+  // (until the evening of Wed 30 Dec 2026, before it was live, the tab pressed in those 0.8 s left oo 28 degrees round, as if he had turned it so, and it stood there in every print)
+  const F = openSurface(t, { sig: 'oo', kind: 'chain' });
+  F.turns(3); F.put('clocks'); assert.ok(F.turns(12).some((d) => d > 1));
+  F.stage.stop(); assert.ok(F.isAt(F.home('clocks')), 'the tab, or another surface');
+  F.put('chain'); F.turns(70); assert.ok(F.isAt(EYE0), 'and it goes home with the next print');
+  // (a key that brings it nearer meanwhile does so, and it goes on)
+  F.put('clocks'); F.turns(12); F.stage.zoomBy(1.3); F.turns(90);
+  assert.ok(F.isAt(F.home('clocks')) && Math.abs(F.stage.view.zoom - 1.3) < 1e-6, JSON.stringify(F.stage.view));
+  assert.ok(!F.stage.isHome(), 'and by then it is as he wants it');
+});
+
+test('beside the Pattern, in its two colours, the figure stays as it stands, for its print is not taken off', (t) => {
+  // (222222 in the Swirls with the scissors on, then the Pattern's tab: it turned back by itself in the small pane, by 131 degrees, and stood bare as the scissors were put away)
+  const F = openSurface(t, { sig: '222222', kind: 'clocks' }), there = F.home('clocks');
+  F.turns(3); F.page.print.torusMode = 'beside'; F.page.pane.dirty3 = true;
+  assert.ok(stands(F.turns(40)) && F.isAt(there));
+  F.page.print.torusMode = 'paint'; F.page.pane.dirty3 = true;
+  assert.ok(stands(F.turns(40)) && F.isAt(there));
+});
+
+test('a drawing that is another by the time the figure comes into sight again is asked for anew, and the figure is on its side at once', (t) => {
+  const F = openSurface(t, { sig: 'oo', kind: 'draw' }), first = F.home('draw'), { shape } = F.figure;
+  F.turns(3); assert.ok(F.isAt(first));
+  // (the first place of the tile, going out from its middle and round, whose drawing is seen from another side alone)
+  const places = [0.4, 0.8, 1.2, 1.6].flatMap((r) => [0, 1, 2, 3, 4, 5].map((k) => { const a = (k * Math.PI) / 3; return [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)]; }));
+  const drawn = (c) => ({ ...F.inks.draw, discs: [{ c, r: 0.6 }] }), c = places.find((q) => inkSeen(shape, drawn(q), first) < 0.01 && inkSeen(shape, drawn(q), eyeTo(shape, drawn(q), EYE0) ?? EYE0) > 0.04);
+  assert.ok(c, 'there is such a place'); F.inks.draw.discs = drawn(c).discs;
+  assert.ok(stands(F.turns(20)), 'a stroke of the pencil turns nothing');
+  F.shows.on = false; F.turns(2); F.shows.on = true; F.turn();
+  assert.ok(!F.isAt(first) && F.isAt(F.home('draw') ?? EYE0) && inkSeen(shape, F.inks.draw, F.stage.view) > 0.04, JSON.stringify(F.stage.view));
+  assert.ok(stands(F.turns(5)));
 });
 
 test('a figure that a hand has turned stays as it stands, in every print; so does one under a slider or a pencil, for it is asked once; and the key for home brings it to the side of its ink', (t) => {

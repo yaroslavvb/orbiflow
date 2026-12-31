@@ -1346,8 +1346,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     },
     /** Unfold is shut: no paper wants a picture any more. */
     paperGone() { if (!papered) return; papered = false; layAnew(); },
-    /** The closed figure that wears the print, as its shape tells it (the donut of o, which the stage draws itself, by the sheet that it opens into); null while it is open, or bare. */
-    closed: () => (page.print.torusMode !== 'paint' || !isShut() ? null : shape ?? (page.view.m.st?.key === 'o' ? torusSheet(page.view.m, cell) : null)),
+    /** The closed figure that wears the print, as its shape tells it (the donut of o, which the stage draws itself, by the sheet that it opens into); null while it is open, or bare, and undefined for as long as it has the print of before on it still. */
+    closed: () => (page.print.torusMode !== 'paint' || !isShut() ? null : waits ? undefined : shape ?? (page.view.m.st?.key === 'o' ? torusSheet(page.view.m, cell) : null)),
     /** The print is worn as a rule, or the figure works it out for itself: the Pattern need not be drawn for it (but to warm its painter). */
     get ruled() { return page.print.torusMode === 'paint' && (rule ? !(due && still()) : needsNone()); },
   };

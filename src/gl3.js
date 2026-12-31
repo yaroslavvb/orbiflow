@@ -266,7 +266,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.tick = () => false;
   S.stop = () => {};
   S.camera = () => null;                // (a stage that cannot draw has no eye to lend: unfoldview.js then looks from its own)
-  S.homeAt = () => {};
+  S.homeAt = () => {}; S.isHome = () => true;
   // (the page hands the stage its colours as it opens. A stage that cannot draw had no setTheme, so in a browser with
   // no WebGL2 the page stopped there and never came up: found on Sat 5 Dec 2026. It keeps the colours and draws nothing)
   let meshDiag = { nonFiniteVerts: 0, zeroAreaTris: 0, maxCuffGap: 0, glErr: 0 }, isLookedAt = true;
@@ -482,7 +482,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (torusUnfold?.lines && !journey?.lines) edgeShutter?.drop();
     torusUnfold = journey;
     // (what still ran on of a hand's turn was the figure's, and there is none to be turned)
-    if (!flat && screenFixed()) { run = null; wStop(); }
+    if (!flat && screenFixed()) { endHoming(); run = null; wStop(); }
     leftAt = -1;
     tileDirty = true;
     if (quietly) unseen = true; else request();
@@ -581,8 +581,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const at = lastRenderedAt;
     standAt(at);
     if (moving) moves = { from: stands, since: -1, asked: performance.now() };
-    // (one that runs on from a hand's turn is another picture in every frame, and no hand or eye sees it change)
-    if (!lastPicture || !ball || run) { letGo(); request(); return; }
+    // (one that runs on from a hand's turn is another picture in every frame, and no hand or eye sees it change. One that goes home by itself waits for the picture that goes over it: stepRun)
+    if (!lastPicture || !ball || (run && !run.goes)) { letGo(); request(); return; }
     cam = matrices();
     if (under?.alone) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } else paintSharp();
     if (kept) layLast();
@@ -1755,6 +1755,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     awaited = !veiled && (!ensureGl() || !dressed());
     ensureSize();
     const wasMoving = isAnim();
+    itself = homed; homed = false;
     stepRun(now, dtOverrideMs); madeX = madeY = 0;
     const stillWheeling = stepWheel(now, dtOverrideMs), stillPlacing = stepPlace(now, dtOverrideMs);
     standAt(at); stepRecolour(at);
@@ -1956,23 +1957,28 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
    */
   S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom, fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps, place: [place[0] + lean[0], place[1] + lean[1]] });
   S.resetView = () => { idleSurface(); S.view = home; request(); };
-  /** Is the eye at home, or on its way there by itself: no hand has turned the figure, brought it nearer or put it aside? */
-  const isUntouched = () => !!run?.goes || (!run && !wheeling && zoom === home.zoom && !place[0] && !place[1] && !lean[0] && !lean[1] && qangle(turner.q, viewOf(home.az, home.el)) < AT_HOME);
+  /** Is the eye at home, or on its way there by itself: no hand has turned the figure, brought it nearer or put it aside? (An address says no eye then: page-url.js) */
+  S.isHome = () => (!!run?.goes || (!run && !wheeling && qangle(turner.q, viewOf(home.az, home.el)) < AT_HOME)) && zoom === home.zoom && !place[0] && !place[1] && !lean[0] && !lean[1];
   /**
    * The eye's home for the print that the figure wears is `eye`, { az, el } (ink-side.js), or the usual one (null). An eye that no hand has moved goes there: at once with a figure that comes into sight now, and round the one that is in
    * sight (soft) in HOMING_MS.
    */
   Object.defineProperty(S, 'home', { enumerable: false, get: () => home });
   S.homeAt = (eye, soft = false) => {
-    const goes = isUntouched(); home = eye ? { ...EYE0, ...eye } : EYE0;
+    const goes = S.isHome(); home = eye ? { ...EYE0, ...eye } : EYE0;
     const there = viewOf(home.az, home.el);
     if (!goes || qangle(turner.q, there) < AT_HOME) return;
-    if (soft && !calm) { run = { goes: turner.q, by: qmul(there, qconj(turner.q)), part: 0, prev: 0 }; request(); } else { S.view = home; request(); }
+    if (soft && !calm) run = { goes: turner.q, by: qmul(there, qconj(turner.q)), part: 0, prev: 0 }; else { S.view = home; homed = true; }
+    request();
   };
+  /** That way is cut short by what is no hand on the figure, the tab or another surface: the eye is there. (It stood half way round for good, a hand's as it seemed) */
+  function endHoming() { if (run?.goes) { turner.set(viewOf(home.az, home.el)); run = null; viewSet = homed = true; jumps++; } }
+  /** Has the eye gone so in this picture, by itself? Then no hand has turned the figure, and the page's record is not to say that one did (page-stage.js). */
+  S.turnsItself = () => itself;
   S.zoomBy = (factor) => {
     if (!Number.isFinite(factor) || !(factor > 0) || screenFixed()) return;
     wRemZm += Math.log(factor);
-    run = null;
+    if (!run?.goes) run = null;
     kick();
   };
   S.stop = () => {
@@ -1980,7 +1986,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (meshBuiltCoarse) meshDirty = true;
     wantTick = false;
     dirty = false;
-    run = null; nearer.clear(); spot = null;
+    endHoming(); run = null; nearer.clear(); spot = null;
     wStop();
     pts.clear(); placeHand.letGo();
     trail = [];
@@ -2025,6 +2031,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const TURN = SPIN_TURN, TWIST_SLACK = 0.12, TWIST_APART = 48, PINCH_SLACK = 0.045, PINCH_SLACK_TWIST = 0.08;
   const stepTail = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
   const calm = calmMotion();
+  // (homed: the eye has been put home by itself since the last picture;  itself: S.turnsItself)
+  let homed = false, itself = false;
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
   let madeX = 0, madeY = 0;                                                    // (how far a mouse or a pen has turned the figure since the last frame, px)
   stopMotion = () => { run = null; twinGo = null; nearer.clear(); spot = null; wStop(); placeHand.drop(); if (onIdle) onIdle(); };
@@ -2171,13 +2179,14 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   };
   /** One frame of a run (now: the frame's time, ms; dtOverrideMs: paced nominal step): direct inertia updates S.view without filter startup lag. */
   function stepRun(now, dtOverrideMs = NaN) {
-    if (!run) return;
+    // (home by itself, with the print that is its reason: where the one before goes from over that by and by, it sets out as that has gone)
+    if (!run || (run.goes && kept)) return;
     const t = Number.isFinite(now) ? now : performance.now();
     let dt = clock.ofRun(run, t, dtOverrideMs);
     if (run.spent > 0) { dt = Math.max(0, dt - run.spent); run.spent = 0; if (!dt) return; }
     if (run.goes) {
       const { goes, by } = run, x = (run.part = Math.min(1, run.part + dt / HOMING_MS));
-      turner.set(qmul(qpow(by, x * x * (3 - 2 * x)), goes));
+      turner.set(qmul(qpow(by, x * x * (3 - 2 * x)), goes)); itself = true;
       if (x === 1) run = null;
       return;
     }
@@ -2258,12 +2267,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const asked = createWheelReader({ zoomKey: isWheelZoomKey });
   canvas.addEventListener('wheel', (ev) => {
     ev.preventDefault();
-    run = null;
     // (a mouse's wheel zooms with no key held, as on the pattern since his note of Mon 7 Dec 2026, 10:14; two fingers
     //  on a trackpad turn the figure as before)
     asked.read(ev, Number.isFinite(ev.timeStamp) ? ev.timeStamp : performance.now());
     const { does } = asked, unit = wheelUnit(ev);
     const dx = Math.max(-1600, Math.min(1600, ev.deltaX * unit)), dy = Math.max(-1600, Math.min(1600, ev.deltaY * unit));
+    // (a zoom beside the eye's own way home leaves it that)
+    if (!run?.goes || !/^(zoom|none)$/.test(does)) run = null;
     if (does === 'none' || screenFixed()) return;
     if (does === 'zoom') {
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
@@ -2326,6 +2336,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.shiftKey && sideKeysShift()) return;
     if (screenFixed()) return;
     const step = 0.09, t = performance.now();
+    if (run?.goes && /^Arrow/.test(ev.key)) run = null;
     if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
     else if (ev.key === '+' || ev.key === '=') zoomTo(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoomTo(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = home; else return;
     viewSet = true; jumps++;
