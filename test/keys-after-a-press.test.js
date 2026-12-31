@@ -134,6 +134,20 @@ test('the list of the prints makes way for the picture while a hand is on one of
   assert.deepEqual(wrong, []);
 });
 
+test('two fingers of a trackpad on a slider of that list: it stays away between two strokes of theirs, and is whole again a moment after the last', async () => {
+  // (the fingers are lifted for the next stroke, or gone: nothing tells which. Until later on Wed 30 Dec 2026 the whole list flashed up over the picture between two strokes)
+  const STROKE = (o, id) => { const e = document.getElementById(id); for (let i = 0; i < 6; i++) e.dispatchEvent(Object.assign(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: i % 2 ? -9 : -6, deltaY: 0 }), { isTrusted: true, wheelDeltaX: i % 2 ? 27 : 18, wheelDeltaY: 0 })); return [e.value]; };
+  const stroke = (id) => [ask(STROKE, id), rest(2)], pause = rest(4, 100), open = hold('#print-pick'), [ids] = await walk(JETS, [open, ask(() => ['nozzle-range', 'visc-range', 'wells-range'].filter((id) => !document.getElementById(id).disabled))]);
+  const said = await walk(JETS, [open, ids.map((id) => [ask(LIST), stroke(id), ask(LIST), pause, ask(LIST), stroke(id), pause, ask(LIST), rest(4, 200), ask(LIST)])]), wrong = [];
+  ids.forEach((id, j) => {
+    const [whole, , held, between, , later, after] = said.slice(7 * j, 7 * j + 7);
+    if (held.length >= whole.length || !held.includes(id)) wrong.push(`${id}: ${held.length} of ${whole.length} stay under a stroke`);
+    if (between.join() !== held.join() || later.join() !== held.join()) wrong.push(`${id}: ${between.length} and ${later.length} in sight 0.4 s after a stroke, ${held.length} under it`);
+    if (after.join() !== whole.join()) wrong.push(`${id}: ${after.length} of ${whole.length} are there again`);
+  });
+  assert.ok(ids.length > 1, ids.join()); assert.deepEqual(wrong, []);
+});
+
 test('Escape puts the board of the drawings away, and what the star tells, wherever the keyboard stands on the Surface', async () => {
   const at = 'k=oo&print=clocks&tab=surface&dec=0&sv=jacobs_ladder', board = run(`o.surfaceViews.open()`), star = run(`document.getElementById('sv-star').click()`), isUp = ask(() => [!document.getElementById('sv-board').hidden, document.getElementById('sv-star').getAttribute('aria-expanded') === 'true']);
   const stands = (o, id) => { const e = [...document.querySelectorAll('button, canvas, input, a[href]')].find((x) => (x.id || x.getAttribute('aria-label')) === id); if (e) e.focus(); else document.activeElement?.blur(); return document.activeElement === (e || document.body); };

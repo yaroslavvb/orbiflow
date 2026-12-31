@@ -87,7 +87,7 @@ test('every slider of the page has it', () => {
   has('src/zipview.js', "wheelSlide(els.range, { over: els.nav || els.scrub, track: () => railTrack(els.scrub), onStart: grab });");
   has('src/path-pop.js', 'wheelSlide(rate, { over: rate.parentElement || rate });');
   // (those of the list of prints by one function, which also makes the list whole again as the fingers rest)
-  has('src/print-settings.js', 'wheelSlide(range, { over, onStart: tune, onEnd: () => list.setPrintTuning(false) });');
+  has('src/print-settings.js', 'wheelSlide(range, { over, onStart: tune, onEnd: list.restPrintTuning });');
   for (const row of ['range, row, tune', 'viscRangeEl, printViscEl || viscRangeEl, () => setPrintTuning(true)', 'wellsRangeEl, printWellsEl, tuneWells', 'cutRangeEl, printCutEl, tuneCut', 'range, range.parentElement, tuneStyle']) has('src/print-settings.js', `hearHand(list, ${row});`);
   has('src/cut-card.js', 'for (const el of [len, tw]) if (el) wheelSlide(el);');
   assert.ok(pageSrc().includes("nav: $('zip-nav')"));
