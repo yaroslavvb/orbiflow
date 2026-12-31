@@ -84,13 +84,15 @@ function cutAs({ pants, cuts }, opens) {
     return { as, over, was, far: all.reduce((sum, id) => sum + moved(was[id], cuts[id]), 0) };
   }
   // (the cuts that a surface opens with and nobody can heal, round a handle, a mirror or a crosscap or between two corners, are named by what they go round. The number of any other cut is its place in the list, and in an address another one may have it)
-  const nameOf = ({ len, tw, vis, ...what }) => Object.entries(what).sort().join(), named = new Map(Object.entries(opens.st.cuts).map(([id, c]) => [nameOf(c), id])), kept = all.filter((id) => nameOf(cuts[id]) && named.has(nameOf(cuts[id])));
+  const named = new Map(Object.entries(opens.st.cuts).map(([id, c]) => [roundWhat(c), id])), kept = all.filter((id) => roundWhat(cuts[id]) && named.has(roundWhat(cuts[id])));
   let best = null, left = MOST_WAYS;
-  for (const way of ways(opens, new Map(kept.map((id) => [id, named.get(nameOf(cuts[id]))])))) {
+  for (const way of ways(opens, new Map(kept.map((id) => [id, named.get(roundWhat(cuts[id]))])))) {
     if (way && !(way.far >= best?.far)) best = way;
     if (best?.far === 0 || !--left) break;
   }
   return best && { ...best, as: refresh(best.as) };
 }
+/** In a word what a cut goes round that nobody can heal: a handle, a mirror, a crosscap, two corners. '' for any other. (Where its sliders stand, and how the shape is wound about it, are no part of that: carve.js) */
+export const roundWhat = ({ len, tw, vis, way, tw0, len0, from, ...what }) => Object.entries(what).sort().join();
 /** So many ways are tried: each more is one cut more, some 5 to 50 ms. */
 const MOST_WAYS = 8;

@@ -16,10 +16,12 @@ import { surface } from '../mini/surface.js';
 import { assign } from '../mini/time-color.js';
 import { functionsOf } from '../mini/test/glsl.js';
 import { dice, load, stand } from '../mini/test/kit.js';
+import { windBy, windingOf } from '../src/body-chain.js';
 import { scaleAt } from '../src/chart.js';
 import { fillSpan } from '../src/clocks.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcAsked, tcPlanOn, tcSetRetryMs, tcSigOf, tcTextIn } from '../src/fluid-domain.js';
 import { cutsOf, decode, doCut, doJoin, encode, makeModel, parseSignature, piecesOf, refresh, viewToken } from '../src/model.js';
+import { roundWhat } from '../src/mini-shape.js';
 import { STRIP_ZOOM_MIN } from '../src/strip-chart.js';
 import { permShift, valDir, valTime } from '../src/tc-group.js';
 import { tcLocate, tcPillowAnew, tcViewInto } from '../src/tc-kernel.js';
@@ -95,7 +97,7 @@ test('M from a surface whose sliders have moved: its colours and its times are o
 /** The ends that a next cut can go round. Where no piece has room for one, a cut is healed first, as the scissors do it. */
 function room(m) {
   if (m.kind === 'E') return range(4).map((f) => ({ f }));
-  const its = () => piecesOf(m).find(({ ends }) => ends.length > 3)?.ends, plain = cutsOf(m).filter(({ id }) => { const { len, tw, vis, ...what } = m.st.cuts[id]; return !Object.keys(what).length; });
+  const its = () => piecesOf(m).find(({ ends }) => ends.length > 3)?.ends, plain = cutsOf(m).filter(({ id }) => !roundWhat(m.st.cuts[id]));
   if (!its() && plain.length) { doJoin(m, plain[Math.floor(roll() * plain.length)].id); refresh(m); }
   return its();
 }
@@ -105,6 +107,8 @@ function cutByLot(m) {
   if (m.kind === 'E') m.st = { ...m.st, vis: 0 };
   const { id } = doCut(m, ends[x], ends[y]);
   if (m.kind === 'E') m.st.view = tcPillowAnew(was, m.st, baseFluidDomain(m));
+  // (once the Surface has been up each cut says how the shape is wound about it, body-chain.js: that is no part of what the cut goes round)
+  if (m.kind === 'H' && roll() < 0.5) windBy(m.st, windingOf(m.st));
   refresh(m); planOf(m);
   return id;
 }

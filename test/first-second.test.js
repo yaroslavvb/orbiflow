@@ -11,6 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { SHIPPED } from '../src/film-list.js';
+import { COARSE, wordOf } from '../tools/films.mjs';
 
 const TOOLS = fileURLToPath(new URL('../tools/', import.meta.url)), env = { ...process.env };
 delete env.NODE_TEST_CONTEXT;                                // (the runner would take a tool for a test)
@@ -57,10 +59,11 @@ test('on a card that links in its line the page never stands for an answer, and 
 // (a reader's find, before it was live: the two programs that make the pictures of a time reversal the sooner were begun under the first pictures of a film that is known. This card stood for them four times for 0.1 to 0.14 s, its page once for 0.14 for whether it takes a depth beside a picture, the film came half a second
 //  later, and who came back had the longer of the two made anew under the pictures of every visit: the two tests of that are below. And the first picture of the film was a first draw, for the program had been drawn with ahead with a depth beside it, and that picture had none yet: Thu 31 Dec 2026)
 test('what makes the pictures of a time reversal the sooner holds none of a film that is known: a stranger has it once a picture has moved, who comes back and a card that links beside its line after a second of pictures; where the film is to be solved it comes meanwhile, as the picture stands', async () => {
-  const known = '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r1', free = ({ told }, what) => told.filter((x) => x.what === what && x.on === 'fluid-gl' && x.by.includes('freeProgram')), late = (visit) => visit.told.filter((x) => x.at > 0 && x.on === 'fluid-gl' && x.what === 'draw' && !x.isAhead && x.size > 7000).map((x) => `${x.size} signs at ${x.at.toFixed(0)}`);
+  const known = '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r1', unkept = 'k=2222&tc=t2.0.r0', free = ({ told }, what) => told.filter((x) => x.what === what && x.on === 'fluid-gl' && x.by.includes('freeProgram')), late = (visit) => visit.told.filter((x) => x.at > 0 && x.on === 'fluid-gl' && x.what === 'draw' && !x.isAhead && x.size > 7000).map((x) => `${x.size} signs at ${x.at.toFixed(0)}`);
+  assert.ok(!SHIPPED.has(wordOf(unkept + COARSE)), 'the view that is to be solved has no kept flow');
   const [[looked], [dragged], [back], [held], [mac], [solved], [ball]] = await Promise.all([
     opened('--seconds', '4', '--pass', '0.2', '--address', known), opened('--seconds', '5', '--pass', '0.2', '--address', known, '--drag', '1500'), ...[[], ['--drag', '900']].map((acts) => opened('--seconds', '5', '--pass', '0.2', '--back', '--address', known, ...acts)), opened('--seconds', '4', '--device', 'laptop', '--links', 'beside', '--address', known),
-    ...['#k=2222&print=jets&tc=t2.r0.0', '#k=432&print=jets&tc=t2.r0.0'].map((at) => opened('--seconds', '6', '--pass', '0.2', '--address', at)),
+    ...[`#${unkept.replace('&', '&print=jets&')}`, '#k=432&print=jets&tc=t2.r0.0'].map((at) => opened('--seconds', '6', '--pass', '0.2', '--address', at)),
   ]);
   for (const [name, visit] of Object.entries({ looked, dragged, back, held, mac, solved, ball })) assert.deepEqual([name, visit.errors, asked(visit).filter((x) => !x.startsWith('has it linked')), late(visit)], [name, [], [], []]);
   assert.deepEqual([asked(looked), free(looked, 'link').length, free(looked, 'draw').length], [[], 0, 0], 'a stranger who only looks');
