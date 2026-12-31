@@ -128,9 +128,9 @@ const visit = (near) => [...Array(14).fill(near), ...Array(165).fill(1)], way = 
 
 const VIEWS = [...[...CHARTS, ...RADIAL_CHARTS].map((chart) => ['*642', chart]), ['ff', 'geodesic'], ['ff', 'ring'], ...['*442', '*ii', '*3.'].flatMap((sig) => euclidChartsFor(euclidSubtype(makeModel(parseSignature(sig))) || 'wallpaper').map((chart) => [sig, chart]))];
 
-test('in every chart, on each of his screens, a zoom in and a zoom out come to rest within an eighth of what a link has there, with one laying anew and no grid made for it', (t) => {
+test('in every chart, on each of his screens, a zoom in and a zoom out come to rest within an eighth of what a link has there, with one laying anew, no grid made for it, and the window in sight all the while', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 1);
-  const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]), coarse = [], dear = []; let rests = 0;
+  const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]), coarse = [], dear = [], anew = []; let rests = 0;
   try {
     for (const id of Object.keys(CARDS)) for (const [sig, chart] of VIEWS) {
       const flat = pieceOf(sig).m.kind === 'E', most = Math.min(8, flat ? euclidZoomMax(chart, euclidSubtype(pieceOf(sig).m)) : chartZoomMax(chart));
@@ -141,11 +141,13 @@ test('in every chart, on each of his screens, a zoom in and a zoom out come to r
         // (a ball and a disc of the plane, where a link's window leaves the ends of the pane out: the test below. And left: the ring of a strip on an iPad, where the piece's own ink stays on the grid that it had in the zoom for as long as there is a window; see QUEUE.md)
         const times = ['riemann', 'proj', 'inverted'].includes(chart) ? 1.45 : 1.13;
         if (got.px > times * link.px && !(id === 'ipad-chrome' && sig === '*ii' && chart === 'ring')) coarse.push(`${sig} in ${chart} on ${id}, from ${from} to ${z.toFixed(2)}: ${got.px.toFixed(2)} px to a texel, a link has ${link.px.toFixed(2)}`);
+        // (a tablet has its finer grid some six pictures into a rest: there the window came in anew, over the piece's own soft ink, for half a second after every zoom)
+        if (!flat && got.fades) anew.push(`${sig} in ${chart} on ${id}, from ${from} to ${z.toFixed(2)}`);
         if (id === 'laptop' && (got.lays > 1 || got.made > (flat ? 0 : 8))) dear.push(`${sig} in ${chart}, ${z.toFixed(2)}: laid ${got.lays} times, ${got.made} pictures made`);
       }
     }
   } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
-  assert.ok(rests > 150, `${rests} rests with a window`); assert.deepEqual(coarse, []); assert.deepEqual(dear, []);
+  assert.ok(rests > 150, `${rests} rests with a window`); assert.deepEqual(coarse, []); assert.deepEqual(dear, []); assert.deepEqual(anew, [], 'the window came in anew');
 });
 
 test('where a link\'s window leaves the ends of the pane out a rest is as fine as it can be with all of the pane in it', (t) => {

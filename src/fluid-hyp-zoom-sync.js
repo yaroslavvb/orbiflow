@@ -183,7 +183,8 @@ export function createHypSync({ rt, st, sideFor, rests = () => false, dev, base,
    * a zoom has the shape a little ahead; and the grid of a moment ago is taken back where that will do. Until Tue 29 Dec 2026 a zoom of Klein's disc in and out had six new ones, 687 MB in 24 pictures.
    */
   function fitGrid() {
-    const { custom, wantAr, highWall } = f, { SIM_RES } = base, isRest = f.isRest = rests(f.view), keeps = (f.keepsInk || isRest) && f.wasActive && st.targetBlend > 0.5 && win.halfR > 0;
+    // (while the zoom stands another grid has the ink too. A tablet has its finer one some six pictures into a rest: until Thu 31 Dec 2026 the window came in anew there, over the piece's own soft ink, for half a second after every zoom)
+    const { custom, wantAr, highWall } = f, { SIM_RES } = base, isRest = f.isRest = rests(f.view), keeps = (f.keepsInk || f.zoom === zoomWas) && f.wasActive && st.targetBlend > 0.5 && win.halfR > 0;
     // (the grid as it stands, in the lever's own terms: a side of the square with as many texels. By the longer side of a window that is wider than high
     // the grid was made anew at 1.45 times and again at 1.60. Between the two a desk's window keeps the one that it has, the lesser or the greater, so that a zoom goes over them once. One that comes to rest there has the greater, as where a link opens it, and
     // its picture is laid into that: until Thu 31 Dec 2026 3333 at one and a half times stood at 1.8 px of the screen to a texel of ink for a link's 1.1)
