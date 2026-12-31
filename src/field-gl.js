@@ -9,8 +9,11 @@ import { clamp } from './gl-math.js';
 
 /** In one picture, while the fields form, so many passes at the most, over so many texels in all; and where a still waits for all of them, so many steps. */
 const PASSES = 128, TEXELS = 4e6, AT_ONCE = 8000;
-/** A picture that comes so long after the last, sec, came late: then the next one takes fewer steps, down to a part of them. */
-const LATE = 0.024, LEAST = 0.2;
+/**
+ * A picture that comes so long after the last, sec, came late: then the next one takes fewer steps, down to a part of them. Where so many pictures with the fewest take as long, but for a quarter, as those with all did, it is not the steps that
+ * they wait for, and the field forms with all of them: beside other programs' work the Crystal took 15 s else, for 2.
+ */
+const LATE = 0.024, LEAST = 0.2, TRIED = 8, HELPS = 0.75;
 /** So often the water beside the piece is told from its home before it is read. */
 const FILLS = 12;
 /** So long the processor works on the Quantum's states between two pictures, ms. */
@@ -40,7 +43,7 @@ const PASSES_OF = { plain: 1, crystal: 4, pool: 2 };
  */
 export function createField(gl) {
   const P = {}, vao = gl.createVertexArray(), state = stateKind(gl), soft = softKind(gl), isWhole = state.internal === gl.RGBA32F;
-  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, isSoft = false, stamp = '', starts = '', states = null, owed = 0;
+  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, stamp = '', starts = '', states = null, owed = 0;
 
   const table = (data, w, h, internal = gl.RGBA32F, format = gl.RGBA) => { const tex = gl.createTexture(); bindTex2D(gl, tex, 0); gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data); setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); return tex; };
   function target(w, h, kind, count, filter) {
@@ -118,7 +121,7 @@ export function createField(gl) {
       if (!isSame) { tellGrid(next, goesOn); tellLaw(next); }
       states = next.states?.(next.grid, from) ?? null; owed = 0;
       left = states ? 1 : goesOn ? Math.max(Math.min(left, next.forms), next.heals) : next.forms;
-      if (!goesOn) { since = 0; if (next.by === 'crystal') { begin(); wallPass('state'); } }
+      if (!goesOn) { since = 0; pace = null; if (next.by === 'crystal') { begin(); wallPass('state'); } }
       isSoft = false; stamp = next.stamp; starts = next.starts;
       end();
     }
@@ -159,7 +162,11 @@ export function createField(gl) {
   }
   /** So many steps go into this picture: `sec` after the last. */
   function stepsNow(sec) {
-    ease = clamp(ease * (sec > LATE ? 0.8 : 1.05), LEAST, 1);
+    // (pace: how long pictures took with nearly all of the steps, and with the fewest, in the mean of `n`)
+    pace ??= { all: sec, few: 0, n: 0, isOurs: true };
+    if (ease > 0.7) pace.all += 0.3 * (sec - pace.all);
+    if (ease === LEAST && sec > LATE) { pace.few += (sec - pace.few) / ++pace.n; if (pace.n >= TRIED && pace.few > HELPS * pace.all) pace.isOurs = false; } else pace.n = pace.few = 0;
+    ease = pace.isOurs ? clamp(ease * (sec > LATE ? 0.8 : 1.05), LEAST, 1) : 1;
     return Math.max(1, Math.floor(ease * Math.min(PASSES, TEXELS / (T.w * T.h * set.tiles * set.ways)) / PASSES_OF[set.by]));
   }
 

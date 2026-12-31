@@ -279,24 +279,28 @@ function step(w, p, s, A, C, spans, W, o, g) {
   }
 }
 
-/** One state under way: { k, law, told, steps (of how many), done, x, y (what has been gathered), go() }. */
+/** One state under way: { k, law, told, steps (of how many), done, x, y (what has been gathered), go() }. start(a, b) puts down what its film begins with; it may give more of that, { much, put }, to come in after the first round. */
 function stateOf(D, beside, h, k, band, K, start) {
   const { P, W, n, dx, unit, spans } = D, law = lawOf(P, h, K), told = toldFrom(D, beside, law, K), A = new Float64Array(n), C = new Float64Array(n), make = () => new Float64Array(K * n), each = (f) => { for (let q = 0; q < spans.length; q += 2) for (let j = spans[q]; j < spans[q + 1]; j++) f(j); };
   let least = Infinity;
   each((j) => { least = Math.min(least, unit[j]); });
-  const dt = STEP * least * dx, beat = 2 * Math.asin(Math.min(0.99, 0.5 * k * dt)), steps = stepsFor(k, dt, band);
+  const dt = STEP * least * dx, beat = 2 * Math.asin(Math.min(0.99, 0.5 * k * dt)), steps = stepsFor(k, dt, band), x = make(), y = make(), none = make();
   each((j) => { A[j] = (dt / (unit[j] * dx)) ** 2 / 6; C[j] = 2 - 20 * A[j]; });
-  let a = make(), b = make(), p = make(), q = make();
-  const x = make(), y = make();
-  start(a, b);
-  // (what is sharp, by a wall that cuts a spot off, is let go out as heat does: a texel is given 0.4 of what its neighbors have more)
-  const soft = new Float64Array(n).fill(0.02), rest = new Float64Array(n).fill(0.6), none = make();
-  for (let z = 0; z < 12; z++) { tell(told, a, b); for (let c = 0; c < K; c++) { p.fill(0); q.fill(0); step(a, p, none, soft, rest, spans, W, c * n, 0); step(b, q, none, soft, rest, spans, W, c * n, 0); each((j) => { a[c * n + j] = p[c * n + j]; b[c * n + j] = q[c * n + j]; }); } }
-  // The film begins at rest, and so it is the same a step before its beginning as a step after: the mean of the two is half of what a step from nothing would be.
-  tell(told, a, b); p.fill(0); q.fill(0);
-  for (let c = 0; c < K; c++) { step(a, p, none, A, C, spans, W, c * n, 0); step(b, q, none, A, C, spans, W, c * n, 0); }
-  for (let j = 0; j < K * n; j++) { p[j] *= 0.5; q[j] *= 0.5; x[j] = 0.5 * a[j]; y[j] = 0.5 * b[j]; }
+  /** A film that begins at rest with what `put` puts down: its two numbers there, and a step before. */
+  const filmOf = (put) => {
+    const a = make(), b = make(), p = make(), q = make(), more = put(a, b), soft = new Float64Array(n).fill(0.02), rest = new Float64Array(n).fill(0.6);
+    // (what is sharp, by a wall that cuts a spot off, is let go out as heat does: a texel is given 0.4 of what its neighbors have more)
+    for (let z = 0; z < 12; z++) { tell(told, a, b); for (let c = 0; c < K; c++) { p.fill(0); q.fill(0); step(a, p, none, soft, rest, spans, W, c * n, 0); step(b, q, none, soft, rest, spans, W, c * n, 0); each((j) => { a[c * n + j] = p[c * n + j]; b[c * n + j] = q[c * n + j]; }); } }
+    // (it is the same a step before its beginning as a step after: the mean of the two is half of what a step from nothing would be)
+    tell(told, a, b); p.fill(0); q.fill(0);
+    for (let c = 0; c < K; c++) { step(a, p, none, A, C, spans, W, c * n, 0); step(b, q, none, A, C, spans, W, c * n, 0); }
+    for (let j = 0; j < K * n; j++) { p[j] *= 0.5; q[j] *= 0.5; }
+    return { a, b, p, q, more };
+  };
+  let { a, b, p, q, more } = filmOf(start);
+  for (let j = 0; j < K * n; j++) { x[j] = 0.5 * a[j]; y[j] = 0.5 * b[j]; }
   const me = { h, k, law, told, steps, done: 0, x, y, go() {
+    if (more && me.done === Math.round(TAU / beat)) { const late = filmOf(more.put); for (const [to, by] of [[a, late.a], [b, late.b], [p, late.p], [q, late.q]]) for (let j = 0; j < K * n; j++) to[j] += more.much * by[j]; more = null; }
     const s = ++me.done, g = Math.cos((0.25 * TAU * s) / steps) * Math.cos(s * beat);
     tell(told, a, b);
     for (let c = 0; c < K; c++) { step(a, p, x, A, C, spans, W, c * n, g); step(b, q, y, A, C, spans, W, c * n, g); }
@@ -320,7 +324,10 @@ export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from
   // the colors that the law puts in one another's places
   const orbits = [];
   for (let c = 0; c < K; c++) if (!orbits.some((o) => o.includes(c))) orbits.push(K > 1 ? [...new Set(kinds.map(({ p }) => p[c]))] : [0]);
-  const states = [1, SECOND].map((f, i) => stateOf(D, beside, i + 1, f * k1, band, K, (a, b) => { if (from) goesOnFrom(D, from, K, i, a, b); orbits.forEach((o, z) => startOf(D, sources, wave, 64 * seed + 2 * z + i, a, b, Math.min(...o) * n, K)); }));
+  const states = [1, SECOND].map((f, i) => {
+    const spots = (a, b) => orbits.forEach((o, z) => startOf(D, sources, wave, 64 * seed + 2 * z + i, a, b, Math.min(...o) * n, K));
+    return stateOf(D, beside, i + 1, f * k1, band, K, from ? (a, b) => { const much = smoothstep(0.08, 0.2, Math.abs(goesOnFrom(D, from, K, i, a, b) / (f * k1) - 1)); return much && { much, put: spots }; } : spots);
+  });
   const at = new Float32Array(4 * K * n), x = new Float64Array(K * n), y = new Float64Array(K * n), [one, two] = states;
   const me = {
     at, steps: 0, of: one.steps + two.steps, ground: own,
@@ -438,11 +445,12 @@ export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from
  * the texel `o`. Where each color has a part, what begins at a center that changes the colors soon stands there in all of them alike: such a one is half as strong, and there is another half the way to the piece's middle.
  */
 /**
- * Under a slider the waves begin as what stood at the same places of the chart, `from`: { at, grid }, the picture that was read of the last ones, on their grid. That is a state of the surface as it was, and nearly one of the surface as it is: what is
- * gathered of it is that from the first step on, and is right by the last. (From the spots of a beginning alone the picture fell to pieces at the first step of a hand, and was whole again after the last. They are there besides, and seen where the waves are
- * all at once twice as long or half: of the last states nothing is left in the band then, and what leaked past it had waves by two thirds too long.)
+ * Under a slider the waves begin as what stood at the same places of the chart, `from`: { at, grid }, the picture that was read of the last ones, on their grid. That is a state of the surface as it was, and nearly one of the surface
+ * as it is: what is gathered of it is that from the first step on, and is right by the last. (From the spots of a beginning the picture fell to pieces at the first step of a hand, and was whole again after the last.) It gives the wave
+ * number that they have here: after a leap of the slider nothing of them is in the band that is asked for, and what leaks past it had waves by two thirds too long. So the farther off it is, the more of the spots there is besides;
+ * they come in after a round, when the first pictures of the last states are seen, and a hand that goes on has none of them.
  */
-function goesOnFrom({ n, spans, placeIn }, { at, grid: { x0, y0, dx, w, h } }, K, state, a, b) {
+function goesOnFrom({ W, n, own, unit, spans, placeIn, dx: wide }, { at, grid: { x0, y0, dx, w, h } }, K, state, a, b) {
   for (let q = 0; q < spans.length; q += 2) for (let k = spans[q]; k < spans[q + 1]; k++) {
     const [x, y] = placeIn(k), u = Math.max(0, Math.min(w - 1.001, (x - x0) / dx - 0.5)), v = Math.max(0, Math.min(h - 1.001, (y - y0) / dx - 0.5)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
     for (let c = 0; c < K; c++) {
@@ -450,6 +458,12 @@ function goesOnFrom({ n, spans, placeIn }, { at, grid: { x0, y0, dx, w, h } }, K
       a[c * n + k] = read(0); b[c * n + k] = read(1);
     }
   }
+  let bent = 0, all = 0;
+  for (const s of [a, b]) for (let c = 0; c < K; c++) for (let q = 0; q < spans.length; q += 2) for (let k = spans[q]; k < spans[q + 1]; k++) if (own[k - 1] && own[k + 1] && own[k - W] && own[k + W]) {
+    const j = c * n + k;
+    bent += s[j] * (4 * s[j] - s[j - 1] - s[j + 1] - s[j - W] - s[j + W]); all += (unit[k] * wide * s[j]) ** 2;
+  }
+  return Math.sqrt(Math.max(0, bent) / Math.max(1e-30, all));
 }
 
 function startOf({ P, G, W, spans, dx }, sources, wave, seed, a, b, o, K) {

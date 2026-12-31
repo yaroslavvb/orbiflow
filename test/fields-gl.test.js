@@ -52,15 +52,19 @@ test('a field forms in pictures of so many passes and no more, and then stands s
   }
 });
 
-test('a picture that came late takes fewer steps, down to a fifth, and more again once they come in time', () => {
-  const { field, give, did } = card(), set = setOf('crystal'), steps = (sec) => { field.step({ goesOn: true, sec }); return count(did(), 'grow'); };
-  give(set); field.take(set); did();
-  const full = steps(1 / 60);
+test('on a card that the steps keep busy a picture takes fewer, and more again once they come in time; and on a machine that is late whatever they are the field forms with all of them', () => {
+  const run = (secOf, pictures) => {
+    const { field, give, did } = card(), set = setOf('crystal'), out = [];
+    give(set); field.take(set); did();
+    for (let i = 0, sec = 1 / 60; i < pictures && field.isForming(); i++) { field.step({ goesOn: true, sec }); const n = count(did(), 'grow'); sec = secOf(n, i); out.push({ n, sec }); }
+    return out;
+  };
+  const full = run(() => 1 / 60, 4).at(-1).n, slow = run((n) => 0.01 + 0.002 * n, 60).slice(20), busy = run(() => 0.04, 40), once = run((n, i) => (i > 4 && i < 9 ? 0.05 : 1 / 60), 60);
   assert.ok(full > 20);
-  for (let i = 0; i < 12; i++) steps(0.05);
-  assert.ok(steps(0.05) <= Math.ceil(0.2 * full) && steps(0.05) >= 1, 'late');
-  for (let i = 0; i < 40; i++) steps(1 / 60);
-  assert.ok(steps(1 / 60) >= full - 1, 'and in time');
+  const mean = (list, of) => list.reduce((s, x) => s + of(x), 0) / list.length;
+  assert.ok(mean(slow, (x) => x.sec) < 0.03, `pictures of ${(1000 * mean(slow, (x) => x.sec)).toFixed(0)} ms, where all of the steps took ${(1000 * (0.01 + 0.002 * full)).toFixed(0)}`);
+  assert.equal(busy.at(-1).n, full, 'fewer did not help, so all of them again');
+  assert.ok(Math.min(...once.map((x) => x.n)) < full && once.at(-1).n >= full - 1, 'a few late ones, and it is as before');
 });
 
 test('a still has all of its steps at once', () => {
