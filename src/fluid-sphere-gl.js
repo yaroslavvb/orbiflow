@@ -269,6 +269,8 @@ export function createSphereFluidGL(gl, { isPhone = false, isTouch = false, gpuC
     far,
     /** Time that runs backwards, what of it touches the ball's own cubes (fluid-turn-gl.js). */
     film: createSphereTurn(gl, ball, { formats, targets, folds, setPassState, moveInk }),
+    /** How many texels a side a face has for a picture in the chart `Gs`, of that width, at that level. */
+    inkFor: (Gs, wPx, tier) => picture.wantDyeRes(Gs, wPx, tier),
     /** The ink given the side that a picture in the chart `Gs`, of that width, at that level and so much `softer` wants (plan-late.js, SOFTER): ahead of render(), for a film is laid over it before the scene is opened. */
     fitInk(Gs, wPx, tier, softer) {
       if (!programs.isReady() || !ball.domain) return;

@@ -538,6 +538,16 @@ export function sphereChartGeom(chart, W, H, peircePan = null, zoom = 1, fitW = 
 }
 
 /**
+ * The part of a pane, W by H, that shows the ball in the picture G: its middle, and a half of its two sides, CSS px. (A round map has a rim, and stands aside where the controls have the right of the pane, open-space.js, and where a hand has brought it nearer about a
+ * place, disc.js, setZoomAbout. The others fill the pane.) null: none of the pane does.
+ */
+export function ballInPane(G, W, H) {
+  const r = G.chartId === GLOBE_ID || G.chartId === PROJDISC_ID || G.chartId === LAMBERT_ID ? G.Rpx : Infinity, along = (at, size) => [Math.max(0, at - r), Math.min(size, at + r)];
+  const [x0, x1] = along(G.cx, W), [y0, y1] = along(G.cy, H);
+  return x1 > x0 && y1 > y0 ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2, halfX: (x1 - x0) / 2, halfY: (y1 - y0) / 2 } : null;
+}
+
+/**
  * Local screen scale (CSS px per spherical radian) at unit sphere point p.
  */
 export function sphereScaleAt(G, p) {

@@ -20,6 +20,7 @@ import {
   zoomPasses, bindZoomShiftExtras, tellLongs, prepareZoomStep, finishZoomReproject, runZoomPdeStep,
 } from './fluid-zoom-step.js';
 import { createHomeTable, createCubeSlots } from './fluid-sphere-zoom-parts.js';
+import { wallsOf, spotReach, liesBeside } from './fluid-sphere-splats.js';
 import {
   SPHERE_ZOOM_BAKE_FOLD_FS, SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS,
 } from './fluid-sphere-zoom-shaders.js';
@@ -44,16 +45,25 @@ export function s2ToStereo(q) {
   return [q[0] * k, q[1] * k];
 }
 
-export const snapSphereSpan = (wantHalfR, prevHalfR = 0) => snapHalfSpan(wantHalfR, prevHalfR, 3, 1.12, 0.4);
+/** Half a side of the window, for what the picture asks, by steps of a third of an octave; that of the last picture (`prevHalfR`) is held for as long as it will do. So has it the picture that a closed figure reads. */
+const bySteps = (wantHalfR, prevHalfR) => snapHalfSpan(wantHalfR, prevHalfR, 3, 1.12, 0.4);
+/** The same over a pane while a zoom goes on; there one that opens has just what is asked, and one that has come to rest as good as that (fluid-zoom-core.js, createSide). */
+export const snapSphereSpan = (wantHalfR, prevHalfR = 0) => (prevHalfR > 0 ? bySteps(wantHalfR, prevHalfR) : Math.max(0.011, Math.min(0.92, wantHalfR)));
 
 const ENTER_ZOOM = 1.48;
 const EXIT_ZOOM = 1.24;
 const ENTER_PPT = 1.85;
 const EXIT_PPT = 1.50;
+/** So many times as fine as the ball's own the window's ink is to be for it to open, and to stay (fluid-ppt.js, ballWindowGain). */
+const ENTER_GAIN = 1.03, EXIT_GAIN = 1;
 const MIN_DWELL_S = 0.35;
 const ANCHOR_RATE = 0.85, PARENT_CRISP = 0.45;
 // (at most 8 packets and 24 copies a chunk of splats)
 const MAX_PKTS = 8, MAX_COPIES = 24;
+/** For so many pictures the ball has stood once a turn of it is over (as many as a zoom's rest takes: fluid-zoom-core.js, RESTED). */
+const STOOD = 12;
+/** So far beside the piece a place may stand that has come home by the window's table, which has 128 by 128 places (createHomeTable). */
+const HOME_OFF = 0.04;
 
 /** The numbers of a chunk of splats: its copies (pr: their place and the ink's radius; ir: where their ink is laid, and that radius; long: by what each nozzle is longer than wide, inkLongs of jet-packets.js; v3: their push, `scale` times) and its packets. */
 function createSplatPack() {
@@ -136,19 +146,29 @@ export function createFluidSphereZoomGL(
   });
 
   const film = createZoomFilm(gl, rt, SPHERE_ZOOM_TURN_SHOW_FS, dyeFmt);
-  const { st, stands, pollReady, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005, film });
+  const { st, stands, pollReady, sideFor, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005, film });
   // (where the window lies: half its side on the stereographic chart about the middle of the view, and the view's frame then)
   let curHalfR = 0, curB = I3.slice();
   // (how much of it is seen: its part of the last picture, and what a frame's shutter leaves of it)
   let lastEffBlend = 0, sphereShutFade = 1;
   // (held as it is while the picture moves; and then to be filled anew when it rests)
   let suppressedByMotion = false, needsResync = false;
+  let asked = I3, stood = 0;                               // (the frame asked for in the last picture, and for how many pictures it has stood)
   let oneScaleVelFresh = false, lastParentVelTex = null, parentVelRes = 0;
   // (for how long the window's ink was carried since a lay of it: a narrow nozzle's asks, NARROW_INK_GLSL)
   let sinceInk = 0;
   let activeChart = 'globe';
   const mat3Scratch = new Float32Array(9);
   const pack = createSplatPack();
+  let walls = [];                                          // (of the piece that the ball has: wallsOf)
+  /**
+   * Of a packet's copies those whose ink can lie on a place that has come home, as the ball's own cube has them (fluid-sphere-splats.js). Every texel of the window asks each copy how far off it is, and of the 49 of 432 twelve are near: until Thu 31 Dec 2026 three
+   * passes went over all of the window for them at every step, the dearest thing that a zoomed ball had.
+   */
+  function nearCopies(pkt) {
+    const copies = pack.copiesOf(pkt), reach = spotReach(pkt.dyeRadius || pkt.radius || 0.14, inkKind(pkt), (3.4 * curHalfR) / DYE_RES) + HOME_OFF;
+    return walls.length ? copies.slice(0, 12).filter((cp) => !liesBeside(walls, cp.ink || cp.p, reach)) : copies;
+  }
   function bindParentDye(u, cube, unit) {
     gl.uniform1i(u.uParentDye, cubes.bind(cube, unit));
     gl.uniform1i(u.uHasParentDye, cube ? 1 : 0);
@@ -239,12 +259,12 @@ export function createFluidSphereZoomGL(
     return false;
   }
 
-  /** Whether the window opens, stays, fades or is shut: by the zoom, and by how many pixels a texel of the ball fills. */
-  function askGate(domain, sameDomain, zoom, parentPpt, dt, forceFadeOut) {
+  /** Whether the window opens, stays, fades or is shut: by the zoom, by how many pixels a texel of the ball fills, and by how many times as fine its ink is as the ball's own (`gain`). */
+  function askGate(domain, sameDomain, zoom, parentPpt, gain, dt, forceFadeOut) {
     return evaluateSyncGate(st, {
       sameOrFamily: sameDomain,
-      wantEnter: !forceFadeOut && (zoom >= ENTER_ZOOM || parentPpt > ENTER_PPT),
-      wantStay: !forceFadeOut && (zoom >= EXIT_ZOOM || parentPpt > EXIT_PPT || st.stateAge < MIN_DWELL_S),
+      wantEnter: !forceFadeOut && gain > ENTER_GAIN && (zoom >= ENTER_ZOOM || parentPpt > ENTER_PPT),
+      wantStay: !forceFadeOut && ((gain >= EXIT_GAIN && (zoom >= EXIT_ZOOM || parentPpt > EXIT_PPT)) || st.stateAge < MIN_DWELL_S),
       strongOverride: !forceFadeOut && (zoom >= 2.1 || parentPpt > 2.2),
       sameDomainKey: st.domainKey === domain.key,
       dt, tau: SPHERE_ZOOM_TAU_S, minDwellS: MIN_DWELL_S, targetThreshold: 0.5, fadeCutoff: 0.005, fadeCompareInclusive: true, clearValidOnFadeOut: true,
@@ -320,6 +340,8 @@ export function createFluidSphereZoomGL(
     isShutFaded: () => sphereShutFade <= 0.01,
     effectiveBlendWeight: () => (stands() ? lastEffBlend : 0),
     halfR: () => curHalfR,
+    /** How many texels a side the picture has that it shows: its ink's, or its picture's of a film. */
+    shownRes: () => film.side() || DYE_RES,
     basis: () => curB,
     /**
      * Asked before a still picture of the ball is painted: where the window of this same frame hides it wholly (composite), as { B, halfR }, its frame and half its side; or null where it is not laid at its full weight, for it comes in, fades or goes.
@@ -340,7 +362,7 @@ export function createFluidSphereZoomGL(
       };
       const lay = (pkts, scale) => {
         pack.scale = scale;
-        return runSplatChunks(pkts, 'S', MAX_PKTS, MAX_COPIES, pack.copiesOf, null, null, pack.packCopy, pack.color, pack.range, flushChunk);
+        return runSplatChunks(pkts, 'S', MAX_PKTS, MAX_COPIES, st.multiscale ? pack.copiesOf : nearCopies, null, null, pack.packCopy, pack.color, pack.range, flushChunk);
       };
       // Advection dt already scales jet motion by pace; only inverse-scale pointer strokes.
       const pace = sphereChartPace(activeChart);
@@ -352,7 +374,7 @@ export function createFluidSphereZoomGL(
     },
 
     syncWindow(domain, {
-      B = I3, wantHalfR = 0.35, zoom = 1, parentPpt = 0,
+      B = I3, wantHalfR = 0.35, zoom = 1, parentPpt = 0, gain = Infinity, view = null,
       parentVelTex = null, parentDyeTex = null, simTime = 0, dt = 1 / 60, forceFadeOut = false,
       suppress = false, dyeOnly = false,
     } = {}) {
@@ -362,20 +384,24 @@ export function createFluidSphereZoomGL(
       const safeDt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
       st.stateAge = Math.min(10, st.stateAge + safeDt);
       const sameDomain = st.valid && st.domainKey === domain.key;
-      const gate = askGate(domain, sameDomain, zoom, parentPpt, safeDt, forceFadeOut);
+      const gate = askGate(domain, sameDomain, zoom, parentPpt, gain, safeDt, forceFadeOut);
       if (gate !== 'active') {
         if (gate === 'inactive') { lastEffBlend = 0; sphereShutFade = 1; suppressedByMotion = false; needsResync = false; }
         return gate === 'fading';
       }
 
       const nextB = Array.isArray(B) && B.length === 9 ? B.slice() : I3.slice();
-      const nextHalfR = snapSphereSpan(wantHalfR, sameDomain ? curHalfR : 0);
-      if (st.domainKey !== domain.key) home.bake(rt, domain);
+      // (a window that is held as it is hears nothing of a rest, for it would let the one picture pass in which that gives it its side)
+      const held = sameDomain ? curHalfR : 0, isWorn = !!view?.wornWithin, nextHalfR = isWorn ? bySteps(wantHalfR, held) : sideFor(snapSphereSpan, wantHalfR, held, suppress ? null : view);
+      if (st.domainKey !== domain.key) { home.bake(rt, domain); walls = wallsOf(domain); }
 
       const coldInit = !sameDomain || !(curHalfR > 0);
       const octaveChanged = sameDomain && Math.abs(nextHalfR - curHalfR) > 1e-6;
       const poleDrift = Math.acos(Math.max(-1, Math.min(1, curB[2] * nextB[2] + curB[5] * nextB[5] + curB[8] * nextB[8])));
-      const moved = coldInit || octaveChanged || poleDrift > 0.15 * curHalfR;
+      // (as a hand turns the ball the window stays where it is until the middle asked for stands .15 of its half aside. Until Thu 31 Dec 2026 it stayed so once the hand had gone, and a strip along one side of the picture, up to a sixth of it, was the ball's own ink. When
+      //  the frame asked for has stood for STOOD pictures the window is laid just there, once, out of its own ink as at any other step)
+      stood = !isWorn && asked.every((x, i) => Math.abs(x - nextB[i]) < 1e-6) ? stood + 1 : 0; asked = nextB;
+      const moved = coldInit || octaveChanged || (stood === STOOD ? curB.some((x, i) => Math.abs(x - nextB[i]) > 0.01 * curHalfR) : poleDrift > 0.15 * curHalfR);
 
       if (!sameDomain) st.pendingTransition = { kind: 'init', prevSpan: st.valid ? 2 * curHalfR : 0, newSpan: 2 * nextHalfR, abrupt: false };
       else if (octaveChanged && !suppress) st.pendingTransition = { kind: 'octave', prevSpan: 2 * curHalfR, newSpan: 2 * nextHalfR, abrupt: false };

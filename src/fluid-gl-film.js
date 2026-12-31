@@ -5,7 +5,7 @@ import { blitSwap, setPlainCopy } from './fluid-gl-fold.js';
 import { createHoldGL, HOLD_RATE, HOLD_RATE_S } from './fluid-hold-gl.js';
 import { createTurnGL } from './fluid-turn-gl.js';
 import { turnFor, turnSlots } from './tc-turn.js';
-import { filmDev, filmSides } from './plan-film.js';
+import { filmDev, filmSides, windowSide } from './plan-film.js';
 
 /** What the hand and the film say of themselves before there is one. */
 const NO_HOLD = { kept: 0, slots: 0, pulls: 0, weights: [0, 0, 0], ready: false };
@@ -199,6 +199,16 @@ export function installFilm(ctx) {
       return turnPicture?.w ? grain(turnGL.layers().cells) : film;
     },
     turnLayers: () => (turnPicture && turnGL ? turnGL.layers() : null),
+    /**
+     * What a window over the ball would show of its film: `side`, how many texels a side its picture has, if that is more than its own ink (plan-film.js, windowSide), and `cell`, how long a cell of the film is at the least, radians. null: the two inks are the fluid's own,
+     * as they are until the film is solved and shown.
+     */
+    ballFilmFine() {
+      const d = ctx.currentDomain, t = turnOn && turnGain > 0 ? turnFor(d) : null, ball = ctx.sphereGL?.film;
+      if (!t || !ball || turnGL?.isStuck(ctx, t, d)) return null;
+      const dev = filmDev(ctx), { half } = ball.page;
+      return { side: windowSide(dev), cell: half[0] > 0 ? (2 * Math.SQRT2 * half[0]) / filmSides(dev, half, turnSlots(t.period), ball.inkSide())[0] : 0 };
+    },
     // (a film may come to be shown on this piece: a zoom window begins the program by which its ink meets it)
     turnWanted: () => turnOn && !!turnFor(ctx.currentDomain),
     /** Whether that film is there, or never comes. */

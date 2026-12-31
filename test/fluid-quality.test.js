@@ -39,7 +39,9 @@ test('iPad Jets 16795–6: a fully composited coarse patch stays visible to the 
     ...opts, sphereChild: { B, halfR: 2 ** (-1 / 3), dyeRes, active: true, blendWeight },
   });
   const grid = measure(1);
-  assert.equal(grid.worstPpt.toFixed(2), '1.62', 'existing render budget is independent');
+  // (until Thu 31 Dec 2026 it was 1.62 in px of the screen, of the finer of the two inks, whichever is seen)
+  assert.equal(grid.worstPpt.toFixed(2), '3.43', 'the same 2.11, in px of the screen');
+  assert.equal(measure(0).worstPpt.toFixed(2), '1.62', 'and without the patch the ball\'s own ink, as the card counts it');
   assert.equal(grid.dyeFootprintCssPx.toFixed(2), '2.11', 'whole 768 texture spans 1.587 stereographic units');
   assert.ok(measure(0).dyeFootprintCssPx < measure(0.5).dyeFootprintCssPx);
   assert.ok(measure(0.5).dyeFootprintCssPx < grid.dyeFootprintCssPx);
@@ -329,8 +331,9 @@ test('computeSphereChildPlan handles projdisc (chartId 3) and lambert (chartId 4
     assert.ok(Math.abs(z4.originScale - 0.5 * z4.Gs.Rpx) < 1e-9, `${name} originScale is 0.5 * Rpx`);
     assert.ok(z2.wantHalfR > z4.wantHalfR && z4.wantHalfR > z8.wantHalfR, `${name} wantHalfR shrinks monotonically with zoom`);
     if (chartId === 4) {
-      const uMax4 = Math.min(0.95, (0.52 * 800) / z4.Gs.Rpx);
-      assert.ok(Math.abs(z4.wantHalfR - uMax4 / Math.sqrt(1 - uMax4 * uMax4)) < 1e-9, 'lambert child halfR converts disc radius via u/sqrt(1-u^2)');
+      // (and it is whole as far as the picture goes, 84 parts in a hundred of the way to its side. Until Thu 31 Dec 2026 it went 4 past the picture, and faded within it)
+      const uMax4 = Math.min(0.95, (0.5 * 800) / z4.Gs.Rpx);
+      assert.ok(Math.abs(z4.wantHalfR - uMax4 / Math.sqrt(1 - uMax4 * uMax4) / 0.84) < 1e-9, 'lambert child halfR converts disc radius via u/sqrt(1-u^2)');
     }
   }
   if (SPHERE_CHARTS.includes('projdisc') && SPHERE_CHARTS.includes('lambert')) {

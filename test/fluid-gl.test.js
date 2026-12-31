@@ -3262,7 +3262,8 @@ test('Spherical Peirce curDpr PPT activates sphereZoomGL at z=4..8, UHP top prob
       assert.equal(f.stats().sphereZoomActive, true, `*532 Peirce z=${z} activates sphereZoomGL`);
       const fm = f.getFidelityMetrics();
       assert.equal(fm.childActive, true);
-      assert.ok(fm.worstPpt < 1.8, `*532 Peirce z=${z} worstPpt=${fm.worstPpt} sharp with curDpr`);
+      // (its own texel, and no more the finer of the two inks: 1,600 px lie over .84 of its 1,024 since Thu 31 Dec 2026, when 1.8 was the limit)
+      assert.ok(fm.worstPpt < 2.1, `*532 Peirce z=${z} worstPpt=${fm.worstPpt} sharp with curDpr`);
     }
 
     // 2. 3333 UHP top probes cover y=4..H at wide desktop viewport and significantly improve top-of-UHP sharpness

@@ -53,11 +53,11 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
   const flow = (how = null) => { t += 1 / 60; for (const p of jetPackets(set, t, 1 / 60)) fluid.queueSplat(p); fluid.step(1 / 60, how); };
   const draw = (pose, more = null) => fluid.render({ W, H, dpr, dark, chart, subtype, zoom, scaleE, uhpAngle: 0, before: null, open: 0, exposed: 0, taps: 0, shutter: 0, movingTouch: false, motionAlpha: 0, ...pose, ...more });
   // the middle of the picture as it stands, over the page's ground where it is clear: its light, 0 to 1, three numbers a pixel.
-  // `spot` moves the square off the middle, by so many of the chart's radii across and up (the rim of a sphere is at 1)
+  // `spot` moves the square off the middle, by so many of the chart's radii across and up (the rim of a sphere is at 1); it has `most` px a side at the most
   const gl = () => { const c = [...document.querySelectorAll('canvas')].filter((x) => x !== over && x.width > 8).find((x) => x.getContext('webgl2')); return c && c.getContext('webgl2'); };
-  const read = (spot = null, maxCss = Infinity) => {
+  const read = (spot = null, maxCss = Infinity, most = 640) => {
     const g = gl(), FW = g.drawingBufferWidth, FH = g.drawingBufferHeight;
-    const M = Math.floor(Math.min(640, 0.8 * Math.min(FW, FH), maxCss * Math.min(FW / W, FH / H))), px = new Uint8Array(4 * M * M), o = new Float32Array(3 * M * M);
+    const M = Math.floor(Math.min(most, 0.8 * Math.min(FW, FH), maxCss * Math.min(FW / W, FH / H))), px = new Uint8Array(4 * M * M), o = new Float32Array(3 * M * M);
     const far = spot ? 0.47 * Math.min(W, H) * zoom : 0, at = (n, k) => Math.max(0, Math.min(n - M, ((n - M) >> 1) + Math.round(spot ? spot[k] * far * (n / (k ? H : W)) : 0)));
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(at(FW, 0), at(FH, 1), M, M, g.RGBA, g.UNSIGNED_BYTE, px);
     for (let i = 0, j = 0; i < px.length; i += 4) { const a = 1 - px[i + 3] / 255; for (let c = 0; c < 3; c++) o[j++] = LIN[Math.min(255, Math.round(px[i + c] + a * ground[c]))]; }
@@ -233,18 +233,18 @@ export async function movingCost(o) {
 }
 
 /**
- * `views`: [signature, chart, zoom]. At rest the sphere's fine window lies over the whole sphere's picture, and a fast drag takes it
+ * `views`: [signature, chart, zoom, how many px a side of the picture's middle are read (640)]. At rest the sphere's fine window lies over the whole sphere's picture, and a fast drag takes it
  * off. The same ink is drawn both ways, and the picture is shared out among the copies, each point to the copy of one fixed point that
  * it is nearest to. One row a view: how many copies it shows more than half of, and how much light the window gives each of them against
  * the whole sphere's picture: the least and the most, as parts of the middle one.
  */
 export async function copiesAlike(o) {
   const { size: [W, H] } = o, out = [], STEP = 2, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  for (const [sig, chart, zoom = 1] of o.views) {
+  for (const [sig, chart, zoom = 1, most] of o.views) {
     const J = jetsOn(sig, chart, zoom, o), pose = { picToDom: { kind: 'S', view: ASLANT, peircePan: [0, 0] } };
     for (let i = 0; i < 100; i++) { J.flow(); J.draw(pose); if (i % 4 === 3) await beat(); }
-    J.draw(pose); const fine = !!J.fluid.stats().sphereZoomActive, over = J.read();
-    J.draw(pose, { motionAlpha: 1 }); const under = J.read();
+    J.draw(pose); const fine = !!J.fluid.stats().sphereZoomActive, over = J.read(null, Infinity, most);
+    J.draw(pose, { motionAlpha: 1 }); const under = J.read(null, Infinity, most);
     const g = J.gl(), FW = g.drawingBufferWidth, FH = g.drawingBufferHeight, M = Math.round(Math.sqrt(over.length / 3)), G = sphereChartGeom(chart, W, H, [0, 0], zoom);
     const row = (m, k) => [m[3 * k], m[3 * k + 1], m[3 * k + 2]], col = (m, k) => [m[k], m[3 + k], m[6 + k]], lum = (l, i) => 0.2126 * l[i] + 0.7152 * l[i + 1] + 0.0722 * l[i + 2];
     const mine = [0.31, 0.47, 0.8264], copies = J.domain.group.map((e) => ({ at: [0, 1, 2].map((k) => dot(row(e, k), mine)), over: 0, under: 0, area: 0 }));
