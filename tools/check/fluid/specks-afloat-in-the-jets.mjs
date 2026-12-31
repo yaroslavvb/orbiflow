@@ -185,12 +185,15 @@ section('his note of Sat 5 Dec 2026, 17:22: specks afloat in the Jets', async ()
       for (let i = 1; i <= 6; i++) { el.value = String(v0 + (way * i) / 6); el.dispatchEvent(new Event('input', { bubbles: true })); await frame(); }
       const A = await read(), now = O.specks(was); O.jetsTune({ sparks: { show: 0 } }); const B = await read(), f1 = O.fluid(); O.jetsTune({ sparks: { show: 1 } });
       const isLit = ([x, y]) => { for (let j = Math.round(y) - 2; j <= Math.round(y) + 2; j++) for (let i = Math.round(x) - 2; i <= Math.round(x) + 2; i++) { const q = 4 * (j * W + i); if (A[q] + A[q + 1] + A[q + 2] - B[q] - B[q + 1] - B[q + 2] > 60) return true; } return false; };
-      const [is, before] = [now, was].map(onPane), inSight = now.pic.map(([x, y], i) => Math.hypot(x, y) < 0.75 && is[i][0] > 4 && is[i][1] > 4 && is[i][0] < W - 4 && is[i][1] < H - 4), lit = (list) => list.filter((q, i) => inSight[i] && isLit(q)).length;
-      return { n: inSight.filter(Boolean).length, now: lit(is), before: lit(before), shown: f1.slidPictures - f0.slidPictures, over: f1.slid - f0.slid, far: Math.max(...is.map(([x, y], i) => Math.hypot(x - before[i][0], y - before[i][1]))) };
+      const [is, before] = [now, was].map(onPane), inSight = now.pic.map(([x, y], i) => Math.hypot(x, y) < 0.75 && is[i][0] > 4 && is[i][1] > 4 && is[i][0] < W - 4 && is[i][1] < H - 4), lit = (list, which) => list.filter((q, i) => which[i] && isLit(q)).length;
+      // (a speck's light reaches some six px from its middle: one that went less far lies over the place where it stood still, and until Thu 31 Dec 2026 those were counted too, eleven or twelve of sixteen from run to run, where twelve were one too many)
+      const ways = is.map(([x, y], i) => Math.hypot(x - before[i][0], y - before[i][1])), gone = ways.map((d, i) => inSight[i] && d > 8);
+      return { n: inSight.filter(Boolean).length, now: lit(is, inSight), gone: gone.filter(Boolean).length, stayed: lit(before, gone), shown: f1.slidPictures - f0.slidPictures, over: f1.slid - f0.slid, far: Math.max(...ways) };
     }, [slider, part]) });
     await pc.close();
   }
-  ok(seen.every((s) => s.n >= 10 && s.shown > 0 && s.over === 0 && s.now >= s.n - 1 && s.before < 0.75 * s.n), 'and in the middle of a pull, a Length and a Twist, with the fluid still on its piece of before, each speck is seen where the map has its place, and not where it stood', seen.map((s) => `${s.what}: ${s.now} of ${s.n} there, ${s.before} where they stood, up to ${s.far.toFixed(0)} px away`).join('; '));
+  const sum = (what) => seen.reduce((n, s) => n + s[what], 0);
+  ok(seen.every((s) => s.n >= 10 && s.shown > 0 && s.over === 0 && s.now >= s.n - 1) && sum('gone') >= 10 && sum('stayed') <= 1, 'and in the middle of a pull, a Length and a Twist, with the fluid still on its piece of before, each speck is seen where the map has its place, and not where it stood', seen.map((s) => `${s.what}: ${s.now} of ${s.n} there, up to ${s.far.toFixed(0)} px from where they stood; ${s.gone} went more than 8 px, ${s.stayed} of them still seen where they stood`).join('; '));
 
   // --- a drag and a zoom of the picture keep them. Under a zoom the ink is finer in a window that goes along with it (fluid-hyp-zoom-gl.js), and the grid
   // of the whole piece stays as it is. Before there was one, till the days before Fri 11 Dec 2026, the piece's own was made finer, and coarser again; so it
