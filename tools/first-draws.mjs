@@ -19,7 +19,7 @@
 //     --out <file>         the whole account
 //
 // What it cannot say. An M4 has ten hands at its compiler, an iPhone fewer, and other browsers on this Mac use the same ones: a visit is worth little by itself. The view of WebKit is off the screen, and shows some 25 pictures a second: what is counted is what
-// stands longer than that. And a press here is an event that a script makes. The page played on a stand-in card, which says who asked for each program: tools/cold-opening.mjs.
+// stands longer than that. The first picture is the first on a canvas in the window that the card paints: of the Clocks, the Scrolls and Draw, which a 2D canvas paints until their own painter is there, there is none here. And a press here is an event that a script makes. The page played on a stand-in card, which says who asked for each program: tools/cold-opening.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { serve } from './lib/serve.mjs';
@@ -97,15 +97,19 @@ function inPage({ salt, isEach, back, presses }) {
     if (read) was.bindFramebuffer.call(gl, gl.READ_FRAMEBUFFER, read); if (pack) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
   };
   const nameOf = (canvas) => String(canvas.className ?? '').split(' ')[0] || canvas.id || 'a canvas of its own';
+  /** Is it in the window? (With the Surface in front the pane that gives it its ink stands beside the window, as large as ever, and until Wed 30 Dec 2026, 19:00, its picture passed for the first one here: the figure had come up to 1.2 s later, and this tool said sooner.) */
+  const isInSight = (canvas) => { const { width, height, left, right, top, bottom } = canvas.getBoundingClientRect(); return width > 0 && height > 0 && right > 0 && left < innerWidth && bottom > 0 && top < innerHeight; };
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
     const draw = P[name];
     P[name] = function (...a) {
       const s = state(this), o = of.get(s.program);
       if (!s.target && s.port[0] * s.port[1] > 40000 && !(s.isClipped && s.box[0] * s.box[1] < 40000)) {
         const canvas = nameOf(this.canvas), at = now();
-        if (!it.shown.some((x) => x.canvas === canvas && x.act === it.pressed.length)) it.shown.push({ canvas, at, act: it.pressed.length });
-        // (the pane's own, or the figure's where that is in front)
-        if (!it.firstAt && /^(?:fluid|chain|waves|c3)/.test(canvas) && this.canvas.getBoundingClientRect().width > 0) { it.firstAt = at; for (const { on, after } of presses) setTimeout(press, after, on); }
+        if (!it.shown.some((x) => x.canvas === canvas && x.act === it.pressed.length) && isInSight(this.canvas)) {
+          it.shown.push({ canvas, at, act: it.pressed.length });
+          // (the pane's own, or the figure's where that is in front)
+          if (!it.firstAt && /^(?:fluid|chain|waves|c3)/.test(canvas)) { it.firstAt = at; for (const { on, after } of presses) setTimeout(press, after, on); }
+        }
       }
       if (!o) return draw.apply(this, a);
       const into = formats(s), key = `${into}${s.isLaid ? ` ${s.how.join(' ')}` : ''}`;
