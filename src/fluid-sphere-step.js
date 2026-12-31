@@ -29,8 +29,8 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
   // What the caller asks of one step, and what its passes share: written anew at each.
   const ask = {
     dt: 0, stepClock: null, splats: null, velFade: 0, dyeFade: 0, curlStrength: 0, viscosity: 0, seepRate: 0, seepCap: 0, seepReach: 0,
-    pressureIters: undefined, dyeAdvect: undefined, useFuse: undefined, motionAlpha: 0, tier: 0, swipeFast: false,
-    zooming: false, playing: false, painting: false, forceStep: false, inPairs: false, holdClock: undefined, holdRate: undefined, chart: undefined, far: null, film: null, flowOnly: false,
+    pressureIters: undefined, dyeAdvect: undefined, useFuse: undefined, motionAlpha: 0, tier: 0, swipeFast: false, inPairs: false,
+    zooming: false, playing: false, painting: false, forceStep: false, holdClock: undefined, holdRate: undefined, chart: undefined, far: null, film: null, flowOnly: false,
   };
   const now = {
     mrtW: 1, dyeMrtW: 1, sim: null, dye: null,                       // the faces of a pass and the programs, of the flow and of the ink
@@ -283,9 +283,9 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     ({
       dt: ask.dt = 1 / 60, stepClock: ask.stepClock = null, splats: ask.splats = null, velFade: ask.velFade = 0.985, dyeFade: ask.dyeFade = 0.9975,
       curlStrength: ask.curlStrength = 28.0, viscosity: ask.viscosity = 0.5, seepRate: ask.seepRate = 0, seepCap: ask.seepCap = 0.7,
-      seepReach: ask.seepReach = 2, pressureIters: ask.pressureIters, dyeAdvect: ask.dyeAdvect, useFuse: ask.useFuse, motionAlpha: ask.motionAlpha = 0,
+      seepReach: ask.seepReach = 2, pressureIters: ask.pressureIters, dyeAdvect: ask.dyeAdvect, useFuse: ask.useFuse, motionAlpha: ask.motionAlpha = 0, inPairs: ask.inPairs = false,
       tier: ask.tier = 0, swipeFast: ask.swipeFast = false, zooming: ask.zooming = false, playing: ask.playing = false,
-      painting: ask.painting = false, forceStep: ask.forceStep = false, inPairs: ask.inPairs = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart, far: ask.far = null, film: ask.film = null,
+      painting: ask.painting = false, forceStep: ask.forceStep = false, holdClock: ask.holdClock, holdRate: ask.holdRate, chart: ask.chart, far: ask.far = null, film: ask.film = null,
       flowOnly: ask.flowOnly = false,
     } = options);
     const { dt, stepClock, splats, chart } = ask;

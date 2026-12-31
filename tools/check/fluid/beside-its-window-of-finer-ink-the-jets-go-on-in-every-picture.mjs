@@ -11,9 +11,6 @@ import { evenPace, pageOn } from '../helpers/even-pace.mjs';
 //
 // Since Wed 30 Dec 2026 the stereographic map opens 1.54 times as large, Peirce's square 1.21 times, and a link tells their zoom by the size of before (src/sphere-chart.js, openingZ). So his view is as good as that map opens now, and the window
 // comes farther in. The list has it there: as near beyond the opening as his view was on that day (NEARER), and as he had it, with no window (NONE).
-//
-// And since Thu 31 Dec 2026 the same with no window (`BARE`): on a phone's card, and on a weak one's, every second step of a ball was put off from level 1 on, at rest too. The Pixel 10 is never above that, so the ink of every ball stood still in one picture of two on his main phone, on all seven
-// maps, and went two steps in the next, beside planes that went on in each.
 const HIS = 'k=2*2&chart=stereo&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=1.522&marks=0', NEARER = HIS.replace('z=1.522', 'z=2.342'), LATE = 14, IN_TIME = 5, NONE = false;
 const OF = (chart, z, sig, more = '') => `k=${sig}&chart=${chart}&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=${z}&marks=0${more}`;
 
@@ -43,6 +40,8 @@ section('The Jets go on in every picture beside a window of finer ink: a ball on
   ['3333, its disc', 'laptop', 'k=3333&chart=disc&print=jets&z=2&marks=0', LATE], ['2222, the plane', 'laptop', 'k=2222&chart=plane&print=jets&z=2&marks=0', LATE],
 ], 'every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 50);
 
+// The same with no window, since Thu 31 Dec 2026: on a phone's card, and on a weak one's, every second step of a ball was put off from level 1 on, at rest too. The Pixel 10 is never above that, so the ink of every ball stood still in one picture of two on his main phone, on all seven
+// maps, and went two steps in the next, beside planes that went on in each.
 const BARE = (sig, chart, more = '') => `k=${sig}&chart=${chart}&print=jets&marks=0${more}`;
 section('On a phone the Jets of a ball go on in every picture in each of its maps, on the Pixel 10 and at the Pixel 9\'s second level, as they do on the plane and on the disc', () => evenOn([
   ['432, the globe', 'pixel-10', BARE('432', 'globe'), IN_TIME, 1, NONE], ['2∗2, stereographic', 'pixel-10', BARE('2*2', 'stereo'), IN_TIME, 1, NONE], ['∗532, Peirce\'s square', 'pixel-10', BARE('*532', 'peirce'), IN_TIME, 1, NONE],
