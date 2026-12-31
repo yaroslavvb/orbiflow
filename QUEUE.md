@@ -60,6 +60,8 @@ scrolls it by nothing, though it is 92 px longer than the screen: `tools/check/u
 A fourth failed in 21 runs of 24, sec:f28e57cc6399: `4∗2` zoomed to six times is not sharp yet as the check looks, in most of them for want of its window of finer ink.
 On the mini and on an M5 all six go through, on the trees of that night's release and of the next one: Reload's list with its 74 checks in 12 minutes on the mini, the one on two features and Cut in 3. So do sec:287e616a875a, sec:56c4f55b45b2 and sec:79837e526b61, which a reader found failing there on main. What fails of these nine is the lab machines' own. And sec:e201e5ffd904 (the print is chosen from a list, at a phone's width)
 wavers on an M5: in one run of seven the picture was not as it had been once a chosen cut was let go of, on two builds alike.
+One more fails on an M5 on every build of 30 and 31 Dec, and passes on the mini (15 of 17 runs there and on the lab machines): sec:8d92f329b96a, `tools/check/fluid/slider-follows-on-a-hyperbolic-surface.mjs`. As a cut of `3333` is joined in the picture after its slider was let go of, the stopped Jets change by 3.4 to 5.6 levels at a stroke, where .6 may be and the mini has .4.
+His laptop has that chip, so it may be a leap that he sees; or the check, which steps the page's clock by hand, outruns there what a worker has still to bring (it is through in 2 to 3 s, and takes 8 to 19 elsewhere). Nobody has looked which.
 
 **Done when** `node tools/ratchet.mjs --jobs 4` ends with "0 fail" and `test/check-baseline.json` names
 nothing. After each group: `node tools/ratchet.mjs --filter '<section>' --tighten`.
