@@ -26,13 +26,15 @@ import { nearMirror } from '../src/nozzle.js';
 import { mouthPlaces, createMouths } from '../src/fluid-mouths-gl.js';
 import { edgesOf } from '../src/fluid-turn-gl.js';
 import { onlyNews } from '../src/fluid-kept-gl.js';
+import { theLine } from '../src/card-line.js';
 import { WALK_GLSL, TURN_NEAR_FS, TURN_HOME_FS, PLACES_WIDE, LISTS, STRETCH, STRETCHES } from '../src/fluid-walk-shaders.js';
-import { TURN_PROGRAMS } from '../src/fluid-turn-shaders.js';
+import { TURN_PROGRAMS, TURN_ON, TURN_FREE, turnOnBall, KIND } from '../src/fluid-turn-shaders.js';
 import { HOLD_LUT_H_FS } from '../src/fluid-hold-shaders.js';
 import { installFilm } from '../src/fluid-gl-film.js';
 import { showTurnFilm } from '../src/fluid-display-child.js';
 import { GLSL_HDR, WINDOW_FILM_GLSL } from '../src/fluid-shaders-common.js';
 import { QUAD_VS } from '../src/gl-utils.js';
+import { plainName } from './_gl-mock.js';
 import { deviceView } from '../src/device-profile.js';
 import { apply3, dot3, mul3, transpose3, toColMajor3, norm3 } from '../src/gl-math.js';
 import { fromDisc } from '../src/hyp.js';
@@ -542,21 +544,23 @@ test('a mouth that has just appeared, and one whose width is on its way to anoth
 
 /**
  * The film's engine on a card that draws nothing and writes down what each pass is told: its numbers, and behind each sampler what was drawn there last ({ of, at }: what, and at which clock) or the table that was written there. The flows and the winds
- * are layers of one picture each: for these it is a list, by the layer's number.
+ * are layers of one picture each: for these it is a list, by the layer's number. `takesDepth`: whether the card takes a depth beside the film's ink, `hasSaid()`: whether it has said so yet; `hasFree()`: whether the programs of the first goes are there.
  */
-function account(its, { takesDepth = true, hasFree = () => true } = {}) {
+function account(its, { takesDepth = true, hasSaid = () => true, hasFree = () => true } = {}) {
   let { d, turn } = its;
   const units = [], passes = [], stamp = (of) => ({ of, at: clock }), fmt = {};
-  let prog = '', told = {}, unit = 0, drawsInto = {}, clock = 0.004;                              // (so that no moment that is asked for is that of a picture)
-  const deep = { isOn: false, by: 'LESS', isWritten: true }; let store = null;                  // (the test of a depth, as a card has it at first; and the depths that are bound)
+  let prog = '', its_ = '', told = {}, unit = 0, drawsInto = {}, clock = 0.004;                              // (so that no moment that is asked for is that of a picture)
+  const deep = { isOn: false, by: 'LESS', isWritten: true }, asked = { times: 0 }; let store = null;                  // (the test of a depth, as a card has it at first; how often it was asked whether a target will do; and the depths that are bound)
   const gl = new Proxy({}, { get(_, k) {
     if (k === 'TEXTURE0') return 0;
     if (/^[A-Z][A-Z0-9_]*$/.test(k)) return k;
-    if (k === 'useProgram') return (p) => { prog = p; told = {}; };
+    // (a program of one kind of piece goes by its plain name, and by its own beside it)
+    if (k === 'useProgram') return (p) => { its_ = p; prog = plainName(p); told = {}; };
     if (/^uniform/.test(k)) return (name, ...v) => { told[name] = ArrayBuffer.isView(v[0]) ? Array.from(v[0]) : ArrayBuffer.isView(v[1]) ? Array.from(v[1]) : v.length > 1 ? v : v[0]; };
     if (k === 'activeTexture') return (n) => { unit = n; };
     if (k === 'bindTexture') return (_target, t) => { units[unit] = t; };
-    if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { units[unit].is = Array.from(a.at(-1)); };
+    if (k === 'texImage2D' || k === 'texSubImage2D') return (...a) => { units[unit].is = a.at(-1) && Array.from(a.at(-1)); };
+    if (k === 'isContextLost') return () => false;
     if (k === 'texImage3D') return () => { units[unit].is = []; };
     if (k === 'framebufferTextureLayer') return (_t, _a, tex, _l, n) => { drawsInto.layer = [tex.is, n]; };
     if (k === 'bindFramebuffer') return (_t, f) => { drawsInto = f || {}; };
@@ -567,12 +571,12 @@ function account(its, { takesDepth = true, hasFree = () => true } = {}) {
     if (k === 'enable' || k === 'disable') return (what) => { if (what === 'DEPTH_TEST') deep.isOn = k === 'enable'; };
     if (k === 'depthFunc') return (by) => { deep.by = by; };
     if (k === 'depthMask') return (isWritten) => { deep.isWritten = isWritten; };
-    if (k === 'checkFramebufferStatus') return () => (drawsInto.isDeep && !takesDepth ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE');
+    if (k === 'checkFramebufferStatus') return () => { asked.times++; return drawsInto.isDeep && !takesDepth ? 'FRAMEBUFFER_UNSUPPORTED' : 'FRAMEBUFFER_COMPLETE'; };
     return () => ({});
   } });
   function drawn(to) {
     const reads = Object.fromEntries(Object.entries(told).filter(([, v]) => units[v]).map(([k, v]) => [k, Array.isArray(units[v].is) && /^u(Winds|Flows)$/.test(k) ? units[v].is.slice() : units[v].is]));
-    passes.push({ prog, told, reads, into: to, deep: { ...deep }, depths: to.isDeep ? to.depths.size : null });
+    passes.push({ prog, its: its_, told, reads, into: to, deep: { ...deep }, depths: to.isDeep ? to.depths.size : null });
     const is = prog === 'shot' ? reads.uSrc : { ...stamp(told.uTurned === undefined ? prog : told.uTurned ? 'caught' : 'blown'), ...(told.uPreM && { G: told.uPreM }) };
     if (to.layer) to.layer[0][to.layer[1]] = is; else to.is = is;
   }
@@ -582,9 +586,9 @@ function account(its, { takesDepth = true, hasFree = () => true } = {}) {
     velFbo: fluid('flow'), dyeFbo: fluid('the fluid'), dyeTmpFbo: createFbo(128, 128), foldSimFbo: createFbo(64, 64), farRefused: () => false, farAwaited: () => false,
     blit(to) { drawsInto = to; drawn(to); },
   };
-  const program = (name) => (/Free$/.test(name) && !hasFree() ? null : { prog: name, u: new Proxy({}, { get: (_, k) => k }) }), film = createTurnGL({ gl, createFbo, program });
+  const program = (name) => (/Free[HS]?$/.test(name) && !hasFree() ? null : { prog: name, u: new Proxy({}, { get: (_, k) => k }) }), film = createTurnGL({ gl, createFbo, program });
   /** A step of the fluid of dt seconds with the jets `set`, and its frame, in which there is so much of the film: what each program was told (of the two layers `blown` and `caught`). `blew`: what carried the ink in it; `hand`: a stroke is drawn in it; `need`: how many texels the screen asks for. */
-  return { ctx, film, passes, deep, gl, createFbo, program,
+  return { ctx, film, passes, deep, asked, gl, createFbo, program,
   /** From here on it is this piece that the film is of. */
   onto(other) { ({ d, turn } = other); },
   go(set, dt, gain, hand = false, isWindowed = false, need = null) {
@@ -594,7 +598,7 @@ function account(its, { takesDepth = true, hasFree = () => true } = {}) {
     film.show(ctx, turn, d, { need, isWindowed, own: ctx.dyeFbo.read, stars: null, shine: 0 });
     // (a picture of the walk is made in two goes, by two programs that are told the same: a row to each)
     const named = Object.fromEntries(passes.map((p) => [p.prog.replace(/^layer/, p.told.uTurned ? 'caught' : 'blown'), p]));
-    if (takesDepth && hasFree()) for (const name of ['grow', 'blown', 'caught']) if (named[name] && !(name === 'grow' && !(named[name].told.uDt > 0))) { const [first, second] = [named[name + 'Free'], named[name]].map(({ told, reads }) => [told, Object.entries(reads).filter(([k]) => /^u(Was|Ink|IA2?|IB|Winds|Near|Away|Places|Laid|Home|Turns|Lut)$/.test(k))]); assert.deepEqual(first, second, `${name}: the two goes`); }
+    if (takesDepth && hasSaid() && hasFree()) for (const name of ['grow', 'blown', 'caught']) if (named[name] && !(name === 'grow' && !(named[name].told.uDt > 0))) { const [first, second] = [named[name + 'Free'], named[name]].map(({ told, reads }) => [told, Object.entries(reads).filter(([k]) => /^u(Was|Ink|IA2?|IB|Winds|Near|Away|Places|Laid|Home|Turns|Lut)$/.test(k))]); assert.deepEqual(first, second, `${name}: the two goes`); }
     return { clock, blew, strokes: !!strokes, ...named };
   },
   /** The frame of now once more, with no step of the fluid between: what is drawn anew for it. */
@@ -797,6 +801,8 @@ function mouthsOn(s, t, EVERY, { then = null, least = 1e-4 } = {}) {
   if (then) { TUNE.ink = then.size; tables.push(mouths.laidAfter(then.t, EVERY)); rates[1] = inkRate(); TUNE.ink = size; }
   return { ...piece, uRosette: [0, 0, 0], uHomes: 0, uHome: NONE, uTurns: NONE, uSpots: [60, 60], ...asked(tables, rates, least), near: near() };
 }
+/** The film's program of that name for a piece of that kind: each kind has its own (TURN_PROGRAMS). */
+const forKind = new Map(), programOf = (name, kind) => { const own = name + { E: '', H: 'H', S: 'S' }[kind]; if (!forKind.has(own)) forKind.set(own, glsl(TURN_PROGRAMS[own][1])); return forKind.get(own); };
 const I9 = [1, 0, 0, 0, 1, 0, 0, 0, 1], alikeTo = (a, b) => a.length === b.length && Array.from(a).every((x, i) => Math.abs(x - b[i]) < 1e-6);
 /** Whether a place lies beside the piece, farther than uBeside, by the page's own word. */
 const glslBeside = glsl(GLSL_HDR + 'uniform vec2 uAt; out vec4 o;' + WALK_GLSL + 'void main() { o = vec4(isBeside(uAt) ? 1.0 : 0.0); }');
@@ -810,6 +816,19 @@ test('two programs that are told the same in picture after picture are told what
   sent.length = 0; say.uniform1f(a, NaN); say.uniform1f(a, NaN); assert.equal(sent.length, 2);
 });
 
+test('each program of the walk is of one kind of piece, which is written into it: a flat piece, a polygon and a ball are drawn with their own, and none is told of its kind', () => {
+  // (a card builds all that a program has in it, asked for or not: with the three kinds in each the four of the walk took a T4 a second and a half longer on a first visit. Thu 31 Dec 2026)
+  for (const [name, [, fs]] of Object.entries(TURN_PROGRAMS)) assert.doesNotMatch(fs, /uniform int uMode;/, name);
+  const kindOf = (name) => +TURN_PROGRAMS[name][1].match(/const int uMode = (\d);/)[1];
+  for (const [kind, parts] of [['E', TURN_ON.E], ['H', TURN_ON.H], ['S', turnOnBall(3, 6)]]) for (const name of [...['grow', 'layer', 'near', kind === 'S' ? 'home' : 'show'].map((part) => parts[part]), ...Object.values(TURN_FREE[kind])]) assert.equal(kindOf(name), KIND[kind], `${kind}: ${name}`);
+  for (const [sig, text] of [['*442', 't2.0.0.r0'], ['*642', 't2.r0.0.0'], ['*∞∞', 't2.r0.0']]) {
+    const s = lay(sig, text), p = account(s), drawn = new Set(); for (let k = 0; k < 1500 && !drawn.has(TURN_ON[s.d.kind].show); k++) { p.go(s.set, 1 / 60, 1); p.passes.forEach(({ its }) => drawn.add(its)); }
+    for (let k = 0; k < 30; k++) { p.go(s.set, 1 / 60, 1); p.passes.forEach(({ its }) => drawn.add(its)); }
+    assert.deepEqual([...drawn].filter((name) => name !== 'table').sort(), [...new Set([...Object.values(TURN_ON[s.d.kind]), ...Object.values(TURN_FREE[s.d.kind])])].sort(), `${sig}: what it is drawn with`);
+  }
+  tcClear();
+});
+
 test('at a program\'s first draw, which is made ahead with all its uniforms nought, a walk goes through no stretch: every loop of the film\'s programs begins at a number that stands in it, or at the stretch that now is in, which is never more than the walk has', () => {
   // (Wed 30 Dec 2026: a start that was told by a division by nought was the least whole number less one, which is the greatest. The card hung for two thousand million rounds, and the page had lost it. In the shaders run here no whole number runs over: so a start that is none is the fault)
   const starts = new Set(Object.values(TURN_PROGRAMS).flatMap(([, fs]) => [...fs.matchAll(/for \(int \w+ = ([^;]+);/g)].map((m) => m[1])).filter((x) => !/^\d+$/.test(x)));
@@ -820,10 +839,10 @@ test('at a program\'s first draw, which is made ahead with all its uniforms noug
 });
 
 test('a picture of the walk is made in two goes: the first leaves to the second every place on which a mouth lays any ink on the way, at any size of the nozzles, and few others; and all others have in it what the whole program has there', () => {
-  const EVERY = 1 / 4, free = glsl(TURN_PROGRAMS.layerFree[1]), whole = glsl(TURN_PROGRAMS.layer[1]), was = TUNE.ink; let left = 0, inked = 0, all = 0;
+  const EVERY = 1 / 4, was = TUNE.ink; let left = 0, inked = 0, all = 0;
   try {
     for (const [sig, text] of [['*442', 't4.r1.r0.r0'], ['2222', 't2.r0.0'], ['*∞∞', 't2.r0.0'], ['6.', 't2.r0'], ['*642', 'c2.0.0.1_t2.0.0.r1'], ['fff', 't2.r0'], ['432', 't2.r0.0']]) for (const size of sig === '*442' || sig === '432' ? [1, 0.8, 0.3] : [0.8]) {
-      TUNE.ink = size; const s = lay(sig, text), { d } = s, of = mouthsOn(s, 2.3, EVERY), long = d.kind === 'E' ? Math.hypot(...d.e1) : 1, name = `${sig} ${text} at ${size}`; let its = 0, own = 0, n = 0;
+      TUNE.ink = size; const s = lay(sig, text), { d } = s, free = programOf('layerFree', d.kind), whole = programOf('layer', d.kind), of = mouthsOn(s, 2.3, EVERY), long = d.kind === 'E' ? Math.hypot(...d.e1) : 1, name = `${sig} ${text} at ${size}`; let its = 0, own = 0, n = 0;
       // (a wind that turns and shears, as fast as a jet's radius in half a stretch, and another at the next picture. `film`: an even ink, so that what is laid shows as it is)
       const wind = [1, -0.6].map((k) => ({ size: [64, 64], at: ([x, y]) => [k * long * (0.35 + 0.5 * Math.sin(2 * Math.PI * y)), long * (0.2 + 0.4 * Math.sin(2 * Math.PI * x + k)), 0, 1] })), film = { size: [64, 64], at: () => [0.1, 0.1, 0.1, 0.2].map(Math.cbrt) };
       const told = { ...of, ...LAYER, ...blows(wind, EVERY, wind, EVERY / STRETCH), uSides: [64, 64], uIA: film, uT1: [EVERY, 0.21, 0.9] };
@@ -844,11 +863,11 @@ test('a picture of the walk is made in two goes: the first leaves to the second 
 test('nor is a thin stream lost where the fluid goes as fast as the jets blow it: the places to which it takes the ink from a mouth\'s very rim are left to the second go, with nozzles as narrow as there are, in a frame that shows two films with nozzles of two sizes, and on a film whose cells are wider than the streams', () => {
   // (the second reader's, Thu 31 Dec 2026. The winds of the test before are a quarter as fast as the jets blow, and few of its places lie at the rim of a stream: a first go passed there that knew nothing of the way that the fluid goes meanwhile, or that took the second film's jets for the first's)
   // (by even streams, where nothing but the rule itself keeps a place; and by flashes, as the page opens: in the dark half of a beat a narrow nozzle stands open, and lays black ink as wide as one of the full size)
-  const EVERY = 1 / 4, SINCE = [0.21, 0.17], free = glsl(TURN_PROGRAMS.layerFree[1]), whole = glsl(TURN_PROGRAMS.layer[1]), was = TUNE.ink; let inked = 0;
+  const EVERY = 1 / 4, SINCE = [0.21, 0.17], was = TUNE.ink; let inked = 0;
   const on = glsl(GLSL_HDR + 'uniform vec2 uAt, uV; uniform float uT; out vec4 o;' + WALK_GLSL + 'void main() { o = vec4(carried(uAt, uT, uAt, uV), 0.0, 1.0); }');
   try {
     for (const [sig, text, size, then, least, look = 'fill'] of [['*442', 't4.r1.r0.r0', 0.2, 1, 1e-4], ['*442', 't4.r1.r0.r0', 0.2, 0.8, 1e-4, 'glow'], ['2222', 't2.r0.0', 1, 0.1, 1e-4], ['*∞∞', 't2.r0.0', 0.1, 0.8, 1e-4], ['*642', 'c2.0.0.1_t2.0.0.r1', 0.2, 1, 0.03], ['fff', 't2.r0', 0.6, 0.2, 0.02], ['432', 't2.r0.0', 0.1, 0.5, 1e-4], ['*532', 't2.r0.r0.r0', 0.3, 0.2, 0.01, 'glow']]) {
-      setJetLook(look); TUNE.ink = size; const s = lay(sig, text), { d, set, page } = s, of = mouthsOn(s, 2.3, EVERY, { then: { t: 0.9, size: then }, least }), name = `${sig} ${text}, ${look}, at ${size} and ${then}`, V = TUNE.speed * set.radius, { uDomCenter: c, uDomHalf: h } = of;
+      setJetLook(look); TUNE.ink = size; const s = lay(sig, text), { d, set, page } = s, free = programOf('layerFree', d.kind), whole = programOf('layer', d.kind), of = mouthsOn(s, 2.3, EVERY, { then: { t: 0.9, size: then }, least }), name = `${sig} ${text}, ${look}, at ${size} and ${then}`, V = TUNE.speed * set.radius, { uDomCenter: c, uDomHalf: h } = of;
       const winds = [0, 1, 2, 3].map((k) => ([x, y]) => { const a = 1.3 * k + 2.2 * Math.sin(2 * Math.PI * x) + 1.6 * Math.cos(2 * Math.PI * y); return [V * Math.cos(a), V * Math.sin(a), 0, 1]; }), film = { size: [64, 64], at: () => [0.1, 0.1, 0.1, 0.2].map(Math.cbrt) };
       const told = { ...LAYER, ...of, ...blows(winds.slice(0, 2).map((at) => ({ size: [64, 64], at })), EVERY, winds.slice(2).map((at) => ({ size: [64, 64], at })), EVERY / STRETCH), uSides: [64, 64], uIA: film, uT1: [EVERY, SINCE[0], 0.9], uIA2: film, uT2: [EVERY, SINCE[1], 0.8], uW2: 0.5 }, bare = { ...told, uLaid: table(STRETCHES, 400, () => [0, 0, 0, 0]) };
       /** The place `r` from the point p of a mouth's list, on the way `a`, in the piece's own coordinates. */
@@ -927,7 +946,7 @@ test('the card runs the whole program at the places that the first go has left a
 
 test('beside a piece of the hyperbolic plane the picture that is shown has the ink of each place\'s own home, for the smaller copies of it, by which a disc is as light towards its rim as its ink is, have these places in them; and the layers are worked out as far beside it as that and the next picture of the film read them', () => {
   // (a picture that had nothing there was darker towards the rim of every disc, by as much of its box as lies beside the piece: half of it. No test saw that until Thu 31 Dec 2026)
-  const run = glsl(TURN_PROGRAMS.show[1]), ink = (k) => ([x, y]) => [0.5 + 0.4 * Math.sin(5 * x + k), 0.4 + 0.3 * Math.cos(4 * y - k), 0.3, 0.9]; let beside = 0;
+  const run = programOf('show', 'H'), ink = (k) => ([x, y]) => [0.5 + 0.4 * Math.sin(5 * x + k), 0.4 + 0.3 * Math.cos(4 * y - k), 0.3, 0.9]; let beside = 0;
   for (const [sig, text] of [['*642', 't2.r0.0.0'], ['4444', 't2.r0.r0.r0'], ['23∞', 't2.0.r0'], ['ff', 't2.r0']]) {
     const s = lay(sig, text), { d, set } = s, p = account(s); let its = {};
     for (let k = 0; k < 1500 && !its.show; k++) its = p.go(set, 1 / 60, 1, false, false, [300, 300]);
@@ -1003,6 +1022,18 @@ test('a card that takes no depth beside the film\'s ink has each of its pictures
     assert.deepEqual([made.growFree > 0, made.blownFree, made.caughtFree], takesDepth && !late ? [true, made.blown, made.caught] : [false, undefined, undefined], `${name}: ${JSON.stringify(made)}`);
     has = true; const next = go(); assert.deepEqual([!!next.blownFree, !!next.caughtFree], [takesDepth, takesDepth], `${name}: once it is there`);
   }
+  // (nor in two before the card has said whether it takes a depth. That is a question that waits for all that the card has: it is put as the film begins, for the beginning of a picture, and asked in the middle of none. It was, and on the tests' phone the page stood for it for 0.14 s: Thu 31 Dec 2026)
+  const { early } = theLine, put = [];
+  theLine.early = (question) => put.push(question);
+  try {
+    let its = null, isSaid = false; const s = lay('*442', 't2.0.0.r0'), p = account(s, { hasSaid: () => isSaid });
+    for (let k = 0; k < 420; k++) { its = p.go(s.set, 1 / 60, 1); assert.deepEqual([its.growFree, its.blownFree, its.caughtFree, p.asked.times], [undefined, undefined, undefined, 0], `the step ${k}`); }
+    assert.ok(its.blown && its.caught && its.blown.depths === null && put.length > 0, 'the film is there, and the question is put');
+    for (const question of put.splice(0)) question();
+    isSaid = true;
+    its = p.go(s.set, 1 / 60, 1);
+    assert.ok(its.blownFree && its.caughtFree && p.asked.times > 0 && !put.length, 'and from its answer on the pictures are made in two');
+  } finally { theLine.early = early; }
   tcClear();
 });
 

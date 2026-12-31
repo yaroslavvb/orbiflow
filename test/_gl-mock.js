@@ -56,6 +56,8 @@ export const uniformDeclsOf = (src) => [...src.matchAll(/uniform\s+(?:(?:highp|m
   .flatMap((m) => m[2].split(',').map((one) => ({ name: one.trim().replace(/\[.*/, ''), type: GLSL_UNIFORM_TYPES[m[1]] || 0 })));
 export const uniformNamesOf = (src) => uniformDeclsOf(src).map(({ name }) => name);
 
+/** A program of the film that is of one kind of piece alone (src/fluid-turn-shaders.js, TURN_PROGRAMS), by what it does: `growH` is `grow`. */
+export const plainName = (name) => name.replace(/^((?:grow|layer)(?:Free)?|near|wind|show)[HS]$/, '$1');
 /** The whole text of a shader that was given with some of its uniforms written in (src/gl-utils.js, withFacts): a program goes by the name of that one here. */
 export const wholeText = (src) => src.replace(/\bconst (\w+) (u[A-Z]\w*) = [^;\n]*;/g, 'uniform $1 $2;');
 /** ... and what those are, by name. */

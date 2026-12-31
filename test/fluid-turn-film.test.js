@@ -2,6 +2,7 @@
 // (src/fluid-turn-gl.js, walk; src/fluid-turn-solve.js). His ask of Mon 28 Dec 2026: "is it possible to add some caching so that commonly opened examples take less time?"
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { plainName } from './_gl-mock.js';
 import { makeModel } from '../src/model.js';
 import { buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { buildJets } from '../src/jets.js';
@@ -97,7 +98,7 @@ function onPaper(d, set) {
     foldSimFbo: createFbo(128, 128), velFbo: pair(128), dyeFbo: pair(512), dyeFade: 1, farRefused: () => false, texSide: (res) => res, setPassState() {},
     blit(...to) { into = to; drawn(...to); },
   };
-  const film = createTurnGL({ gl, createFbo, program: (name) => ({ prog: name, u }) });
+  const film = createTurnGL({ gl, createFbo, program: (name) => ({ prog: plainName(name), u }) });
   film.setNozzle(0.05); film.setGain(1); film.setJets(set);
   return { film, ctx, passes, sent, turn: turnFor(d) };
 }

@@ -565,13 +565,13 @@ export function createLruPool(cap, free, held = null) {
 
 const formats = new WeakMap();                 // (of each context, what its card answered)
 /**
- * Can a 2D texture internalFormat/format/type/filter be drawn into? Asked once of a context: the answer comes behind all that the card has, and a painter that
+ * Can a 2D texture internalFormat/format/type/filter be drawn into (`isDeep`: with a depth under it)? Asked once of a context: the answer comes behind all that the card has, and a painter that
  * shares another's context asks for the same (domain-gl.js).
  */
-export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR) {
-  const known = formats.get(gl) || formats.set(gl, new Map()).get(gl), key = [internalFormat, format, type, filter].join();
+export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR, isDeep = false) {
+  const known = formats.get(gl) || formats.set(gl, new Map()).get(gl), key = [internalFormat, format, type, filter, isDeep].join();
   if (known.has(key)) return known.get(key);
-  const can = askFormat(gl, internalFormat, format, type, filter);
+  const can = askFormat(gl, internalFormat, format, type, filter, isDeep);
   if (!gl.isContextLost?.()) known.set(key, can);     // (one that was lost meanwhile says no to all of it, and is asked again as it comes back)
   return can;
 }
@@ -579,16 +579,25 @@ export function probeFormat(gl, internalFormat, format, type, filter = gl.LINEAR
 export const errorOf = (gl) => theLine.ask('error', () => gl.getError());
 /** Can the card draw into the target that is bound? (Whether it has the room for one, or can draw into such a kind at all. A question: card-line.js) */
 export const isTargetWhole = (gl) => typeof gl.checkFramebufferStatus !== 'function' || theLine.ask('target', () => gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE);
-function askFormat(gl, internalFormat, format, type, filter) {
+function askFormat(gl, internalFormat, format, type, filter, isDeep) {
   const tex = createTex2D(gl, 4, 4, internalFormat, format, type, filter);
   const fbo = gl.createFramebuffer();
   attachTex2D(gl, fbo, tex);
-  const ok = isTargetWhole(gl);
+  const depth = isDeep ? layDepth(gl, 4, 4) : null, ok = isTargetWhole(gl);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.bindTexture(gl.TEXTURE_2D, null);
   safeDel(gl, 'deleteFramebuffer', fbo);
   safeDel(gl, 'deleteTexture', tex);
+  if (depth) safeDel(gl, 'deleteRenderbuffer', depth);
   return ok;
+}
+
+/** A depth of w x h under the target that is bound: the store of it. */
+export function layDepth(gl, w, h) {
+  const depth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  return depth;
 }
 
 /**

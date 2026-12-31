@@ -6,6 +6,7 @@
 // 24 Dec 2026 on balls, strips and rosettes too: every one of the catalogue's, by its own list.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { plainName } from './_gl-mock.js';
 import { makeModel } from '../src/model.js';
 import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { createFluidTold } from '../src/fluid-told.js';
@@ -624,7 +625,7 @@ function filmOnPaper(d, { sim = 128, dye = 512, dev = deviceView({}, 'desktop_hi
     farRefused: () => false, farAwaited: () => false, carrier: () => ctx.velFbo.read, texSide: (res) => res, setPassState() {},
     blit(...to) { into = to; drawn(...to); },
   };
-  const film = createTurnGL({ gl, program: (name) => ({ prog: name, u: names }), createFbo }), turn = turnFor(d);
+  const film = createTurnGL({ gl, program: (name) => ({ prog: plainName(name), u: names }), createFbo }), turn = turnFor(d);
   film.setNozzle(0.05); film.setGain(1);
   let clock = 0;
   return {
