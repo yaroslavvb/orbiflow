@@ -229,7 +229,7 @@ test('no hand makes the band of another surface smaller than its window is high,
 // ---- a print that stands at a moment of its clock
 
 test('stopped Swirls stand at the same moment in the other app, both ways, and in Mini\'s own link; and running ones go on by nobody\'s word', () => {
-  for (const [sig, tc] of [['*642', 'c2.0.0.1_t2.0.0.r1'], ['432', ''], ['*632', 't6.r1.r2.r0'], ['3333', 't3.1.1.1'], ['22x', 't4.r1.1']]) for (const time of [0, 1.23, 4.5, 19.23, 5999.4]) {
+  for (const [sig, tc] of [['*642', 'c2.0.0.1_t2.0.0.r1'], ['432', ''], ['*632', 't6.r1.r2.r0'], ['3333', 't3.1.1.1'], ['22x', 't4.r1.1']]) for (const time of [0, 1.23, 1.5, 4.5, 19.23, 5999.4]) {
     const law = tc && surface(sig).kind === 'H' && tc, words = `k=${sig}${tc ? `&tc=${tc}` : ''}`, S = full(words), { m } = S, plan = planOf(m), link = urlOf(S, null, () => plan, { kind: 'clocks', paused: time }).miniAddress();
     assert.ok(link.includes(`&time=${time}`), `${link} ${law}`);
     const app = mini(link), { state, fullAddress } = app; app.step(3);
@@ -240,7 +240,8 @@ test('stopped Swirls stand at the same moment in the other app, both ways, and i
     }
     const again = mini(app.link()).state, back = new URLSearchParams(new URL(fullAddress()).hash.slice(1));
     assert.ok(again.paused && Math.abs(again.time - (time % 6)) < 0.006, `Mini's own link: ${app.link()}`);
-    assert.ok(back.get('paused') === '1' && whole((Number(back.get('time') ?? 1.5) - time) / 6), `"Full": ${back}`);
+    // (with no word for it the full app stands where every scroll is full, half a round in, and Mini a quarter: src/clocks-view.js, whenFull)
+    assert.ok(back.get('paused') === '1' && back.has('time') && whole((Number(back.get('time')) - time) / 6), `"Full": ${back}`);
     app.change({ paused: false });
     assert.ok(!/time=/.test(app.link() + fullAddress()), 'a running print has no moment');
   }

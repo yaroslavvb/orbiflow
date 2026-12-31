@@ -84,7 +84,7 @@ export function encode(state, pose) {
     marks: +marks,
     rate,
     nozzle,
-    time: paused && print.id === 'clocks' ? +time.toFixed(2) : usual.time, // only these stop at a moment
+    time: paused && print.id === 'clocks' ? time.toFixed(2) : usual.time, // as text, or 1.5 is left out
     camera: pose && words([pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy]),
     ball: pose && ballOf(state, pose),
   };

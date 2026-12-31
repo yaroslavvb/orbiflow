@@ -219,7 +219,7 @@ Only the two published pages and the iPad app report, under `orbiflow-mini`, and
 | `print`, `chart` | By id. One that is not there gives way to the first | `jets`, the first of its kind |
 | `dir` | A path by id, or a bearing in degrees | |
 | `play`, `paused`, `marks` | `1` for on | `0` |
-| `time` | Where the clock of a paused print stands, in seconds, as in the full app. Only Clocks go by that clock alone | `1.5`, with every scroll half full |
+| `time` | Where the clock of a paused print stands, in seconds, as in the full app. Only Clocks go by that clock alone, and a link always tells it for them, because without it the full app stands at `3` | `1.5`, with every scroll half full |
 | `rate` | Pace | `1` |
 | `nozzle` | How large the nozzles of the Jets are, from `0.1` to `1` for a ball of ink | `0.8` |
 | `camera` | The whole pose but its ball, as `readCamera` in [link.js](viewer/link.js) reads it | the opening |
