@@ -456,14 +456,14 @@ function tellStray(ctx, F, share) {
 /** Whether the picture goes far enough over its exposure for that to be seen: a third of a pixel, of the two steps that the shutter stands open. */
 const isSmeared = (frame, f) => f.flowTravelPx * frame.shutOpen >= 0.35 * f.stepOpen;
 
-/** What a frame that is drawn sharp says of its exposure, to the meter: one moment, or none of it where it stands. */
+/** What a frame that is drawn sharp says of its exposure, to the meter: one moment, or none of it where it stands. (And nothing where it moves before the shutter's programs are there, in the first moments of a visit: the meter never heard of those here, and on a flat piece it does. QUEUE.md, item 55.) */
 export function tellSharp(ctx, frame, F, nTaps = 0) {
-  const { stepOpen } = hypFlow;
-  ctx.lastFlowTaps = frame.shut ? {
+  const { stepOpen } = hypFlow, isTold = frame.shut && !ctx.isOwed?.('displayHFastP');
+  ctx.lastFlowTaps = isTold ? {
     n1: Math.max(1, nTaps), n2: 0, total: Math.max(1, nTaps), effective: Math.max(1, Math.floor(nTaps / stepOpen + 1e-9)),
     passes: 1, jitter: nTaps > 0, steps: stepOpen,
   } : null;
-  if (frame.shut) tellStray(ctx, F, 0);
+  if (isTold) tellStray(ctx, F, 0);
 }
 
 // The frame in one pass, at the moments of the program `moments` that takes several of them; or sharp, where that is null: on a piece whose places are not kept (fluid-display-hyp-uv.js), at rest too.
