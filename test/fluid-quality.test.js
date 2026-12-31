@@ -39,7 +39,9 @@ test('iPad Jets 16795–6: a fully composited coarse patch stays visible to the 
     ...opts, sphereChild: { B, halfR: 2 ** (-1 / 3), dyeRes, active: true, blendWeight },
   });
   const grid = measure(1);
-  assert.equal(grid.worstPpt.toFixed(2), '1.62', 'existing render budget is independent');
+  // (until Thu 31 Dec 2026 it was 1.62 in px of the screen, of the finer of the two inks, whichever is seen)
+  assert.equal(grid.worstPpt.toFixed(2), '3.43', 'the same 2.11, in px of the screen');
+  assert.equal(measure(0).worstPpt.toFixed(2), '1.62', 'and without the patch the ball\'s own ink, as the card counts it');
   assert.equal(grid.dyeFootprintCssPx.toFixed(2), '2.11', 'whole 768 texture spans 1.587 stereographic units');
   assert.ok(measure(0).dyeFootprintCssPx < measure(0.5).dyeFootprintCssPx);
   assert.ok(measure(0.5).dyeFootprintCssPx < grid.dyeFootprintCssPx);

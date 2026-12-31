@@ -301,20 +301,14 @@ function spherePptGrid(chart, opts) {
     const wx = qx * inv;
     const wy = qy * inv;
     const extent = Math.max(Math.abs(wx), Math.abs(wy));
-    if (extent < scChild.halfR) {
-      const lamS = 2 / (1 + wx * wx + wy * wy);
-      const texRadChild = ((2 * scChild.halfR) / scChild.dyeRes) * lamS;
-      if (spacing) {
-        const weight = sphereDyeCoverage(extent / (2 * scChild.halfR), scChild.blendWeight ?? 1);
-        const childStep = texRadChild * scale * (Gs.chartId === LAMBERT_ID ? Math.sqrt(2 / (1 + pScr[2])) : 1);
-        const last = spacing.length - 1;
-        spacing[last] += (childStep - spacing[last]) * weight;
-      }
-      if (extent > scChild.halfR * 0.96) return parentPpt;
-      const childPpt = texRadChild * scale * dpr;
-      return blendWithChildPpt(parentPpt, childPpt, scChild.blendWeight ?? 1);
-    }
-    return parentPpt;
+    if (extent >= scChild.halfR) return parentPpt;
+    // (`cell`: as long as a cell of the film that it shows, where time runs backwards)
+    const childStep = Math.max(((2 * scChild.halfR) / scChild.dyeRes) * (2 / (1 + wx * wx + wy * wy)), scChild.cell || 0) * scale * (Gs.chartId === LAMBERT_ID ? Math.sqrt(2 / (1 + pScr[2])) : 1);
+    const weight = sphereDyeCoverage(extent / (2 * scChild.halfR), scChild.blendWeight ?? 1);
+    if (spacing) spacing[spacing.length - 1] += (childStep - spacing[spacing.length - 1]) * weight;
+    // (as on the hyperbolic plane, blendWithHypChild: what is laid there is what is seen, be it the coarser of the two inks. Until Thu 31 Dec 2026 the finer one was counted. On an iPad 432 had 5.0 px of the
+    //  screen to a texel at 1.6 times, under a window that was coarser than the ball's own ink, and this said 2.1)
+    return parentPpt + (childStep * dpr - parentPpt) * weight;
   };
 
   const centerPScr = sheet ? sheet.toBall(-Gs.ox, -Gs.oy) : [0, 0, 1];

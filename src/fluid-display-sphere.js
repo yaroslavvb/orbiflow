@@ -83,13 +83,15 @@ function syncSphereWindow(ctx, frame, F, parentGridS) {
 
 // How fine the ink stands on the screen with the zoom window over it, at the weight it is shown with.
 function measureWithWindow(ctx, chart, opts, dyeFaceRes, spPlan, sphereZoomGL, blendWeight) {
+  const film = ctx.turnLayers?.();
   return computeViewportPptGrid(ctx.currentDomain, chart, {
     ...opts, dyeFaceRes,
     sphereChild: {
       active: true,
       B: (typeof sphereZoomGL.basis === 'function' ? sphereZoomGL.basis() : null) || (ctx.lastViewS ? ctx.lastViewS.B : spPlan.B),
       halfR: sphereZoomGL.halfR(),
-      dyeRes: sphereZoomGL.dyeRes,
+      dyeRes: sphereZoomGL.shownRes(),
+      cell: film ? 2 * Math.SQRT2 * Math.max(film.page.half[0] / film.cells[0], film.page.half[1] / film.cells[1]) : 0,
       blendWeight,
     },
   });
@@ -286,7 +288,8 @@ export function renderSphericalBranch(ctx, frame) {
   F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, px > 0 ? [px, px] : null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / (Math.PI * ctx.softer.size) });
 
   // the picture
-  beginScene(ctx, frame, sphereOut, preGridS.centerPpt);
+  // (the shock filter of a stopped picture goes by the finer of the two inks, as ever)
+  beginScene(ctx, frame, sphereOut, Math.min(parentGridS.centerPpt, preGridS.centerPpt));
   F.targetFbo = sceneOf(sphereOut);
   // (at rest the window hides a part of the ball's own picture wholly, a quarter of a flat map and nearly all of a globe that is near: that part is not painted)
   F.cover = !shut && sphereChildOn && sphereZoomGL?.isActive() ? sphereZoomGL.covers({ motionAlpha: frame.mAlphaR, nTaps: frame.nTaps, activePlay: !!frame.playing, open: frame.shutOpen }) : null;

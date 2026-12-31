@@ -308,6 +308,8 @@ export function createFluidSphereZoomGL(
     isShutFaded: () => sphereShutFade <= 0.01,
     effectiveBlendWeight: () => (stands() ? lastEffBlend : 0),
     halfR: () => curHalfR,
+    /** How many texels a side the picture has that it shows: its ink's, or its picture's of a film. */
+    shownRes: () => film.side() || DYE_RES,
     basis: () => curB,
     /**
      * Asked before a still picture of the ball is painted: where the window of this same frame hides it wholly (composite), as { B, halfR }, its frame and half its side; or null where it is not laid at its full weight, for it comes in, fades or goes.
