@@ -20,7 +20,7 @@ import { buildClocks, clockCopies, SCROLLS } from '../src/clocks.js';
 import { createClocksLayout } from '../src/clocks-layout.js';
 import { carrier } from '../src/chart-carrier.js';
 import { liftInSquare } from '../src/clocks-square.js';
-import { cellsBetween } from '../src/clocks-paint.js';
+import { cellsInto } from '../src/clocks-rows.js';
 import { sheetHand } from '../src/peirce-table.js';
 import { createDrawInk } from '../src/draw-ink.js';
 import { computeViewportPptGrid } from '../src/fluid-ppt.js';
@@ -356,16 +356,19 @@ test('a cell of a scroll that stands in the edge of the picture is laid, however
   assert.ok(laid > 1000 && !late.length, `${late.length} of ${laid} are not there: ${late.slice(0, 4).join('; ')}`);
 });
 
-test('the part of a scroll\'s cells between two places of its ladder, found by the rung, is what looking at every cell finds, in the same order', () => {
-  let parts = 0;
+test('the part of a scroll\'s cells between two places of its ladder, found by the row, covers what looking at every cell finds', () => {
+  let parts = 0; const area = (c) => { let a = 0; for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) a += 0.5 * (c[j] * c[i + 1] - c[i] * c[j + 1]); return a; };
   for (const [sig, chart] of [['432', 'mercator'], ['*532', 'mercator'], ['332', 'peirce'], ['x', 'lee']]) for (const P of copiesOn(sig, chart)) {
     const M = SCROLLS[2], { cells } = liftInSquare(carried(chart), P, M, buildClocks(tcGroup(baseFluidDomain(makeModel(sig))), null, null, false).bodies[2]), last = M.rl.length - 1;
     if (!cells.length) continue;
     for (let i = 0; i < 40; i++) {
-      const lo = i % 4 ? last * rnd() : 0, hi = i % 5 ? lo + (i % 3 ? 0.4 : 9) * rnd() : last, got = [], all = [];
-      cellsBetween(cells, lo, hi, (q, from, to) => { got.push([Math.floor(cells[q + 8]), q, from, to].join()); });
-      for (let q = 0; q < cells.length; q += 12) { const from = Math.max(lo, cells[q + 8]), to = Math.min(hi, cells[q + 9]); if (to > from + 1e-9) all.push([Math.floor(cells[q + 8]), q, from, to]); }
-      assert.deepEqual(got, all.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(String)); parts += got.length;
+      const lo = i % 4 ? last * rnd() : 0, hi = i % 5 ? lo + (i % 3 ? 0.4 : 9) * rnd() : last, shapes = []; let all = 0, n = 0;
+      const any = cellsInto({ moveTo: (x, y) => shapes.push([x, y]), lineTo: (x, y) => shapes.at(-1).push(x, y) }, cells, lo, hi);
+      for (let q = 0; q < cells.length; q += 12) {
+        const [s0, s1] = [cells[q + 8], cells[q + 9]], from = Math.max(lo, s0), to = Math.min(hi, s1); if (!(to > from + 1e-9)) continue;
+        const on = (a, b, f) => [0, 1].map((c) => cells[q + a + c] + f * (cells[q + b + c] - cells[q + a + c])), [f, g] = [from, to].map((s) => (s - s0) / (s1 - s0)); all += area([...on(0, 2, f), ...on(0, 2, g), ...on(6, 4, g), ...on(6, 4, f)]); n++;
+      }
+      assert.equal(any, n > 0); assert.ok(Math.abs(shapes.reduce((sum, c) => sum + area(c), 0) - all) < 1e-6 * (1 + Math.abs(all)), `${sig} on ${chart}, ${lo} to ${hi}`); parts += n;
     }
   }
   assert.ok(parts > 5000, String(parts));

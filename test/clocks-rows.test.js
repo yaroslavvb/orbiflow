@@ -1,0 +1,163 @@
+// The pieces of a scroll by a fold of a map of a ball (src/clocks-rows.js), for the Swirls and the Scrolls on the three maps that repeat. Until Wed 30 Dec 2026 their cells were cut each by itself, and where a large one met two small ones a thin
+// dark slit was open between them; and by a fold in the scroll some thirty small ones lay on one another, which on a scroll that is no mirror image went round the other way than the rest, and so were no ink.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeModel } from '../src/model.js';
+import { standSphere } from '../src/sphere.js';
+import { baseFluidDomain } from '../src/fluid-domain.js';
+import { tcGroup } from '../src/tc-kernel.js';
+import { apply3, mul3 } from '../src/tc-group.js';
+import { buildClocks, SCROLLS } from '../src/clocks.js';
+import { liftInSquare } from '../src/clocks-square.js';
+import { rowsOf, rowInto } from '../src/clocks-rows.js';
+import { createClockMesh } from '../src/clocks-mesh-gl.js';
+import { sheetHand } from '../src/peirce-table.js';
+import { SPHERE_CHARTS, SPHERE_CHART_IDS, isSheetChart, sheetOf } from '../src/sphere-chart.js';
+import { FAMOUS } from '../src/famous-data.js';
+
+let seed = 20261230;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const SHEETS = SPHERE_CHARTS.filter(isSheetChart), BALLS = FAMOUS.entries.map((e) => e.ascii).filter((sig) => { try { return makeModel(sig).kind === 'S'; } catch { return false; } });
+const unit = (q) => { const l = Math.hypot(...q); return q.map((x) => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** A turn of the ball, any. */
+const anyTurn = () => { const x = unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), y = unit(cross(x, unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]))), z = cross(x, y); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
+const carried = (chart) => ({ peirce: { chartId: SPHERE_CHART_IDS[chart] }, rigid: false, space: (P, x, o) => { const q = unit(apply3(P, x)); o[0] = q[0]; o[1] = q[1]; o[2] = q[2]; } });
+const setOf = new Map(), scrollsOf = (sig) => { if (!setOf.has(sig)) { const base = baseFluidDomain(makeModel(sig)); setOf.set(sig, { set: buildClocks(tcGroup(base), null, null, false), group: base.group.map((g) => g.M || g) }); } return setOf.get(sig); };
+/** The view of a ball as such a map opens. */
+const viewOf = (sig, chart) => { const m = makeModel(sig); standSphere(m.st, chart); return m.st.view; };
+/** One scroll there: its cells, the places of its outline on the ball, and a place in it by the ladder (s) and across (t), on the curves that the rest of it is drawn by (clocks-outline.js, smoothRun). */
+function scrollAt(sig, chart, P, lod) {
+  const { set } = scrollsOf(sig), M = SCROLLS[lod], n = M.n, src = set.bodies[lod], X = src.map((x) => unit(apply3(P, x))), at = (i) => ((i % n) + n) % n;
+  const side = (i, d, g) => { const [h, p, q, e] = [-d, 0, d, 2 * d].map((j) => X[at(i + j)]), r = 1 - g; return p.map((x, c) => r * r * r * x + 3 * r * r * g * (x + (q[c] - h[c]) / 6) + 3 * r * g * g * (q[c] - (e[c] - x) / 6) + g * g * g * q[c]); };
+  const place = (s, t) => { const k = Math.min(Math.floor(s), M.rl.length - 2), a = side(M.tip + k, 1, s - k), b = side(M.tip - k, -1, s - k); return unit(a.map((x, c) => (1 - t) * x + t * b[c])); };
+  return { M, n, at, place, hand: sheetHand(SPHERE_CHART_IDS[chart]), ...liftInSquare(carried(chart), P, M, src) };
+}
+/** How often the shape with these corners (x, y after one another) goes round the place z: 1, -1, or 0 where z is outside. */
+const round = (c, z) => { let w = 0; for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) { const up = c[j + 1] <= z[1], next = c[i + 1] <= z[1]; if (up !== next) { const side = (c[i] - c[j]) * (z[1] - c[j + 1]) - (c[i + 1] - c[j + 1]) * (z[0] - c[j]); if (up && side > 0) w++; else if (!up && side < 0) w--; } } return w; };
+/** How often all that is laid of a scroll goes round a place of the ball that lies on its piece from the rung k: its cells there, and the pieces of the rest of its band beside them, which end straight across. Nought: no ink. (Twice: where two rows meet, a hair over each other) */
+function timesRound({ M, at, cells, near, L, hand }, byRung, p, k) {
+  let sum = 0; const Z = [0, 0], seen = (c) => { let u = 0, v = 0; for (let i = 0; i < c.length; i += 2) { u += c[i]; v += c[i + 1]; } hand.near(p, (2 * u) / c.length, (2 * v) / c.length, Z); sum += round(c, Z); };
+  for (let j = k - 1; j <= k + 1; j++) for (const q of byRung.get(j) ?? []) seen(cells.subarray(q, q + 8));
+  for (let j = k - 3; j <= k + 3; j++) if (j >= 0 && j + 1 < M.rl.length && !near[j]) { const c = [M.tip + j, M.tip + j + 1, M.tip - j - 1, M.tip - j].map(at); seen(c.flatMap((i) => [L[2 * i], L[2 * i + 1]])); }
+  return sum;
+}
+/** How far such a place is from the outline of its scroll, px of the map as it opens on his laptop, as far as three rungs on. */
+const px = { peirce: (0.47 * 908) / 1.854, lee: (0.952 * 908) / 5.949, mercator: 908 / 5 };
+const toRim = ({ M, place }, chart, p, s) => {
+  let least = 9;
+  for (const t of [0, 1]) for (let x = -1, a = null; x <= 1; x += 0.02) {
+    const b = place(Math.min(M.rl.length - 1, Math.max(0, s + 3 * x ** 3)), t);
+    if (a) { const e = b.map((y, c) => y - a[c]), l = e.reduce((sum, y) => sum + y * y, 0), f = l ? Math.min(1, Math.max(0, e.reduce((sum, y, c) => sum + y * (p[c] - a[c]), 0) / l)) : 0; least = Math.min(least, Math.hypot(...p.map((y, c) => y - a[c] - f * e[c]))); }
+    a = b;
+  }
+  return least * px[chart] * sheetOf(chart).scaleAt(p, 1e-12);
+};
+const byRungOf = (cells) => { const by = new Map(); for (let q = 0; q < cells.length; q += 12) { const k = Math.floor(cells[q + 8] + 1e-6); if (!by.has(k)) by.set(k, []); by.get(k).push(q); } return by; };
+
+test('by a fold a scroll is whole: whatever place of it one asks for, on every ball and every map that repeats, it is laid there once', () => {
+  for (const chart of SHEETS) {
+    let asked = 0, scrolls = 0; const bare = [];
+    for (const sig of BALLS) for (const [V, lod] of [[viewOf(sig, chart), 1], [anyTurn(), 0], [anyTurn(), 2]]) for (const g of scrollsOf(sig).group) {
+      const s = scrollAt(sig, chart, mul3(V, g), lod);
+      if (!s.cells.length) continue;
+      const by = byRungOf(s.cells); scrolls++;
+      for (let k = 0; k < s.M.rl.length - 1; k++) if (s.near[k]) for (let i = 0; i < 6; i++) {
+        const [a, t] = [k + rnd(), 0.03 + 0.94 * rnd()], p = s.place(a, t);
+        // (the strip as far up as a picture goes)
+        if (s.hand.end && s.hand.toKnot(...p) < 1e-3) continue;
+        asked++; if (![1, 2].includes(Math.abs(timesRound(s, by, p, k))) && toRim(s, chart, p, a) > 0.3) bare.push(`${sig}, ${lod}: ${timesRound(s, by, p, k)} times at ${a.toFixed(3)}, ${t.toFixed(2)}`);
+      }
+    }
+    assert.ok(asked > 10000 && scrolls > 100, `${chart}: ${asked} places of ${scrolls} scrolls`);
+    assert.equal(bare.length, 0, `${chart}: ${bare.length} of ${asked} places: ${bare.slice(0, 4).join('; ')}`);
+  }
+});
+
+test('… and with a fold in any place of it: on a rung, on its very side, by its tip, at its tip', () => {
+  const M = SCROLLS[1], last = M.rl.length - 1; let asked = 0;
+  for (const chart of SHEETS) for (const sig of ['x', '332', '*532']) for (const [s, t] of [[20, 0.5], [20.00003, 0.4], [20.5, 0], [20.5, 1e-7], [20.3, 1e-3], [47.6, 1], [47.6, 0.999999], [60, 1], [0.3, 0.5], [0.002, 0.6], [last - 0.4, 0.3], [last - 1, 0.7], [1, 0.02], [5.5, -0.02], [33.3, 1.01], [0, 0]]) {
+    // (the ball is turned so that this place of its first scroll lies on a knot, and round that knot by any angle)
+    const P0 = scrollsOf(sig).group[0], from = scrollAt(sig, chart, P0, 1).place(s, t), K = sheetOf(chart).knots[Math.floor(rnd() * sheetOf(chart).knots.length)], frame = (z) => { const x = unit(cross(z, unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]))), y = cross(z, x); return [x, y, z]; }, [A, B] = [frame(from), frame(K)];
+    const R = [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => [0, 1, 2].reduce((sum, i) => sum + B[i][r] * A[i][c], 0))), one = scrollAt(sig, chart, mul3(R, P0), 1), by = byRungOf(one.cells), who = `${sig} on ${chart} with a knot at ${s}, ${t}`;
+    assert.ok(one.cells.length > 0 && one.cells.every(Number.isFinite), who);
+    assert.ok(one.cells.length < 12 * 12000, `${who}: ${one.cells.length / 12} cells`);
+    for (let k = 0; k < last; k++) if (one.near[k]) for (let i = 0; i < 6; i++) {
+      const [a, b] = [k + rnd(), 0.03 + 0.94 * rnd()], p = one.place(a, b);
+      if (one.hand.end && one.hand.toKnot(...p) < 1e-3) continue;
+      asked++; const times = Math.abs(timesRound(one, by, p, k)); assert.ok(times === 1 || times === 2 || toRim(one, chart, p, a) < 0.3, `${who}: ${times} times at ${a.toFixed(3)}, ${b.toFixed(2)}`);
+    }
+  }
+  assert.ok(asked > 10000, String(asked));
+});
+
+/** The two lines of a row: the corners of its cells on the line that it begins on, and on the one that it ends on, each corner once. */
+const linesOf = (cs, { from, to }) => [[0, 6], [2, 4]].map(([a, d]) => { const out = [[cs[from + a], cs[from + a + 1]]]; for (let q = from; q < to; q += 12) if (cs[q + d] !== out.at(-1)[0] || cs[q + d + 1] !== out.at(-1)[1]) out.push([cs[q + d], cs[q + d + 1]]); return out; });
+test('the row before a line and the row after it end on the same corners, to the last bit; past a fold on the other copy of them, a hair over', () => {
+  let same = 0, turned = 0;
+  for (const chart of SHEETS) for (const sig of ['332', '432', 'x', '2*2', '*532', '225', '1']) for (const V of [viewOf(sig, chart), anyTurn()]) for (const g of scrollsOf(sig).group) {
+    const { cells, near, hand } = scrollAt(sig, chart, mul3(V, g), 1), rows = rowsOf(cells).filter(({ from, to }) => to - from > 12 || cells[from + 10] || cells[from + 11]);
+    // (by an end of the strip a row is in two parts, and the end itself is closed by cells apart)
+    if (hand.end) continue;
+    for (let i = 0; i + 1 < rows.length; i++) {
+      const [a, b] = [rows[i], rows[i + 1]], who = `${sig} on ${chart} at ${a.s1}`;
+      if (a.s1 !== b.s0) { assert.ok(!near[Math.floor(a.s1 + 1e-6)] || !near[Math.ceil(b.s0 - 1e-6) - 1], `${who}: the next row begins at ${b.s0}`); continue; }
+      const before = linesOf(cells, a)[1], after = linesOf(cells, b)[0]; assert.equal(before.length, after.length, who);
+      const at = before.findIndex(([u, v], j) => u !== after[j][0] || v !== after[j][1]);
+      if (at < 0) { same++; continue; }
+      // (from there on half a turn about the corner before it, which is the fold)
+      assert.ok(at > 0, who); turned++;
+      const [x, y] = before[at - 1], scale = sheetOf(chart).scaleAt(sheetOf(chart).toBall(x, y), 1e-12);
+      assert.ok(scale > 400, `${who}: parted where no fold is`);
+      for (let j = at; j < before.length; j++) assert.ok(Math.hypot(before[j][0] + after[j][0] - 2 * x, before[j][1] + after[j][1] - 2 * y) < 3e-5, `${who}: corner ${j}`);
+    }
+  }
+  assert.ok(same > 2500 && turned > 20, `${same} lines shared, ${turned} with a fold`);
+});
+
+test('a side of a scroll by a fold stands within a sixth of a px of its curve as the map opens on his laptop, a quarter on the strip, and begins where the rest of the outline ends', () => {
+  for (const chart of SHEETS) { let sides = 0, most = 0;
+    for (const sig of BALLS) for (const V of [viewOf(sig, chart), anyTurn()]) for (const g of scrollsOf(sig).group) {
+      const s = scrollAt(sig, chart, mul3(V, g), 1), { cells: c, near, L, M, at, hand } = s, Z = [0, 0];
+      for (let q = 0; q < c.length; q += 12) for (const [flag, i, j, t] of [[10, 0, 2, 0], [11, 6, 4, 1]]) if (c[q + flag]) {
+        const [x, y, u, v] = [c[q + i], c[q + i + 1], c[q + j], c[q + j + 1]], l = Math.hypot(u - x, v - y); if (l < 1e-6 || Math.abs(y) > 7) continue;
+        for (const f of [0.25, 0.5, 0.75]) { hand.near(s.place(c[q + 8] + f * (c[q + 9] - c[q + 8]), t), x + f * (u - x), y + f * (v - y), Z); most = Math.max(most, (px[chart] * Math.abs((u - x) * (Z[1] - y) - (v - y) * (Z[0] - x))) / l); }
+        sides++;
+        for (const [k, a, b] of [[c[q + 8], x, y], [c[q + 9], u, v]]) if (Number.isInteger(k) && k > 0 && k < M.rl.length - 1 && !(near[k - 1] && near[k])) { const n = at(M.tip + (t ? -k : k)); hand.near(s.place(k, t), L[2 * n], L[2 * n + 1], Z); hand.near(s.place(k, t), a, b, Z); assert.ok(Math.hypot(a - Z[0], b - Z[1]) < 3e-5, `${sig} on ${chart}: it ends beside the rest at ${k}`); }
+      }
+    }
+    assert.ok(sides > 3000 && most < (chart === 'mercator' ? 0.25 : 0.16), `${chart}: ${sides} sides, the farthest ${most.toFixed(3)} px`);
+  }
+});
+
+test('the cells of a scroll go round one way, as the rest of its band does: in one path two that lie over each other and go opposite ways are no ink', () => {
+  let scrolls = 0;
+  for (const chart of SHEETS) for (const sig of BALLS) for (const V of [viewOf(sig, chart), anyTurn()]) for (const g of scrollsOf(sig).group) {
+    const { cells: c, L, near, M, at } = scrollAt(sig, chart, mul3(V, g), 1), sum = [0, 0]; if (!c.length) continue;
+    for (let q = 0; q < c.length; q += 12) { if (chart === 'mercator' && Math.max(...[1, 3, 5, 7].map((i) => Math.abs(c[q + i]))) > 7.7) continue; const a = 0.5 * ((c[q + 4] - c[q]) * (c[q + 7] - c[q + 3]) - (c[q + 5] - c[q + 1]) * (c[q + 6] - c[q + 2])); sum[a > 0 ? 0 : 1] += Math.abs(a); }
+    assert.ok(Math.min(...sum) < 1e-5, `${sig} on ${chart}: ${Math.min(...sum).toExponential(1)} of ${Math.max(...sum).toFixed(2)} the other way`); scrolls++;
+    const k = near.findIndex((x, i) => !x && i + 1 < M.rl.length); if (k < 0) continue;
+    const [a, b, d, e] = [M.tip + k, M.tip + k + 1, M.tip - k - 1, M.tip - k].map((i) => 2 * at(i)), way = (L[d] - L[a]) * (L[e + 1] - L[b + 1]) - (L[d + 1] - L[a + 1]) * (L[e] - L[b]);
+    if (Math.abs(way) > 1e-4) assert.equal(way > 0, sum[0] > sum[1], `${sig} on ${chart}: the cells go round the other way than the band`);
+  }
+  assert.ok(scrolls > 250, String(scrolls));
+});
+
+/** The area that a path or a strip of triangles covers, with the way it goes round. */
+const areaOf = (c) => { let a = 0; for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) a += 0.5 * (c[j] * c[i + 1] - c[i] * c[j + 1]); return a; };
+test('a front cuts all cells of a row at one share of it: what lies before it and what lies behind it are the whole row, for the canvas as for the mesh', () => {
+  const { cells } = scrollAt('332', 'peirce', mul3(viewOf('332', 'peirce'), scrollsOf('332').group[1]), 1), rows = rowsOf(cells), path = () => { const c = []; return { c, moveTo: (x, y) => c.push(x, y), lineTo: (x, y) => c.push(x, y) }; };
+  assert.equal(rows.reduce((sum, { from, to }) => sum + to - from, 0), cells.length, 'every cell is in one row');
+  const cut = (row, lo, hi) => { const g = path(); rowInto(g, cells, row, lo, hi); return g.c; };
+  for (const row of rows) {
+    const f = row.s0 + rnd() * (row.s1 - row.s0), whole = areaOf(cut(row)), [a, b] = [cut(row, row.s0, f), cut(row, f, row.s1)]; let sum = 0;
+    for (let q = row.from; q < row.to; q += 12) sum += areaOf(cells.subarray(q, q + 8));
+    assert.ok(Math.abs(whole - sum) < 1e-9 && Math.abs(areaOf(a) + areaOf(b) - whole) < 1e-9, `at ${f}: ${areaOf(a)} and ${areaOf(b)} of ${whole}`);
+  }
+  // (the mesh: a strip for each row, two corners a cell; its triangles, by which way each goes round, have the same area)
+  const layout = { items: [[{ lod: 1, px: 200, cells: cells.map((x, q) => (q % 12 < 8 ? 100 * x : x)) }]], flats: [[]], slid: [[]], dotList: [[]] }, paint = (span) => [{ ink: [0.2, 0.6, 1], part: 1, span: SCROLLS.map(() => span) }], fills = (span) => {
+    const v = createClockMesh().build(layout, paint(span), true, -1, { pass: 'rest' }), xy = new Float32Array(v.buffer, v.byteOffset, v.length), ink = v.length > 2 ? v[2] : 0; let area = 0, corners = 0;
+    for (let i = 0; i + 3 <= v.length; i += 3) { if (v[i + 2] !== ink) break; corners++; if (i < 6) continue; const [a, b, c] = [i - 6, i - 3, i].map((j) => [xy[j], xy[j + 1]]); area += ((i / 3) % 2 ? -0.5 : 0.5) * ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); } return { area, corners }; };
+  const last = SCROLLS[1].rl.length - 1, all = fills([0, last]), on = 0.5 * (cells[8] + cells[cells.length - 4]), [a, b] = [fills([0, on]), fills([on, last])], sum = 1e4 * rows.reduce((s, row) => s + areaOf(cut(row)), 0);
+  assert.ok(Math.abs(Math.abs(all.area) - Math.abs(sum)) < 1e-2 * Math.abs(sum) && Math.abs(a.area + b.area - all.area) < 1e-2 * Math.abs(sum), `the mesh has ${all.area}, in two parts ${a.area} and ${b.area}, of ${sum}`);
+  assert.equal(all.corners, cells.length / 6 + 4 * rows.length - 1, 'two corners a cell, and four where a strip begins');
+});

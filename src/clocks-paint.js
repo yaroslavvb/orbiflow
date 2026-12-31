@@ -7,6 +7,7 @@ import { clockInk } from './ink-palette.js';
 import { SIZES, FADES, FLAT_PX, sizeOf, sizePx } from './clocks-layout.js';
 import { band, stamp, canonPoints } from './clocks-outline.js';
 import { roundPiece } from './clocks-pieces.js';
+import { cellsInto } from './clocks-rows.js';
 import { sized, whenEmptied } from './print-canvas.js';
 
 const TAU = 2 * Math.PI;
@@ -90,40 +91,6 @@ function strokeEdges(h, laid, dark, finer = 1) {
 // one for each step of size below them.
 const pathFor = (paths, px) => { const b = px < CLOCK_WHOLE ? sizeOf(px) : SIZES; return paths[b] || (paths[b] = new Path2D()); };
 const fillSizes = (g, paths, ink, share = 1) => { for (let b = 0; b <= SIZES; b++) if (paths[b]) { g.fillStyle = css(ink, share * (b === SIZES ? 1 : clockBody(sizePx(b)))); g.fill(paths[b]); } };
-
-/**
- * The cells of a scroll by the rung that they begin on, for the time that they are laid as they are: { of: rung → where each stands in the list, long: the longest of them along the ladder }. A front is on one rung or two. (Until Wed 30 Dec 2026 each of its slices looked at every cell of the scroll: by
- * the ends of Mercator's strip, in the Clocks of ∗532 on a phone, that was 400,000 lines of script a picture)
- */
-const RUNGS = new WeakMap();
-function rungsOf(cs) {
-  let by = RUNGS.get(cs);
-  if (by) return by;
-  RUNGS.set(cs, by = { of: new Map(), long: 0 });
-  for (let q = 0; q < cs.length; q += 12) {
-    const s0 = cs[q + 8], s1 = cs[q + 9], k = Math.floor(s0);
-    if (!(s1 > s0)) continue;
-    by.long = Math.max(by.long, s1 - s0);
-    if (by.of.has(k)) by.of.get(k).push(q); else by.of.set(k, [q]);
-  }
-  return by;
-}
-/** Each cell of cs that has a part between the places lo and hi: each(q, from, to). `whole`: the rungs [from, to) that are laid already. */
-export function cellsBetween(cs, lo, hi, each, whole = null) {
-  const { of, long } = rungsOf(cs);
-  for (let k = Math.floor(lo - long); k < hi; k++) {
-    if (whole && k >= whole[0] && k < whole[1] && long <= 1) continue;
-    for (const q of of.get(k) ?? []) { const from = Math.max(lo, cs[q + 8]), to = Math.min(hi, cs[q + 9]); if (to > from + 1e-9) each(q, from, to); }
-  }
-}
-
-/** Of the cell at q of cs (a cell round a branch point runs from the place cs[q + 8] to the place cs[q + 9] along the band, its first two corners on the one side of it) the part between the places lo and hi, into the path g. */
-function cellPart(g, cs, q, lo, hi) {
-  const s0 = cs[q + 8], s1 = cs[q + 9], fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
-  const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
-  g.moveTo(ax + fa * (bx - ax), ay + fa * (by - ay)); g.lineTo(ax + fb * (bx - ax), ay + fb * (by - ay));
-  g.lineTo(dx + fb * (cx - dx), dy + fb * (cy - dy)); g.lineTo(dx + fa * (cx - dx), dy + fa * (cy - dy));
-}
 
 /**
  * The full parts of the small scrolls of one kind, by the scrolls' size (pathFor). `parts`: for each fineness, the
@@ -218,11 +185,7 @@ function paintSlices(g, items, b, k, emptyRgb, frontFactor) {
     for (const it of items) {
       const M = SCROLLS[it.lod], sl = k.sweep[it.lod].slices[si];
       if (!sl) continue;
-      if (it.cells) {
-        const cs = it.cells, path = to.of(it.at);
-        cellsBetween(cs, sl.r0, sl.r1, (q, lo, hi) => { cellPart(path, cs, q, lo, hi); any = true; });
-        continue;
-      }
+      if (it.cells) { any = cellsInto(to.of(it.at), it.cells, sl.r0, sl.r1) || any; continue; }
       if (frontFactor * (it.px || 0) < 0.4) continue;
       const pad = b < 0 ? 0.35 * (sl.r1 - sl.r0) : 0;
       const sLo = sl.dir < 0 ? Math.max(0, sl.r0 - pad) : sl.r0;
@@ -249,8 +212,7 @@ function layParts(path, it, M, from, to, over) {
 }
 /** The full parts of these scrolls (`b`: as paintSlices has it; `share`: as fillSizes has it). `keeps`: another picture of them comes, with the fronts a little farther on (layKept). */
 function paintFull(g, items, b, k, share, frontFactor, keeps) {
-  // (the cells round a branch point overlap the band's other pieces by a hair, layCells: all of a picture's go into one path,
-  // that no place of a scroll is filled twice)
+  // (the cells round a branch point end on the very line that the band's other pieces end on: all of a picture's go into one path, where nothing shows between two that share a line)
   const to = onePath(g, items);
   let over0 = null;
   for (const it of items) {
@@ -267,12 +229,11 @@ function paintFull(g, items, b, k, share, frontFactor, keeps) {
   to.fill();
   if (over0) fillInsideOut(g, over0);
 }
-/** Of a scroll's cells round a branch point, the part between the two fronts: the pieces that are full from end to end as they were laid (`rungs`: clocks-layout.js, layCells), and the cells of the two pieces the fronts are in, cut. */
-function fullCells(path, it, solids) {
-  const { cells: cs } = it, rungs = it.rungs || [], fullLo = Math.ceil(solids[0][0] - 1e-9), fullHi = Math.floor(solids[0][1] + 1e-9);
-  for (const [k, one] of rungs) if (k >= fullLo && k < fullHi) path.addPath(one);
-  const whole = it.rungs && fullHi > fullLo ? [fullLo, fullHi] : null;
-  for (const [rLo, rHi] of solids) cellsBetween(cs, rLo, rHi, (q, lo, hi) => { if (!whole || cs[q + 8] < fullLo - 1e-6 || cs[q + 9] > fullHi + 1e-6) cellPart(path, cs, q, lo, hi); }, whole);
+/** Of a scroll's cells round a branch point, the part between the two fronts: the pieces that are full from end to end as they were laid (`rungs`: clocks-layout.js, traceCells), and the rows of the two pieces the fronts are in, cut. */
+function fullCells(path, { cells, rungs }, solids) {
+  const fullLo = Math.ceil(solids[0][0] - 1e-9), fullHi = Math.floor(solids[0][1] + 1e-9);
+  for (const [k, one] of rungs || []) if (k >= fullLo && k < fullHi) path.addPath(one);
+  for (const [lo, hi] of solids) cellsInto(path, cells, lo, hi, rungs && (({ s0, s1 }) => s0 > fullLo - 1e-6 && s1 < fullHi + 1e-6));
 }
 
 /** Every so many rungs the full part of a scroll that stays as it was traced is traced anew as far as there: from the foot, or from there to the eye. */

@@ -56,35 +56,36 @@ export function peirceNear(p, pu, pv, out) {
  *   near(p, pu, pv, out)  the nearest of the point's places to another place
  *   toKnot(x, y, z)       how near a point is to a knot, where the sheet has a full turn of the sphere in half a turn,
  *                         or at an end of Mercator's strip nowhere (a chord); knot(x, y, z): that knot
- *   knotAt(k, out)        the knot's own place
- *   fine                  how much finer than its size a piece by a knot is cut; end: the knots are ends, with no place
+ *   end                   the knots are ends, with no place
+ *   cuts                  how fine a scroll is cut by a knot (clocks-rows.js): a step across its band is at most the `across`-th part of its distance from the knot, one along it past a knot the `along`-th; the first step from the knot itself
+ *                         is `least` long at most (a chord); and a side of the scroll stands at most `off` from its curve, in the sheet's units (a tenth of a px as the square opens on his laptop, a fifth on the strip)
+ *   periodAt(u, v)        the whole period of the sheet that is nearest to a place
  *   scaleAt, span         the sheet's own (sphere-chart.js)
  *   far                   a stretch longer than this on the sheet is no part of a figure, and is not drawn (one that runs off
  *                         by an end of Mercator's strip). A scroll's own pieces are up to 0.92 long there, on ×, and
  *                         0.51 on Lee's triangle: at 0.5 the scrolls by the ends of the strip came without their middles
  */
 const HANDS = new Map(), FAR = 0.3 * PEIRCE_TILE;
+const BY_FOLD = Object.freeze({ across: 2.5, along: 1.5, least: 2e-4, off: 5e-4 }), BY_END = Object.freeze({ across: 8, along: 2.5, least: 5e-3, off: 1e-3 });
 export function sheetHand(chartId) {
   let h = HANDS.get(chartId);
   if (h) return h;
   const T = sheetOf(chartId), K = T.knots;
   if (chartId === PEIRCE_ID) {
     h = {
-      of: peirceOf, near: peirceNear, fine: 2.2, end: false, scaleAt: T.scaleAt, span: T.span, far: FAR,
+      of: peirceOf, near: peirceNear, cuts: BY_FOLD, end: false, scaleAt: T.scaleAt, span: T.span, periodAt: (u, v) => T.at(...T.near(u, v)), far: FAR,
       toKnot: (x, y) => Math.sqrt(Math.min((1 - Math.abs(x)) * 2, (1 - Math.abs(y)) * 2)),
       knot: (x, y) => { const bx = Math.abs(x) > Math.abs(y); return [bx ? Math.sign(x) : 0, bx ? 0 : Math.sign(y), 0]; },
-      knotAt: s2ToPeirce,
     };
   } else {
     const nearest = (x, y, z) => { let best = K[0], most = -2; for (const k of K) { const d = x * k[0] + y * k[1] + z * k[2]; if (d > most) { most = d; best = k; } } return [best, most]; };
     const from = [0, 0], of = T.quick || T.fromBall;
     // (round an end of the strip a piece goes by in a wide bend, where by a knot it has half a turn: cut finer there)
     h = {
-      of, fine: T.half ? 2.2 : 9, end: !T.half, scaleAt: T.scaleAt, span: T.span, far: FAR,
+      of, cuts: T.half ? BY_FOLD : BY_END, end: !T.half, scaleAt: T.scaleAt, span: T.span, periodAt: (u, v) => T.at(...T.near(u, v)), far: FAR,
       near: (p, pu, pv, out) => { from[0] = pu; from[1] = pv; const Z = sheetNear(chartId, from, p, true); out[0] = Z[0]; out[1] = Z[1]; },
       toKnot: (x, y, z) => Math.sqrt(Math.max(0, 2 * (1 - nearest(x, y, z)[1]))),
       knot: (x, y, z) => nearest(x, y, z)[0],
-      knotAt: of,
     };
   }
   HANDS.set(chartId, h);

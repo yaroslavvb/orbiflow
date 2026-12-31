@@ -2,6 +2,7 @@
 // source. Uploading a whole 2D canvas forces WebKit to finish all its paths
 // synchronously. Here only positions and colours cross that boundary.
 import { SCROLLS, clockBody, clockEdge, clockMeanInk, clockRimColor, emptyRgbOf, CLOCK_FAINT, clockStrength, clockMixRgb } from './clocks.js';
+import { rowsOf } from './clocks-rows.js';
 import { onSmallPicture, painterAhead } from './programs-ahead.js';
 
 // A separate draw repays its submission cost in a dense rim. At 256 dots
@@ -678,7 +679,7 @@ export function createClockMesh() {
         const r = Math.round(255 * ink[0]), g = Math.round(255 * ink[1]), b = Math.round(255 * ink[2]);
         const fill0 = pack(r, g, b, 1), emptyRgb = emptyRgbOf(bare, ground, dark), [er, eg, eb] = (ground ? emptyRgb : bare).map((x) => Math.round(255 * x));
         // (the empty band: its ink laid thin over what is there; or, where the ground is given, that on the ground,
-        // whole, so that the cells round Peirce's branch points, which overlap, are not twice as strong there)
+        // whole, so that the cells round Peirce's branch points, which lie a hair over one another where two copies of the ball meet, are not twice as strong there)
         const emptyOf = (k) => pack(er, eg, eb, (ground ? 1 : CLOCK_FAINT) * k), empty0 = emptyOf(1);
         const sliceMix = sweep ? sweep[0].slices.map((sl) => {
           const mc = clockMixRgb(emptyRgb, ink, sl.a);
@@ -698,35 +699,27 @@ export function createClockMesh() {
           // SC7: when opaque fill covers the full ladder [0, last], the empty band underneath is wholly occluded; and a scroll of the still print has none.
           const needEmpty = doEmpty && !opts?.still && !(skipCoveredEmpty && body === 1 && solidRange && solidRange[0] <= 0 && solidRange[1] >= last);
           if (it.cells) {
-            const cs = it.cells;
-            if (needEmpty) {
-              for (let q = 0; q < cs.length; q += 12) {
-                if (!(cs[q + 9] > cs[q + 8])) continue;
-                begin(cs[q], cs[q + 1], empty); vertex(cs[q + 2], cs[q + 3], empty);
-                vertex(cs[q + 6], cs[q + 7], empty); vertex(cs[q + 4], cs[q + 5], empty);
+            const cs = it.cells, rows = rowsOf(cs);
+            // (a row of cells is one strip, clocks-rows.js: across it by the first side of its first cell, and by the last side of each)
+            const emitCells = (rLo, rHi, col) => {
+              for (const { from, to, s0, s1 } of rows) {
+                const lo = Math.max(rLo, s0), hi = Math.min(rHi, s1);
+                if (!(hi > lo)) continue;
+                const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
+                const across = (first, i, j) => { const x = cs[i], y = cs[i + 1], u = cs[j] - x, v = cs[j + 1] - y; first(x + fa * u, y + fa * v, col); vertex(x + fb * u, y + fb * v, col); };
+                across(begin, from, from + 2);
+                for (let q = from; q < to; q += 12) across(vertex, q + 6, q + 4);
               }
-            }
+            };
+            if (needEmpty) emitCells(0, last, empty);
             if (doRest && hasFill) {
-              const emitCells = (rLo, rHi, col) => {
-                for (let q = 0; q < cs.length; q += 12) {
-                  const s0 = cs[q + 8], s1 = cs[q + 9], lo = Math.max(rLo, s0), hi = Math.min(rHi, s1);
-                  if (!(s1 > s0) || !(hi > lo)) continue;
-                  const fa = (lo - s0) / (s1 - s0), fb = (hi - s0) / (s1 - s0);
-                  const ax = cs[q], ay = cs[q + 1], bx = cs[q + 2], by = cs[q + 3], cx = cs[q + 4], cy = cs[q + 5], dx = cs[q + 6], dy = cs[q + 7];
-                  begin(ax + fa * (bx - ax), ay + fa * (by - ay), col);
-                  vertex(ax + fb * (bx - ax), ay + fb * (by - ay), col);
-                  vertex(dx + fa * (cx - dx), dy + fa * (cy - dy), col);
-                  vertex(dx + fb * (cx - dx), dy + fb * (cy - dy), col);
-                }
-              };
               if (slices) for (let si = 0; si < slices.length; si++) emitCells(slices[si].r0, slices[si].r1, sliceColor(si));
               for (let sr = 0; sr < solids.length; sr++) emitCells(solids[sr][0], solids[sr][1], fill);
             }
             if (doRest && drawn > 0) {
-              for (let q = 0; q < cs.length; q += 12) {
-                if (!(cs[q + 9] > cs[q + 8])) continue;
+              for (const { from: q, to } of rows) {
                 if (cs[q + 10]) strokeSeg(cs[q], cs[q + 1], cs[q + 2], cs[q + 3], half, line);
-                if (cs[q + 11]) strokeSeg(cs[q + 6], cs[q + 7], cs[q + 4], cs[q + 5], half, line);
+                if (cs[to - 1]) strokeSeg(cs[to - 6], cs[to - 5], cs[to - 8], cs[to - 7], half, line);
               }
             }
             continue;
