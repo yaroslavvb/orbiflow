@@ -52,7 +52,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
       // (on a phone its lines stand closer than the short one's where that keeps the key under the finger: print-menu-place.js, tightForm)
       // (and it does not scroll: one that does stays over the picture under a hand on a slider, page-print-menu.js, setPrintTuning. The Jets have the most to set, with their nozzles since Mon 28 Dec 2026)
       const h = await read(P), sets = { jets: 'print-nozzle,print-visc,print-wells,jet-style', clocks: '', pants: 'print-cut' }[print];
-      if (!(h.open && h.ids === MENU_IDS.join() && h.ticked === print && h.ticks === 1 && h.sets === sets && h.inside && !h.scrolls && h.apart && h.least >= (device.touch && h.close !== '2' ? 40 : 36) && (h.close || h.tall > s.tall))) bad.push(`${device.id}, ${theme}, ${print}, held: ${JSON.stringify(h)}`);
+      if (!(h.open && h.ids === MENU_IDS.join() && h.ticked === print && h.ticks === 1 && h.sets === sets && h.inside && !h.scrolls && h.apart && h.least >= (device.touch && h.close !== '3' ? 40 : 36) && (h.close || h.tall > s.tall))) bad.push(`${device.id}, ${theme}, ${print}, held: ${JSON.stringify(h)}`);
       if (print === 'jets') said.push(`${device.id} ${s.tall} and ${h.tall} px`);
       await shut(P);
     }

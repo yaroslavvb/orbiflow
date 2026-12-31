@@ -37,9 +37,9 @@ export function computePrintMenuLayout({
 }
 
 /**
- * How close the lines of the list stand on a phone, `form` (page.css, data-tight): 0 as they have the most room, 1 with more names to a row and the settings each a row of its own, 2 with two settings to a row. The first in which
- * all of it is in the window with the bar no more than half its key higher: the page slides up under a list that is longer (float-place.js, scrollIntoSight), and what stood under the finger then was another print. A second tap, to shut
- * the list of the Jets, took Draw or Pants, or pulled the nozzle, until Wed 30 Dec 2026. (The list of the views goes by the same half: views-stand.js.)
+ * How close the lines of the list stand on a phone, `form` (page.css, data-tight): 0 as they have the most room; 1 with more names to a row and the settings each a row of its own; 2 with two settings to a row; 3 with both lower than a
+ * finger has them elsewhere, in the lowest window alone. The first in which all of it is in the window with the bar no more than half its key higher: the page slides up under a list that is longer (float-place.js, scrollIntoSight), and
+ * what stood under the finger then was another print. A second tap, to shut the list of the Jets, took Draw or Pants, or pulled the nozzle, until Wed 30 Dec 2026. (The list of the views goes by the same half: views-stand.js.)
  * tall(form): how tall it is so;  room: from where it begins to the window's foot;  slides: how far the page may go up for it
  */
 export function tightForm({ forms = 0, tall, room, slides = 0 }) {
