@@ -165,13 +165,13 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
   const tell = ({ canvas, at }, type, scale, rotation) => canvas.dispatchEvent(Object.assign(new Event(type, SAME), { scale, rotation, ...at })), GESTURE = ['gesturestart', 'gesturechange', 'gestureend'], isGlass = navigator.maxTouchPoints > 0;
   if (!isGlass) { for (const type of GESTURE) window.addEventListener(type, (ev) => { const to = take(ev); if (to) tell(to, type, ev.scale, ev.rotation); }, { passive: false }); return; }
   // ---- on glass: nobody tells beforehand, as a Mac does of its trackpad, whether two fingers are a pinch; and those that part turn a little too, which turns nothing here
-  let way = '', to = null, on = null, x0 = 0, y0 = 0, from = 1, last = 1;    // (way: '' while it is not told, then 'pinch', 'slide' or 'none'; on: what the fingers came down on; from: the scale at which it was a pinch)
+  let way = '', to = null, on = null, x0 = 0, y0 = 0, from = 1, last = 1;    // (way: '' while it is not told, then 'pinch', 'slide' or 'none'; on: what the fingers came down on, or null; from: the scale at which it was a pinch)
   const start = (target, x, y) => { way = ''; on = target; to = goesTo(target, x, y); x0 = x; y0 = y; };
   /** far: how many px the two stood apart when they came down. */
   const part = (scale, x, y, far) => {
     if (!way) {
       const slid = Math.hypot(x - x0, y - y0), parted = Math.abs(scale - 1);
-      if (slid > SLID_PX && slid > parted * far) { way = 'slide'; on = scrollerOf(on, Math.abs(x - x0) > Math.abs(y - y0)); fingers.letGo(); }
+      if (slid > SLID_PX && slid > parted * far) { way = 'slide'; on = on && scrollerOf(on, Math.abs(x - x0) > Math.abs(y - y0)); fingers.letGo(); }
       else if (parted < PARTED) return;
       else { way = to ? 'pinch' : 'none'; from = scale; if (to) { fingers.letGo(); tell(to, 'gesturestart', 1, 0); } }
     }
@@ -195,6 +195,8 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
     end(); far = 0;
     if (touches.length !== 2 || ![...touches].every(isBeside)) return;
     far = apart(touches); start(touches[0].target, ...middle(touches));
+    // (where one finger scrolls already the browser has taken it, and says so by a pointercancel. It goes on with the two, and nothing scrolls beside it: the (i) card went twice as fast as the hand)
+    if (fingers.count() < 2) on = null;
   }, HEARD);
   window.addEventListener('touchmove', ({ touches }) => { if (far && touches.length === 2) part(apart(touches) / far, ...middle(touches), far); }, HEARD);
   for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, () => { end(); far = 0; }, HEARD);

@@ -153,6 +153,8 @@ test('n-1214-144244: page.css sets touch-action: manipulation globally via zero-
   assert.match(css, /html\s*\{[^}]*touch-action:\s*manipulation;/);
   // (and two fingers magnify nothing either, but where the page is magnified already: test/keys-after-a-press.test.js, and in Chromium tools/check/ui/a-pinch-over-a-key-or-a-card-is-the-pictures.mjs. Not in Safari on glass, which takes the double tap for its own under `pan-x pan-y`)
   assert.match(css, /@supports not \(-webkit-touch-callout: none\) \{ html:not\(\[data-magnified\]\) \{ touch-action: pan-x pan-y; \} \}/);
+  // (the book, which lies over all of a phone's page, gives the browser one finger alone: a page that was enlarged stayed so for as long as the book was up)
+  const book = /\n\.famous-body \{[^}]*touch-action: (\w[\w-]*);/.exec(css); assert.ok(book); assert.ok(/pinch-zoom|manipulation|auto/.test(book[1]) || /html\[data-magnified\] \.famous-body \{ touch-action: pan-y pinch-zoom; \}/.test(css), 'two fingers bring an enlarged page back over the book too');
   // Higher-specificity rules for interactive canvases/stages/grips/dials/wires and scrollable controls remain after it
   const iGlobal = css.indexOf(':where(*)');
   for (const needle of [

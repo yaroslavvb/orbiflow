@@ -148,6 +148,14 @@ test('a line the short list leaves out is away and not hidden: hidden says that 
   assert.match(fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8'), /^\.print-opt\[data-away="1"\] \{ display: none; \}$/m, 'and out of sight');
 });
 
+// (as a card over the picture the list keeps a finger to itself, and so it did as a drawer of a phone's page, in which it has nothing to scroll: Chrome hears `contain` there too, and the page stood still under a finger on the list. The views' drawer had it right)
+test('what is a card over the picture on a large screen and a drawer of the page on a phone lets a finger scroll that page', () => {
+  const rules = [...fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, says]) => [on.trim(), says]);
+  const drawers = rules.filter(([, says]) => /position: static/.test(says)).filter(([on]) => rules.some(([base, says]) => on.endsWith(' ' + base) && /overscroll-behavior: contain/.test(says)));
+  assert.deepEqual(drawers.map(([on]) => on.split(' ').at(-1)).sort(), ['.print-menu', '.views-note']);
+  for (const [on, says] of drawers) assert.match(says, /overscroll-behavior: auto/, on);
+});
+
 test('a list with nothing to choose is none: where the short one would be the print in front alone, a press is the long one', () => {
   for (const sig of ['(13).', '*7.']) {
     const p = page(sig, 'scrolls');

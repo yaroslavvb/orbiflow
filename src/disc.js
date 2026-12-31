@@ -2052,6 +2052,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
       sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
       bands: !usedGL && o.folds ? foldedBands({ o, G, Rpx, zoom: D.zoom, dpr }) : null,
+      // (a wallpaper's zoom is a magnifying glass, for the group's marks and its mirrors too: chain-gl-layers.js, pen. Until Thu 31 Dec 2026 this canvas had them as large at every zoom, and at twice the size all of them doubled as the card's first picture came)
+      pen: !usedGL && !over && !isFluid && o.kind === 'E' && D.euclidSubtype === 'wallpaper' ? D.zoom : 1,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
       funnels, showRungs,
       usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, hasRingOrder,
