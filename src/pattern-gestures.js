@@ -2,7 +2,6 @@
 // extracted from disc.js. Attaches all input handlers and motion stepping methods directly onto the disc object `D`.
 
 import { calmMotion } from './browser.js';
-import { wrapPi } from './gl-math.js';
 import { createHandChart, fingerAt } from './hand-chart.js';
 import { createApproach, createTaps, GIVES, NEARER } from './two-taps.js';
 import { asksForPlace, createPlaceHand } from './place-hand.js';
@@ -310,7 +309,7 @@ export function attachPatternGestures(
   const {
     onBand, onStrip, onRing, ofTube, ringNow, deepNow, deepPx, radialNow, activeChart, getSphereGeom, getEuclidGeom, bentGeom, ringMid, planePx, spherePx, ownBall, holdAt,
     local, bandAt, coordAt, edgePoint, stepCoord, distCoord, lerpCoord,
-    ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
+    roundBy, ringTangentW, stepAnchoredHyp, stepAnchoredS2, stepAnchoredProj, slideBy,
   } = createHandChart(D, { getRect, getRpx, getCx, getCy, geom, sphereGeom, euclidGeom }, onPan);
   const letGo = createTwinRelease(D, { getRect, getCx, getCy }), { reachFrom } = letGo;
   if (D.lockY === undefined) D.lockY = false;
@@ -423,7 +422,7 @@ export function attachPatternGestures(
   const retell = (way = pend) => {
     if (!way?.px || !growsAlone()) return;
     const from = placeNow(way.px[0]), to = placeNow(way.px[1]);
-    if (from && to) Object.assign(way, { from, to: D.lockY ? [to[0], from[1]] : to });
+    if (from && to) Object.assign(way, { from, to: D.lockY ? [to[0], from[1]] : onRing() ? [from[0] + roundBy(...way.px[0], ...way.px[1]), 0] : to });
   };
   /** The picture goes a part f of the way that a mouse has it go (pend, or what was left of that as it let go). */
   const makePart = (way, f) => {
@@ -548,7 +547,7 @@ export function attachPatternGestures(
       // (a strip and the band lie level, whoever turns them. A ring goes round under any drag, and by this hand it has the stops)
       if (asksForTurn(ev) && !D.lockY && !onBand()) {
         const mid = turnMiddle();
-        roundElsewhere = isElsewhere(); round.take(ev, [x, y], mid, () => turnStops(...mid));
+        roundElsewhere = isElsewhere(); round.take(ev, [x, y], mid, () => turnStops(...mid), onRing() ? roundBy : null);
         last = null; mouseSeenInside = false; mouseOutPt = null; trail = [];
         heldAt = t; onMotion();
         return;
@@ -633,7 +632,7 @@ export function attachPatternGestures(
     // (the moves of one frame are made as one, in D.step: a pointer that exits/re-enters across a chart rim
     // clips symmetrically to the boundary so round trips keep 0 px slip, while starting outside does not jump)
     if (last && now) {
-      if (onRing()) now.z = [last.z[0] + wrapPi(now.z[0] - last.z[0]), 0];
+      if (onRing()) now.z = [last.z[0] + roundBy(last.x, last.y, x, y), 0];
       heldAt = t;
       const zFrom = pend ? pend.from : last.z;
       const zNow = D.lockY ? [now.z[0], zFrom[1]] : now.z;

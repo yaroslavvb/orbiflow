@@ -45,6 +45,7 @@ export function createTurnHand() {
   let want = 0, pace = 0, grip = 0;           // how much further a stop would have the picture; how fast the hand goes; and how much of the stop is felt
   let ask = () => null, stops = null, from = 0;   // whom the stops are asked of, what they are, and how far round the picture was when they were asked for
   let near = null, glow = 0, lit = 0;             // the stop that the picture is at or near, how strongly that is shown, and how strongly it is to be
+  let onRing = null;                              // how far round a hand goes there that has a ring, as a clock goes: in its hole that holds nothing (hand-chart.js, roundBy)
   const drop = () => { id = null; bearing = NaN; hand = seen = shown = want = pace = grip = from = glow = lit = 0; stops = near = null; };
   // (a hand begins, and goes on by other stops, as one that is too fast to feel them: a picture that stands a degree beside one glides there with the next steps, and does not leap)
   const asks = () => { hand += shown - seen; seen = from = shown; want = grip = 0; pace = FAST; stops = ask(); if (!stops?.length) { stops = FIXED_STOPS; from = 0; } };
@@ -56,9 +57,11 @@ export function createTurnHand() {
     /** Where the pointer is, and what the picture is turned about. */
     at: () => spot, middle: () => mid,
     /** turnStops(): the stops from how the picture stands now (turn-stops.js); none: the fixed ones. They are asked for as the hand comes down, where the picture stands still as yet: for a surface new to the page it takes some ms. */
-    take(ev, place, middle, turnStops) { drop(); id = ev.pointerId; mid = middle; ask = turnStops; asks(); H.goes(place); },
+    take(ev, place, middle, turnStops, roundBy = null) { drop(); id = ev.pointerId; mid = middle; spot = place; ask = turnStops; onRing = roundBy; asks(); H.goes(place); },
     goes(place) {
+      const was = spot;
       spot = place;
+      if (onRing) { hand -= onRing(...was, ...place); return; }
       const [dx, dy] = [place[0] - mid[0], mid[1] - place[1]];
       if (Math.hypot(dx, dy) < LEAST_R) return;
       const now = Math.atan2(dy, dx);
