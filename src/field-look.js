@@ -76,19 +76,20 @@ vec3 gemsAt(vec2 p, int kind, vec4 k, float upp, float texel) {
   return mix(col, uDark > 0.5 ? 0.42 * mean + 0.2 * ground : 0.6 * mean + 0.25 * ground, flat_);
 }
 
-vec3 twoLights(vec2 A) {
-  float a = A.x, u = abs(a), h = smoothstep(0.55, 1.05, u), bead = exp(-dot(A, A) / (0.13 * 0.13));
+// (turns: does the field go round a place there? Where it is let go out it is nothing as well, and no pearl)
+vec3 twoLights(vec2 A, float turns) {
+  float a = A.x, u = abs(a), h = smoothstep(0.55, 1.05, u), bead = turns * exp(-dot(A, A) / (0.13 * 0.13));
   if (uDark > 0.5) return 0.02 + 0.975 * (smoothstep(0.02, 0.75, u) * (a > 0.0 ? mix(vec3(1.0, 0.78, 0.36), vec3(1.0, 0.97, 0.88), h) : mix(vec3(0.10, 0.30, 0.78), vec3(0.55, 0.82, 1.0), h)) + 0.9 * bead * vec3(1.0, 0.92, 0.80));
   return mix(mix(vec3(0.985), a > 0.0 ? mix(vec3(0.95, 0.62, 0.12), vec3(1.0, 0.86, 0.50), 0.75 * h) : mix(vec3(0.08, 0.32, 0.80), vec3(0.47, 0.74, 0.99), 0.75 * h), smoothstep(0.02, 0.7, u)), vec3(0.12, 0.10, 0.20), 0.85 * bead);
 }
-vec3 stormAt(vec2 p, int kind, vec4 k) {
+vec3 stormAt(vec2 p, int kind, vec4 k, float texel) {
   float f[8];
   vec3 sum = vec3(0.0);
   for (int j = 0; j < 8; j++) f[j] = 0.0;
   for (int c = 0; c < 16; c++) {
     if (!isThere(c)) continue;
     vec2 A = by(uPhase, turned(softAt(uField, p, c).xy, k, runsBack(c, k)));
-    if (uInks > 1) { float x = max(0.0, A.x); f[goesTo(c, kind)] += 0.16 * dot(A, A) + 0.85 * x * sqrt(x); } else sum += toLight(twoLights(A)) / float(uWays);
+    if (uInks > 1) { float x = max(0.0, A.x); f[goesTo(c, kind)] += 0.16 * dot(A, A) + 0.85 * x * sqrt(x); } else sum += toLight(twoLights(A, smoothstep(0.03, 0.15, 0.1 * uWave / texel * length(softAt(uSlope, p, c))))) / float(uWays);
   }
   return uInks > 1 ? mixed(f) : fromLight(sum);
 }
@@ -103,8 +104,17 @@ vec3 fromLab(vec3 c) {
 // (a state: the first, and the second, which goes round twice in a period, so that an offset turns it twice as far; a step of the colors turns both by as much)
 vec2 stateAt(vec2 p, int tile, vec4 k) {
   vec4 f = softAt(uField, p, tile);
-  vec2 two = by(by(k.xy, k.xy), vec2(f.z, k.z > 0.5 ? -f.w : f.w));
-  return (by(uPhase, turned(f.xy, k, k.z > 0.5)) + uExtra.x * by(by(uPhase, uPhase), two)) / sqrt(1.0 + uExtra.x * uExtra.x);
+  vec2 two = by(by(k.xy, k.xy), vec2(f.z, turnsBack(k) ? -f.w : f.w));
+  return (by(uPhase, turned(f.xy, k, turnsBack(k))) + uExtra.x * by(by(uPhase, uPhase), two)) / sqrt(1.0 + uExtra.x * uExtra.x);
+}
+// (the wheel at the state psi, as light)
+vec3 wheelOf(vec2 psi) {
+  float r2 = 1.4 * dot(psi, psi), ph = atan(psi.y, psi.x), sum = 0.0, s = 1.0 - exp(-r2);
+  vec3 lab = vec3(0.0);
+  for (int j = 0; j < 5; j++) { float w = exp(2.55 * (cos(ph - TAU * float(j) / 5.0) - 1.0)); sum += w; lab += w * HUES[j]; }
+  lab /= sum;
+  if (uDark > 0.5) { float hi = 0.25 * smoothstep(1.8, 6.0, r2); return 0.004 + s * fromLab(vec3(mix(1.04 * lab.x, 0.97, hi), lab.yz * (1.0 - hi))); }
+  return toLight(vec3(0.965, 0.955, 0.935)) * exp(1.15 * s * log(clamp(fromLab(vec3(0.86 * lab.x, lab.yz)), 0.012, 1.0)));
 }
 vec3 statesAt(vec2 p, int kind, vec4 k) {
   if (uExtra.y > 0.5) {
@@ -119,30 +129,29 @@ vec3 statesAt(vec2 p, int kind, vec4 k) {
     }
     return mixed(f);
   }
-  vec2 psi = stateAt(p, 0, k);
-  float r2 = 1.4 * dot(psi, psi), ph = atan(psi.y, psi.x), sum = 0.0, s = 1.0 - exp(-r2);
-  vec3 lab = vec3(0.0);
-  for (int j = 0; j < 5; j++) { float w = exp(2.55 * (cos(ph - TAU * float(j) / 5.0) - 1.0)); sum += w; lab += w * HUES[j]; }
-  lab /= sum;
-  if (uDark > 0.5) { float hi = 0.25 * smoothstep(1.8, 6.0, r2); return fromLight(0.004 + s * fromLab(vec3(mix(1.04 * lab.x, 0.97, hi), lab.yz * (1.0 - hi)))); }
-  return fromLight(toLight(vec3(0.965, 0.955, 0.935)) * exp(1.15 * s * log(clamp(fromLab(vec3(0.86 * lab.x, lab.yz)), 0.012, 1.0))));
+  // (of two sides the light of both, half of each)
+  vec3 light = vec3(0.0);
+  for (int c = 0; c < uWays; c++) light += wheelOf(stateAt(p, c, k));
+  return fromLight(light / float(uWays));
 }
 
 vec3 netsAt(vec2 p, int kind, vec4 k) {
   // (how much the water spreads the light that falls on it, or gathers it: a line where it is nothing. In the inks' own order, so that it goes on over a wall that changes them, and a pixel beside one is told how quickly it changes)
-  float f[8], D[8];
-  for (int j = 0; j < 8; j++) { f[j] = 0.0; D[j] = 9.0; }
-  bool isBack = k.z > 0.5;
-  for (int c = 0; c < 8; c++) {
+  // (of two sides each has a net of its own, and which is which goes over at every wall that turns the surface over)
+  float f[8], D[16];
+  for (int j = 0; j < 8; j++) f[j] = 0.0;
+  for (int j = 0; j < 16; j++) D[j] = 9.0;
+  bool isBack = turnsBack(k);
+  for (int c = 0; c < 16; c++) {
     if (!isThere(c)) continue;
     vec4 a = softAt(uField, p, c);
     float x = uExtra.x * upOf(a.xy, k, isBack), y = uExtra.x * upOf(a.zw, k, isBack), z = uExtra.x * upOf(softAt(uSlope, p, c).xy, k, isBack);
-    D[goesTo(c, kind)] = 1.0 + x + y + x * y - z * z;
+    D[goesTo(c, kind) + uInks * (isOver(k) && uWays > 1 ? 1 - c / uInks : c / uInks)] = 1.0 + x + y + x * y - z * z;
   }
-  for (int j = 0; j < 8; j++) {
-    if (j >= uInks) break;
+  for (int j = 0; j < 16; j++) {
+    if (j >= uInks * uWays) break;
     float w = 0.8 * min(1.0, length(vec2(dFdx(D[j]), dFdy(D[j])))), I = inversesqrt(D[j] * D[j] + 0.0196 + w * w);
-    f[j] = 0.2 * pow(max(0.0, I - 0.7), 1.2);
+    f[j % uInks] += 0.2 * pow(max(0.0, I - 0.7), 1.2);
   }
   return mixed(f);
 }

@@ -13,7 +13,7 @@
 import { request } from './loop.js';
 import { cutsOf, piecesOf, preview, doCut, doJoin, refresh, encode, endTokens } from './model.js';
 import { retie } from './commas.js';
-import { FN_PRINT, usesScrollLayout } from './print-kinds.js';
+import { FN_PRINT, keepsFrame } from './print-kinds.js';
 import { canUseFnPrint } from './print-on.js';
 import { planCut, planJoin } from './figure-cut.js';
 import { retarget } from './figure-layout.js';
@@ -235,7 +235,7 @@ export function createPageCuts({ page, ask, parts }) {
     parts.timeColor.countOn();
     const [x, y] = page.choice.sel, before = { kind: page.view.m.kind, st: page.view.m.st, geo: page.view.m.geo }, oldPicToDom = fluid.captureOldPicToDom();
     const selectedEnds = page.choice.sel.map(endTokens(page.view.m).of).join('');
-    const oldBase = usesScrollLayout(print.kind) || print.scrollFrame ? parts.timeColor.scrollBase() : null;
+    const oldBase = keepsFrame(print.kind) || print.scrollFrame ? parts.timeColor.scrollBase() : null;
     let r;
     try { r = doCut(page.view.m, x, y); } catch (e) { parts.words.say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
     parts.meters.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });

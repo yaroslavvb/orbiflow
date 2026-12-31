@@ -224,7 +224,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // ("Time + Color": an address's assignment is this surface's, and all there is; without an address, one made on another surface is put down)
     if (look) { const a = look.tc ? tcParse(look.tc) : null; if (a) { tcSet({ ...a, sig: tcSigOf(page.view.m) }); if (!copyStands) tcStandOn(page.view.m.st, look.copy); tcEachAsked(look.each); parts.body.under(); } else if (tcGet().sig || tcStep()) tcClear(); }
     else if (tcGet().sig !== tcSigOf(page.view.m)) takeStepOn(page.view.m);
-    // (after a Cut the Scrolls, the Clocks and Draw stand on a piece of their own, and the offsets are said for its generators: it is laid
+    // (after a Cut the Scrolls, the Clocks, Draw and the Waves stand on a piece of their own, and the offsets are said for its generators: it is laid
     //  before the fluid's is, below. Until Fri 25 Dec 2026 that one took them for its own and handed them on, and a link made in the Clocks
     //  after a Cut opened in other colours)
     if (print.scrollFrame) parts.timeColor.countOn();
@@ -233,7 +233,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) fluid.setWaveInks(look.inks || 'kind', true);
     if (look) fluid.setFieldLook(look.field, true);
     // (the time that it stands at, of one that is worked out at every pixel in the Jets' seat, the Waves or the Ripples: the Swirls and Draw have had theirs, takePath)
-    fluid.applyOnLoad(programmeOf(look?.print) === 'jets' ? null : look.printTime);
+    fluid.applyOnLoad(programmeOf(look?.whose?.aside?.kind ?? look?.print) === 'jets' ? null : look.printTime);
   }
 
   /** The print's keys and cards say what is on. */

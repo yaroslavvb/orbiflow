@@ -502,7 +502,9 @@ export function createFluidLoop(deps) {
   }
 
   const enterIn = { dom: null, kind: '' };
-  function enterFluidMode(kind, resetState = false, time = null) {
+  let timeKept = null;
+  function enterFluidMode(kind, resetState = false, time = timeKept) {
+    timeKept = null;
     if (kind === 'clocks') {
       loop.clocksMode = 'pan';
       if (resetState) resetFluidState(true);
@@ -532,7 +534,7 @@ export function createFluidLoop(deps) {
   function applyOnLoad(time) {
     loop.awaited = false;
     if (usesFluidLayer()) enterFluidMode(deps.getPrintKind(), false, time);
-    else { showEngine(false); ui.sync(); }
+    else { timeKept = time; showEngine(false); ui.sync(); }
   }
 
   // The fluid of the print that was up is put away. Gives whether there was one.

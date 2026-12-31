@@ -8,8 +8,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createPageAsk } from '../src/page-ask.js';
 import { createPageCharts } from '../src/page-charts.js';
-import { cutsOf, makeModel, setLen, refresh } from '../src/model.js';
-import { baseFluidDomain, shapeOfKey, tcSigOf } from '../src/fluid-domain.js';
+import { cutsOf, makeModel, piecesOf, setLen, refresh } from '../src/model.js';
+import { baseFluidDomain, picToDomMatrix, picToPieceRaw, shapeOfKey, tcSigOf } from '../src/fluid-domain.js';
+import { homeOf, placeOf } from '../src/field-piece.js';
+import { tcLocate, tcViewInto } from '../src/tc-kernel.js';
+import { apply, inv, mul } from '../src/hyp.js';
 import { PRINTS, enginePrint, programmeOf } from '../src/print-kinds.js';
 import { EQUATIONS, buildFields, evenTone } from '../src/fields.js';
 import { groundUnder } from '../src/plan-pane.js';
@@ -86,4 +89,30 @@ test('what is laid over them is laid on the light that they have in the mean, by
     assert.ok(Math.abs(mean - at) < 0.1 && light.every((x) => Math.abs(x - at) < 0.25), `${dark ? 'by night' : 'by day'}: ${EQUATIONS.map(({ id }, i) => `${id} ${light[i].toFixed(2)}`)}, and ${at} is said`);
   }
   assert.deepEqual(['quotient', 'pants', 'jets', 'clocks', 'waves', 'chain'].map((kind) => [groundUnder(kind, true), groundUnder(kind, false)]), [[0.4, 0.4], [0.4, 0.4], [0.04, 0.96], [0.04, 0.96], [0.04, 0.96], [0.04, 0.96]]);
+});
+
+/** Where the place x of the picture stands in the Waves' field, and what the copy there costs: as the card finds it (fields-gl.js, kindOf; field-shaders.js). */
+function fieldAt(it, x) {
+  const { m, fluid } = it, { piece: P, tc } = fluid.getJetSet(), pic = picToDomMatrix(m, fluid.getDomain());
+  if (P.kind === 'E') { const h = homeOf(P, apply(mul(P.In, pic.Vi), x)); return { z: placeOf('E', h.x), costs: P.kinds[h.vi] }; }
+  let from = 0;
+  if (tc) { const g = mul(tcViewInto(tc, picToPieceRaw(m, tc.base), m.st), inv(pic.M)); from = tcLocate(tc, [g[2], g[5], g[8]]).vi; }
+  const h = homeOf(P, apply(pic.M, x)); return { z: placeOf('H', h.x), costs: P.kinds[P.mul[from * P.N + h.vi]] };
+}
+test('a cut leaves the Waves where they are: the piece has the middle and the axes that it had, every place of the picture stands in the field where it stood and costs what it cost, and the field is told nothing new; and so by the link of that view', (t) => {
+  // (Until Thu 31 Dec 2026 they went over to the surface's new piece: the whole print leapt in one frame, and healed into something else. A reader's find. "The surface and its print stay, the cut moves")
+  const PLACES = [[0.1, 0.2], [0.5, -0.3], [-0.7, 0.4], [1.1, 0.9], [-0.4, -1.2]], near = (a, b) => Math.abs(a - b) < 1e-5; let cuts = 0, moved = 0;
+  for (const [sig, law] of [['3333', 'c3.0.1.2'], ['3333', 't3.1.1.1'], ['22222', 'c2.1.0.1.0_t2.r0.0.r0.0'], ['222∞', 'c2.1.0.1'], ['222f', 'c2.1.0.1'], ['4444', 't4.1.1.1'], ['2222', 'c2.1.0.0_t2.0.0.1'], ['oo', 't3.1.0.0.0'], ['o22', 'c2.1.0.0']]) {
+    const pairs = piecesOf(makeModel(sig)).filter((p) => (p.ends || []).length > 3).flatMap(({ ends }) => ends.flatMap((x, i) => ends.slice(i + 1).map((y) => [x, y]))).slice(0, 4);
+    for (const pair of pairs) {
+      const it = pageUnder(t, sig, law), says = `${sig} under ${law}, cut about ${JSON.stringify(pair)}`, onto = (x) => (it.m.kind === 'E' ? [...x, 1] : [...x, Math.hypot(1, ...x)]);
+      it.wear('fields'); const st = it.m.st, was = it.fluid.getJetSet(), { sign, starts, stamp, born, inks, K } = { ...was, sign: was.piece.sign }, own = shapeOfKey(it.fluid.getDomain().key), before = PLACES.map((x) => fieldAt(it, onto(x)));
+      it.cutRound(...pair); if (it.m.st === st) { it.end(); continue; }
+      const now = it.fluid.getJetSet(); cuts++; moved += shapeOfKey(it.fluid.getDomain().key) !== own;
+      assert.deepEqual([now.piece.sign, now.starts, now.stamp, now.born === born, now.K, now.inks], [sign, starts, stamp, true, K, inks], says);
+      PLACES.forEach((x, i) => { const { z, costs } = fieldAt(it, onto(x)), b = before[i]; assert.ok(near(z[0], b.z[0]) && near(z[1], b.z[1]) && near(costs.t, b.costs.t) && costs.r === b.costs.r && String(costs.p) === String(b.costs.p), `${says}, at ${x}: ${z} for ${b.z}`); });
+      it.end();
+    }
+  }
+  assert.ok(cuts > 20 && moved > 15, `${cuts} cuts, ${moved} that change the surface's own piece`);
 });

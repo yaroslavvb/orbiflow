@@ -73,8 +73,8 @@ const otherLaw = (a, b) => ((a && a.tc && a.tc.uid) || 0) !== ((b && b.tc && b.t
 export function createLoopDomain({ deps, host, loop, ask, settings, solve, strokeRound, fluidGL, devLoop, showEngine, ui }) {
   const { perf, spans, reqFrame, scheduleLater, unscheduleLater, isPrintPaused } = host;
   const { standsIn, isFields, isJetsOn, isClocksOverlay, usesFluidLayer, overlayEngaged, engineLive } = ask;
-  /** The piece for the surface as it is. The Waves are worked out on its own piece whatever an assignment costs, and tell its copies from that (field-piece.js). */
-  const pieceFor = (m) => (isFields() ? baseFluidDomain(m) : buildFluidDomain(m));
+  /** The piece for the surface as it is. The Waves are worked out on its own piece whatever an assignment costs, and tell its copies from that (field-piece.js); or on the piece that the page keeps for them over a cut. */
+  const pieceFor = (m) => (isFields() ? deps.getOwnPiece?.(m) ?? baseFluidDomain(m) : buildFluidDomain(m));
 
   let fluidDomainTopo = '';
   let lastDomainRebuildFrame = -999, lastDomainKeyChangeFrame = -999, lastSeenDomainKey = '';

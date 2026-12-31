@@ -112,14 +112,16 @@ test('however cuts, sliders, drags and turns follow each other, the jets are tho
   assert.ok(walks > 24 && jets > 250, `${walks} walks, ${jets} jets`);
 });
 
-test('the Waves have the seat of the Jets in the fluid\'s loop, and a piece of their own there: what is done while they are up leaves the jets what they would have had, and the page\'s link says the same in both', (t) => {
-  // (fields.js: that piece is the surface's own whatever the assignment, where the Jets\' has copies of it. And they are behind a slider as it is let go: a cut that follows at once is counted from the shape that the page has)
+test('the Waves have the seat of the Jets in the fluid\'s loop, and a piece of their own there: what is done while they are up leaves the jets what they would have had, and the page\'s link says what it says after the Swirls', (t) => {
+  // (fields.js: that piece is the surface's own whatever the assignment, where the Jets\' has copies of it. After a cut it is the one of before, as the Swirls have it, and the link says where that stands: `sf`. And they are behind a slider as it is let go: a cut that follows at once is counted from the shape that the page has)
   let walks = 0, jets = 0;
   for (const [sig, law] of [['3333', 'c3.0.1.2'], ['22222', 'c2.1.0.1.0_t2.r0.0.r0.0'], ['222∞', 'c2.1.0.1'], ['2222', 'c2.1.0.0_t2.0.0.1'], ['xx', 'c2.1.0']]) for (const [seed, acts] of [[7, ['cut', 'slider', 'cut']], [4007, ['cut', 'drag', 'slider']]]) {
     const go = (kind) => { const it = inJets(t, sig, law); walk(it, rng(seed), [kind], { acts, behind: kind !== 'jets' }); return it; }, says = `${sig} under ${law}, by lot ${seed}: ${acts}`;
-    const it = go('jets'), right = it.jets(), shape = encode(it.m), link = wordsOf(linkOf(it)); it.end(); walks++;
-    const other = go('fields'); assert.equal(encode(other.m), shape, `${says}: the same acts`); jets += same(right, other, says); assert.equal(wordsOf(linkOf(other)), link, says);
-    other.wear('fields'); assert.ok(other.look(), `${says}: the Waves are in its colors and times`); assert.equal(wordsOf(linkOf(other)), link.replace('print=jets', 'print=fields'), `${says}: in the Waves`);
+    const it = go('jets'), right = it.jets(), shape = encode(it.m); it.end(); walks++;
+    // (said for the generators of the piece that they stand on, as under the Swirls after the same acts)
+    const swirls = go('clocks'), after = wordsOf(linkOf(swirls)); swirls.wear('clocks'); const asSwirls = wordsOf(linkOf(swirls)).replace('print=clocks', 'print=fields'); swirls.end();
+    const other = go('fields'); assert.equal(encode(other.m), shape, `${says}: the same acts`); jets += same(right, other, says); assert.equal(wordsOf(linkOf(other)), after, `${says}: as after the Swirls`); assert.equal(/&sf=/.test(after), sig !== 'xx', says);
+    other.wear('fields'); assert.ok(other.look(), `${says}: the Waves are in its colors and times`);  assert.equal(wordsOf(linkOf(other)), asSwirls, `${says}: in the Waves`);
     const opened = openedAt(t, linkOf(other)); opened.wear('jets'); same(right, opened, `${says}: by the link of the Waves`); opened.end(); other.end();
   }
   assert.ok(walks === 10 && jets > 60, `${walks} walks, ${jets} jets`);

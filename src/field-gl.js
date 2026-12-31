@@ -44,7 +44,7 @@ const PASSES_OF = { plain: 1, crystal: 4, pool: 2 };
  */
 export function createField(gl) {
   const P = {}, vao = gl.createVertexArray(), state = stateKind(gl), soft = softKind(gl), isWhole = state.internal === gl.RGBA32F;
-  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, stamp = '', starts = '', states = null, owed = 0, born = null;
+  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, stamp = '', starts = '', states = null, owed = 0, born = null, piece = null;
 
   const table = (data, w, h, internal = gl.RGBA32F, format = gl.RGBA) => { const tex = gl.createTexture(); bindTex2D(gl, tex, 0); gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data); setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); return tex; };
   function target(w, h, kind, count, filter) {
@@ -75,7 +75,7 @@ export function createField(gl) {
     const { x0, y0, dx } = T.grid;
     gl.uniform4f(u.uGrid, x0, y0, dx, set.kind === 'H' ? -1 : set.kind === 'S' ? 1 : 0);
     gl.uniform1i(u.uMap, 0); gl.uniform1i(u.uState, 1); gl.uniform1i(u.uKinds, 2); gl.uniform1i(u.uPins, 3); gl.uniform1i(u.uOther, 4); gl.uniform1i(u.uPower, 5);
-    gl.uniform3i(u.uTiles, T.w, set.tiles, set.ways); gl.uniform4fv(u.uNum, set.num); gl.uniform1f(u.uDt, set.dt); gl.uniform1f(u.uWaves, 1 / set.wave);
+    gl.uniform3i(u.uTiles, T.w, set.tiles, set.ways); gl.uniform1i(u.uBacks, set.ways / set.sides); gl.uniform4fv(u.uNum, set.num); gl.uniform1f(u.uDt, set.dt); gl.uniform1f(u.uWaves, 1 / set.wave);
   }
   /** A run of passes: nothing of the page's own drawing in its way, and the tables on their units. */
   function begin() {
@@ -89,8 +89,8 @@ export function createField(gl) {
   /** The law: what each kind of copy costs, and which a kind becomes over a wall. */
   function tellLaw({ piece: { N, n, mul, kinds: list, lat } }) {
     const rows = new Float32Array(12 * N), times = new Float32Array(N * (N + 2));
-    list.forEach(({ t, r, p }, v) => {
-      rows.set([Math.cos(2 * Math.PI * t), -Math.sin(2 * Math.PI * t), r, n > 1 ? p[0] / n : 0], 12 * v);
+    list.forEach(({ t, r, p, f }, v) => {
+      rows.set([Math.cos(2 * Math.PI * t), -Math.sin(2 * Math.PI * t), r + 2 * f, n > 1 ? p[0] / n : 0], 12 * v);
       for (let i = 0; i < FIELD_INKS; i++) rows[12 * v + 4 + i] = n > 1 ? p[i] ?? i : i;
     });
     for (let v = 0; v < N; v++) for (let w = 0; w < N; w++) times[N * v + w] = mul[v * N + w];
@@ -115,19 +115,23 @@ export function createField(gl) {
   }
 
   function take(next) {
-    if (next === set && next.stamp === stamp) return;
-    if (stamp !== next.stamp) {
-      // (a slider moved before the equation that was pressed last had its programs made a set that goes on from one the card never saw: the Crystal grew out of the Pool's water, or the picture stood for good)
-      const goesOn = !!T && born === next.born, isSame = goesOn && next.starts === starts, from = states && goesOn ? { at: states.at, grid: T.grid } : null;
-      set = next;
-      if (!isSame) { tellGrid(next, goesOn); tellLaw(next); }
+    const isOther = stamp !== next.stamp;
+    if (!isOther && piece === next.piece) { set = next; return; }
+    // (a slider moved before the equation that was pressed last had its programs made a set that goes on from one the card never saw: the Crystal grew out of the Pool's water, or the picture stood for good)
+    const goesOn = !!T && born === next.born, isSame = goesOn && next.starts === starts && T.w === next.grid.w && T.h === next.grid.h, from = states && goesOn ? { at: states.at, grid: T.grid } : null;
+    set = next;
+    if (!isSame) tellGrid(next, goesOn);
+    // (the same piece under the same law, with other names for its walls and its copies: after a cut)
+    else if (piece !== next.piece) { put(T.map, T.w, T.h, next.grid.map); T.grid = next.grid; }
+    if (piece !== next.piece) tellLaw(next);
+    if (isOther || !isSame) {
       states = next.states?.(next.grid, from) ?? null; owed = 0;
       left = states ? 1 : goesOn ? Math.max(Math.min(left, next.forms), next.heals) : next.forms;
       if (!goesOn) { since = 0; pace = null; if (next.by === 'crystal') { begin(); wallPass('state'); } }
-      isSoft = false; stamp = next.stamp; starts = next.starts;
-      end();
+      isSoft = false;
     }
-    set = next; born = next.born;
+    stamp = next.stamp; starts = next.starts; born = next.born; piece = next.piece;
+    end();
   }
 
   /** Beside the piece a state, or what it goes by, is told from its home by a pass of its own: with that a step late some surfaces blew up. */
@@ -157,7 +161,7 @@ export function createField(gl) {
       bindTex2D(gl, T.power.tex[0], 5); gl.generateMipmap(gl.TEXTURE_2D);
       pass('crest', T.crest.write); T.crest.swap();
       // (how it bends beside a wall is told by what lies over that, and by the second slope a hair is much: there it is what it is at home, to the last)
-      for (let i = 0; i < FILLS; i++) { bindTex2D(gl, T.crest.read.tex[0], 1); pass('wall', T.crest.write, (u) => { gl.uniform3i(u.uTiles, T.w, set.tiles, 1); gl.uniform4fv(u.uNum, set.num.map((v, k) => (k === 7 ? -0.8 : v))); }); T.crest.swap(); }
+      for (let i = 0; i < FILLS; i++) { bindTex2D(gl, T.crest.read.tex[0], 1); pass('wall', T.crest.write, (u) => { gl.uniform3i(u.uTiles, T.w, set.tiles, set.sides); gl.uniform1i(u.uBacks, 1); gl.uniform4fv(u.uNum, set.num.map((v, k) => (k === 7 ? -0.8 : v))); }); T.crest.swap(); }
       bindTex2D(gl, T.crest.read.tex[0], 1); pass('bend', T.soft);
     } else pass('soft', T.soft);
     end();

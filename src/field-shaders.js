@@ -2,6 +2,7 @@
 // (field-piece.js has the law, field-equations.js the steps, field-look.js the light).
 
 import { FIELD_LOOK_GLSL } from './field-look.js';
+import { KIND_GLSL } from './field-equations.js';
 import { GLSL_HEAD } from './gl-utils.js';
 import { PIXEL_UNIFORMS, PLACE } from './pixel-place.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
@@ -31,11 +32,14 @@ const WATER_GLSL = `${GLSL_HEAD}uniform highp sampler2D uMap, uState, uPins;
 uniform sampler2D uPower;
 uniform vec4 uGrid;
 uniform ivec3 uTiles;
+uniform int uBacks;
 uniform float uWaves;
 float unitAt(ivec2 t) { vec2 z = uGrid.xy + (vec2(t) + 0.5) * uGrid.z; return uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)); }
-vec2 heightOf(ivec2 t, int color) {
-  vec2 b = texelFetch(uState, t + ivec2(color * uTiles.x, 0), 0).xy;
-  if (uTiles.z > 1) { vec2 c = texelFetch(uState, t + ivec2((color + uTiles.y) * uTiles.x, 0), 0).xy; b += vec2(c.x, -c.y); }
+// (of a color, and of the second of two sides the tiles after all of the first's: the light of either is a net of its own)
+vec2 heightOf(ivec2 t, int tile) {
+  int first = tile % uTiles.y + tile / uTiles.y * uBacks * uTiles.y;
+  vec2 b = texelFetch(uState, t + ivec2(first * uTiles.x, 0), 0).xy;
+  if (uBacks > 1) { vec2 c = texelFetch(uState, t + ivec2((first + uTiles.y) * uTiles.x, 0), 0).xy; b += vec2(c.x, -c.y); }
   return b;
 }
 `;
@@ -44,8 +48,9 @@ out vec4 o;
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
   float all = 0.0, unit = unitAt(t), own = texelFetch(uMap, t, 0).w > 0.5 ? 0.01 * unit * unit : 0.0;
-  for (int c = 0; c < 8; c++) { if (c >= uTiles.y) break; vec2 b = heightOf(t, c); all += dot(b, b); }
-  o = vec4(own * all / float(uTiles.y), own, 0.0, 1.0);
+  int many = uTiles.y * uTiles.z / uBacks;
+  for (int c = 0; c < 16; c++) { if (c >= many) break; vec2 b = heightOf(t, c); all += dot(b, b); }
+  o = vec4(own * all / float(many), own, 0.0, 1.0);
 }`;
 const CREST_FS = `${WATER_GLSL}
 out vec4 o;
@@ -102,12 +107,12 @@ uniform highp sampler2D uKinds, uTimes;
 uniform vec4 uGrid;
 uniform vec2 uCells, uPhase;
 uniform float uAcross, uWave;            // (uWave: how long a wave is, in the surface's measure)
-uniform int uFrom, uKindCount, uLook, uInks, uWays, uUsed;      // (uWays: how many fields an ink has, side by side: of the copies whose time runs on, and of the others. uUsed: which of them all there are, a bit for each)
+uniform int uFrom, uKindCount, uLook, uInks, uWays, uBacks, uUsed;      // (uWays: how many fields an ink has, side by side: uBacks of them, 1 or 2, of the copies whose time runs on and of the others, and as many again where there are two sides. uUsed: which of them all there are, a bit for each)
 uniform vec3 uTone[${FIELD_INKS}];
 out vec4 o;
 vec2 by(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
 // (as a copy of that kind has it: later by its part of the period, and turned over where it runs back there, as one of the other way does at home)
-bool runsBack(int field, vec4 kind) { return (field >= uInks) != (kind.z > 0.5); }
+${KIND_GLSL}bool runsBack(int field, vec4 kind) { return (uBacks > 1 && field / uInks % 2 == 1) != turnsBack(kind); }
 vec2 turned(vec2 b, vec4 kind, bool isBack) { return by(kind.xy, vec2(b.x, isBack ? -b.y : b.y)); }
 vec4 softAt(sampler2D t, vec2 p, int tile) {
   vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f, g = 1.0 - f, size = uCells * vec2(uAcross, 1.0);
@@ -128,7 +133,8 @@ int goesTo(int field, int kind) { int c = field % uInks; return uKindCount < 2 ?
  */
 const homeOver = (beyond) => `
 vec3 homeOf(vec3 x, inout int kind) {
-  for (int step = 0; step < 64; step++) {
+  // (between two mirrors of an order of a hundred the far side is a hundred of them away)
+  for (int step = 0; step < 128; step++) {
     float most = 1e-6;
     int best = -1;
     for (int i = 0; i < ${MAX_WALLS}; i++) {
@@ -159,7 +165,7 @@ vec4 shown(vec2 z, int kind, float upp, float cov, float soft, float light) {
   vec2 p = (z - uGrid.xy) / uGrid.z - 0.5;
   float texel = uGrid.z * (uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)));      // (how wide a texel is on the surface)
   vec4 k = texelFetch(uKinds, ivec2(0, kind), 0);
-  vec3 col = uLook == 0 ? ringsAt(p, kind, k, upp, texel) : uLook == 1 ? gemsAt(p, kind, k, upp, texel) : uLook == 2 ? stormAt(p, kind, k) : uLook == 3 ? statesAt(p, kind, k) : netsAt(p, kind, k);
+  vec3 col = uLook == 0 ? ringsAt(p, kind, k, upp, texel) : uLook == 1 ? gemsAt(p, kind, k, upp, texel) : uLook == 2 ? stormAt(p, kind, k, texel) : uLook == 3 ? statesAt(p, kind, k) : netsAt(p, kind, k);
   // (where many copies fall on a pixel they are one tone, whatever each has there: without it the far ones were noise by a rim and toward a point at infinity)
   col = mix(col, uEven, smoothstep(0.18, 0.6, upp / uPiece));
   return vec4(clamp(col, 0.0, 1.0) * mix(1.0, light, uDark > 0.5 ? 1.0 : 0.6) * cov * soft + (uDark > 0.5 ? 0.0 : 1.0) * vec3(0.953, 0.980, 0.973) * cov * (1.0 - soft), cov);
@@ -179,7 +185,7 @@ ${PLACE.H.at}  int kind = uFrom;
   }
   o = shown(q.xy / (1.0 + q.z), kind, upp, cov, soft, 1.0);
 }`,
-  E: FIELD_HEAD + WALLS_GLSL + PLACE.E.told + homeOver('dot(x.xy, w.xy) - 0.5 * dot(w.xy, w.xy)') + `uniform vec2 uMiddle;
+  E: FIELD_HEAD + WALLS_GLSL + PLACE.E.told + homeOver('dot(x.xy, w.xy) - 0.5 * dot(w.xy, w.xy)') + `uniform vec2 uMiddle, uAxes;               // (the piece's own point, and how its frame is turned: field-piece.js, at and turn)
 uniform vec3 uRim;                       // (a rosette's: its middle, from the piece's own point, and how far out it goes; 0: none)
 uniform ivec2 uRound;                    // (after how many of its slides a kind comes round, either way; 0: there are none)
 ` + SHOW_GLSL + `
@@ -194,6 +200,7 @@ ${PLACE.E.at}  float upp = wallpaperUpp > 0.0 ? wallpaperUpp : 1.0 / max(1e-4, s
     int i = n.x % uRound.x, j = uRound.y > 0 ? n.y % uRound.y : 0;
     kind = timesOf(int(texelFetch(uTimes, ivec2(i < 0 ? i + uRound.x : i, uKindCount), 0).r + 0.5), int(texelFetch(uTimes, ivec2(j < 0 ? j + uRound.y : j, uKindCount + 1), 0).r + 0.5));
   }
+  x.xy = by(uAxes, x.xy);
   x = homeOf(x, kind);
   o = shown(x.xy, kind, upp, cov, soft, globe * far);
 }`,

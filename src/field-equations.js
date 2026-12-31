@@ -14,11 +14,14 @@
 //             uNum[0] = (q, r, g, β), uNum[1] = (τ, θ, 0, 0)
 //   POOL      the water of a pool that is stirred for ever at some places:  u_tt + 2γ u_t + γ² u = c² ∇²u + S e^{iωt}.  At rest u = e^{iωt} B. The state has B in a frame that turns with the waves, now and a step before, so that
 //             it comes to stand.
-//             uNum[0] = (R, R²), complex: the turn and the loss of a step; uNum[1] = (the square of a step's way over that of a texel, how much of the finest texels goes, the stir's strength, how far a texel beside the piece goes toward its home at a step)
+//             uNum[0] = (R, R²), complex: the turn and the loss of a step; uNum[1] = (the square of a step's way over that of a texel, how much of the finest texels goes, the stir's strength, how far a texel beside the piece goes toward its home at a step), uNum[2].x = how hard the water is held to its level, by which
+//             an even rise dies away (fields.js, LEVEL)
 //
 // Where a law turns time round there are two ways, the waves that run out of the copies whose time runs on, F0, and those of the others, F1, tiles of their own; such a wall hands the one over as the other, and the film is
 // e^{iωt} F0 and e^{iωt} conj F1 together: rings that run out, and rings that run in, through one another. (One field that is turned over there would be real all along a mirror of that kind: every crest would come to it at once, and
 // it was a line again. And the water of the pool would gain by it what it ought to lose.)
+//
+// And where a mirror costs half a period and nothing else, there are two fields for the sides of the surface, which every wall that turns it over exchanges (field-piece.js, twoSided): one alone would be nothing along that mirror.
 //
 // Beside the piece a texel is what it is at home, turned as that copy has it: over some walls straight between four texels, with the rest of the step; else by a pass of its own (WALL), with a cubic.
 
@@ -41,15 +44,22 @@ vec4 homeIn(highp sampler2D t, vec2 at, int from, ivec2 size, bool isStraight) {
 }
 `;
 
+/** Of a kind's row the first four, by its third number: does time run backwards there, and is it turned over? */
+export const KIND_GLSL = `bool turnsBack(vec4 k) { return mod(k.z + 0.5, 2.0) > 1.0; }
+bool isOver(vec4 k) { return k.z > 1.5; }
+`;
+
 /**
  * The grid: uMap has for each texel where its home is, in texels, the number of its copy, and whether it is the piece's own (1), beside it (0; a quarter where it touches the piece, and an eighth more where that is narrow at its home), or nobody's (-1). uGrid: the
- * corner of the first texel in the chart, how wide one is, and the surface's bend, -1, 0 or 1. uTiles: how wide a tile is, how many colors there are, and how many ways (1, or 2).
- * uKinds has a row for each kind of copy, by its number: (cos, −sin) of 2π times the part of the period that it is behind, and 1 where its time runs backwards; then where each of the eight colors goes there.
+ * corner of the first texel in the chart, how wide one is, and the surface's bend, -1, 0 or 1. uTiles: how wide a tile is, how many colors there are, and how many fields each of them has: `uBacks`
+ * of them, 1 or 2, by the way that time runs, and that many again where there are two sides.
+ * uKinds has a row for each kind of copy, by its number: (cos, −sin) of 2π times the part of the period that it is behind, and 1 where its time runs backwards, and 2 more where it is turned over; then where each of the eight colors goes there.
  */
 export const GRID_GLSL = `${GLSL_HEAD}uniform highp sampler2D uMap, uState, uOther, uKinds;
 uniform vec4 uGrid, uNum[4];
 uniform float uDt;
 uniform ivec3 uTiles;
+uniform int uBacks;
 float unitAt(ivec2 t) { vec2 z = uGrid.xy + (vec2(t) + 0.5) * uGrid.z; return uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)); }
 vec4 nineOf(highp sampler2D t, ivec2 p, vec4 s) {
   const ivec2 E = ivec2(1, 0), N = ivec2(0, 1), D = ivec2(1, 1), U = ivec2(1, -1);
@@ -59,16 +69,17 @@ vec4 fourOf(highp sampler2D t, ivec2 p, vec4 s) { return texelFetch(t, p + ivec2
 vec2 by(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
 ${HOME_GLSL}
 // (the column of the tile that has at home what the tile \`tile\` has in a copy of that kind; and a value from there as that copy has it)
-int homeTile(int tile, int kind) {
-  int color = tile % uTiles.y, way = tile / uTiles.y, from = color;
-  vec4 a = texelFetch(uKinds, ivec2(1, kind), 0), b = texelFetch(uKinds, ivec2(2, kind), 0);
+${KIND_GLSL}int homeTile(int tile, int kind) {
+  int color = tile % uTiles.y, way = tile / uTiles.y % uBacks, side = tile / uTiles.y / uBacks, from = color;
+  vec4 a = texelFetch(uKinds, ivec2(1, kind), 0), b = texelFetch(uKinds, ivec2(2, kind), 0), k0 = texelFetch(uKinds, ivec2(0, kind), 0);
   for (int k = 0; k < 8; k++) { if (k >= uTiles.y) break; if (int((k < 4 ? a[k] : b[k - 4]) + 0.5) == color) from = k; }
-  if (uTiles.z > 1 && texelFetch(uKinds, ivec2(0, kind), 0).z > 0.5) way = 1 - way;
-  return (from + way * uTiles.y) * uTiles.x;
+  if (uBacks > 1 && turnsBack(k0)) way = 1 - way;
+  if (uTiles.z > uBacks && isOver(k0)) side = 1 - side;
+  return (from + (way + side * uBacks) * uTiles.y) * uTiles.x;
 }
 vec2 over(vec2 v, vec4 kind, int tile) {
-  if (uTiles.z > 1) return by(vec2(kind.x, tile < uTiles.y ? kind.y : -kind.y), v);
-  return by(kind.xy, vec2(v.x, kind.z > 0.5 ? -v.y : v.y));
+  if (uBacks > 1) return by(vec2(kind.x, tile / uTiles.y % 2 == 0 ? kind.y : -kind.y), v);
+  return by(kind.xy, vec2(v.x, turnsBack(kind) ? -v.y : v.y));
 }
 `;
 
@@ -136,7 +147,7 @@ void main() {
   if (texelFetch(uMap, t, 0).w < 0.2) { o = s; return; }
   float unit = unitAt(t);
   vec4 calm = n.y * fourOf(uState, p, s);
-  vec2 x = 2.0 * s.xy + n.x / (6.0 * unit * unit) * nineOf(uState, p, s).xy + calm.xy + uDt * n.z * pin.xy;
+  vec2 x = (2.0 - uNum[2].x) * s.xy + n.x / (6.0 * unit * unit) * nineOf(uState, p, s).xy + calm.xy + uDt * n.z * pin.xy;
   o = vec4((by(uNum[0].xy, x) - by(uNum[0].zw, s.zw + calm.zw)) / (1.0 + pin.z), s.xy);
 }`;
 

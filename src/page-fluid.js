@@ -38,6 +38,7 @@ export function createPageFluid({ page, ask: { renderChart }, parts, dom: { $, s
     getProgramme: () => programmeOf(print.kind),
     // (the Waves go by the assignment's plan on the surface's own piece, as the Swirls do)
     getPlan: (m, base) => parts.timeColor?.clocksPlan(m, base) ?? null,
+    getOwnPiece: () => parts.timeColor?.ownPiece() ?? null,
     isPrintPaused: () => parts.play.isPrintPaused(),
     // (while the Surface wears the print: the chart its texture is laid out in, which the shape reads it by. The fluid was drawn in
     // Poincaré's disc whatever that was, and the Jets of oo and ooo stood twice too large on the surface, cut off at every seam)

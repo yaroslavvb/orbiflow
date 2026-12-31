@@ -57,6 +57,8 @@ function slidesOf({ lat: { e1, e2, frieze, pa, pb } }) {
   return out;
 }
 
+/** The tile that a wave of the color `color` at home stands in, in a copy of a kind: its color there, and beside that by whether time runs backwards there (`backs`, 2 where it does somewhere), and by the side of the copy (`sides`, field-piece.js, twoSided). */
+export const tileOf = ({ r, p, f }, color, tiles, backs, sides) => (p[color] ?? color) + tiles * ((backs > 1 && r ? 1 : 0) + backs * (sides > 1 && f ? 1 : 0));
 /** What a copy of a kind makes of a wave that runs out of the piece at home: later by its part of the period, and where its time turns round, one of the other way (field-equations.js). */
 const turnedBy = ({ t, r }, [a, b]) => { const c = Math.cos(TAU * t), s = (r ? 1 : -1) * Math.sin(TAU * t); return [c * a - s * b, c * b + s * a]; };
 
@@ -104,17 +106,17 @@ function nearestOf(P, G, images, each) {
   }
 }
 
-/** `each(n, image, far)` for every texel of the piece that is nearer than `most` to an image, by the texels about each: for the pins of a field that goes on. */
-function pinsAbout(P, G, images, most, each) {
-  const { w, h, x0, y0, dx, map } = G, { kind } = P, got = new Map();
+/** The same for the texels alone that are nearer than `most` to an image, by the round of each in the chart: all that a field wants to know that goes on under a slider. (A cusp's: a disc that touches the rim at its tip.) */
+function nearestWithin(P, G, images, each, most) {
+  const { w, h, x0, y0, dx, map } = G, { kind } = P, got = new Map(), from = (c, o) => Math.max(0, Math.floor((c - o) / dx - 1)), to = (c, o, end) => Math.min(end, Math.ceil((c - o) / dx + 1));
   for (const im of images) {
-    const z = placeOf(kind, im.x), far = (most / unitAt(kind, z[0] ** 2 + z[1] ** 2)) * (kind === 'E' ? 1 : 1.6) + dx, from = (c, o) => Math.max(0, Math.floor((c - far - o) / dx)), to = (c, o, end) => Math.min(end, Math.ceil((c + far - o) / dx));
-    for (let j = from(z[1], y0); j < to(z[1], y0, h); j++) for (let i = from(z[0], x0); i < to(z[0], x0, w); i++) {
-      const n = j * w + i, x = map[4 * n + 3] === 1 ? pointOf(kind, x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx) : null, d = x ? farOf(kind, x, im.x) : Infinity;
-      if (d < most && !(got.get(n)?.d <= d)) got.set(n, { d, im });
+    const { tip, x: y } = im, up = tip && Math.exp(most - 2.5), [a, b] = tip ? [tip[0] / (tip[2] + up), tip[1] / (tip[2] + up)] : placeOf(kind, y), r = tip ? up / (tip[2] + up) : ((kind === 'E' ? 1 : 1.6) * most) / unitAt(kind, a * a + b * b);
+    for (let j = from(b - r, y0); j < to(b + r, y0, h); j++) for (let i = from(a - r, x0); i < to(a + r, x0, w); i++) {
+      const n = j * w + i, x = map[4 * n + 3] === 1 ? pointOf(kind, x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx) : null, far = x ? wayTo(kind, im, x) : Infinity;
+      if (far < most && !(got.get(n)?.far <= far)) got.set(n, { x, im, far });
     }
   }
-  for (const [n, { d, im }] of got) each(n, im, d);
+  for (const [n, { x, im, far }] of got) each(n, x, im, far);
 }
 
 /** How far out of its middle a piece goes, and about that the images of a stir are looked for. */
@@ -128,17 +130,16 @@ function chance(seed = 7) { let s = seed; return () => (s = (s * 16807) % 214748
 
 /**
  * What waves on the grid `G` (gridOf) begin with, for each of `tiles` colors, and for either way, a tile of four numbers a texel: `start`, the field, of the waves of the nearest place that sends that color that way; and
- * `pins`, where a place holds the field, and to what: the value, and how hard. A tile that nothing sends stays nothing. wave: how long a wave is; hold: how far about a place it is held, in waves. `begins` false: the field goes on
+ * `pins`, where a place holds the field, and to what: the value, and how hard. A tile that nothing sends stays nothing. `ways`: how many fields a color has, of which `sides` by the copies that are turned over (tileOf). wave: how long a wave is; hold: how far about a place it is held, in waves. `begins` false: the field goes on
  * from what is there, and wants the pins alone.
  */
-export function startOf(P, stirs, G, { wave, tiles, ways, hold = 0.12, begins = true }) {
+export function startOf(P, stirs, G, { wave, tiles, ways, sides = 1, hold = 0.12, begins = true }) {
   const { w, h } = G, { kind, kinds } = P, k = TAU / wave, W = w * tiles * ways, start = begins ? new Float32Array(4 * W * h) : null, pins = new Float32Array(4 * W * h), rnd = chance(), near = hold * wave;
-  const homes = imagesOf(P, stirs, reachOf(P)).map((im) => ({ ...im, tile: (kinds[im.kind].p[im.s.color] ?? im.s.color) + (ways > 1 && kinds[im.kind].r ? tiles : 0), tip: im.s.tip ? apply3(invIso(kind, im.back), im.s.tip) : null }));
+  const homes = imagesOf(P, stirs, reachOf(P)).map((im) => ({ ...im, tile: tileOf(kinds[im.kind], im.s.color, tiles, ways / sides, sides), tip: im.s.tip ? apply3(invIso(kind, im.back), im.s.tip) : null }));
   for (let c = 0; c < tiles * ways; c++) {
     const mine = homes.filter((im) => im.tile === c);
     if (!mine.length) continue;
-    if (!begins && !mine.some((im) => im.tip)) { pinsAbout(P, G, mine, 2 * near, (n, best, least) => { if (best.s.arms) return; const o = 4 * (Math.floor(n / w) * W + c * w + (n % w)), [a, b] = turnedBy(kinds[best.kind], [1, 0]); pins[o] = a; pins[o + 1] = b; pins[o + 2] = Math.exp(-((least / near) ** 2)); }); continue; }
-    nearestOf(P, G, mine, (n, x, best, least) => {
+    (begins ? nearestOf : nearestWithin)(P, G, mine, (n, x, best, least) => {
       const isHeld = !best.s.arms && least < 2 * near;
       if (!begins && !isHeld) return;
       const o = 4 * (Math.floor(n / w) * W + c * w + (n % w)), its = kinds[best.kind];
@@ -149,7 +150,7 @@ export function startOf(P, stirs, G, { wave, tiles, ways, hold = 0.12, begins = 
       if (!isHeld) return;
       const [a, b] = turnedBy(its, best.s.tip ? waveOf(kind, best.s, apply3(best.back, x), k, 0) : [1, 0]);
       pins[o] = a; pins[o + 1] = b; pins[o + 2] = Math.exp(-((least / near) ** 2));
-    });
+    }, 2 * near);
   }
   return { start, pins };
 }
@@ -179,32 +180,45 @@ function hornsOf(P, sources, dx) {
 }
 
 /**
+ * How far into the sharp tip about a center of a high order the point x is, x => 0 to 1, as up a cusp: the piece is a wedge there of a few degrees, and where that is two or three texels wide they tell one another. By the distance from the
+ * center, which every symmetry keeps. (From an order of 25 on the water rose there without end.)
+ */
+const SHARP = 0.22;
+function tipsOf(P, sources, dx) {
+  const { kind } = P, out = sources.filter((s) => !s.tip && (s.kind === 'cone' || s.kind === 'corner')).map((s) => ({ s, wedge: (s.kind === 'cone' ? TAU : Math.PI) / s.order })).filter(({ wedge }) => wedge < SHARP).map(({ s, wedge }) => {
+    const [a, b] = placeOf(kind, s.x), texel = unitAt(kind, a * a + b * b) * dx, wide = (n) => { const r = (n * texel) / wedge; return kind === 'H' ? Math.asinh(r) : kind === 'S' ? Math.asin(Math.min(1, r)) : r; };
+    return { at: imagesOf(P, [s], reachOf(P)).map(({ x }) => x), from: wide(4), to: wide(2) };
+  });
+  return out.length ? (x) => out.reduce((most, { at, from, to }) => at.reduce((m, y) => Math.max(m, clamp((from - farOf(kind, x, y)) / (from - to), 0, 1)), most), 0) : null;
+}
+
+/**
  * The Pool's stir on the grid, a tile for each color and way, and still water. At each place a drop, `wide` in the surface's measure, or a paddle that turns about it, with as many arms; `late` by a part of the period. The waves of a
  * copy whose time runs backwards are of the other way (field-equations.js). `pins`: the stir, and how much more than elsewhere the water loses there at a step: down a cusp or a funnel, where the texels are too few for a wave, or the
  * piece is one or two of them wide and they tell one another, it runs out as on a beach; and how much its light is dimmed there, for by its second slope so few texels tell a wave badly, and the walls
  * showed as spokes. (Without the first the water of a cusp between two mirrors rose without end.)
  */
-export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sources }) {
+export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, sources }) {
   const { w, h, x0, y0, dx, map } = G, { kind, kinds } = P, W = w * tiles * ways, pins = new Float32Array(4 * W * h), seen = [];
   for (const { s, x, back, kind: vi } of imagesOf(P, stirs, reachOf(P))) {
     const z = placeOf(kind, x), far = (5 * wide) / unitAt(kind, z[0] ** 2 + z[1] ** 2) * (kind === 'E' ? 1 : 1.6), from = (c, o) => Math.max(0, Math.floor((c - far - o) / dx)), to = (c, o, most) => Math.min(most, Math.ceil((c + far - o) / dx));
     const i0 = from(z[0], x0), i1 = to(z[0], x0, w), j0 = from(z[1], y0), j1 = to(z[1], y0, h);
     if (!(i0 < i1 && j0 < j1) || seen.some((o) => o.s === s && farOf(kind, o.x, x) < 1e-3 * P.size)) continue;      // (it does not reach the piece, or it is a place that a symmetry leaves where it is)
     seen.push({ s, x });
-    const { t, r, p } = kinds[vi], color = p[s.color] ?? s.color, a0 = TAU * ((r ? t : -t) - s.late), F = s.arms ? s.frame ??= toMiddle(kind, s.x) : null;
+    const { t, r } = kinds[vi], tile = tileOf(kinds[vi], s.color, tiles, ways / sides, sides), a0 = TAU * ((r ? t : -t) - s.late), F = s.arms ? s.frame ??= toMiddle(kind, s.x) : null;
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       if (map[4 * (j * w + i) + 3] < 0) continue;
       const q = pointOf(kind, x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx), d = q ? farOf(kind, q, x) / wide : 9;
       if (d > 4.5) continue;
-      const y = F ? apply3(F, apply3(back, q)) : null, a = a0 + (F ? s.arms * Math.atan2(y[1], y[0]) : 0), much = Math.exp(-0.5 * d * d) * (F ? Math.min(3, d) ** Math.min(3, Math.abs(s.arms)) : 1), o = 4 * (j * W + (color + (r ? tiles : 0)) * w + i);
+      const y = F ? apply3(F, apply3(back, q)) : null, a = a0 + (F ? s.arms * Math.atan2(y[1], y[0]) : 0), much = Math.exp(-0.5 * d * d) * (F ? Math.min(3, d) ** Math.min(3, Math.abs(s.arms)) : 1), o = 4 * (j * W + tile * w + i);
       pins[o] += much * Math.cos(a); pins[o + 1] += much * Math.sin(a);
     }
   }
-  const upHorn = P.hasIdeal ? hornsOf(P, sources, dx) : null;
-  if (upHorn) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  const upHorn = P.hasIdeal ? hornsOf(P, sources, dx) : null, inTip = tipsOf(P, sources, dx);
+  if (upHorn || inTip) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const a = x0 + (i + 0.5) * dx, b = y0 + (j + 0.5) * dx, x = map[4 * (j * w + i) + 3] < 0 ? null : pointOf(kind, a, b);
     if (!x) continue;
-    const up = upHorn(x), many = wave / (unitAt(kind, a * a + b * b) * dx), lost = 0.02 * clamp(9 - many, 0, 8) + 0.05 * up, dim = Math.max(clamp((10 - many) / 5, 0, 1), up);
+    const up = Math.max(upHorn?.(x) ?? 0, inTip?.(x) ?? 0), many = wave / (unitAt(kind, a * a + b * b) * dx), lost = 0.02 * clamp(9 - many, 0, 8) + 0.05 * up, dim = Math.max(clamp((10 - many) / 5, 0, 1), up);
     if (lost || dim) for (let t = 0; t < tiles * ways; t++) { const o = 4 * (j * W + t * w + i); pins[o + 2] = lost; pins[o + 3] = dim; }
   }
   return { start: new Float32Array(4 * W * h), pins };

@@ -14,7 +14,7 @@
 // place near its edge: there the frame has the piece's own middle in the middle, and p0 beside it (`own`).
 
 import { tcGroup } from './tc-kernel.js';
-import { apply3, invIso, mul3 } from './gl-math.js';
+import { apply3, invIso, maxAbsDiff3, mul3 } from './gl-math.js';
 import { flipsIso } from './tc-group.js';
 import { jetFrames } from './jet-nozzles.js';
 import { ROSETTE_CELL } from './euclid-rosette.js';
@@ -70,31 +70,56 @@ export const farOf = (kind, x, y) => (kind === 'H' ? Math.acosh(Math.max(1, x[2]
  * The piece of the surface whose own domain is `base` (baseFluidDomain), under the assignment `tc` that is on (tcPlanOn), or none:
  *   own            the piece's own point p0 in that frame, the middle but on a ball
  *   kind, walls    { w (where the wall's motion carries the middle), g, gInv, flip, vi (its value's number) }, and In, Out: from the domain's frame to this one and back
- *   N, mul, kinds  the values, their table of products, and each as { t (a part of the period), r, p (the colors' places) }; n: how many colors
+ *   N, mul, kinds  the values, their table of products, and each as { t (a part of the period), r, p (the colors' places), f (the copy is turned over; told only where there are two `sides`) }; n: how many colors
+ *   sides          2 where a mirror costs half a period (twoSided), else 1
  *   lat            of a flat surface: its two slides { e1, e2, inv }, and the numbers of the powers of their values, `pa` and `pb`; null: it has none
+ *   turn, at       of a flat surface: how far its frame is turned against the plane's own axes (after a cut on 2222, scroll-frame.js), and its point there
+ *   sign           by which it is known again, whatever its walls are called: where they stand, and what they cost
  *   strip, rim     where a strip ends either way of the middle's height, { lo, hi }; and a rosette's round rim, { x, y, r }
  *   reach(a)       how far it goes from its middle that way, in the chart; box: [x0, y0, x1, y1], and `wide`, the one that has the tips of its cusps too; area; size: the side of a square as large
  */
 export function fieldPiece(base, tc = null) {
   const grp = tcGroup(base);
   if (!grp) return null;
-  const { kind, p0 } = grp, In = kind === 'H' ? I3 : kind === 'S' ? middleOfBall(grp) : toMiddle(kind, p0), Out = kind === 'H' ? I3 : invIso(kind, In), into = (M) => (kind === 'H' ? M : mul3(mul3(In, M), Out));
+  const { kind, p0 } = grp, turn = (kind === 'E' && base.scrollAngle) || 0, cos = Math.cos(turn), sin = Math.sin(turn), In = kind === 'H' ? I3 : kind === 'S' ? middleOfBall(grp) : mul3([cos, -sin, 0, sin, cos, 0, 0, 0, 1], toMiddle(kind, p0)), Out = kind === 'H' ? I3 : invIso(kind, In), into = (M) => (kind === 'H' ? M : mul3(mul3(In, M), Out));
   const list = tc ? tc.walls.map(({ g, gInv, vi }) => ({ g, gInv, vi })) : grp.walls.all.map((g) => ({ g, gInv: invIso(kind, g), vi: 0 }));
   const own = kind === 'S' ? apply3(In, p0) : [0, 0, 1], walls = list.map(({ g, gInv, vi }) => { const G = into(g); return { g: G, gInv: into(gInv), w: apply3(G, own), flip: flipsIso(kind, G), vi }; });
   // (a ball without a symmetry has no wall, and no chart has all of it. Its field is one that is alike at opposite places, so that half of the ball has it)
   if (kind === 'S' && !walls.length) walls.push({ g: OPPOSITE, gInv: OPPOSITE, w: own.map((x) => -x), flip: true, vi: 0 });
   const N = tc ? tc.N : 1, m = tc ? tc.m : 1, n = tc ? tc.n : 1;
-  const kinds = tc ? tc.vals.map((v) => ({ t: v.t / m, r: v.r ? 1 : 0, p: v.p })) : [{ t: 0, r: 0, p: [0] }];
-  const L = kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, pa: tc ? tc.lat.pa : [0], pb: tc ? tc.lat.pb : [0] } : null;
+  const kinds = tc ? tc.vals.map((v) => ({ t: v.t / m, r: v.r ? 1 : 0, p: v.p, f: 0 })) : [{ t: 0, r: 0, p: [0], f: 0 }];
+  const slide = ([x, y]) => [cos * x - sin * y, sin * x + cos * y], [i0, i1, i2, i3] = base.inv ?? [0, 0, 0, 0];
+  const L = kind === 'E' && !base.rosette ? { e1: slide(base.e1), e2: slide(base.e2), inv: [i0 * cos - i1 * sin, i0 * sin + i1 * cos, i2 * cos - i3 * sin, i2 * sin + i3 * cos], frieze: !!base.frieze, pa: tc ? tc.lat.pa : [0], pb: tc ? tc.lat.pb : [0] } : null;
   const c = 0.5 * ROSETTE_CELL, P = {
-    kind, key: base.key, own, walls, In, Out, N, n, mul: tc ? tc.mul : [0], kinds, lat: L,
+    kind, key: base.key, own, walls, In, Out, N, n, mul: tc ? tc.mul : [0], kinds, lat: L, sides: 1, turn, at: [p0[0], p0[1]], sign: '',
     strip: base.frieze ? { lo: -base.stripHalf - p0[1], hi: base.stripHalf - p0[1] } : null,
     rim: base.rosette ? { x: c - p0[0], y: c - p0[1], r: c * base.rosette.rim } : null,
-    hasIdeal: !!(base.hasIdeal || base.hasFunnel || (base.allCusps && base.allCusps.length)),
+    // (a cusp or a funnel. The far corners of a closed surface of four handles are as good as at the rim, and the fluid's own word for that is not this one: a third of such a surface had no Storm)
+    hasIdeal: !!(base.hasFunnel || base.allCusps?.length),
   };
   P.reach = (a) => reachOf(P, Math.cos(a), Math.sin(a));
   measure(P);
+  if (isHalved(P)) twoSided(P);
+  const round = (x) => Math.round(1e4 * x) / 1e4 + 0, tells = P.walls.map(({ w, vi }) => { const k = P.kinds[vi]; return `${round(Math.atan2(w[1], w[0]))}:${w.map(round)}:${round(k.t)}${k.r}${k.f}${k.p}`; });
+  P.sign = `${kind}${P.n}|${tells.sort().join('|')}`;
   return P;
+}
+
+/**
+ * Does a mirror cost half a period, and leave a color where it is? The law is B(g x) = −B(x) there, so that such a field is nothing all along it: a dark line on the edge of every tile (*442 with half a period on its mirrors, found on
+ * Thu 31 Dec 2026).
+ */
+const isHalved = ({ walls, kinds }) => walls.some(({ g, flip, vi }) => { const { t, r, p } = kinds[vi]; return flip && !r && Math.abs(t - 0.5) < 1e-9 && p.some((to, c) => to === c) && maxAbsDiff3(mul3(g, g), I3) < 1e-6; });
+/**
+ * So there each color has two fields, which every motion that turns the surface over exchanges: F and F′, with F′(g x) = −F(x) over such a mirror. Along it one is the other half a period later, and neither is nothing. Both are shown everywhere,
+ * in the one ink, and what they show together keeps the law as one does. The values are told apart by the side then: v, and v + N for the copies that are turned over.
+ */
+function twoSided(P) {
+  const { N, mul, kinds, walls } = P, all = 2 * N;
+  return Object.assign(P, {
+    sides: 2, N: all, kinds: [0, 1].flatMap((f) => kinds.map((k) => ({ ...k, f }))), walls: walls.map((w) => ({ ...w, vi: w.vi + (w.flip ? N : 0) })),
+    mul: Array.from({ length: all * all }, (_, i) => { const a = Math.floor(i / all), b = i % all; return mul[(a % N) * N + (b % N)] + (a >= N === b >= N ? 0 : N); }),
+  });
 }
 
 /** How far the piece goes from its middle the way (c, s), as its chart has it: half the way to where the nearest wall's motion carries the middle stands the wall. */
@@ -179,7 +204,9 @@ export function gridOf(P, dx, isWide = false) {
     map[4 * k + 3] = 1; own++;
   }
   // (by the rings about it: told by how far a texel lies beyond the piece on its way out of the middle, those by the walls of a sharp corner were nobody's, and each such corner had a star)
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (map[4 * (j * w + i) + 3] === 1) for (let b = -BESIDE; b <= BESIDE; b++) for (let a = -BESIDE; a <= BESIDE; a++) {
+  // (about the outermost of the piece's own alone, for the nearest of them always is one)
+  const isOwn = (k) => map[4 * k + 3] === 1, isInner = (k) => { for (let b = -w; b <= w; b += w) for (let a = -1; a <= 1; a++) if (!isOwn(k + b + a)) return false; return true; };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (isOwn(j * w + i) && !isInner(j * w + i)) for (let b = -BESIDE; b <= BESIDE; b++) for (let a = -BESIDE; a <= BESIDE; a++) {
     const u = i + a, v = j + b, k = v * w + u, far = Math.max(Math.abs(a), Math.abs(b));
     if (u >= 0 && v >= 0 && u < w && v < h && map[4 * k + 3] !== 1 && (!ring[k] || ring[k] > far)) ring[k] = far;
   }

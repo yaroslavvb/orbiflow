@@ -28,10 +28,12 @@ function on(sig, law) {
 }
 /** The rows of the kinds of copies, as field-gl.js tells them to the card. */
 function kindsOf({ kinds, n }) {
-  const rows = kinds.map(({ t, r, p }) => [[Math.cos(TAU * t), -Math.sin(TAU * t), r, n > 1 ? p[0] / n : 0], [0, 1, 2, 3].map((i) => (n > 1 ? p[i] ?? i : i)), [4, 5, 6, 7].map((i) => (n > 1 ? p[i] ?? i : i))]);
+  const rows = kinds.map(({ t, r, p, f }) => [[Math.cos(TAU * t), -Math.sin(TAU * t), r + 2 * f, n > 1 ? p[0] / n : 0], [0, 1, 2, 3].map((i) => (n > 1 ? p[i] ?? i : i)), [4, 5, 6, 7].map((i) => (n > 1 ? p[i] ?? i : i))]);
   return Object.assign((at) => rows[at[1]][at[0]], { size: [3, kinds.length] });
 }
-const LAWS = [['632', 't2.1.0'], ['333', 't3.1.1'], ['632', 'c2.1.0'], ['333', 'c3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['333', 'c3.1.1_t3.1.1'], ['22*', 't2.r0.0.0'], ['*', 'c2.1_t2.r0'], ['*442', 'c2.1.1.1_t2.r0.r0.r0'], ['2222', 'c4.2.0.2'], ['*333', 'p3.102.021.210'], ['*442', 'p4.1032.0213.0123_t2.0.1.0'], ['*442', '']];
+const LAWS = [['632', 't2.1.0'], ['333', 't3.1.1'], ['632', 'c2.1.0'], ['333', 'c3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['333', 'c3.1.1_t3.1.1'], ['22*', 't2.r0.0.0'], ['*', 'c2.1_t2.r0'], ['*442', 'c2.1.1.1_t2.r0.r0.r0'], ['2222', 'c4.2.0.2'], ['*333', 'p3.102.021.210'], ['*442', 'p4.1032.0213.0123_t2.0.1.0'], ['*442', ''],
+  // (mirrors that cost half a period: alone, some of them, where time turns round as well, and in the one of three colors that a mirror leaves where it is)
+  ['*442', 't2.1.1.1'], ['*442', 't2.1.0.1'], ['*442', 't2.1.r0.r1'], ['22*', 't2.1.0.0'], ['*333', 'p3.102.021.210_t2.1.1.1'], ['*632', 't2.1.1.1']];
 
 test('over a wall a state is what it is at home, later, in the colors and of the way that it has there', () => {
   // (the stir of the pool stands on every texel beside the piece too, and there by the processor's own reckoning, test/fields.test.js. A pass of the walls over it with only the piece's own left must bring it back)
@@ -39,7 +41,7 @@ test('over a wall a state is what it is at home, later, in the colors and of the
     const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, { equation: 'pool', size: 1.6, shape: null })), { w, h, map } = set.grid, W = w * set.tiles * set.ways, stir = set.begin.pins, sh = shader(STEPS_FS.wall);
     const own = (i, j) => map[4 * (j * w + (i % w)) + 3] === 1, near = (i, j) => { let n = 0; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (own(i + a, j + b)) n++; return n; };
     sh.set({
-      uTiles: [w, set.tiles, set.ways], uNum: Array(4).fill([0, 0, 0, 0]), uKinds: kindsOf(set.piece), uMap: Object.assign(([i, j]) => map.slice(4 * (j * w + i), 4 * (j * w + i) + 4), { size: [w, h] }),
+      uTiles: [w, set.tiles, set.ways], uBacks: set.ways / set.sides, uNum: Array(4).fill([0, 0, 0, 0]), uKinds: kindsOf(set.piece), uMap: Object.assign(([i, j]) => map.slice(4 * (j * w + i), 4 * (j * w + i) + 4), { size: [w, h] }),
       uState: Object.assign(([i, j]) => [stir[4 * (j * W + i)], stir[4 * (j * W + i) + 1], 0, 0], { size: [W, h] }),
     });
     let seen = 0, off = 0, most = 0;
@@ -62,11 +64,11 @@ function anyFields(w, h, tiles, seed) {
 test('in the picture a copy shows what the piece shows, in its own colors, as much later as it costs, and backwards where its time turns round', () => {
   const sh = shader(FIELD_FS.E);
   for (const [sig, law] of LAWS) for (const { id, look } of EQUATIONS) {
-    const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: id, size: 1, shape: null }), { piece: P, inks, extra, K, seen, used, shows } = set, w = 32, h = 32;
+    const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: id, size: 1, shape: null }), { piece: P, inks, extra, K, seen, sides, used, shows } = set, w = 32, h = 32;
     const tones = (p) => Array.from({ length: 8 }, (_, c) => inks[p ? p[c] ?? c : c]?.a ?? [0, 0, 0]);
     for (const dark of [1, 0]) {
       sh.set({
-        uLook: look, uInks: K, uWays: seen, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5], uGoldless: K > 3 ? 1 : 0, uExtra: [extra?.[0] ?? 0, extra?.[1] ?? 0],
+        uLook: look, uInks: K, uWays: seen, uBacks: seen / sides, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5], uGoldless: K > 3 ? 1 : 0, uExtra: [extra?.[0] ?? 0, extra?.[1] ?? 0],
         uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2),
       });
       const shown = (z, kind, phase, p = null) => { sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)], uTone: tones(p) }); return sh.call('shown', z, kind, 1e-4, 1, 1, 1); };
@@ -93,12 +95,12 @@ test('the Quantum as it comes out: its picture goes on over every wall at every 
   // (of its four waves on ∗442, with mirrors that change the colors and turn time round, two were not shown, and the picture was cut along the mirrors at every moment but two)
   const sh = shader(FIELD_FS.E);
   for (const [sig, law] of LAWS) {
-    const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, { equation: 'quantum', size: 1.3, shape: null })), { piece: P, grid: { w, h, x0, y0, dx }, shows, seen, used, K } = set;
+    const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, { equation: 'quantum', size: 1.3, shape: null })), { piece: P, grid: { w, h, x0, y0, dx }, shows, seen, sides, used, K } = set;
     if (P.kind !== 'E') continue;
     const states = set.states(set.grid), tones = Array.from({ length: 8 }, (_, c) => set.inks[c % set.inks.length].a);
     while (!states.run(100));
     const tex = pictureOf(states.picture(), w * shows, h);
-    sh.set({ uLook: set.look, uInks: K, uWays: seen, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [x0, y0, dx, 0], uWave: set.wave, uPiece: P.size, uDark: 1, uDpr: 1, uEven: [0, 0, 0], uGoldless: 0, uExtra: set.extra, uKinds: kindsOf(P), uKindCount: P.N, uField: tex, uSlope: tex, uTone: tones });
+    sh.set({ uLook: set.look, uInks: K, uWays: seen, uBacks: seen / sides, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [x0, y0, dx, 0], uWave: set.wave, uPiece: P.size, uDark: 1, uDpr: 1, uEven: [0, 0, 0], uGoldless: 0, uExtra: set.extra, uKinds: kindsOf(P), uKindCount: P.N, uField: tex, uSlope: tex, uTone: tones });
     let cut = 0, within = 0, seenAt = 0;
     for (const phase of [0.4, 1.9, 3.3, 5.2]) {
       sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)] });

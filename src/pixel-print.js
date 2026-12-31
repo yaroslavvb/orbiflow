@@ -103,7 +103,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   let canvas = newCanvas();
   if (overlayCanvas.parentElement) overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas);
 
-  let gl = null, tried = false, ready = false, lost = false, active = false;
+  let gl = null, tried = false, ready = false, lost = false, active = false, wanted = false;
   let vao = null, wallUbo = null, part = null, last = null, wallsOf = null, wallCount = 0, inradiusCosh = 1, maxFoldSteps = 96;
   let shutFbo = null, shutTmpFbo = null, shutTurn = 0, parallelExt = null, warmTimer = 0, frameCompiles = 0, frameFboAllocs = 0;
   const progs = {}, blurProgs = {}, stagedBlur = {}, shutPool = [], shutTmpPool = [];
@@ -289,7 +289,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
     gl = openContext(canvas, print.context, { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, {
       isUsed: () => active, letGo,
       lost() { cancelWarm(); cancelCompiles(); lost = true; ready = false; if (fence) fence.onContextLost(); },
-      back() { forget(); if (active && init() && last) api.render(last); },
+      back() { forget(); if (wanted && api.setVisible(true)) { if (last) api.render(last); onShadersReady?.(); } },
     });
     if (!gl) { log.failed = 'no WebGL2'; return false; }
     parallelExt = typeof gl.getExtension === 'function' ? gl.getExtension('KHR_parallel_shader_compile') : null;
@@ -470,7 +470,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
     isForming: () => !!(ready && !lost && active && part.isForming?.()),
     isActive: () => active && ready && !lost,
     setVisible(on) {
-      active = !!on && init();
+      wanted = !!on; active = wanted && init();
       canvas.style.visibility = active ? '' : 'hidden';
       if (!active) cancelWarm();
       else if (parallelExt && theLinks.isBeside()) {          // (in its line a card would have them before the rings' own)

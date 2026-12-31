@@ -75,6 +75,8 @@ export const engineDraws = (kind) => kind === 'fluid' || kind === 'jets';
 export const isStrands = (kind) => FAMILY[kind] === 'strands' || !(kind in FAMILY);
 /** Laid in every copy of the surface's piece: the Scrolls, the Clocks, and what he drew. */
 export const usesScrollLayout = (kind) => FAMILY[kind] === 'copies';
+/** The prints whose piece of the surface stands where it stood while a cut is made, with its middle and its axes (scroll-frame.js), and the offsets are said for the generators of that: these, and the Waves, whose field is on it. */
+export const keepsFrame = (kind) => usesScrollLayout(kind) || kind === 'fields';
 /** … and a scroll in each: the Scrolls, and the Clocks, which alone animate the fill. */
 export const usesClockCopies = (kind) => usesScrollLayout(kind) && kind !== 'draw';
 /** Of those the Scrolls stand still. The Clocks, and what he drew, go on by themselves while the pattern stands, as a flow does. */

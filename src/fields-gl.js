@@ -37,11 +37,11 @@ function fieldOn(gl) {
       field.bind(u, UNIT);
       gl.uniform1i(u.uLook, look); gl.uniform1f(u.uWave, wave); gl.uniform2f(u.uPhase, Math.cos(phase), Math.sin(phase));
       gl.uniform3fv(u.uEven, evenTone(set, dark)); gl.uniform1f(u.uPiece, P.size);
-      gl.uniform1i(u.uInks, set.K); gl.uniform1i(u.uWays, set.seen); gl.uniform1i(u.uUsed, set.used); gl.uniform1i(u.uFrom, kindOf(set, picToDom));
+      gl.uniform1i(u.uInks, set.K); gl.uniform1i(u.uWays, set.seen); gl.uniform1i(u.uBacks, set.seen / set.sides); gl.uniform1i(u.uUsed, set.used); gl.uniform1i(u.uFrom, kindOf(set, picToDom));
       for (let i = 0; i < FIELD_INKS; i++) tones.set(inks[i % inks.length].a, 3 * i);
       gl.uniform3fv(u.uTone, tones);
       gl.uniform1f(u.uGoldless, set.K > 3 ? 1 : 0); gl.uniform2f(u.uExtra, extra?.[0] ?? 0, extra?.[1] ?? 0);
-      if (P.kind === 'E') { gl.uniform2f(u.uMiddle, -P.In[2], -P.In[5]); gl.uniform3f(u.uRim, P.rim?.x ?? 0, P.rim?.y ?? 0, P.rim?.r ?? 0); }
+      if (P.kind === 'E') { gl.uniform2f(u.uMiddle, P.at[0], P.at[1]); gl.uniform2f(u.uAxes, Math.cos(P.turn), Math.sin(P.turn)); gl.uniform3f(u.uRim, P.rim?.x ?? 0, P.rim?.y ?? 0, P.rim?.r ?? 0); }
       if (P.kind === 'S') { gl.uniform3fv(u.uOwn, P.own); gl.uniformMatrix3fv(u.uIntoPiece, false, toColMajor3(P.In, mat)); }
       return { count: set.K };
     },

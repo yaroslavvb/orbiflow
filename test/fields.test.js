@@ -193,3 +193,11 @@ test('a wave is at its height in a copy as much later as the law says', () => {
   assert.deepEqual(crestAt(set, null), { every: set.period, at: 0 });
   for (const v of tc.vals) assert.ok(Math.abs(crestAt(set, v).at - (set.period * v.t) / tc.m) < 1e-12);
 });
+
+test('what a source holds of a field that goes on is what it holds of one that begins, to the bit, wherever it is: beside its places alone it is looked for under a slider', () => {
+  // (a step of the Size on ffff searched the whole piece for them, 110 to 230 ms: a reader's find of Thu 31 Dec 2026)
+  for (const sig of ['632', '*442', '3333', 'ffff', 'oo', '222222222222', '23i', 'iiii', '*iii', 'oii', '532', '22*']) for (const size of [0.5, 1, 1.7]) {
+    const { model, base } = on(sig, null), set = buildFields(model, base, null, { equation: 'spirals', size, shape: null }), all = set.make(set.grid, true).pins, few = set.make(set.grid, false).pins;
+    assert.ok(all.some((x) => x !== 0), `${sig}: something is held`); assert.deepEqual(few, all, `${sig} at ${size}`);
+  }
+});

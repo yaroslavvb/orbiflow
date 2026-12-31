@@ -49,7 +49,7 @@ export function pageOf(t, sig, law, cut = false, bare = false, m = makeModel(sig
   // (as page.js has it: under another print the assignment waits, and nobody has a plan)
   tcSetLiveTest(() => takesTc(print.kind));
   const fluid = createFluidLoop({
-    canvas: fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), getModel: () => m, getPrintKind: () => enginePrint(print.kind), getProgramme: () => programmeOf(print.kind), getPlan: (model, base) => parts.timeColor.clocksPlan(model, base), getChartKind: () => 'disc', getUhpAngle: () => 0, isPrintPaused: () => stopped,
+    canvas: fakeCanvas({ without: ['width', 'height', 'style', 'getContext', 'addEventListener', 'remove'] }), getModel: () => m, getPrintKind: () => enginePrint(print.kind), getProgramme: () => programmeOf(print.kind), getOwnPiece: () => parts.timeColor?.ownPiece() ?? null, getPlan: (model, base) => parts.timeColor.clocksPlan(model, base), getChartKind: () => 'disc', getUhpAngle: () => 0, isPrintPaused: () => stopped,
     isDark: () => true, isShown2: () => true, isDecomposing: () => false, request: noop, getDisc: () => quiet({ rect: () => ({ width: 800, height: 600 }), paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
   });
   const ask = { fluidy: () => isFlow(print.kind), viewOf, isFeat: (e) => e.f !== undefined, onBand: () => false }, parts = { fluid, stage: quiet({ eye: null }), disc: quiet(), pane: quiet(), aim: { aim: {} }, meters: { getSkipLog: () => null } };
