@@ -5,11 +5,11 @@
 // the shape and nine tenths of it:
 //
 //                          o              o at 5      2222 at 5    ∗2222 at 5   22∗ at 5     ∗×           632
-//     the one picture      2.4  2.9       30  36      10  13       8.6  9.5     12   17      5.1  6.4     5.5  7.1
-//     at rest              1.1  1.1       2.4  2.9    1.6  2.0     1.0  1.1     1.0  1.3     1.1  1.3     1.3  1.7
+//     the one picture      2.7  3.3       34  41      11  15       9.8  11      13   19      5.8  7.3     6.3  8.1
+//     at rest              1.3  1.3       2.8  3.3    1.8  2.3     1.0  1.1     1.1  1.5     1.2  1.5     1.5  1.9
 //
 // So once nothing moves the print is painted a few times more, each time a part of that picture from nearer by, as the parts of an open tile are (open-picture.js, finerParts), and they are laid side by side in one picture that has as many px
-// either way as the shape shows there. Its px go to the way that is drawn out: ∗2222 at 5 takes 1.6 million of them, where the square has 4.2. Under a slider, as the print runs and as the shape opens it is the one picture, as before.
+// either way as the shape shows there. Its px go to the way that is drawn out: ∗2222 at 5 takes 2.2 million of them, where the square has 4.2. Under a slider, as the print runs and as the shape opens it is the one picture, as before.
 // (Found Wed 30 Dec 2026: the ends of the stones on the donut at a Length of 5 went over 60 to 90 px, beside a Pattern where they were an edge. The shapes of the hyperbolic plane have sharp pictures since Tue 22 Dec: fine-coat.js)
 //
 //   planOf({ mesh, view, lie, scale, size, whole })   -> { box, wide, high, parts, soft, was }, or null where the one picture is as sharp as the screen

@@ -81,7 +81,7 @@ export function createSurfaceQuality({
   /** So many of its pixels to one of what it wears, { ppt, worstPpt }: of a picture that is stretched over the torus, or over another printed figure. null: a texel is a pixel. */
   function wornPpt({ stage, m, print, fluid }) {
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
-    // (any picture on the donut, and not a flow's alone: until Thu 31 Dec 2026 the top line called its stones sharp at a Length of 5, where one px of their picture lay over 35 of the screen's)
+    // (any picture on the donut, and not a flow's alone: until Thu 31 Dec 2026 the top line called its stones sharp at a Length of 5, where one px of their picture lay over forty of his laptop's)
     const onDonut = print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o', printedFluid = onDonut && engineDraws(print.kind);
     const tile = onDonut && (printedFluid || !runsOn(print.kind)) && !guests.active() && stage?.torusSampling?.();
     // (what lies open says so itself, `lies`, and the donut under a flow is asked nothing else here: until Fri 25 Dec 2026 its open tile was one pixel to a texel at any zoom, and sharp)
