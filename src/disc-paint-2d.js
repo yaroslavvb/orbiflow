@@ -26,7 +26,7 @@ import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
 import { hexOfRgb } from './color-sym.js';
-import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, shutAt, NONE } from './paint-2d.js';
+import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, shutAt, NONE } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
@@ -204,6 +204,38 @@ export function createDiscPaint2D() {
 
   const funnelSeen = new Float64Array(3);   // (a funnel's [skip, showLevels, rho]: chart.js, funnelView)
   const tintQuad = new Float64Array(8);
+  /**
+   * The lines of the open funnels of the feature f that run `far` beyond the waist, as the folding painter is to have them: `px` wide in its picture of the piece (canvas-bands.js, lineAt), and so in this one the thinner the farther out they go, and on Klein's
+   * chart twice as wide in the middle. (Until Thu 31 Dec 2026 they came up so many px wide in this one, and were three times as wide a second later at twice the size)
+   */
+  function strokeFolded(ctx, f, far, px, { G, Rpx, funnels, bands }) {
+    // (widths: a path for each width, by quarters of an octave at the waist and by halves for the faint ones beyond it)
+    const widths = new Map(), per = far ? 2 : 4, at = [0, 0, 0], q = [0, 0, 0], ch = Math.cosh(far), sh = Math.sinh(far), LEAST = 0.25, cap = ctx.lineCap; let wide = 0;
+    for (const { n: normal, f: of } of funnels) {
+      if (of !== f || funnelView(G, normal, Rpx, funnelSeen)[0] || (far && !funnelSeen[1])) continue;
+      const n = unitLn(normal), foot = footOf(n), way = mcross(n, foot);
+      wide ||= bands.lineAt(n, far, px);
+      // (from its place nearest the middle out to either side, in stretches of some 24 px, till nothing of it is left to see)
+      for (const side of [-1, 1]) for (let t = 0, step = 0, x = 0, y = 0, k = 0, w = 1, was = null; t < 12 && w > LEAST; t += step) {
+        const a = Math.cosh(t) * ch, b = side * Math.sinh(t) * ch;
+        for (let c = 0; c < 3; c++) q[c] = foot[c] * a + way[c] * b - n[c] * sh;
+        projectInto(G, q, at);
+        const long = Math.hypot(at[0] - x, at[1] - y), here = 0.5 * (k + at[2]);
+        if (step && long > 0.05) {
+          // (across it a unit has the px that its area leaves, for along it the stretch is as long as it is)
+          const own = (wide * here * here * step * ch) / long, key = Math.round(per * Math.log2((w = own + bands.gone * (px - own))));
+          let path = widths.get(key);
+          if (!path) widths.set(key, (path = new Path2D()));
+          if (path !== was) path.moveTo(x, y);
+          path.lineTo(at[0], at[1]); was = path;
+        }
+        [x, y, k] = at; step = Math.min(0.5, 24 / (k * ch));
+      }
+    }
+    ctx.lineCap = 'butt';                                                         // (where one width ends the next begins: with round ends a faint line had a dot there)
+    for (const [key, path] of widths) { ctx.lineWidth = 2 ** (key / per); ctx.stroke(path); }
+    ctx.lineCap = cap;
+  }
   // ---- the open funnels. Beyond its cuff a funnel holds nothing of the pattern: that half of the plane is tinted in
   // the funnel's colour, with the curves that run at one depth after another beyond the cuff (hypercycles; on the
   // surface they are closed curves, each longer than the last by the cosh of its depth: the funnel flares), fainter
@@ -334,7 +366,7 @@ export function createDiscPaint2D() {
               g.area.arc(cx, cy, Rpx + 2, -(phi - al), -(phi + al) + TAU, false);
               g.area.closePath();
             }
-            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { layLevel(g.levels[j], n, FUNNEL_LEVELS[j]); g.has[j] = true; }
+            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { if (!p.bands) layLevel(g.levels[j], n, FUNNEL_LEVELS[j]); g.has[j] = true; }
           }
           layCuff(g.cuff, n);
         }
@@ -352,7 +384,7 @@ export function createDiscPaint2D() {
       ctx.fillStyle = o.colors[f];
       ctx.globalAlpha = (dark ? 0.16 : 0.1) * (on ? 2 : 1); ctx.fill(g.area);
       ctx.strokeStyle = o.colors[f]; ctx.lineWidth = finer;
-      for (let j = 0; j < g.levels.length; j++) { if (!g.has[j]) continue; ctx.globalAlpha = (dark ? 0.5 : 0.42) * Math.pow(0.74, j); ctx.stroke(g.levels[j]); }
+      for (let j = 0; j < g.levels.length; j++) { if (!g.has[j]) continue; ctx.globalAlpha = (dark ? 0.5 : 0.42) * Math.pow(0.74, j); if (p.bands) strokeFolded(ctx, f, FUNNEL_LEVELS[j], finer, p); else ctx.stroke(g.levels[j]); }
       ctx.globalAlpha = 1;
     }
     return funnelArt;
@@ -586,7 +618,8 @@ export function createDiscPaint2D() {
       if (isRadial) { const pts = radialBand(G, unitLn(l.n), half); if (pts) layShut(path, pts); return; }
       if (!isBand && layHypLune(path, l, half)) return;
       if (isUhp) {
-        const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny, b = nz + ny, s = Math.sinh(half);
+        // (by its left side first, whichever way its normal shows, for so all bands of an ink run round the same way: paint-2d.js, runsBack. Until Thu 31 Dec 2026 the ground showed wherever a band that stands upright was crossed by another)
+        const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny, b = nz + ny, s = nx < 0 ? -Math.sinh(half) : Math.sinh(half);
         const vTop = (G.y0 + 8) / G.S, N = 14;
         let x0 = 0, y0 = 0;
         for (let i = 0; i <= N; i++) {
@@ -773,7 +806,7 @@ export function createDiscPaint2D() {
     const activeByF = tileMode ? collarByF : byF;
     const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
-    const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
+    const bucketIn = (map, w) => bucketAsCard(map, w, invLn2, bucketStep);
     const pathIn = (t, look, w) => (look === 'fill' ? tierBody(t) : bucketIn(tierMap(t, look), w).d);
     const levelGap = o.levelGap || 0, near = !o.sliding && isNearer(p.zoom, isUhp) ? density() : 0;
     // (the points a, a + s, ... below b of a strand, as the picture shows them at the copy with the frame TT: where
@@ -820,8 +853,25 @@ export function createDiscPaint2D() {
     const spanAll = (poly, TT, m, hN, st) => {
       if (hN) { span(poly, TT, 0, hN, st); if ((hN - 1) % st) span(poly, TT, hN - 1, hN, 1); span(poly, TT, hN, m, st); if ((m - hN - 1) % st) span(poly, TT, m - 1, m, 1); } else { span(poly, TT, 0, m, st); if ((m - 1) % st) span(poly, TT, m - 1, m, 1); }
     };
-    // (a copy that lies beyond the half-plane's or the band's picture)
-    const away = () => (isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40);
+    const hasEdge = isUhp || isBand, beyond = (xlo, xhi, ylo, yhi) => xhi < -40 || xlo > W + 40 || yhi < -40 || ylo > G.y0 + 40;
+    /**
+     * Does a copy lie beyond the half-plane's or the band's picture? some: those of its places that have been looked at, where they are not all. Between two of them it may come in: a ring by the height of its arc over that chord, of which it is given twice as
+     * much, and a cell by its corner, half as far as the two are apart where that is a right angle. (Until Thu 31 Dec 2026 it was given nothing: at 8 times a ring of 33× whose every eighth point lay beyond the edge was missing from the first pictures, though a
+     * sixth of it was in sight)
+     */
+    const away = (some = null, open = false) => {
+      let { xlo, xhi, ylo, yhi } = seen;
+      if (!hasEdge || !beyond(xlo, xhi, ylo, yhi)) return false;
+      const across = Math.max(xhi - xlo, yhi - ylo), long = 8 * (W + H), X = X2Buf, Y = Y2Buf;
+      if (!some || beyond(xlo - across, xhi + across, ylo - across, yhi + across)) return true;   // (nothing of it rises farther than it is wide)
+      for (let i = open ? 1 : 0, j = some[i ? 0 : some.length - 1]; i < some.length; j = some[i++]) {
+        const q = some[i], dx = X[q] - X[j], dy = Y[q] - Y[j], l = Math.sqrt(dx * dx + dy * dy);
+        if (!(l > 0) || l > long) continue;                                       // (so long a stretch runs up a cusp, and straight)
+        const rise = Math.max(0.55, (across - Math.sqrt(Math.max(0, across * across - l * l))) / l), x = X[j] + 0.5 * dx, y = Y[j] + 0.5 * dy, rx = Math.abs(dy) * rise, ry = Math.abs(dx) * rise;
+        xlo = Math.min(xlo, x - rx); xhi = Math.max(xhi, x + rx); ylo = Math.min(ylo, y - ry); yhi = Math.max(yhi, y + ry);
+      }
+      return beyond(xlo, xhi, ylo, yhi);
+    };
     /**
      * How many px the plane's unit has across the stretch from the point a to the point b of `pts`, where it has k as an area goes. In Klein's disc and in a radial view a unit has one scale along the radius and another across it (chain-gl-shaders.js,
      * ACROSS_PX_GLSL): a stretch that takes so much longer a way there than on the plane is so much narrower. (Until Thu 31 Dec 2026 a band had the mean of the two whichever way it ran, and those of oo in the equal-area disc, which run out to its rim
@@ -914,7 +964,7 @@ export function createDiscPaint2D() {
             ensureBuf(m);
             unseen(); spanAll(poly, T, m, hN, 8);
             if (seen.kMax * 1.2 < kMinFill) continue;                                // too small to see
-            if (away()) continue;
+            if (hasEdge && away(pointsOf(m, hN, 8), open)) continue;
             const st = poly.h ? strideOf(pxStepTarget / (seen.kMax * poly.h)) : 1;
             let drawPoly = poly, dm = m, dhN = hN;
             if (st === 1 && seen.kMax * (poly.h || 0.15) > subThresh) {
@@ -947,7 +997,7 @@ export function createDiscPaint2D() {
             unseen(); span(poly, T, 0, m, 8);
             if (open && (m - 1) % 8) span(poly, T, m - 1, m, 1);
             if (seen.kMax * 1.1 < kMinMail) continue;                               // too small to see
-            if (away()) continue;
+            if (hasEdge && away(pointsOf(open ? m : 8 * Math.ceil(m / 8) - 7, 0, 8), open)) continue;   // (of a closed one every eighth, and not its last)
             step = stepOf(poly);
             if (step >= 8) {
               step = 8;
@@ -1162,7 +1212,7 @@ export function createDiscPaint2D() {
       if (moves && selC.has(f)) { strokeBy(ctx, strokes(f), chosenLook(pen, inkAt(o.colors[f], isFluid ? 0.65 : 1), dark)); continue; }
       if (selC.has(f)) { ctx.lineWidth = pen + GLOW_WIDE; ctx.strokeStyle = glowInk(dark); ctx.stroke(g.cuff); }
       if (isFluid) ctx.globalAlpha = 0.65;
-      ctx.lineWidth = pen * finer; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
+      ctx.lineWidth = pen * finer; ctx.strokeStyle = o.colors[f]; if (p.bands && !isFluid) strokeFolded(ctx, f, 0, pen * finer, p); else ctx.stroke(g.cuff);
       if (isFluid) ctx.globalAlpha = 1;
     }
     if (!marksOff && !over && funnels && funnels.length) {
@@ -1875,7 +1925,9 @@ export function createDiscPaint2D() {
     if (bare) { ctx.fillStyle = bare; ctx.fill(); }
     ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    const ends = bare && !paintRimLight(ctx, p) && o.kind === 'H' && !o.folds && !deep && !isRingGeom(G) ? fadeZ(G, o.sceneR || 0) : null;
+    // (a print is what has a list, and an end of it. A surface with no Kagome has bare ground there, and the tint of its open funnels, for good, and the canvas keeps that)
+    const isPrinted = !!((o.collar && o.collar.length) || (o.weave && o.weave.length) || (o.commas && o.commas.polys && o.commas.polys.some((figures) => figures && figures.length)));
+    const ends = bare && isPrinted && !paintRimLight(ctx, p) && o.kind === 'H' && !o.folds && !deep && !isRingGeom(G) ? fadeZ(G, o.sceneR || 0) : null;
 
     const funnelArt = paintFunnels(ctx, p);
     paintFriezeTint(ctx, p);

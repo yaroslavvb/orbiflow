@@ -1,8 +1,8 @@
 // first-pictures.test.js — the first pictures of a visit and of a press are the 2D canvas's, until the graphics card has its painter a moment later; and they are to be the ones that stay. A second pass over the live page (Thu 31 Dec 2026) found two
 // that were not: each stone of the Pebbles that a crosscap closes had a black line through its middle, and on Klein's disc the Voronoi's bands doubled their width a second after they came up. The class is every print that the canvas lays first, on every
 // chart of every kind of surface. All of it was swept in a browser, the canvas's picture beside the card's of the same moment (REQUESTS.md, that day, has the table); here, in plain Node, is what makes each part of it so:
-//   - all that is filled in one ink runs round the same way (src/paint-2d.js, runsBack);
-//   - a band is as wide as the painter that is to come has it: the folding painter's by the piece it lies in (src/canvas-bands.js), the strands' painter's by how many px a unit has across the way that it runs;
+//   - all that is filled in one ink runs round the same way (src/paint-2d.js, runsBack), and nothing that comes into the picture is left out of it;
+//   - a band is as wide as the painter that is to come has it: the folding painter's by the piece it lies in (src/canvas-bands.js), a funnel's lines too; the strands' painter's by how many px a unit has across the way that it runs;
 //   - a figure's straight side is bent where the chart bends it, and the stone up a cusp is whole;
 //   - a strip's bands end where the strip does; the bands of the inverted plane grow with it, and its middle has the print's own light, as far in as the list goes;
 //   - the ground is the tiles' own mean, the rim has the light of the copies that no list has, and where the list ends the picture goes out by and by.
@@ -23,6 +23,9 @@ import { conesByFeature, collarPlaces } from '../src/paint-2d.js';
 import { printOf, voronoiOutlineOf } from '../src/prints.js';
 import { mirrorCorners } from '../src/scene-by-feature.js';
 import { rimsMapToCollar, startsOf } from '../src/page-scene.js';
+import { bandOf, linesOf, weave } from '../src/weave.js';
+import { WEAVE } from '../src/flat-weave.js';
+import { looseWeave } from '../src/page-weave.js';
 import * as rim from '../src/chain-gl-rim.js';
 import { linChanToSrgb, parseHexRgb, rgbToLin } from '../src/gl-math.js';
 import { draw, pane, surface } from './support/pane-2d.js';
@@ -31,13 +34,13 @@ import { glsl } from './_glsl-lines.js';
 
 const SIDE = 800, GROUND = '#000000', RIB = 0.075, INKS = ['#0072b2', '#d55e00', '#009e73', '#8b2f7a', '#e69f00', '#56b4e9', '#777777', '#aa8855'];
 const known = new Map(), on = (sig, far = 5) => { const key = `${sig} ${far}`; if (!known.has(key)) known.set(key, surface(sig, far)); return known.get(key); };
-/** A print's strands on a surface, feature by feature, as the page hands them to a painter (page-scene.js, chainOf). */
+/** A print's strands on a surface, feature by feature, as the page hands them to a painter (page-scene.js, chainOf); 'cells': the lines round the cells that the figures of a hidden print lie in. */
 function strandsOf(S, print) {
   const { m, feats } = S;
   if (m.kind !== 'H') return print === 'chain' ? collars(m, undefined, null) : printOf(m, null, print);
   const starts = startsOf(feats, []);
   if (print === 'chain') return rimsMapToCollar(rims(m, starts), feats);
-  const made = printOf(m, starts, print);
+  const made = print === 'cells' ? voronoiOutlineOf(m, starts) : printOf(m, starts, print);
   if (made.byTile) return made;
   const out = feats.map((x) => made[x.key] || null);
   if (made.k0) out.push(...mirrorCorners(m).map((_, k) => made[`k${k}`] || null));
@@ -51,7 +54,7 @@ function first(t, sig, chart, print, { zoom = 1, folds = false, far = 5, marks =
   const got = draw(P, S, chart, { collar: strandsOf(S, print), print, marks, colors: Array.from({ length: S.n }, (_, i) => INKS[i % INKS.length]), sceneR: far, ...(folds && { folds: 'stands' }), ...more }, zoom);
   const laid = { fills: [...got.fills], strokes: [...got.strokes] };
   P.end();
-  return { S, G: S.m.kind === 'H' ? chartGeom(chart, SIDE, SIDE, 0, zoom) : null, ...laid };
+  return { S, G: S.m.kind === 'H' ? chartGeom(chart, SIDE, SIDE, 0, zoom) : null, ...laid, made: got.made };
 }
 const area = (row) => row.reduce((sum, [x, y], i) => { const [u, v] = row[(i + 1) % row.length]; return sum + x * v - u * y; }, 0) / 2;
 /** Is the place inside of what these rows fill together: does their line go round it, all in all? */
@@ -71,6 +74,31 @@ test('all that the canvas fills of the Pebbles in one ink runs round the same wa
     assert.ok(ways.size, `${sig}, ${chart}: something is filled`);
     for (const [ink, [one, other]] of ways) assert.equal(Math.min(one, other), 0, `${sig}, ${chart}, ${ink}: ${one} outlines run one way and ${other} the other`);
   }
+});
+
+test('so do the bands of the Weave, whichever way a line\'s normal shows, and those that stand upright in the half-plane: where two of them cross there is no hole', (t) => {
+  const ink = INKS[0];
+  for (const [sig, charts] of [['×××', ['disc', 'klein', 'band', 'uhp', 'log', 'soft']], ['4*3', ['disc', 'klein', 'uhp']], ['3333', ['uhp', 'band']], ['*642', ['uhp', 'area']]]) {
+    const S = on(sig), one = weave(S.m, null, WEAVE), W = one.lmin > 0 && one.classes.length > 1 ? one : looseWeave(S.m), lines = linesOf(S.m, W, S.sc.tiles, 5).map(({ n, k }, i) => ({ n: i & 1 ? n.map((v) => -v) : n, half: bandOf(W, k).half })).filter(({ half }) => half > 0);
+    for (const chart of charts) {
+      const ways = [0, 0]; for (const { row, ink: own } of first(t, sig, chart, 'chain', { collar: [], weave: [{ color: ink, lines }], print: 'weave' }).fills) { const a = own === ink ? area(row) : 0; if (Math.abs(a) > 1) ways[a > 0 ? 0 : 1]++; }
+      assert.ok(Math.max(...ways) > 8 && !Math.min(...ways), `${sig}, ${chart}: ${ways[0]} bands run one way and ${ways[1]} the other`);
+    }
+  }
+});
+
+test('nothing that comes into the picture is left out of it, also where a ring or a cell is so large that every eighth of its points lies beyond the edge: on the half-plane and on the band', (t) => {
+  const near = (rows, [x, y]) => rows.some((row) => row.some(([u, v], i) => { const [p, q] = row[i ? i - 1 : row.length - 1], dx = u - p, dy = v - q, long = dx * dx + dy * dy, s = long ? Math.max(0, Math.min(1, ((x - p) * dx + (y - q) * dy) / long)) : 0; return Math.hypot(x - p - s * dx, y - q - s * dy) < 1.5; }));
+  let asked = 0;
+  for (const sig of ['33×', '4*3', '433', '×××']) for (const chart of ['uhp', 'band']) for (const print of ['chain', 'cells']) for (const zoom of [2, 8, 14]) {
+    const { strokes, G, S } = first(t, sig, chart, print, { zoom }), rows = strokes.map(({ row }) => row), byF = conesByFeature(S.sc, S.n), at = [0, 0, 0];
+    strandsOf(S, print).forEach((got, f) => { for (const strand of got.strands ? got : [got]) for (const { T } of collarPlaces(S.sc, byF, f)) {
+      const seen = []; for (const q of strand) { projectInto(G, apply(T, q), at); if (Math.min(at[0], at[1], SIDE - at[0], SIDE - at[1]) > 6 && at[2] > 12) seen.push([at[0], at[1]]); }
+      if (!seen.length) continue;
+      const place = seen[seen.length >> 1]; asked++; assert.ok(near(rows, place), `${sig}, ${print}, ${chart} at ${zoom}: a ring goes through ${place.map((v) => v.toFixed(0))}, and is not there`);
+    } });
+  }
+  assert.ok(asked > 160, `${asked} rings are in the pictures`);
 });
 
 const card = glsl(DOMAIN_H_FS, {});
@@ -99,6 +127,16 @@ test('a band that the folding painter is to have is as wide in the first picture
     const most = Math.max(...list.map((b) => b.wide)), want = Math.max(...list.map((b) => b.asked));
     assert.ok(Math.abs(most / want - 1) < 0.12, `${sig}, ${chart} at ${zoom}: the widest band has ${most.toFixed(1)} px, and is to have ${want.toFixed(1)}`);
     assert.ok(worst(list) < Math.log(1.2), `${sig}, ${chart} at ${zoom}: a band is ${Math.exp(worst(list)).toFixed(2)} times as wide as it is to be, or as thin`);
+  }
+});
+
+test('so are the lines at an open funnel\'s waist and beyond it: 1.6 px and 1 px in the piece\'s picture, and at twice the size on Klein\'s disc four times as many in this one', (t) => {
+  for (const [sig, chart, zoom] of [['23f', 'klein', 1], ['23f', 'klein', 2], ['22f', 'klein', 2], ['23f', 'disc', 2], ['23f', 'log', 1]]) {
+    const got = first(t, sig, chart, 'chain', { zoom, folds: true, collar: [] }), { m } = got.S, piece = buildFluidDomain(m), { M } = picToDomMatrix(m, piece), R = resolveHypTargetRpx({ Rpx: got.G.Rpx, zoom, model: m }, piece);
+    for (const [px, strokes] of [[1.6, got.strokes.filter(({ alpha }) => alpha === 1)], [1, got.strokes.filter(({ alpha }) => alpha < 1)]]) {
+      const list = bandsOf({ ...got, strokes }, (p, across) => (px * across * (1 + foldPoint(piece, apply(M, p)).q[2])) / R).filter(({ asked }) => asked > 0.5);
+      assert.ok(list.length > (px > 1 ? 12 : 2) && worst(list) < Math.log(px > 1 ? 1.3 : 1.5), `${sig}, ${chart} at ${zoom}: a line of ${px} px is ${Math.exp(worst(list)).toFixed(2)} times as wide as it is to be, or as thin (${list.length} stretches)`);
+    }
   }
 });
 
@@ -161,6 +199,11 @@ test('on the inverted plane a band grows with the chart, from px to screens, as 
     const mean = fills.filter(({ row }) => covers([row], [x + 1, y + 1]) && !INKS.includes(fills.ink));
     assert.ok(strokes.length > 100 && mean.some(({ ink }) => String(ink).startsWith('rgb(')), `${sig}: the middle has a light of its own (${mean.map(({ ink }) => ink).join(', ')})`);
   }
+  // (that light is the mean of a small picture, whose bands are as wide by the plane as this one's, at whichever zoom it is first asked for)
+  const [near, far] = [1, 8].map((zoom) => { const { made } = first(t, '2222', 'inverted', 'chain', { far: 16, zoom }); return Math.max(...made.at(-1).strokes.map(({ width }) => width)); });
+  assert.ok(near > 1 && Math.abs(far / near - 1) < 0.01, `2222: the bands of the small picture have ${near.toFixed(2)} px, and ${far.toFixed(2)} where it is made at 8 times`);
+  // (the line round a stone grows as it does, where it has an ink of its own as well: those of ×× have, for a side of them is a mirror image's)
+  for (const sig of ['2222', '××', '*×']) { const { strokes } = first(t, sig, 'riemann', 'pebbles', { far: 6, zoom: 8 }), most = Math.max(...strokes.map(({ width }) => width)); assert.ok(most > 20, `${sig} at 8 times: the line round a stone has ${most.toFixed(1)} px at the most`); }
   // (a thin line round a cell with the plane's origin in it is two long arcs with next to nothing between them: it inks no more than that, and not all that lies on the one side of it)
   for (const sig of ['333', '2*22', '442', '*632']) for (const zoom of [1, 1.4, 3]) {
     const S = on(sig, 16), { fills } = first(t, sig, 'inverted', 'chain', { zoom, far: 16, print: 'commas', collar: Object.assign(voronoiOutlineOf(S.m, null), { outlineOnly: true }) }), rows = fills.filter(({ ink }) => typeof ink === 'string' && ink !== GROUND).map(({ row }) => row), places = Array.from({ length: 400 }, (_, i) => [((i % 20) + 0.5) * (SIDE / 20), (Math.floor(i / 20) + 0.5) * (SIDE / 20)]);
@@ -171,6 +214,24 @@ test('on the inverted plane a band grows with the chart, from px to screens, as 
   for (const zoom of [1, 8]) {
     const G = euclidChartGeom('inverted', SIDE, SIDE, { zoom, subtype: 'wallpaper' }), S = on('*×', 4), sc = scene(S.m, 9.45, { cache: false, coneR: riemannConeRadius(G) }), collar = strandsOf(S, 'chain'), end = listEnd({ o: { collar }, G, sc, byF: conesByFeature(sc, S.n) });
     assert.ok(collarPlaces(sc, conesByFeature(sc, S.n), 0).length && end > 0.95 * riemannConeRadius(G), `*× at ${zoom} times: the list of its bands ends ${end.toFixed(1)} units out, and that of the points ${riemannConeRadius(G).toFixed(1)}`);
+  }
+});
+
+test('the dark edge of the Weave grows with a ball and with the projective disc as the band does, for the folding painter lays it so many px wide in its piece; but where the canvas keeps the Kagome it has them in the picture', (t) => {
+  // (half a line of a wallpaper through the middle: how many px its edge has beyond the band, told across the pane's middle)
+  const beyond = (chart, zoom, more) => {
+    const { fills } = first(t, '442', chart, 'chain', { zoom, collar: [], weave: [{ color: INKS[0], over: [], lines: [{ p: [0, 0], t: [1, 0], half: 0.05 }] }], print: 'weave', ...more });
+    const [rim, body] = fills.filter(({ row, ink }) => ink !== GROUND && row.length > 3).map(({ row }) => {
+      const ys = row.flatMap(([x, y], i) => { const [u, v] = row[(i + 1) % row.length], at = SIDE / 2; return x < at !== u < at ? [y + ((v - y) * (at - x)) / (u - x)] : []; });
+      return (Math.max(...ys) - Math.min(...ys)) / 2;
+    });
+    return rim - body;
+  };
+  for (const chart of ['riemann', 'proj']) {
+    const one = beyond(chart, 1), eight = beyond(chart, 8);
+    assert.ok(one > 0.5 && Math.abs(eight / one / 8 - 1) < 0.05, `${chart}: the edge has ${one.toFixed(2)} px, and ${eight.toFixed(2)} at 8 times`);
+    const kept = beyond(chart, 8, { woven: true, gap: 0.5, print: 'kagome' }) - beyond(chart, 1, { woven: true, gap: 0.5, print: 'kagome' });
+    assert.ok(kept < eight - one - 2, `${chart}: the Kagome of 442, which the canvas keeps, has its half px`);
   }
 });
 
@@ -205,4 +266,6 @@ test('where the list of the copies ends the picture goes out by and by, as the s
     assert.equal(later.length > 0, sig === '23∞', `${sig}, ${chart}: ${later.length} outlines are laid once more over that`);
     assert.equal(ends(first(t, sig, chart, 'pebbles', { folds: true })), -1, `${sig}, ${chart}: not where the folding painter comes`);
   }
+  // (two points and an open funnel have no Kagome, and what the canvas paints then it keeps: the ground and the funnel's tint, out to the rim)
+  for (const chart of ['soft', 'disc', 'klein']) { const { fills } = first(t, '22f', chart, 'chain', { collar: [], weave: [], woven: true, print: 'kagome' }); assert.ok(fills.length > 1 && !fills.some(({ ink }) => ink?.stops), `22f, ${chart}: nothing is laid over a picture with no print in it`); }
 });

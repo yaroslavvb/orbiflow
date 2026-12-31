@@ -7,9 +7,10 @@
 //   foldsAs(view, piece)   { crisp, coarse }: how that painter will find the view, for the plan
 //   foldedBands(p)   the law for a picture that the folding painter is to have, or null where the canvas's own is that one's too:
 //     wideAt(pts, T, w0, most, least)   for each point of a strand (told where its copy T has it) how wide its band is there, by the plane's own measure: w0, but no more and no fewer px than `most` and `least` in the piece's picture
+//     lineAt(n, far, px)   the same of a funnel's lines, which have so many `px` in the piece's picture: of the one that runs `far` beyond the waist whose normal is n
 //     gone     how far the widths have gone over to the canvas's own law, 0 to 1
 
-import { apply, mul } from './hyp.js';
+import { apply, footOf, mcross, mul } from './hyp.js';
 import { flag } from './flags.js';
 import { foldPoint, picToDomMatrix } from './fluid-domain.js';
 import { computeHypBakeZoom, freshModel, pieceOf, resolveHypTargetRpx } from './domain-bake.js';
@@ -42,6 +43,12 @@ export function foldedBands(p) {
         kept.set(pts, (got = { piece, atlasRpx, w0, wide }));
       }
       return got.wide;
+    },
+    // (by the mean of a few of its places: along the one turn of it that the piece has it is some tenths wider at the ends than in the middle)
+    lineAt(n, far, px) {
+      const foot = footOf(n), way = mcross(n, foot), ch = Math.cosh(far), sh = Math.sinh(far); let sum = 0;
+      for (let i = -3; i <= 3; i++) { const a = Math.cosh(i / 3) * ch, b = Math.sinh(i / 3) * ch; sum += 1 + foldPoint(piece, apply(M, foot.map((v, c) => v * a + way[c] * b - n[c] * sh))).q[2]; }
+      return (px * sum) / (7 * atlasRpx);
     },
   };
 }

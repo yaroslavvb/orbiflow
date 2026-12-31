@@ -320,12 +320,19 @@ export function fillMarks(ctx, path, { mult, rim }, inks) {
 /** Do these collars lie under the commas (a print whose collar is an outline alone: prints.js), and not over them? */
 export const outlinesFirst = (collar) => !!(collar && (collar.outlineOnly || (Array.isArray(collar) && collar.some((c) => c && c.outlineOnly))));
 
+/** The strokes of one width, that nearest to w of so many (each is a call of the canvas): bucketStep of them to its double. */
+export function bucketInMap(map, w, invLn2, bucketStep) {
+  const b = Math.round(Math.log(w) * invLn2);
+  let entry = map.get(b);
+  if (!entry) { entry = { b, w: Math.pow(2, b / bucketStep), d: new Path2D() }; map.set(b, entry); }
+  return entry;
+}
 /**
- * The strokes of one width: that nearest to w, of so many (each is a call of the canvas). They go by a share of themselves, bucketStep to its double; but from WIDE_FROM px on by so many px, for a band of 90 px was laid up to 5 px too wide or too narrow
- * until Thu 31 Dec 2026, and those of Klein's disc are that wide at four times; and between half a px and THIN_TO by a fifth of one, for nobody sees less, and below that by a quarter of itself.
+ * The same, for a picture that the card is to take over: from WIDE_FROM px on they go by so many px, for a band of 90 px was laid up to 5 px too wide or too narrow until Thu 31 Dec 2026, and those of Klein's disc are that wide at four times; between half
+ * a px and THIN_TO by a fifth of one, for nobody sees less in the second that it stands, and below that by a quarter of itself. (The pictures that this canvas keeps, as those of the ring, go by the steps that they had)
  */
 const WIDE_FROM = 12, WIDE_STEP = 1.4, THIN_TO = 2.4, THIN_STEP = 0.2, FAINT_STEP = 3;
-export function bucketInMap(map, w, invLn2, bucketStep) {
+export function bucketAsCard(map, w, invLn2, bucketStep) {
   const kind = w >= WIDE_FROM ? 3 : w >= THIN_TO ? 2 : w >= 0.5 ? 1 : 0, n = kind === 3 ? Math.round(w / WIDE_STEP) : kind === 2 ? Math.round(Math.log(w) * invLn2) : kind ? Math.round(w / THIN_STEP) : Math.round(Math.log2(w) * FAINT_STEP), b = 1000 * kind + n;
   let entry = map.get(b);
   if (!entry) { entry = { b, w: kind === 3 ? n * WIDE_STEP : kind === 2 ? Math.pow(2, n / bucketStep) : kind ? n * THIN_STEP : Math.pow(2, n / FAINT_STEP), d: new Path2D() }; map.set(b, entry); }

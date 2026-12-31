@@ -78,8 +78,8 @@ export const coverFar = (ctx, G, R, css) => layFar(ctx, G, css, [[0.85, 0.25], [
 /** (each line runs on to infinity, and of those that come by a place so many times as far out the list has the ones that pass the middle no farther than R: the angle whose sine that is, of a quarter turn. The light is for the rest) */
 export const underFar = (ctx, G, R, css) => layFar(ctx, G, css, [1.02, 1.08, 1.17, 1.3, 1.5, 1.8, 2.3, 3.2, 5, 9].map((far) => [R * far, 1 - (2 / Math.PI) * Math.asin(1 / (1.05 * far))]));
 
-/** The plane round its middle on a projective disc so large that it is flat there: with the print alone, and only the copies that come into it. */
-export function smallOf({ o, sc }, { cellScale = 1 }, at = null) {
+/** The plane round its middle on a projective disc so large that it is flat there: with the print alone, and only the copies that come into it. Its bands are as wide by the plane as those of the picture that it is made for, however large that is drawn. */
+export function smallOf({ o, sc }, { cellScale = 1, zoom = 1 }, at = null) {
   const k = UNIT_PX * cellScale, projR = 60 / cellScale, near = (0.75 * SIDE) / k, mid = SIDE / 2;
   const G = { chart: 'proj', chartId: PROJ_ID, subtype: 'wallpaper', W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: k * projR, RpxBase: k * projR, zoom: 1, cellScale, projR, originScale: k, scaleE: k };
   const reach = farther(o.collar, reachOf), comes = (c) => Math.hypot(c.p[0], c.p[1]) < near + reach;
@@ -87,7 +87,7 @@ export function smallOf({ o, sc }, { cellScale = 1 }, at = null) {
   return {
     G, side: SIDE,
     o: {
-      ...o, isBrief: false, W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: G.Rpx, zoom: 1, euclidGeom: G, marksOff: true, names: null, byF: null, markStats: null, commaStats: null, conesShown: null, linesShown: null, segsShown: [], glidesShown: [],
+      ...o, isBrief: false, W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: G.Rpx, scaleE: o.scaleE / (o.zoom || zoom), zoom: 1, euclidGeom: G, marksOff: true, names: null, byF: null, markStats: null, commaStats: null, conesShown: null, linesShown: null, segsShown: [], glidesShown: [],
       scene: { ...sc, cones: here(sc.cones || []).filter(comes), ...(sc.rims && { rims: here(sc.rims).filter((r) => !r.p || comes(r)) }) }, weave: o.weave && o.weave.map((g) => ({ ...g, on: false, lines: g.lines.filter((l) => lineOff(l) < near) })),
     },
   };

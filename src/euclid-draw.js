@@ -16,13 +16,14 @@ import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
 import { steppedPath } from './line-steps.js';
 import { apply3, clamp01, mix3, mod, smoothstep } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, tierWide, wayRound, runsBack, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketAsCard, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, tierWide, wayRound, runsBack, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
 import { createSubE2Cache } from './smooth.js';
 import { PROJ_MAX_R, apartOf, coverFar, farFrom, lightOf, listEnd, smallOf, underFar } from './euclid-far.js';
+import { atlasWoven } from './domain-bake.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
@@ -42,6 +43,9 @@ function ensureScratch(n) {
     scK = new Float64Array(cap);
   }
 }
+
+/** How many px the plane's unit has at zoom 1, on a wallpaper's charts that show the whole plane: the scale at which the folding painter lays its one piece (domain-bake.js, resolveEuclidTargetScale), whose bands and edges have their px there and grow with the chart from that. 0: elsewhere. */
+const pieceScale = (o, G) => (G.chartId !== RING_ID && G.subtype === 'wallpaper' && o.scaleE > 0 ? o.scaleE / (o.zoom || G.zoom || 1) : 0);
 
 function signedArea2D(pts) {
   let a = 0;
@@ -614,7 +618,9 @@ export function createEuclidDrawer(labelTracker) {
   function paintWeave(ctx, p) {
     const { o, G, dark, edge } = p;
     if (p.isFluid || p.overlayOnly || p.over || !o.weave || !o.weave.length) return;
-    const pxE = Math.max(20, isInverted(G) ? invertedAt(G).unit : G.originScale);
+    // (pxE: a band's dark edge is half a px wider than its share of the band (paint-2d.js, rimHalf), of the piece where the folding painter is to have the weave, and of this picture where it stays the canvas's. Until Thu 31 Dec 2026 it was of this one
+    // everywhere, and at 8 times on Riemann's sphere the edges were 3 times as wide a second later)
+    const folds = atlasWoven({ kind: 'E', chart: G.chart, model: o.model, print: o.print, woven: o.woven }), pxE = (folds && pieceScale(o, G)) || Math.max(20, isInverted(G) ? invertedAt(G).unit : G.originScale);
     if (o.woven) { paintKagomeWeave(ctx, p, pxE); return; }
     for (const g of o.weave) {
       const rim = new Path2D(), body = new Path2D(), glow = g.on ? new Path2D() : null;
@@ -844,7 +850,8 @@ export function createEuclidDrawer(labelTracker) {
     const { o, G, chartId, cx, cy, Rpx, dark, edge, sc, colors, n, byF, selC } = p, RIB = o.ribbon || 0.075, levelGap = o.levelGap || 0;
     if (p.isFluid || p.overlayOnly || p.over || !o.collar || !o.collar.length) return;
     const bucketStep = (o.lod || 0) >= 0.25 ? 4 : 6, invLn2 = bucketStep / Math.LN2;
-    const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
+    // (the folding painter is to have the wallpapers' pictures; those of the ring, and of a rosette, are this canvas's for good)
+    const bucketIn = (map, w) => (plane ? bucketAsCard : bucketInMap)(map, w, invLn2, bucketStep);
     const emitBucketSeg = (map, prevEntry, prevEnd, a, ax, ay, bx, by, w) => {
       const entry = bucketIn(map, w);
       if (entry === prevEntry && prevEnd === a) entry.d.lineTo(bx, by);
@@ -855,7 +862,7 @@ export function createEuclidDrawer(labelTracker) {
     // (how many px the plane's unit has, where a wallpaper lies on Riemann's sphere, the inverted plane or the projective disc: a band is as wide there as the plane has it, and the chart makes that larger in the middle and smaller by the rim.
     // So the card has it, whose picture of one piece is the plane's own: domain-cell.js, flatCell. This canvas has the first pictures, and until Tue 29 Dec 2026 it held a band to its px on the plane everywhere: Voronoi's of 442 doubled in the
     // middle of the ball as the card came; and the outermost of the inverted plane's were a third of what they came to until Thu 31 Dec)
-    const plane = chartId !== RING_ID && G.subtype === 'wallpaper' && o.scaleE > 0 ? o.scaleE / (o.zoom || G.zoom || 1) : 0, inverted = plane && isInverted(G) ? invertedAt(G) : null;
+    const plane = pieceScale(o, G), inverted = plane && isInverted(G) ? invertedAt(G) : null;
     const viewFlipE = !!(o.view && (o.view[0] * o.view[4] - o.view[1] * o.view[3] < 0));
     for (let f = n - 1; f >= 0; f--) {
       const got = o.collar[f];
@@ -872,8 +879,8 @@ export function createEuclidDrawer(labelTracker) {
         const rib = poly.rib || RIB;
         const wmax = (poly.wmax || 11) * Math.max(1, o.zoom || G.zoom || 1);
         const look = poly.look || 'mail';
-        // (own: how wide it is by the plane's own measure. Not of the lines between tiles, each in an ink of its own: those the card draws by a law, flat-law.js, no wider than their px anywhere)
-        const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5, ofTiles = plane > 0 && look === 'edge' && !!poly.color, own = plane && !ofTiles && (look === 'mail' || look === 'edge') ? Math.max(wFloor, Math.min(poly.wmax || 11, rib * 2 * plane)) / plane : 0;
+        // (own: how wide it is by the plane's own measure. Not of the lines between tiles, each in an ink of its own: those the card draws by a law, flat-law.js, no wider than their px anywhere. They are straight, and have no step `h` as the line round a stone has)
+        const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5, ofTiles = plane > 0 && look === 'edge' && !!poly.color && !poly.h, own = plane && !ofTiles && (look === 'mail' || look === 'edge') ? Math.max(wFloor, Math.min(poly.wmax || 11, rib * 2 * plane)) / plane : 0;
         // (across: how many px the plane's unit has across the stretch, which the chart may draw out along it. By a ball's rim a stretch that heads over it is as wide as ever and next to nothing long: laid so, the round ends of its pen stood there as a blob)
         const widthAt = (kk, across) => (own ? own * across() : Math.max(look === 'edge' ? EDGE_FLOOR : wFloor, Math.min(wmax, rib * 2 * (ofTiles ? across() : kk))));
         const spE = subE2.getPts(poly);
@@ -1439,7 +1446,7 @@ export function createEuclidDrawer(labelTracker) {
   // what the light was made of that the print has on the whole, and it: a surface that is moved is the same one
   let farIs = null;
   function farLight(p, at = null) {
-    const { o, dark } = p, polys = (o.commas && o.commas.polys) || NONE, is = [o.print, o.model, (o.model && o.model._rev) || 0, dark, !!o.woven, String(o.colors), ...(o.collar || NONE), ...polys];
+    const { o, dark } = p, polys = (o.commas && o.commas.polys) || NONE, is = [o.print, o.model, (o.model && o.model._rev) || 0, dark, !!o.woven, String(o.colors), Math.round(pieceScale(o, p.G)), ...(o.collar || NONE), ...polys];
     if (farIs && is.length === farIs.is.length && is.every((v, i) => v === farIs.is[i])) return farIs.css;
     const { o: small, G, side } = smallOf(p, p.G, at), doc = globalThis.document, cv = doc ? doc.createElement('canvas') : null, g = cv && cv.getContext('2d', { willReadFrequently: true }), q = pictureOf(small, G);
     if (!g || !g.getImageData) return null;
