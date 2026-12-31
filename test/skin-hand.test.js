@@ -30,12 +30,9 @@ test('told as the tile beyond the mirror, its rim still lies on mirrors of the p
     if (model.kind === 'H') continue;                                            // (there the pattern's hexagons say it: worn-places.test.js)
     const w = wornShape(model), plane = PLANES[w.kappa], { places, pos, tri } = w.mesh.at(1), n = pos.length / 3, once = new Map(), rail = w.rails.flatMap(({ points: l, closed }) => l.map((q, j) => [l[j ? j - 1 : l.length - 1], q]).slice(closed ? 0 : 1)), tol = 2e-3 * w.radius;
     for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = tri[t + k], b = tri[t + (k + 1) % 3], key = Math.min(a, b) * n + Math.max(a, b); once.set(key, !once.has(key)); }
-    // (on 2∗2, 2∗3 and 3∗2 a patch of the sheet stands in one spot, where the cut comes to the rim: those are no points of the rim)
-    const spots = new Map(), spotOf = (i) => [0, 1, 2].map((d) => Math.round((pos[3 * i + d] / w.radius) * 1e4)).join(); for (let i = 0; i < n; i++) spots.set(spotOf(i), (spots.get(spotOf(i)) || 0) + 1);
     let on = 0;
     for (const [key, alone] of once) if (alone) {
       const i = key % n, at = [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]];
-      if (spots.get(spotOf(i)) > 1) continue;
       // (a cut to a cone point is a border too, and leaves the rim)
       const off = ([a, b]) => { const u = b.map((v, d) => v - a[d]), s = Math.max(0, Math.min(1, u.reduce((m, v, d) => m + v * (at[d] - a[d]), 0) / Math.max(1e-18, u.reduce((m, v) => m + v * v, 0)))); return Math.hypot(...u.map((v, d) => a[d] + s * v - at[d])); };
       if (!rail.some((l) => off(l) < tol)) continue;
