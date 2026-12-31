@@ -13,6 +13,7 @@ import { createClocksLayout } from '../src/clocks-layout.js';
 import { createClocksPaint, kindsAt } from '../src/clocks-paint.js';
 import { createClockMesh } from '../src/clocks-mesh-gl.js';
 import { nearestScroll } from '../src/clocks-nearest.js';
+import { createDrawInk } from '../src/draw-ink.js';
 import { swapGlobals } from './_dom.js';
 import { Path, isIn } from './support/path.js';
 
@@ -123,4 +124,34 @@ test('the scroll that is told as the nearest to a place inside of one is that on
     });
     assert.ok(n > 15 && other === 0, `${name}, ${map}: at ${other} of ${n} places another scroll`);
   }
+});
+
+/** What Draw lays, by the canvas or by the chip, of what `lay(ink, PM)` draws on such a map whose copy stands as PM has it: the round dots, [x, y, r]. */
+function dotsOf(map, PM, zoom, byChip, lay) {
+  const G = sphereChartGeom(map, W, H, [0, 0], zoom), disc = { kind: 'S', zoom, sphereChart: map, sphereGeom: () => G }, ink = createDrawInk(), dots = [], tris = [];
+  const own = { fill: (path) => { for (const row of path.rows) if (row.round) { const xs = row.map((p) => p[0]), ys = row.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; dots.push([(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2]); } else tris.push(row); }, stroke: noop };
+  const sink = byChip ? { group: () => ({ cap: (x, y, u, v, r) => dots.push([u, v, r]), line: noop, tri: (...a) => tris.push([[a[0], a[1]], [a[2], a[3]], [a[4], a[5]]]) }), flush: noop } : null;
+  ink.begin({ W, H, C: carrier(disc, 'S'), kind: 'S' }, 0.1, 0.5, sink);
+  lay(ink, PM); ink.flush(own);
+  return { G, dots, tris };
+}
+test('a ball of a drawing goes over the far point with nothing of it on the picture: it does not lie over the window on the stereographic map, and on the equal-area disc it gets small by the rim', (t) => {
+  const page = swapGlobals({ Path2D: Path }); t.after(() => page.restore());
+  const q = unit([0.3, -0.5, 0.7]), side = unit(cross(q, [0, 0, 1])), r = 0.06, wayTo = (a) => q.map((v, i) => Math.cos(a) * v + Math.sin(a) * side[i]);
+  for (const byChip of [false, true]) for (const zoom of [0.35, 1, 3]) {
+    let last = null;
+    for (let k = -60; k <= 60; k++) {
+      // (its middle a fifth of a degree nearer, or farther, with every picture; laid as one that stands, and as one that flies, among the balls of several copies)
+      const a = k * 0.2 * Math.PI / 180, PM = withFar(wayTo(a)), flown = (ink) => ink.dots([{ PM }], q, wayTo(0.01), 0.01, r, '#fff', 1, [1]);
+      for (const lay of [(ink) => ink.dot(PM, q, null, r, '#fff', 1), flown]) for (const [x, y, px] of dotsOf('stereo', PM, zoom, byChip, lay).dots) assert.ok(Math.hypot(Math.max(0, Math.abs(x - W / 2) - W / 2), Math.max(0, Math.abs(y - H / 2) - H / 2)) > px, `stereo at ${zoom}, ${(0.2 * k).toFixed(1)} degrees from the far point: a ball ${px.toFixed(0)} px large at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+      const { G, dots } = dotsOf('lambert', PM, zoom, byChip, (ink) => ink.dot(PM, q, null, r, '#fff', 1)), px = dots[0]?.[2];
+      assert.ok(px >= 0 && px <= Math.max(0.61, 1.01 * G.Rpx * Math.sin(Math.abs(a) / 2)) && Math.abs(px - (last ?? px)) < 0.02 * G.Rpx, `the disc at ${zoom}, ${(0.2 * k).toFixed(1)} degrees: ${px} px, and ${last} before`);
+      last = px;
+    }
+  }
+  // (away from there it is laid as ever: where its middle is, as large as the map has a length there)
+  for (const map of MAPS) { const PM = withFar(wayTo(1.4)), { G, dots: [[x, y, px]] } = dotsOf(map, PM, 1, false, (ink) => ink.dot(PM, q, null, r, '#fff', 1)), o = [0, 0, 0, 0]; carrier({ kind: 'S', sphereChart: map, sphereGeom: () => G }, 'S').put(PM, q, o); assert.ok(Math.abs(x - o[0]) + Math.abs(y - o[1]) + Math.abs(px - r * o[2]) < 1e-3, map); }
+  // (nor does the way that a spoke went, with that point inside of it, fill the picture)
+  const wedge = [[0.1, 0.1], [0.1, -0.1], [-0.1, -0.1], [-0.1, 0.1]].map(([u, v]) => unit([u, v, 1]));
+  for (const map of MAPS) for (const byChip of [false, true]) { const over = (far) => { const PM = withFar(far); return dotsOf(map, PM, 1, byChip, (ink) => ink.wedge(PM, ...wedge, '#fff', 1)).tris.length; }; assert.deepEqual([over([0, 0, 1]) > 0, over([0, 0, -1]) > 0], [false, true], `${map}: a wedge over the far point, and one over the near one`); }
 });

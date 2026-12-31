@@ -21,7 +21,9 @@ import { KLEIN_ID, UHP_ID, BAND_ID, RADIAL_ID, RIEMANN_ID, RING_ID, PROJ_ID } fr
  *   space(P, x, t)   the point itself, into t
  *   pieces           the chart hides or tears: scrolls are drawn in pieces (see the head of this file)
  *   round            the chart goes all the way round the far point of the ball, the one opposite the eye: the stereographic one, which has it nowhere, for ever farther out, and the equal-area disc, whose whole rim it is. null elsewhere.
- *                    { cx, cy, R: how far from there the farthest place is laid; at: as `put`, but for a place however near to the far point; out(s, z): how far from the middle a point of the ball is, s from the axis of the eye and at the height z }
+ *                    { cx, cy, R: how far from there the farthest place is laid; at: as `put`, but for a place however near to the far point; out(s, z): how far from the middle a point of the ball is, s from the axis of the eye and at the height z;
+ *                    dot(o, r): `o`, as `at` told a place, is made that of a round dot there, r in radius (a length of the surface), its middle and its scale; false where none of it is in any picture. One that is no larger than `near`, px, stays;
+ *                    far: what is nearer to the middle than this, px, is more than half a radian from the far point }
  *   limb             { cx, cy, R, k }: the circle a globe ends at, and how many pixels a unit of length has there at the most; or null
  *   peirce           the chart's geometry where it is Peirce's square, or null
  *   whole            the chart tears nothing, however long a stretch is in it: every one of the hyperbolic plane, and past 16 times the camera there (draw-ink.js)
@@ -186,7 +188,8 @@ export function carrier(disc, kind) {
     }
     // (the two that go round the far point. `put` has no place for what stands close by it: on the one that is far off the picture, on the other in the last half px of its rim. Who lays what reaches over it asks `round`)
     const near = chart === 'lambert' ? -0.995 : -0.9995, disk = chart === 'lambert' ? { cx: G.cx, cy: G.cy, R: G.Rpx, k: 0.5 * G.Rpx } : null;
-    const place = (o) => { projectSphereInto(G, t, o); o[3] = 1; return Number.isFinite(o[0]) && Number.isFinite(o[1]) ? 1 : 0; };
+    // (a round dot gets small by the rim of the disc as by a globe's edge: so far from the edge it stands, by the disc's radius)
+    const place = (o) => { projectSphereInto(G, t, o); o[3] = disk ? Math.sqrt(0.5 * (1 + t[2])) : 1; return Number.isFinite(o[0]) && Number.isFinite(o[1]) ? 1 : 0; };
     const R = disk ? G.Rpx : G.S * Math.sqrt((1 - near) / (1 + near)), out = disk
       ? (s, z) => { const l = Math.sqrt(s * s + z * z); return R * Math.sqrt((l - z) / (2 * l)); }
       : (s, z) => Math.min(R, G.S * (z < 0 ? (Math.sqrt(s * s + z * z) - z) / Math.max(s, 1e-12) : s / (Math.sqrt(s * s + z * z) + z)));
@@ -194,10 +197,17 @@ export function carrier(disc, kind) {
       at(P, x);
       if (t[2] >= near) return place(o);
       const r = out(Math.sqrt(t[0] * t[0] + t[1] * t[1]), t[2]), a = Math.atan2(t[1], t[0]);
-      o[0] = G.cx + r * Math.cos(a); o[1] = G.cy - r * Math.sin(a); o[2] = disk ? disk.k : G.S / (1 + near); o[3] = 1;
+      o[0] = G.cx + r * Math.cos(a); o[1] = G.cy - r * Math.sin(a); o[2] = disk ? disk.k : G.S / (1 + near); o[3] = disk ? Math.sqrt(Math.max(0, 0.5 * (1 + t[2]))) : 1;
       return 1;
     };
-    const round = { cx: G.cx, cy: G.cy, R, out, at: atFar };
+    // (a round dot of the ball is one on the stereographic map, too: by the far point a far larger one than its middle says, that stands farther out, and with that point in it, all that lies outside of a circle, far beside the picture)
+    const dot = (o, r) => {
+      const u = o[0] - G.cx, v = o[1] - G.cy, q = (Math.hypot(u, v) * Math.tan(0.5 * r)) / G.S;
+      if (q > 0.95) return false;
+      if (q > 0.125) { const k = 1 + (Math.min(1, 8 * q - 1) * q * q) / (1 - q * q); o[0] = G.cx + k * u; o[1] = G.cy + k * v; o[2] *= k; }
+      return true;
+    };
+    const round = { cx: G.cx, cy: G.cy, R, out, at: atFar, dot: disk ? () => true : dot, near: disk ? Infinity : 0.25 * G.S, far: out(Math.sin(0.5), -Math.cos(0.5)) };
     return { ...base, pieces: true, limb: disk, round, put: (P, x, o) => { at(P, x); return t[2] < near ? 0 : place(o); } };
   }
   if (kind === 'E' && disc.euclidChart !== 'plane' && typeof disc.euclidGeom === 'function') {
