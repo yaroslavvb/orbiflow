@@ -211,14 +211,16 @@ test('there and back an assignment is the same at every wall, also on a surface 
 test('from the geodesic strip and from the ring of a tube M opens the band with the same place in the middle, and as large along the waist', () => {
   const off = [];
   // (in an upright window the full app has its picture in a square over its cards, and the strip stands upright in none of his)
-  for (const [size, pane] of [[SIZE], [[1376, 894]], [[443, 771], [443, 443]]]) for (const sig of ['ff', 'fx', 'f*', '22f']) for (const chart of ['geodesic', 'ring', 'band']) for (const more of ['', `&z=${(1 + 3 * roll()).toFixed(3)}&pan=${(0.5 * (roll() - 0.5)).toFixed(3)}_${(0.8 * (roll() - 0.5)).toFixed(3)}`, ...(chart === 'geodesic' ? [`&z=${STRIP_ZOOM_MIN}`] : [])]) {
+  for (const [size, pane] of [[SIZE], [[1376, 894]], [[443, 771], [443, 443]], [[923, 412]]]) for (const sig of ['ff', 'fx', 'f*', '22f']) for (const chart of ['geodesic', 'ring', 'band']) for (const more of ['', `&z=${(1 + 3 * roll()).toFixed(3)}&pan=${(0.5 * (roll() - 0.5)).toFixed(3)}_${(0.8 * (roll() - 0.5)).toFixed(3)}`, ...(chart === 'geodesic' ? [`&z=${STRIP_ZOOM_MIN}`] : [])]) {
     const words = `k=${sig}&chart=${chart}&v=0_${[Math.PI * (roll() < 0.5), 0.9 * roll(), 0].join('_')}${chart === 'band' ? more.replace(/&pan.*/, '') : more}`, at = pane ?? size, S = full(words, { size: at }), G = S.disc.hypGeom(), app = mini(press(S).miniAddress(), size), { state: { chart: here, scene }, eye } = app, view = eye.view(), mid = through(view, size.map((v) => v / 2));
     // (what is in the middle of the pane: of the room of a ring, which has a hole there as it opens, and then the top of its waist counts)
     const p = S.disc.toPoint(chart === 'ring' ? S.disc.fitW() / 2 : at[0] / 2, at[1] / 2)?.p ?? [0, 0, 1], { G: H2 } = scene, q = H2.norm(here.toModel(mid)), beside = H2.norm(here.toModel([mid[0] + 1e-3, mid[1]]));
     // (a length along the waist, for off it the strip has two measures)
     const along = chart === 'geodesic' ? G.S / Math.hypot(1, p[1]) : scaleAt(G, p), px = (1e-3 * view.radius) / H2.dist(q, beside), home = (frame) => placeOf(homeOf(scene, frame)), [a, b] = [home(H2.lift(H2.norm(apply(picToDomMatrix(S.m, baseFluidDomain(S.m)).M, p)))), home(mul(view.matrix, H2.lift(q)))];
     const far = Math.min(H2.dist(a, b), ...scene.walls.map((w) => H2.dist(a, apply(w.outward, b)))) * px;
-    if (here.id !== 'band' || !(Math.abs(px / along - 1) < 1e-3) || !(far < 0.1)) off.push(`${size}, ${words}: ${px.toFixed(1)} px for ${along.toFixed(1)}, ${far.toFixed(2)} px off`);
+    // (a phone on its side is so wide that a ring's band would not fill it, and has it larger: eleven units to either side, all that a card has digits for)
+    const end = (Math.abs(through(view, [0, size[1] / 2])[0]) * Math.PI) / 2, isAsLarge = Math.abs(px / along - 1) < 1e-3 || (px > along && end > 10.99);
+    if (here.id !== 'band' || !isAsLarge || !(end < 11.01) || !(far < 0.1)) off.push(`${size}, ${words}: ${px.toFixed(1)} px for ${along.toFixed(1)}, ${far.toFixed(2)} px off, ${end.toFixed(1)} units to a side`);
   }
   assert.deepEqual(off, []);
 });

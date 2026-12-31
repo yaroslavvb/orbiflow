@@ -35,7 +35,7 @@ const hold = (on) => [{ act: 'pointerdown', on }, rest(3, 400), { act: 'pointeru
 const ask = (fn, ...a) => ({ act: 'run', js: `return JSON.stringify((${fn})(o${a.map((v) => `, ${JSON.stringify(v)}`).join('')}))` });
 /** A walk from an address: what the page answered to each question, in their order. */
 async function walk(address, steps, device = 'laptop') {
-  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'what the page says', device, address: `#${address}`, theme: 'dark', steps: [...rest(40), ...steps.flat(Infinity)] } });
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'what the page says', device, address: address[0] === '?' ? address : `#${address}`, theme: 'dark', steps: [...rest(40), ...steps.flat(Infinity)] } });
   assert.equal(fell, undefined);
   assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
   const said = lines.filter((l) => l.startsWith('  gives "')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
@@ -144,6 +144,9 @@ test('an address has the picture alone where it says so, and the page with its k
     // (nobody has pressed anything where an address has done it: the keyboard is not taken to the key, where the next Space would press it)
     for (const k of [2, 4, 6, 9]) assert.notEqual(said[i][k][2], 'full-btn', `${address} on ${device}, ${k}`);
   });
+  // (and the word may stand before the #, where it holds for each address after it that says nothing, until one says no or a hand brings the page back)
+  const next442 = go('k=442&print=pebbles', 12), [no, hand] = await Promise.all([go('k=632&print=quotient&full=0', 12), click('#full-exit', 10)].map((ends) => walk('?full=1#k=632&print=pebbles', [how, next442, how, ends, how, next442, how, go('k=333&print=pebbles', 12), how])));
+  for (const [name, got] of Object.entries({ no, hand })) assert.deepEqual(got.map(([full, inert]) => [full, inert]), [true, true, false, false, false].map((on) => [on, on]), `?full=1, ${name}`);
 });
 test('on the whole screen what has faded away comes back into sight with a step of the Tab key', async () => {
   const seen = ask(() => document.documentElement.dataset.fullSeen);

@@ -193,17 +193,26 @@ test('up a cusp the lines of Quotient let go, and its two tones run into their m
       const [right, up] = [0, 1].map((k) => apply(home, times(dpr * step, I3.slice(3 * k, 3 * k + 3))));
       return light(paint({ p: placeOf(home), hand: G.hand(home), right, up, pixel: step / inradius }));
     }
-    // On average once round the cusp, where that takes so many CSS pixels.
-    function turn(px) {
+    // The places once round the cusp, where that takes so many CSS pixels.
+    function round(px) {
       const height = Math.log(213 / px);
       const above = G.slide(Math.abs(height), (Math.sign(-height) * Math.PI) / 2);
-      return total(range(40).map((i) => lightAt(compose(cusp.home, horo((i + 0.5) / 40), above)))) / 40;
+      return range(40).map((i) => lightAt(compose(cusp.home, horo((i + 0.5) / 40), above)));
     }
+    const turn = (px) => total(round(px)) / 40;
     // The mean of a light tone and a deep one, whichever hue it is, and before that never much darker.
     const end = turn(0.02);
     assert.ok(end > 0.33 && end < 0.53, `${sig}: ${end} at the end of its cusp`);
     for (const [px, least] of Object.entries({ 100: 0.75, 25: 0.75, 12: 0.75, 6: 0.75, 3: 0.8, 1: 0.95 }))
       assert.ok(turn(px) > least * end, `${sig}: ${turn(px)} for ${end} where a turn takes ${px} px`);
+    // With no lines the triangles would still be light and deep in turn, and flicker once each is smaller than a pixel.
+    for (const [px, most] of Object.entries({ 1: 0.1, 0.1: 0.02 })) {
+      const seen = round(px);
+      assert.ok(
+        Math.max(...seen) - Math.min(...seen) < most,
+        `${sig}: from ${Math.min(...seen)} at ${px} px`,
+      );
+    }
     // Round a cone or a corner that is no cusp the lines are as dark as ever.
     for (const { home, order } of features.filter((f) => f.order < Infinity)) {
       const ring = range(90).map((i) => lightAt(mul(home, G.slide(4 / 213, (i * Math.PI) / 45))));
