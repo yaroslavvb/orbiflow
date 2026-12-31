@@ -105,12 +105,15 @@ test('disc.setZoom clamps zoom and updates Rpx, scaleE, radius, toPoint, unitAt,
     assert.equal(disc.Rpx(), RpxBase);
     assert.ok(Math.abs(disc.scaleE - scaleEBase) < 1e-12);
 
-    // Clamp bounds (8.0 for non-H, unbounded for hyperbolic 'H')
+    // Clamp bounds (0.35 to 8.0; a ball's ends, and the far one of the hyperbolic plane, are the page's to say: page-ask.js)
     assert.equal(disc.setZoom(0.05), 0.35);
     assert.equal(disc.zoom, 0.35);
-    disc.kind = 'S';
+    disc.kind = 'B';
     assert.equal(disc.setZoom(25), 8.0);
     assert.equal(disc.zoom, 8.0);
+    disc.kind = 'S';
+    assert.equal(disc.setZoom(0.2275), 0.2275);
+    assert.equal(disc.zoom, 0.2275);
     disc.kind = 'H';
     assert.equal(disc.setZoom(25), 25);
     assert.equal(disc.zoom, 25);

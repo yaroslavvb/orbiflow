@@ -42,7 +42,7 @@ export function chartsFromAddress(page, href) {
 export function createPageCharts({ page, ask, parts }) {
   const { disc, fluid } = parts;
   const print = page.print;
-  const { isKind, activeEuclidChart, onBand, radialRefused, activeSphereChart, patZoomMin } = ask;
+  const { isKind, activeEuclidChart, onBand, radialRefused, activeSphereChart, patZoomMin, paneSize } = ask;
   const { aimTilt, aims, aim, uhpAngleFor, aimNow } = parts.aim;
 
   /**
@@ -99,7 +99,7 @@ export function createPageCharts({ page, ask, parts }) {
     // (the geodesic strip's own line stays where it is, and the picture has been shifted along the ends by a hand: strip-chart.js. The ring has nothing in its middle: there it is the place at the top of its waist)
     if (isKind('H') && isOfTubes(page.view.chartKind)) return ORIGIN.slice();
     // (with the Surface in front it has the small pane, and in one of another shape the half-plane's middle is another place: a slider that was taken back there left the picture .06 of the plane's unit aside. Found Sun 27 Dec 2026)
-    const { width: W, height: H } = (page.layout.mainTab !== 'pattern' && parts.layout.frontPane()) || disc.rect();
+    const { width: W, height: H } = paneSize();
     const flat = isKind('E'), { off, deep } = disc.placed(), zoom = page.view.patZoom, fitW = W + 2 * disc.freeMid(), aside = off.map((v) => v * placeUnit(fitW, H));
     const G = flat ? euclidChartGeom(activeEuclidChart(), W, H, { subtype: flatSubtype(), zoom, scaleE: disc.scaleE, cellScale: disc.cellScale, riemannView: page.view.riemannView, fitW, panX: aside[0], panY: aside[1] })
       : chartGeom(page.view.chartKind, W, H, page.view.uhpAngle, zoom, fitW, ...aside, deep);
@@ -204,7 +204,10 @@ export function createPageCharts({ page, ask, parts }) {
     // (while Unfold is on its way the disc paints what the figure wears, as near as that wants it)
     if (print.torusMode !== 'paint') disc.setZoom(page.view.patZoom);
   }
-  /** The zoom is brought between the new chart's two ends: on a flat surface, between those of the place that is in its middle now. */
+  /**
+   * The zoom is brought between the new chart's two ends: on a flat surface, between those of the place that is in its middle now; and the maps of a ball end each at a number of its own (sphere-chart.js, sphereZoomEnds). Of a ball that is done
+   * once the Pattern is seen (page-print.js, syncTorus), for what lies open of it on the Surface is a globe in any of them, and may be nearer than the map comes
+   */
   function keepZoomWithin() {
     const was = page.view.patZoom, now = Math.max(patZoomMin(), Math.min(parts.camera.zoomEnd(), was));
     if (now !== was) { parts.camera.setZoom(now, true); parts.meters.resetFidelityZoom(page.view.patZoom); }
@@ -294,7 +297,7 @@ export function createPageCharts({ page, ask, parts }) {
     if (hyp && !radialRefused(now())) page.choice.chartHis = chart === defaultHypChart(page.view.m) ? null : chart;
     take(chart, changed, stood);
     // (its zoom first: what lies open under a hand stayed as near as the plane had been when the ring was taken, and shrank at the hand's next motion)
-    if (changed) { disc.setViewOffset(0, 0); if (isKind('E')) keepZoomWithin(); parts.openHand.chartTaken(); }
+    if (changed) { disc.setViewOffset(0, 0); if (isKind('E') || (isKind('S') && (page.layout.mainTab === 'pattern' || print.torusMode === 'tiled'))) keepZoomWithin(); parts.openHand.chartTaken(); }
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);
@@ -326,5 +329,6 @@ export function createPageCharts({ page, ask, parts }) {
   return {
     openIn, openAxis, setActiveEuclidChart, syncRingCopies, activeEuclidGeom, syncLockY, placeInMiddle, bandNow, bandState, noteLine, holdBand,
     whyNotView, setChart, stepView, leaveDeep, afterSheet,
+    keepZoomWithin,
   };
 }

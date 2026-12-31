@@ -65,7 +65,7 @@ function wayHomeOf(m, play, { told = [], on = false } = {}) {
   const page = { view: { m, chartKind: 'disc', gone: I3 }, pane: {}, hand: {}, choice: { centreAt: null }, layout: {} }, path = { dir: null };
   let made = null;
   const places = createPagePlaces({
-    page, dom: { $: () => null }, ask: { hasPattern: () => true, onBand: () => false, activeEuclidChart: () => 'plane' },
+    page, dom: { $: () => null }, ask: { hasPattern: () => true, onBand: () => false, activeEuclidChart: () => 'plane', zoomTold: () => 1 },
     parts: {
       disc: nobody, fluid: nobody, meters: nobody, loop: nobody, charts: nobody, cuts: nobody, words: nobody,
       url: { address: () => told.push('address'), touch() {} },

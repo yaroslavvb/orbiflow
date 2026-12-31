@@ -175,13 +175,14 @@ test('a line of the ball goes onto a sheet without a break, and comes back: shut
 
 // ---- the first view, at each of his screens
 
-test('the whole ball is in sight as each sheet opens, at every one of his screens, and stands in the middle', () => {
+test('the whole ball is in sight as each sheet opens, at every one of his screens but for the sides of Mercator\'s strip where the picture is no wider than high, and stands in the middle', () => {
   for (const d of DEVICES) {
     // (a wide window is all picture; an upright phone's picture is a square of the window's width less its margins)
     const W = d.viewport.width < 600 ? d.viewport.width - 22 : d.viewport.width, H = d.viewport.width < 600 ? W : d.viewport.height;
     for (const c of SHEETS) {
       const T = sheetOf(c), G = sphereChartGeom(c, W, H, [0, 0], 1), copies = sheetCopies(G, T.span);
-      let seen = 0, n = 0;
+      // (of Mercator's strip an upright phone shows some four fifths of a turn since Wed 30 Dec 2026, as Orbiflow Mini does: "match full to the mini". Until then all of one, a third smaller. And of 100 parts 97 are in the laptop's window in Spacesheep's frame, which is hardly wider than high)
+      let seen = 0, n = 0; const part = c === 'mercator' ? Math.min(1, W / (T.play * G.S)) : 1;
       for (let i = 0; i < 1500; i++) {
         const p = onBall();
         // (Mercator's poles are out at infinity: what a first view holds of it ends at 80 degrees)
@@ -190,9 +191,9 @@ test('the whole ball is in sight as each sheet opens, at every one of his screen
         n++;
         if (copies.some((t) => Math.abs(G.S * (t.s * Z[0] + t.u)) <= W / 2 && Math.abs(G.S * (t.s * Z[1] + t.v)) <= H / 2)) seen++;
       }
-      assert.equal(seen, n, `${d.id}, ${c}: ${n - seen} of ${n} points are out of sight`);
-      // (and its features no smaller than nine tenths of Peirce's, which he likes)
-      if (c !== 'peirce') assert.ok(G.S >= 0.9 * sphereScaleAt(sphereChartGeom('peirce', W, H, [0, 0], 1), [0, 0, 1]), `${d.id}, ${c}: ${G.S}`);
+      if (part < 1) assert.ok(part > (d.viewport.width < 600 ? 0.79 : 0.97) && Math.abs(seen / n - part) < 0.04, `${d.id}, ${c}: ${seen} of ${n} points are in sight`); else assert.equal(seen, n, `${d.id}, ${c}: ${n - seen} of ${n} points are out of sight`);
+      // (and its features as large as Peirce's, which he likes, or not much smaller: Lee's have .89 of their size since those open 1.2 times as large)
+      if (c !== 'peirce') assert.ok(G.S >= 0.89 * sphereScaleAt(sphereChartGeom('peirce', W, H, [0, 0], 1), [0, 0, 1]), `${d.id}, ${c}: ${G.S}`);
       const mid = unprojectSphere(G, W / 2, H / 2);
       assert.ok(gap(mid.p, [0, 0, 1]) < 1e-12, `${c}: the point in front is in the middle`);
     }

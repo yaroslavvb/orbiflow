@@ -12,6 +12,7 @@ import { euclidSubtype, isFrieze, isRosette, defaultRiemannView } from './euclid
 import { JETS_VISCOSITY } from './viscosity.js';
 import { mul, inv, tidy } from './hyp.js';
 import { standSphere } from './sphere.js';
+import { opensByPane } from './sphere-chart.js';
 import { areaOfState } from './tree.js';
 import { cellScaleOf } from './euclid-model.js';
 import { ROSETTE_VIEW, ROSETTE_WHOLE, rosetteLocked, rosetteWhole } from './euclid-rosette.js';
@@ -29,7 +30,7 @@ import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 export function createPageLoad({ page, ask, parts, dom: { $ } }) {
   const { fluid, disc, pane: { pane }, stage } = parts;
   const print = page.print;
-  const { marksDefault, activeChart, activeEuclidChart, clampPatZoom, onBand, radialRefused, viewOf } = ask;
+  const { marksDefault, activeChart, activeEuclidChart, clampPatZoom, onBand, radialRefused, viewOf, zoomTold } = ask;
   const { uhpAngleFor, aim, aims, aimLook } = parts.aim;
 
   // ---- the steps of an opening, in their order: what one of them leaves, the next ones read
@@ -129,6 +130,17 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
       disc.setDeep({ ...ent.deep, mid: disc.freeMid() });
     }
   }
+
+  /** An address tells how near Mercator's strip is by the shape of its pane (page-address.js, zoomUnit), and that is as it will be once the cards stand: on a phone the scissors' cards take some of it. */
+  function openAsTold(look) {
+    if (!look?.zoomSaid || page.view.m.kind !== 'S' || !opensByPane(activeChart())) return;
+    disc.invalidateSize();
+    const near = clampPatZoom(look.zoomSaid / zoomTold(1));
+    if (near !== page.view.patZoom) { parts.camera.setZoom(near, true); parts.meters.resetFidelityZoom(near); }
+  }
+
+  /** How near a hand has brought what lies open, by an address: of a ball so many times as near as the Pattern stands as that says of the two, for a map of it tells its zoom by another size than the page counts by (page-address.js, fullAddress). */
+  const nearerBy = ({ hand, zoomSaid }) => (hand.zoom && zoomSaid && page.view.m.kind === 'S' ? (hand.zoom / zoomSaid) * page.view.patZoom : hand.zoom);
 
   /** The band opens on its line, and so does the geodesic strip, unless an address says where the picture stands: its line is then where it lies. */
   function openBand(look) {
@@ -317,12 +329,12 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     parts.loop.setDraw3First(true);
     writeCards(keepField);
     if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); parts.cuts.refreshPreview(); }
-    parts.words.say(); parts.cards.syncCards(); parts.pane.paneBuild(false, true);
+    parts.words.say(); parts.cards.syncCards(); openAsTold(look); parts.pane.paneBuild(false, true);
 
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
     // (and the card that it has open over Unfold says what lies open: it was written before that did, about-html.js, unfoldedOn)
-    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { parts.about?.about?.refresh(); if (look.hand) parts.openHand.put({ ...look.hand, by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
+    if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { parts.about?.about?.refresh(); if (look.hand) parts.openHand.put({ ...look.hand, zoom: nearerBy(look), by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     // (page-url.js: where nobody had chosen that print the Surface and the scissors bring their own again from here on)
     if (look?.whose) page.choice.printExplicit = look.whose.chosen;
     // (and the print that waited there while Unfold was open waits again)

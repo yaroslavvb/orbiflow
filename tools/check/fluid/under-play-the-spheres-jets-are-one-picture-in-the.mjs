@@ -12,7 +12,8 @@ section('his note of Fri 11 Dec 2026, 10:27 ("The stereographic view of the jets
   const desk = { viewport: { width: 1100, height: 800 }, colorScheme: 'dark' };
   const rows = [];
   for (const sig of ['*532', '*223']) {
-    const { ctx, page: P } = await openBare(desk, `k=${sig}&chart=stereo&print=jets&play=1`);
+    // (as large as the map opened on that day: since Wed 30 Dec 2026 it opens 1.54 times as large, and the circle lies beside this picture)
+    const { ctx, page: P } = await openBare(desk, `k=${sig}&chart=stereo&print=jets&play=1&z=1`);
     await P.waitForFunction(() => { const s = window.orbiflow.state(); return s.chart === 'stereo' && s.moving; }, null, { timeout: 15000 }).catch(() => null);
     await pictured(P);
     await P.waitForTimeout(4500);

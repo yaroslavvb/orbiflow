@@ -9,10 +9,11 @@ import { stepped } from '../helpers/stepped.mjs';
 // The class: the prints of the short list, and Voronoi of the long one, on a surface of each geometry and on a ball's flat charts. The Clocks and Draw
 // go on by themselves, and are left out.
 // (A third word: how much a cell may change, where that is more than a twentieth of white. By a knot of Peirce's square the ball is shown so large that a
-// texel of the card's six faces covers some four px: the edge of a band is soft there, and sharp on the canvas. One cell, 5.5 %.)
+// texel of the card's six faces covers some four px: the edge of a band is soft there, and sharp on the canvas. One cell, 5.5 %.
+// The square opens 1.21 times as large since Wed 30 Dec 2026: 6.1 to 6.4 %.)
 const PRESSES = [
   ['*642', 'weave'], ['*642', 'quotient'], ['*642', 'chain'], ['632', 'weave'], ['632', 'quotient'],
-  ['*532', 'weave'], ['*532&chart=stereo', 'weave'], ['*532&chart=stereo', 'chain'], ['*532&chart=peirce', 'weave'], ['*532&chart=peirce', 'chain', 0.06], ['532&chart=lambert', 'chain'],
+  ['*532', 'weave'], ['*532&chart=stereo', 'weave'], ['*532&chart=stereo', 'chain'], ['*532&chart=peirce', 'weave'], ['*532&chart=peirce', 'chain', 0.07], ['532&chart=lambert', 'chain'],
 ];
 
 // (A card that links its programs beside its line, a Mac's or an iPad's: the page has seen it do so on an earlier visit, src/card-programs.js. Where a program is there by the next picture, as here, it would not show.)
@@ -44,7 +45,7 @@ section('another print out of the running Jets comes at once, and as it stays: i
     if (!(got.max <= most)) rows.push(`${name}: from its first picture to its own painter's ${pct(got.max)} of white in the cell at (${got.x}, ${got.y}), and ${got.over} cells above 5%`);
     said.push(`${name} ${pct(got.max)}${isBall ? ` from picture ${got.from}` : ''}`);
   }
-  ok(rows.length === 0 && said.length === PRESSES.length, 'the Weave, the Quotient and Voronoi, on a hyperbolic surface, a flat one and a ball in four charts: no cell of 8 px changes by more than 5% of white between the first picture and that of the print\'s own painter (6% by a knot of Peirce\'s square)',
+  ok(rows.length === 0 && said.length === PRESSES.length, 'the Weave, the Quotient and Voronoi, on a hyperbolic surface, a flat one and a ball in four charts: no cell of 8 px changes by more than 5% of white between the first picture and that of the print\'s own painter (7% by a knot of Peirce\'s square)',
     rows.length ? rows.join('; ') : `(the worst cell: ${said.join(', ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);

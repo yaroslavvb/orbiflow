@@ -38,7 +38,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn: defaultEuclidChart,
       print, marksOn: marksOn(), marksDefault: marksDefault(),
       jetsLook: parts.fluid.getJetsLook(), jetsNozzle: parts.fluid.getNozzle(), jetsViscosity: parts.printMenu.getViscosity(), jetWells: parts.fluid.wellOverride(), jetStyle: parts.fluid.getJetStyle(), tc, each: tc ? tcEachWord() : '', fig: tc ? parts.body.copyWord() : '', waveInks: parts.fluid.getWaveInks(),
-      patZoom: page.view.patZoom, viewOffset: stands.off,
+      patZoom: page.view.patZoom, paneSize: ask.paneSize, viewOffset: stands.off,
       deepZoom: stands.deep,
       deepView: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.view : null,
       deepPerm: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.colorPerm : null,
@@ -143,7 +143,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + undrawn(previous));
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
-  function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf }); }
+  function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf, paneSize: ask.paneSize }); }
   function openLook(model, hash) {
     bar = inBar();
     const said = lookOf(hash, model), its = said.named ? whoseIn(hash) : null, waits = its?.aside?.words;
@@ -157,7 +157,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   /** This view in Orbiflow Mini. (It has no beats: what time does to the colours by itself is left out, and Mini shows the colours and the times. With it Mini would show neither) */
   function miniAddress() {
     const { step } = tcGet(), a = { ...tcGet(), step: 0 }, base = a.set ? tcSaidOn(a.sig) : null, tc = base ? tcStandardText(base, a) : step ? tcText(a) : '';
-    const stands = miniView(page.view.m, ask.activeChart(), page.view.patZoom, parts.disc, parts.play.isOn() ? parts.play.wayNow() : null);
+    const stands = miniView(page.view.m, ask.activeChart(), ask.zoomTold(), parts.disc, parts.play.isOn() ? parts.play.wayNow() : null);
     return miniLink(fullAddress(), { chart: ask.activeChart(), v: viewToken(page.view.m), marks: marksOn(), tc: step ? tc || null : tc, stands }, miniHome(location.href, parts.theme.FRAMED_ELSEWHERE));
   }
   return { noteFresh, fullAddress, miniAddress, address, touch, flush, waits, addressNow, openLook };

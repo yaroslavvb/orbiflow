@@ -53,7 +53,7 @@ test('overlayClipOf returns exact clip region across all hyperbolic, spherical, 
 });
 
 test('stampPeirceOverlayCurve lifts great circles and mirror walls across all visible Peirce tiles with no cross-tile jumps', () => {
-  const G = sphereChartGeom('peirce', W, H, [0.3, -0.2], 1.1);
+  const G = sphereChartGeom('peirce', W, H, [0.3, -0.2], 0.913);
   const tiles = peirceVisibleTiles(G, 2.4 * PEIRCE_K);
   assert.ok(tiles.length >= 6, `expected multiple visible Peirce tiles, got ${tiles.length}`);
 

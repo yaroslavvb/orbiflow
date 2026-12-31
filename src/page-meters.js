@@ -13,7 +13,7 @@ import { chainGlOf } from './page-disc.js';
 
 export function createPageMeters({ page, ask, parts, dom: { $, rootEl, p2El }, times }) {
   const print = page.print;
-  const { fluidy, activeChart } = ask;
+  const { fluidy, activeChart, zoomTold } = ask;
   const fluidInitStats = parts.fluid ? parts.fluid.stats() : null;
   const meters = createPageFidelity({
     rootEl,
@@ -59,7 +59,7 @@ export function createPageMeters({ page, ask, parts, dom: { $, rootEl, p2El }, t
     getUnfView: () => parts.guests.getUnfView(),
     getZipView: () => parts.guests.getZipView(),
     fluidy,
-    activeChart: () => activeChart(),
+    activeChart: () => activeChart(), zoomTold: () => zoomTold(),
     isRosette,
     getTimes: () => times,
     fitMain: () => parts.layout?.fitMain(),

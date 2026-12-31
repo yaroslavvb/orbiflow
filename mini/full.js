@@ -1,6 +1,5 @@
-// The full app beside this one, for the links between the two and for the size at which a view opens. At the same zoom
-// it shows some charts larger or smaller than we do. And where a map repeats it tells the slide of that with the turn
-// of the ball, in the numbers of v.
+// The full app beside this one, for the links between the two and for the size at which a view opens. Where a map
+// repeats it tells the slide of that with the turn of the ball, in the numbers of v.
 import { fold } from './fold.js';
 import { TAU, clamp, times } from './math.js';
 import { copyOf } from './time-color.js';
@@ -18,7 +17,8 @@ export const wideIn = (scene, units = 2.35) => units * Math.sqrt(Math.max(1, cel
 export const cardIn = (width, height) =>
   width < 900 ? 360 : clamp(Math.min(0.27 * width, 0.5 * width - 0.32 * height), 300, 360);
 
-// How large it shows a chart, beside ours at the same zoom, in a window of so many pixels.
+// How large its links have a chart, beside ours at the same zoom, in a window of so many pixels. A view opens so. Only
+// three maps of a ball took our size there since, and their zoom is still told by the one of before.
 export function largerIn([width, height], { scene, chart }) {
   const least = Math.min(width, height);
   const cells = cellsAround(scene);
@@ -45,7 +45,7 @@ export function poseIn(room, state, { pose, v, copy, zoom, pan, ball } = {}) {
   const [, shift = 0, time = 0, reverse] = copy ?? [];
   const told = matrix && { matrix, copy: copyOf(tc, { shift, time, reverse }, scene.G.hand(matrix)) };
   const place = told && scene.kind === 'H' ? fold(scene, tc, told) : told;
-  const near = zoom && zoom * largerIn(room, state);
+  const near = zoom ? zoom * largerIn(room, state) : chart.start;
   const [x, y] = v?.numbers.slice(4) ?? [];
   const slide = chart.sheet && isFinite(x + y) && times(near / chart.sheet, [x, -y]);
   return { ...place, zoom: near, pan: slide || pan, ball };

@@ -8,6 +8,7 @@ import { between, handOf, handToken } from '../src/open-hand.js';
 import { I3, PLANES, apply, det, mul } from '../src/three-planes.js';
 import { dist, inv, rot, tx } from '../src/hyp.js';
 import { quatToMat3 } from '../src/sphere.js';
+import { openingZ } from '../src/sphere-chart.js';
 import { ROOT_NEAR, cutsOf, decode, encode, makeModel, nameView, piecesOf, placed, refreshView, rootAt, setLen, settle, viewToken } from '../src/model.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { build } from '../src/figure-layout.js';
@@ -119,6 +120,17 @@ test('an address has the Pattern as it stood before the hand, and what that did 
   assert.equal(lookOf('#k=3333&unf=0.5&hand=1_2', makeModel('3333'), OPTS).hand, null);
   assert.equal(lookOf('#k=532&unf=0.5&hand=1_2_0', makeModel('532'), OPTS).hand, null, 'three numbers are no turn of a globe');
   assert.equal(lookOf('#k=23&hand=1_2_0', makeModel('23'), OPTS).hand, null);
+});
+
+// (a link tells the zoom of three maps of a ball by the size that they opened with before Wed 30 Dec 2026: src/sphere-chart.js, openingZ. By that of the page itself beside it, a hand\'s was another number of times as near in the page that opened it)
+test('on a map of a ball how near the hand has brought it is told by the same measure as the zoom beside it, and where none is said by the one that the map opens with', () => {
+  const m = makeModel('532'), by = quatToMat3([0.1, 0.4, 0.2, 0.9]), paneSize = () => ({ width: 443, height: 443 });
+  for (const chart of ['globe', 'stereo', 'peirce', 'mercator']) for (const zoom of [1, 1.7, 0.6]) {
+    const stood = { view: m.st.view, root: m.st.root, zoom, off: [0, 0] }, words = addressOf(m, { sphereChart: chart, paneSize, zoom, hand: { by, ...stood, now: { zoom: 1.5 * zoom, off: [0, 0] } } }), z = wordOf(words, 'z'), its = Number(wordOf(words, 'hand').split('_')[4]);
+    assert.equal(z === null, zoom === 1, words);
+    assert.ok(Math.abs(its / Number(z ?? 1) - 1.5) < 1e-6, words);
+    assert.ok(Math.abs(Number(z ?? openingZ(chart, paneSize)) - zoom * openingZ(chart, paneSize)) < 1e-6, words);
+  }
 });
 
 test('with a hand\'s word the Lengths are told to the last digit, and without it in five places', () => {

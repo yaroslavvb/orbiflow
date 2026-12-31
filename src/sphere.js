@@ -6,7 +6,7 @@ import { analyse, tiles as symTiles } from './vendor/sym/orbifold.js';
 import { I3, mul, apply, det } from './vendor/sym/geom.js';
 import { rot as rotZ } from './hyp.js';
 import { wrapSheetPan } from './sphere-chart.js';
-import { lone, lift, isMotif } from './motifs.js';
+import { area2, lone, lift, isMotif } from './motifs.js';
 import { dot3, cross3, norm3, quatOfRows, rodrigues, clamp, combine3 } from './gl-math.js';
 import { COLORS, LETTERS, orderText } from './signature.js';
 import { onBall } from './chart-common.js';
@@ -993,7 +993,9 @@ export function commasSphere(st, style = 'commas') {
     // (a print of motifs.js: its lone figure where the comma stood, as large as the comma was (the comma reaches
     // 0.57 of its size from its place), and under each figure its dark edge, a little larger: `edge` marks those,
     // and they come first, so that every drawer paints them first)
-    const got = lone(style, 0.57 * size), on = (poly) => lift(poly, 'S').map((q) => norm3(apply(F, q)));
+    // (counterclockwise, as the comma goes: by that the canvas tells on a map which side of an outline is the figure's (sphere-draw.js, traceStereoFill). The planks of the Pinwheels go the other way round, and until Wed 30 Dec 2026 the first picture
+    // of theirs on the stereographic map and on the two discs of a ball, until the card's painter is there, was all of one color)
+    const got = lone(style, 0.57 * size), on = (poly) => lift(area2(poly) < 0 ? poly.slice().reverse() : poly, 'S').map((q) => norm3(apply(F, q)));
     const polys = [];
     for (const poly of got.edge) polys.push(...copies(on(poly), { edge: true }));
     for (const poly of got.fill) polys.push(...copies(on(poly), null));

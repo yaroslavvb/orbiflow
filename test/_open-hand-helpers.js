@@ -111,7 +111,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   Object.assign(page.view, { m, wallpaperChart: 'plane', rosetteChart: 'plane', friezeChart: 'plane', sphereChart: 'globe', chartKind: 'disc', patZoom: zoom, patLogZoom: Math.log(zoom) });
   if (chart ?? flat) page.view[CHART_OF[m.kind](m)] = chart ?? flat;
   Object.assign(page.print, { kind, torusMode: mode, unpainted: mode === 'plane' }); Object.assign(page.layout, { mainTab: 'surface', decomposing: false }); Object.assign(page.pane, { dirty2: false, scStale: false });
-  const ask = createPageAsk(page, { fluidHasPiece: no }), said = { draws: 0, asked: 0, stage: 0, within: [], apart: [], play: 0, tapped: 0, painted: 0, reset: 0, url: 0 }, parts = {};
+  const ask = createPageAsk(page, { fluidHasPiece: no, paneSize: () => disc.rect() }), said = { draws: 0, asked: 0, stage: 0, within: [], apart: [], play: 0, tapped: 0, painted: 0, reset: 0, url: 0 }, parts = {};
   let told = null;
   /** The panel stands over the right of this pane while something is asked of it. */
   const beside = (act) => { const was = panel.left; panel.left = openW < W ? corner[0] + openW : null; try { return act(); } finally { panel.left = was; } };
@@ -130,7 +130,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   stage.setTorusUnfold = (w) => { told = w; said.stage++; if (w?.shape && stage.pose?.model !== w.shape.id) stage.setPose(posedAs(w.shape.id, [0, 0, 0], 1)); tell(w); };
   if (!fenced) { const { sheetSeen } = stage; stage.sheetSeen = () => { const seen = sheetSeen(); return seen && { ...seen, wall: null }; }; }
   // (at the end of Unfold the Pattern's own stage stands in the Surface's pane: page-print.js, lend)
-  const isLent = () => !!parts.print?.lent(), discRect = () => (isLent() ? paneRect() : smallRect()), c2 = canvasOf(discRect), disc = parts.disc = createPageDisc({ page, parts, dom: { $: () => c2 } }), moves = () => disc.resize();
+  const isLent = () => !!parts.print?.lent(), discRect = () => (isLent() ? paneRect() : smallRect()), c2 = canvasOf(discRect), disc = parts.disc = createPageDisc({ page, ask, parts, dom: { $: () => c2 } }), moves = () => disc.resize();
   fitDisc(disc, m);
   disc.lockY = isFrieze(m);
   // (which of them are called while the disc is another stage's: torus-print.js lays it for the next picture, and not then)

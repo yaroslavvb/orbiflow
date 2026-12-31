@@ -2,7 +2,7 @@
 //
 // His words, typed Mon 28 Dec 2026: "When I press M, it should take me to Orbiflow Mini with the same screen." Mini reads the full app's
 // words (mini/viewer/link.js) and has opening views and usual settings of its own. So what this page leaves out of its address, for it
-// opens like that anyhow, is said here: the chart, the place, the zoom, the marks, the print and how large the Jets' nozzles are (nozzle.js:
+// opens like that anyhow, is said here: the chart, the place, the zoom (mini-view.js), the marks, the print and how large the Jets' nozzles are (nozzle.js:
 // both open with the same size since Tue 29 Dec 2026, but either may change before the other). The other way is mini's own fullLink, which says the size too.
 
 import { ballFrom } from './ball-words.js';
@@ -48,7 +48,6 @@ export function miniLink(words, { chart = '', v = '', marks = false, tc = '', st
   if (tc && link.has('tc')) link.set('tc', tc); else if (tc === null) link.delete('tc');
   if (v && !link.has('v')) link.set('v', v);
   for (const [key, value] of Object.entries(stands)) link.set(key, value);
-  if (!link.has('z')) link.set('z', '1');      // (Mini opens three maps of a ball at a size of its own, and this page says a zoom of one with no word)
   link.set('marks', marks ? '1' : '0');
   // (Spacesheep keeps a view in its own address bar, but not one with a star in it)
   return `${home}#${String(link).replaceAll('*', '%2A')}`;

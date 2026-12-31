@@ -5,7 +5,7 @@
 
 import { defineFlag, flag } from './flags.js';
 import { QUAD_VS, linkProgram, isTargetWhole } from './gl-utils.js';
-import { chartMeant, chartNamed } from './chart-common.js';
+import { chartMeant, chartNamed, ZOOM_MAX, ZOOM_MIN } from './chart-common.js';
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 import { LEE, MERCATOR, LEE_SIDE, LEE_GLSL, MERC_GLSL, SHEET_REACH_GLSL, MERC_END, COMPLEX_GLSL, rowGLSL, LEE_FROM_GLSL, MERC_FROM_GLSL } from './sphere-sheet.js';
 
@@ -456,12 +456,39 @@ export function sheetLift(chart, pts, closed = true, wantFill = false) {
 }
 
 /**
- * How large the two new sheets stand at zoom 1, in px to a unit: the whole ball is in sight on every screen, and no
- * smaller for it than it must be. Lee's triangle is as tall as 95 % of the picture's lesser side (what its corners
- * lose on an upright phone is in sight in the next triangle). Mercator's strip has a whole turn across 94 % of the
- * picture, and on a wide one no less than the latitudes of 80 degrees up and down: past those its poles only grow.
+ * How large the two new sheets stand at zoom 1, in px to a unit, by the picture's lesser side. Lee's triangle is as tall
+ * as 95 % of it (what its corners lose on an upright phone is in sight in the next triangle). Of Mercator's strip it has
+ * five units, the latitudes of 80 degrees up and down: past those its poles only grow. (On an upright phone the picture
+ * is four fifths of a turn wide by that.)
  */
-const openSheet = (chartId, W, H) => (chartId === LEE_ID ? (0.952 * Math.min(W, H)) / LEE.at(0, 1)[1] : Math.min((0.94 * W) / MERCATOR.play, H / 5));
+const openSheet = (chartId, W, H) => (chartId === LEE_ID ? (0.952 * Math.min(W, H)) / LEE.at(0, 1)[1] : Math.min(W, H) / 5);
+
+/**
+ * What the `z=` of a link says of a ball's map that stands as it opens, which is a zoom of 1 inside of the page.
+ *
+ * Until Wed 30 Dec 2026 three maps opened smaller here than in Orbiflow Mini: the stereographic one at .65 of its size of
+ * now, Peirce's square with .39 of the lesser side to a K, and Mercator's strip, in an upright window, with all of a turn
+ * across it. Asked whether Mini should match them he typed that morning: "yes they should match, but maybe match full to
+ * the mini instead. Mini is meant to be a cleaner slate". A link goes on telling a zoom by the size of before. So it opens
+ * the picture that it was made of, whichever day that was (principle 5), and Mini reads the same word. One that says no
+ * zoom has the map as it opens.
+ * pane: () -> { width, height } of the picture, which the strip alone asks for.
+ */
+const WIDE = () => ({ width: 2, height: 1 }), UPRIGHT = () => ({ width: 1, height: 2 });
+const OPENING_Z = {
+  stereo: () => 1 / 0.65,
+  peirce: () => 0.47 / 0.39,
+  mercator: (pane) => { const { width: W, height: H } = pane(); return Math.min(W, H) / 5 / Math.min((0.94 * W) / MERCATOR.play, H / 5); },
+};
+// (a frame that is out of sight as the page loads has no size, and the strip no ratio in it)
+export const openingZ = (chart, pane = WIDE) => OPENING_Z[chart]?.(pane) || 1;
+/** Does that go by the shape of the picture? For the strip alone. */
+export const opensByPane = (chart) => openingZ(chart, UPRIGHT) !== openingZ(chart);
+/**
+ * How far out a chart of a ball is zoomed and how far in, [least, most] as the page counts it: to as many px as ever, whatever it opens with. (The strip has one pair for every window, that of both shapes: a picture that
+ * stands at an end does not leap with the first step of a zoom after the window was turned.)
+ */
+export const sphereZoomEnds = (chart) => [ZOOM_MIN / openingZ(chart, UPRIGHT), ZOOM_MAX / openingZ(chart)];
 
 /**
  * Screen geometry and projection parameters for a spherical chart on a W x H CSS-pixel canvas. (panX, panY: how far its middle has been shifted, px)
@@ -477,15 +504,16 @@ export function sphereChartGeom(chart, W, H, peircePan = null, zoom = 1, fitW = 
   const Rpx = RpxBase * z;
   let S, originScale, rVis = 1, zCut = 0;
   if (chartId === STEREO_ID) {
-    S = Math.max(10, 0.65 * Rpx);
+    // (the half of the ball in front has the circle that is the projective disc's, and the other half lies round it)
+    S = Math.max(10, Rpx);
     originScale = S / 2;
     const pad = 48;
     rVis = Math.hypot(Math.max(cx, W - cx) + pad, Math.max(cy, H - cy) + pad) / S;
     const r2 = rVis * rVis;
     zCut = (1 - r2) / (1 + r2);
   } else if (chartId === PEIRCE_ID) {
-    // One 2K x 2K whole-sphere tile fills 78% of min(W, H) at zoom = 1, revealing seamless neighboring tiles around all 4 edges.
-    S = Math.max(10, ((0.39 * Math.min(W, H)) / PEIRCE_K) * z);
+    // One 2K x 2K whole-sphere tile is as wide as the globe at zoom = 1, 94% of min(W, H), revealing seamless neighboring tiles around all 4 edges.
+    S = Math.max(10, Rpx / PEIRCE_K);
     originScale = S / SQRT2;
   } else if (chartId === PROJDISC_ID) {
     S = Rpx;

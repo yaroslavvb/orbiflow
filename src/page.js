@@ -86,7 +86,11 @@ const parts = {};
 const dom = createPageDom();
 wholeWindow(parts);
 /** What the page can be asked about itself (page-ask.js). */
-const ask = createPageAsk(page, { fluidHasPiece: () => !!(parts.fluid && parts.fluid.hasDomain()) });
+const ask = createPageAsk(page, {
+  fluidHasPiece: () => !!(parts.fluid && parts.fluid.hasDomain()),
+  // (the disc has a small pane of its own while the Surface is in front)
+  paneSize: () => (page.layout.mainTab !== 'pattern' && parts.layout.frontPane()) || parts.disc.rect(),
+});
 const all = { page, ask, parts, dom };
 
 const { $, still, rootEl, p2El, stage2, activeTouchPtrs } = dom;

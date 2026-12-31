@@ -28,7 +28,7 @@ section('his note of Sun 6 Dec 2026, 12:53: on the Peirce map Play slides the ma
   await S.evaluate(() => window.orbiflow.perf.tier(0));      // (the level held, for on a slow card it goes down between two pictures that are compared)
   await S.evaluate(() => window.orbiflow.waitShaders());     // (until the ball's programs are made a 2D canvas draws it, with other edges: 5 % of the picture)
   await rest(S);
-  const a0 = await at(S), px = 120, Spx = (0.39 * Math.min(a0.W, a0.H)) / K, d = px / Spx;
+  const a0 = await at(S), px = 120, Spx = (0.47 * Math.min(a0.W, a0.H)) / K, d = px / Spx;
   ok(a0.chart === 'peirce' && a0.line && a0.line.pan === true && !a0.line.axis && Math.abs(a0.line.len - 4 * K) < 1e-9 && a0.line.t && a0.line.t[0] === -1 && a0.line.t[1] === 0 && a0.label === 'Let the map slide on' && /map slide on, across the picture/.test(a0.title) && a0.pressed === 'false',
     '532 on the Peirce map: what Play does there is a slide of the map, to the left, that comes round after 4K, and the key says so',
     `(the line: ${JSON.stringify(a0.line)}; the key "${a0.label}", "${a0.title}")`);
