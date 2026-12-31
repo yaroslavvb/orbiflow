@@ -13,10 +13,10 @@ import { ballOf, turnFrom } from './ball-near.js';
 import { deepStepPx } from './hyp-deep-zoom.js';
 import { isStripGeom } from './strip-chart.js';
 import { isRingGeom } from './ring-chart.js';
-import { bandMaxTravelPx, uhpMaxTravelPx } from './chain-gl-geom.js';
+import { bandMaxTravelPx, discMaxTravelPx, uhpMaxTravelPx } from './chain-gl-geom.js';
 import { genLog, so21StepToPSU } from './vendor/motion/motion-60hz.js';
-import { inv3, mul3, rodrigues, toColMajor3, turnAngle } from './gl-math.js';
-import { UHP_ID, BAND_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
+import { apply3, inv3, mul3, rodrigues, toColMajor3, turnAngle } from './gl-math.js';
+import { UHP_ID, BAND_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, PROJDISC_ID, LAMBERT_ID } from './chart-ids.js';
 
 // One exposure sample per 2/3 of a source pixel suffices on a short
 // orthographic turn. Keep long and non-uniform projections in two passes.
@@ -39,7 +39,8 @@ const STOOD = Object.freeze([1, 0, 0, 0, 1, 0]);
 
 /**
  * The step of the surface in its chart, from the pose `bef` to the picture's own: what the blur's program is told of it, and how far it goes on the screen, CSS px: `px` by the scale that the moments have been counted by, `far` where the picture
- * goes the farthest, as the pane and the Jets measure it (chain-gl-geom.js) and the soft end is asked by. (In the band the edges go up to seven times as far as the middle line, by which `px` is.)
+ * in the window goes the farthest, as the pane measures it (chain-gl-geom.js) and the soft end is asked by. (`px` is by the chart's own middle. In the band the edges go up to seven times as far. And of a disc that is zoomed into the middle may stand
+ * out of the window: by the rim at 15 times it goes five times as far as anything that one sees, and by that a slow hand would have twice the smear that the rule gives it, from 5 px a picture on.)
  *   H  { S }          the step as a matrix: where what stood at a place then stands now
  *   E  { six, turn }  the same of the plane, by two rows, told from the place that the chart is; and of Riemann's sphere, a vector (radians)
  *   S  { back, slid } the ball's, by the rows of its inverse; and the sheet's slide
@@ -52,7 +53,8 @@ function surfaceStep({ W, H, domain, picToDom, view }, bef) {
     // (on a tube's ring a step along the waist turns the picture, and the rim goes the farthest)
     const long = Math.acosh(Math.max(1, S[8])) + Math.abs(Math.atan2(S[3] - S[1], S[0] + S[4])), isHalf = G.chartId === UHP_ID, isBand = G.chartId === BAND_ID;
     const px = long * (isRingGeom(G) ? G.rn * G.Rpx : isHalf || isBand || isStripGeom(G) ? G.S : G.Rpx);
-    return { S, from, px, far: isHalf || isBand ? Math.max(px, (isBand ? bandMaxTravelPx : uhpMaxTravelPx)(G, W, H, genLog(so21StepToPSU(S), 1), 1)) : px };
+    const seen = (isHalf ? uhpMaxTravelPx : isBand ? bandMaxTravelPx : discMaxTravelPx)(G, W, H, genLog(so21StepToPSU(S), 1), 1);
+    return { S, from, px, far: isHalf ? Math.max(px, seen) : seen };
   }
   if (domain.kind === 'E') {
     const Ge = view.euclidGeom, near = nearIn(Ge), Vi = picToDom.Vi, Vb = bef.Vi || Vi, rvPrev = near && (bef.riemannView || Ge.riemannView);
@@ -61,8 +63,10 @@ function surfaceStep({ W, H, domain, picToDom, view }, bef) {
     const scE = isInverted(Ge) ? seenScale(Ge) : (near && Ge.Rpx && Ge.stereoR) ? (2 * Ge.Rpx / Ge.stereoR) : view.scaleE;
     const dPan = Math.hypot(Vi[2] - Vb[2], Vi[5] - Vb[5]) * scE;
     // (the turn by the step's own angle. By the difference of the two poses' it was once round more in the one picture in which that goes past half a round)
-    const dRot = Math.abs(Math.atan2(own[3], own[0])) * 0.4 * Math.hypot(W, H);
-    const px = Math.max(dPan + dRot, near ? riemannTurnPx(Ge, rvPrev, W, H) : 0), far = Ge?.chartId === RING_ID ? Math.max(px, ringSpinStepPx((dPan / scE) / Ge.ringKappa, Ge.ringMid, Ge.ringKappa)) : px;
+    const turned = Math.abs(Math.atan2(own[3], own[0])), wide = 0.4 * Math.hypot(W, H), ofBall = near ? riemannTurnPx(Ge, rvPrev, W, H) : 0;
+    const px = Math.max(dPan + turned * wide, ofBall);
+    // (a picture that ends at a rim goes no farther in a turn than that does)
+    const far = Ge?.chartId === RING_ID ? Math.max(px, ringSpinStepPx((dPan / scE) / Ge.ringKappa, Ge.ringMid, Ge.ringKappa)) : near || Ge?.chartId === PROJ_ID ? Math.max(dPan + turned * Math.min(wide, Ge.Rpx), ofBall) : px;
     return { six: near ? by(near.w0) : own, own, turn: near ? turnFrom(rvPrev, Ge.riemannView) : null, from: { Vi: Vb, riemannView: rvPrev }, px, far };
   }
   const Gs = view.sphereGeom, V = picToDom.view, from = { view: bef.view || V, peircePan: bef.peircePan || [Gs.ox, Gs.oy] };
@@ -104,7 +108,7 @@ const ZOOM_COUNTS = 0.25;
 /** An end that is shorter than this part of the step is none, and so is one along a step before that was: there is no way to go back along, and the pace on it would be one divided by nothing. */
 const LEAST = 1e-3;
 /** No soft end: an even step. */
-export const NO_END = Object.freeze({ soft: 0, faster: 1, pace: 0, then: null, was: null });
+export const NO_END = Object.freeze({ soft: 0, faster: 1, pace: 0, then: null, turnWas: null });
 
 /** How far a zoom like the one before `was` had taken the picture on the way of this one, px: 0 where that one went the other way, or about another place. */
 function zoomBefore(step, was, [mx, my]) {
@@ -116,11 +120,23 @@ function zoomBefore(step, was, [mx, my]) {
 }
 
 /**
+ * How many times as long as this step the one before was, as one sees it: 0 where the picture went back over it, for then it stood nearer to here two steps ago than the longer of the two is long (`real`: both together).
+ * There are two measures of a step (surfaceStep), and each wavers under an even hand that curves: that of the chart's middle to a third and to three times, beside the middle and by a rim, and that of the farthest place that is seen by a sixth, for it
+ * is read off a few places. So of the two the one counts that tells the evener hand, and only what both call a way back is one. (By the middle alone the smear of an even hand by a rim was now one step long and now two.)
+ */
+function longerBefore(step, was, real) {
+  if (!(step.px > 0 && step.far > 0) || ['px', 'far'].every((by) => real[by] < Math.max(step[by], was[by]))) return 0;
+  const middle = was.px / step.px, seen = was.far / step.far;
+  return Math.abs(Math.log(middle)) < Math.abs(Math.log(seen)) ? middle : seen;
+}
+
+/**
  * The soft end of a frame's exposure (exposure.js), that goes over `part` of the step under a shutter of `shutter` frames: how long it is, in steps, `soft`, and which way it goes, back over the step before, `was` (null: the picture stood).
  *   then     where the picture stood two steps ago: the way from now, as stepOf has it
  *   pace     the part of the older step that it goes back in the time of one, `faster` times this step's own pace: that one's own, or this one's where that one was slower
- * It is no longer than the picture stood farther from here a step earlier than when this step began: 0 after a rest or a turn-about, little after a short step. Under a hand that curves the older step went another way than this one, and half of the
- * light of a fast picture is there: at 64 px a picture and 10 degrees the end laid on straight was 3.7 of L* off, along the way that it came 0.1.
+ *   turnWas  on Riemann's sphere the turn of the older step, about an axis that this one has turned since
+ * It is no longer than the step before really was: 0 after a rest or a turn-about, little after a short step. Under a hand that curves the older step went another way than this one, and half of the light of a fast picture is there: at 64 px a picture
+ * and 10 degrees the end laid on straight was 3.7 of L* off, along the way that it came 0.1.
  */
 export function softTail(args, step, was, part, shutter) {
   const px = step.most * part, span = Math.min(args.W, args.H);
@@ -128,14 +144,13 @@ export function softTail(args, step, was, part, shutter) {
   if (was?.kind !== step.kind || !(softEnd(px, shutter, Infinity, span) > 0)) return NO_END;
   const zoomed = zoomBefore(step, was, [0.5 * args.W, 0.5 * args.H]), isZoom = Math.max(step.zoomPx, was.zoomPx) > ZOOM_COUNTS * step.most;
   if (isZoom && !(zoomed > 0)) return NO_END;
-  // (by the scale of `px`, under which two steps of one motion are as long as both: what a place at the band's edge goes on the screen is less, for it goes round)
-  const real = surfaceStep(args, poseBefore(step.from, was)), by = step.px > 0 ? step.far / step.px : 1, soft = softEnd(px, shutter, (real.px - step.px) * by + zoomed, span);
+  const real = surfaceStep(args, poseBefore(step.from, was)), longer = longerBefore(step, was, real), soft = softEnd(px, shutter, longer * step.far + zoomed, span);
   if (!(soft > LEAST)) return NO_END;
   // (a zoom goes on as it does, and what slides or turns beside it with it: so the place under the hand stands to the end)
-  if (isZoom) return { soft, faster: 1, pace: 1, then: surfaceStep(args, poseBefore(step.from, step)), was: step };
-  const longer = was.px / step.px, faster = Math.min(FASTER_MOST, Math.max(1, longer));
+  if (isZoom) return { soft, faster: 1, pace: 1, then: surfaceStep(args, poseBefore(step.from, step)), turnWas: step.turn };
   if (!(longer > LEAST)) return NO_END;
-  return { soft, faster, pace: faster / longer, then: real, was };
+  const faster = Math.min(FASTER_MOST, Math.max(1, longer));
+  return { soft, faster, pace: faster / longer, then: real, turnWas: was.turn && apply3(rodrigues(...step.turn), was.turn) };
 }
 
 /**
