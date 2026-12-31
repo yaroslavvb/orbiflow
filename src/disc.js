@@ -24,6 +24,7 @@ import { exposureSpan, ringTravelPx } from './chain-gl-geom.js';
 import { psuInv, psuToSO21 } from './vendor/psu.js';
 import { echartOf } from './e-chart-motion.js';
 import { createDomainGLPass } from './domain-gl.js';
+import { SWOLLEN, bakedSwell, canRenderDomainGL, freshModel, pieceOf } from './domain-bake.js';
 import { shaderCompile } from './shader-compile.js';
 import { cardIsBusy } from './first-draw.js';
 import { theLinks } from './card-programs.js';
@@ -46,6 +47,7 @@ import { nowMs, density } from './browser.js';
 import { createFeatureLabelTracker } from './feature-label-jump.js';
 import { createSpherePainter } from './disc-paint-sphere.js';
 import { createDiscPaint2D, layPlane } from './disc-paint-2d.js';
+import { foldedBands, foldsAs } from './canvas-bands.js';
 import { createPaneShutter, chartWent } from './pane-shutter.js';
 import { nameAhead, hasNamesToCome } from './copy-labels.js';
 import { computeMarkStatsFromArgs, featureCount, BAND_MIN, strokeRim, strokeHole, strokeDeepRim, strokeDisc, NONE } from './paint-2d.js';
@@ -165,7 +167,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   }
   let lastDrawFluidNoMarks = false;
   /** The 2D canvas's picture until the card has its painter (stand-in.js). A part that the figure wears is none, nor what lies over another canvas. */
-  const standIn = createStandIn({ comes: () => !!glTask || !!chainGL?.isComing?.() || !!domainGLPass?.isComing?.(D.kind), ask: () => onShadersReady?.() });
+  const painterComes = () => !!glTask || !!chainGL?.isComing?.() || !!domainGLPass?.isComing?.(D.kind);
+  const standIn = createStandIn({ comes: painterComes, ask: () => onShadersReady?.() });
   const paintStandIn = (o, f, draw) => {
     if (aside || apart || f.isFluid || f.over) { draw(false); return; }
     const chart = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : f.chart;
@@ -1030,7 +1033,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     motion: null, marksOff: false, chosen: false, preview: false, hasNames: false,
     hasAnyWeave: false, hasAnyCommas: false, commasGl: false, hasAnyCollar: false, tags: 0, hasRingOrder: false,
     showRungs: false, hasSelOverlay: false, funnels: false, motionOpen: false, woven: undefined, weaveGl: false,
-    commasGlRest: false, effMotion: null, chartScale: 0, exposeGenerators: undefined, usedGL: false,
+    commasGlRest: false, effMotion: null, chartScale: 0, exposeGenerators: undefined, usedGL: false, waits: false,
   };
   /** What the plane's GL drew and what #c2 would lay over it, for its rim's choice (src/plan-pane.js planOverlay). */
   const planeDrew = {
@@ -1831,7 +1834,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       }
       if (!usedGL) {
         view.woven = o.woven; view.weaveGl = !!flag('weave.gl'); view.commasGlRest = !!flag('commas.glRest');
-        view.effMotion = effMotion; view.chartScale = isUhp || liesLevel(chart) ? G.S : Rpx;
+        view.effMotion = effMotion; view.chartScale = isUhp || liesLevel(chart) ? G.S : Rpx; view.waits = o.folds === 'stands';
         const strands = ask(planStrands(view), questions);
         glWeave = strands.glWeave;
         glCommas = strands.glCommas;
@@ -2048,6 +2051,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       baseS: G.SBase || G.S, baseR: goesByLine(G) ? 2 * G.SBase : G.RpxBase || Rpx, collarWmax,
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
       sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
+      bands: !usedGL && o.folds ? foldedBands({ o, G, Rpx, zoom: D.zoom, dpr }) : null,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
       funnels, showRungs,
       usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, hasRingOrder,
@@ -2135,6 +2139,17 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (D.kind === 'H' && isOfTubes(D.chart)) return false;
     ensureDomainGLPass();
     return !!(domainGLPass && domainGLPass.canRender && domainGLPass.canRender(opts));
+  };
+  /**
+   * It is on its way: can it have this picture of the hyperbolic plane, once it is there? { crisp, coarse }, what the plan asks of it then (plan-pattern.js, planPainter), or null. The 2D canvas lays the picture as that one will (canvas-bands.js),
+   * and `stays` until it is there, where it has it already, or where the strands' painter, which may be there sooner, has bands of another width in the middle of the picture. (Else, as a print is pressed, that one has it at once)
+   */
+  D.willFold = (opts) => {
+    if (isRadialChart(D.chart) || isOfTubes(D.chart) || !opts.model || !(painterComes() || domainGLPass?.awaits?.(opts))) return null;
+    const domain = opts.domain || pieceOf(freshModel(opts.model));
+    if (!canRenderDomainGL(opts, { domain })) return null;
+    ensureSize();
+    return { ...foldsAs({ G: geom(), Rpx, zoom: D.zoom, dpr }, domain), stays: standIn.isUp() || bakedSwell(D.chart, 1) > SWOLLEN };
   };
   const askDomainGL = (what, opts) => {
     ensureDomainGLPass();

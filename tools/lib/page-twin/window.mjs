@@ -225,6 +225,8 @@ function newWindow(place, storage) {
   }, drawn);
   world.window = realm;
   if (!isChrome(place) || place.touches) delete realm.PressureObserver;
+  // (WebKit tells of two fingers on glass by events of its own, and has a place for their hearers)
+  if (/^Apple/.test(place.vendor) && place.touches) realm.ongesturestart = null;
   Object.setPrototypeOf(realm, Window.prototype);
   // (a page calls these without saying whose they are)
   for (const name of ['addEventListener', 'removeEventListener', 'dispatchEvent']) realm[name] = EventTarget.prototype[name].bind(realm);

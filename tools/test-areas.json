@@ -65,6 +65,7 @@
     "src/browser.js": "ui",
     "src/build-watch.js": "ui",
     "src/camera-accumulator.js": "motion",
+    "src/canvas-bands.js": "pane",
     "src/canvas-bytes.js": "sphere3d",
     "src/canvas-probe.js": "meters",
     "src/card-line.js": "fluid",

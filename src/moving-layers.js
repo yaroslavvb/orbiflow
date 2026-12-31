@@ -69,7 +69,7 @@ export const OVER = Object.freeze({
   'disc-paint-2d.js': {
     in: ['paintPattern', 'paintOverlay'],
     layPlane: stands('disc-paint-2d.js', 'the outline that all of it is clipped to'),
-    paintFunnels: PICTURE, paintFriezeTint: PICTURE, paintWeave: PICTURE, paintCuspEnds: PICTURE,
+    paintFunnels: PICTURE, paintFriezeTint: PICTURE, paintWeave: PICTURE, paintCuspEnds: PICTURE, paintRimLight: PICTURE, paintListEnd: PICTURE,
     // (part of the picture too, but for one print: the Commas on Poincaré's disc have a pane of their own, #p2, and what these lay over that knows no shutter: the lines round the cells, the line round a chosen cell and those round chosen
     // commas. It opens by its address alone)
     paintCommas: open('disc-paint-2d.js', `${HIS}, over the pane of the Commas`), paintCollars: open('disc-paint-2d.js', `${HIS}, over the pane of the Commas`),

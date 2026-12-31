@@ -1030,6 +1030,44 @@ function piecesOff(X, Y, isHyp, sub) {
   }
   return off;
 }
+/** That curve, `sub` places of it for each of the points: [xs, ys]. */
+function curveLedBy(X, Y, sub) {
+  const m = X.length, xs = [], ys = [];
+  for (let i = 0; i < m; i++) {
+    const prev = i === 0 ? m - 1 : i - 1, next = i + 1 === m ? 0 : i + 1;
+    const ax = 0.5 * (X[prev] + X[i]), ay = 0.5 * (Y[prev] + Y[i]);
+    const cx0 = X[i], cy0 = Y[i];
+    const ex = 0.5 * (X[i] + X[next]), ey = 0.5 * (Y[i] + Y[next]);
+    for (let s = 0; s < sub; s++) {
+      const t = s / sub, it = 1 - t;
+      xs.push(it * it * ax + 2 * it * t * cx0 + t * t * ex);
+      ys.push(it * it * ay + 2 * it * t * cy0 + t * t * ey);
+    }
+  }
+  return [xs, ys];
+}
+/** Is the outline a ladder (motifs.js, buildCommaPoly): its point k stands across the figure from its point n - 1 - k? */
+const isLadder = (poly) => poly.half > 0 && poly.length === 2 * poly.half;
+/**
+ * The outline of a figure as the card has it (buildCommaMeshData), for the 2D canvas: { off, bends, ladder, at(sub) }. off: how far straight pieces from point to point stand off it, in the plane's unit, and `bends`, what of that is the doing of a
+ * chart that draws a straight side as a curve; `sub` times as many pieces stand off by a sub²-th. at(sub): its places, three numbers each.
+ */
+export function figureOutline(poly, isHyp) {
+  const ladder = isLadder(poly), led = ladder ? poly : commaRoundKeep(poly, isHyp).map((i) => poly[i]), w = (q) => (isHyp ? 1 / (1 + q[2]) : 1), X = led.map((q) => q[0] * w(q)), Y = led.map((q) => q[1] * w(q)), made = new Map();
+  const side = (i) => { const b = i + 1 < X.length ? i + 1 : 0; return (2 * Math.hypot(X[b] - X[i], Y[b] - Y[i])) / Math.max(2e-3, 1 - X[i] * X[i] - Y[i] * Y[i]); };
+  return {
+    ladder, off: piecesOff(X, Y, isHyp, 1), bends: isHyp ? X.reduce((most, _, i) => Math.max(most, side(i) ** 2 / 8), 0) : 0,
+    at(sub) {
+      let pts = made.get(sub);
+      if (pts) return pts;
+      const [xs, ys] = curveLedBy(X, Y, sub);
+      pts = new Float64Array(3 * xs.length);
+      xs.forEach((x, i) => { const y = ys[i], k = isHyp ? 2 / Math.max(1e-6, 1 - x * x - y * y) : 1; pts[3 * i] = x * k; pts[3 * i + 1] = y * k; pts[3 * i + 2] = isHyp ? k - 1 : 1; });
+      made.set(sub, pts);
+      return pts;
+    },
+  };
+}
 /**
  * The triangles of a ladder of N points round its outline, rung by rung: [indices], each triangle run the way the
  * outline runs. `curved`: the points are those of the curve drawn through the ladder's own (buildCommaMeshData:
@@ -1092,7 +1130,7 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true, within = 0) {
     // came and went as the picture was zoomed or moved (his note of Fri 11 Dec 2026, 22:04, of oo in the Scrolls:
     // "my current, twist, twisty thingy, it's rendered, unevenly. … If I zoom out, the, the, the outline of the
     // thing just appears and disappears").
-    const ladder = poly.half > 0 && poly.length === 2 * poly.half;
+    const ladder = isLadder(poly);
     // (a ladder keeps all its points, so that they stay in pairs; its curve has half as many pieces a point)
     const keep = smooth && !ladder ? commaRoundKeep(poly, isHyp) : null;
     const m = keep ? keep.length : poly.length;
@@ -1102,25 +1140,15 @@ export function buildCommaMeshData(polys, C, isHyp, smooth = true, within = 0) {
       const w = isHyp ? 1 / (1 + q[2]) : 1;
       bx.push(q[0] * w); by.push(q[1] * w);
     }
-    const rawX = [], rawY = [];
+    let rawX, rawY;
     if (smooth && m >= 3) {
       const least = ladder ? LADDER_SUB : 8;
       let SUB = least, stands = piecesOff(bx, by, isHyp, SUB);
       while (within > 0 && stands > within && SUB < FIGURE_FINER * least) stands = piecesOff(bx, by, isHyp, (SUB *= 2));
       off = Math.max(off, stands);
-      for (let i = 0; i < m; i++) {
-        const prev = i === 0 ? m - 1 : i - 1, next = i + 1 === m ? 0 : i + 1;
-        const ax = 0.5 * (bx[prev] + bx[i]), ay = 0.5 * (by[prev] + by[i]);
-        const cx0 = bx[i], cy0 = by[i];
-        const ex = 0.5 * (bx[i] + bx[next]), ey = 0.5 * (by[i] + by[next]);
-        for (let s = 0; s < SUB; s++) {
-          const t = s / SUB, it = 1 - t;
-          rawX.push(it * it * ax + 2 * it * t * cx0 + t * t * ex);
-          rawY.push(it * it * ay + 2 * it * t * cy0 + t * t * ey);
-        }
-      }
+      [rawX, rawY] = curveLedBy(bx, by, SUB);
     } else {
-      for (let i = 0; i < m; i++) { rawX.push(bx[i]); rawY.push(by[i]); }
+      rawX = bx; rawY = by;
     }
     // Deduplicate consecutive identical points (a ladder keeps them: its points are counted in pairs)
     const xs = [], ys = [];

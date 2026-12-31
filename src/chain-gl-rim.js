@@ -158,6 +158,27 @@ const rimMean = ({ collar, commas, weave, colors, ribbon, edgeRgb, model, isDisc
  * counts for as much as any of the print; a bare ring is no part of it.
  */
 export const isBareByRim = (frame) => !rimMean(frame);
+/** listedAt of gl-utils.js in numbers. */
+const GAUSS = [[0.0641299, 0.0379377], [0.2041499, 0.1662694], [0.3953504, 0.2957929]];
+function listedAt(z, [ch, sh, end], [from, to], byCopy) {
+  const clamp = (v) => Math.max(-1, Math.min(1, v)), drawnTo = (far) => Math.acos(clamp((ch - far / z) / Math.max(1e-6, sh))) / Math.PI, goneAt = (part) => drawnTo(from + (to - from) * part), t = Math.max(0, Math.min(1, (z - from) / (to - from)));
+  if (ch * z + sh * Math.sqrt(Math.max(0, z * z - 1)) <= from) return 1;
+  return byCopy ? GAUSS.reduce((sum, [part, much]) => sum + much * (goneAt(part) + goneAt(1 - part)), 0) : drawnTo(end) * (1 - t * t * (3 - 2 * t));
+}
+const RING_STOPS = 12;
+/**
+ * The same for the 2D canvas, which has the first pictures: the ring's inks from its inner edge to the rim, [[how far out in the disc, 0 to 1, [r, g, b]], …], or null where the ground is bare there. Until Thu 31 Dec 2026 it was bare in those of every
+ * print, and a ring of 4 to 10 px lit up all round the disc as the card's picture came.
+ */
+export function rimRing(frame) {
+  const mean = rimMean(frame), law = mean && mean.goes > 0 ? listLaw(mean, sceneEnds(frame.G, frame.sceneR)) : null;
+  if (!law) return null;
+  const ground = rgbToLin(frame.gRgb), { past, fade, byCopy } = law, first = Math.tanh(0.5 * Math.max(0, Math.acosh(fade[0]) - mean.way));
+  return Array.from({ length: RING_STOPS + 1 }, (_, i) => {
+    const r = first + ((1 - first) * i) / RING_STOPS, gone = 1 - listedAt((1 + r * r) / Math.max(1e-9, 1 - r * r), past, fade, byCopy);
+    return [r, ground.map((g, c) => linChanToSrgb(Math.max(0, g + gone * (mean.round[c] - g * mean.round[3]))))];
+  });
+}
 /** Tells the program `u` of the strands' ground of that light. */
 export function tellRim(gl, u, frame) {
   if (frame.small?.[1] > 0) { tellLight(gl, u, frame, [0, 0, 1], lightOf(frame).body); return; }
