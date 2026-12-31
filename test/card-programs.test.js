@@ -219,6 +219,9 @@ test('a card that links in its line, or of which nobody knows yet, is held to no
   for (let i = 0; i < 9; i++) mac.link(its, 1e9, 'v', 'f' + i);
   assert.deepEqual([its.isCrowded(), its.isInLine()], [true, false], 'known from the first program on, though none has shown it');
   mac.card.at = 8001; assert.deepEqual([its.isCrowded(), its.isFull()], [false, false]);
+  // (and once it is through with what it was given it counts as seen, for they may all be through in their order: the hyperbolic Jets' own program was not made ahead then, and came with a press on such a surface)
+  const quick = createCard({ inLine: false }), its2 = createLinks({ now: quick.now, met: createMet({ storage: () => drawer(), browser: 'one' }), hasHands: () => true });
+  quick.link(its2, 1, 'v', 'a'); quick.link(its2, 2, 'v', 'b'); assert.equal(its2.isBeside(), false); quick.card.at = 3; its2.learn(); assert.deepEqual([its2.isBeside(), its2.mayBeAhead('v', 'x'.repeat(64000))], [true, true]);
   for (let i = 0; i < 9; i++) mac.link(its, 1e9, 'v', 'g' + i);
   mac.card.lost = true; assert.equal(its.isCrowded(), false);
   // (and a stranger's, by the first that is through before one that was begun before it, wherever that is seen)

@@ -103,6 +103,8 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasH
     // (of a context that was lost meanwhile it says that it is through with all of them, and has made none)
     if (!isBeside() && !one.gl.isContextLost?.()) linked.push(nameOf(one.vs, one.fs));
     if (!begun.length && linked.length) met.add(linked.splice(0));
+    // (a Mac's, an iPad's and an iPhone's does, whether it showed or not: where the system has kept them they are through in their order, and then nothing long would be made ahead on this visit)
+    if (!begun.length && hasHands()) noteBeside();
     if (!begun.length && rowSigns >= TELLING) perSign = (now() - rowAt) / rowSigns;
     return one;
   }

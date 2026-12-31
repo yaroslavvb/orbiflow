@@ -253,8 +253,10 @@ export function installPrograms(ctx) {
   function askOwed(key) { for (const one of theLinks.isBeside() ? [key] : [key, ...BY_HAND]) wanted.add(one); return programs[key] || null; }
   /** Do they come though nobody has asked for them? What a hand alone draws with, on a card that links beside its line, once the piece is at hand. */
   const comesUnasked = (key) => (theLinks.isBeside() ? !BY_HAND.includes(key) || isPieceAtHand() || isHandNear(key) : metBefore.isReturning());
-  /** How many of them are on their way: asked for since, or to come unasked. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
-  const owedNow = () => { const kind = ctx.currentDomain?.kind; return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (wanted.has(key) || comesUnasked(key))).length; };
+  /** Is it still to be begun, ahead of whoever needs it, on a card that links beside its line? */
+  const isToBegin = (key) => ctx.hasParallelCompile && theLinks.isBeside() && !programs[key] && !lazyPending.some((it) => it.key === key);
+  /** How many of them are on their way: asked for since, to come unasked, or to be begun. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
+  const owedNow = () => { const kind = ctx.currentDomain?.kind; return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (wanted.has(key) || comesUnasked(key) || isToBegin(key))).length; };
   /**
    * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so a stranger has them once a picture has moved, or the scissors are on, and not under the hand
    * (finishTwoDRender): the visit of one who only looks has none of it. A card that links beside its line has them linked till then. And while a time reversal is being solved the card has that to do. False: there is none to make now.
@@ -268,7 +270,7 @@ export function installPrograms(ctx) {
     // (the sheet's as the picture stands, for its targets are made then: fluid-riemann-sheet-gl.js, refitRiemannSheets)
     const isTime = ctx.renderCount >= UNASKED_AFTER && !ctx.handNear('else'), isBeside = theLinks.isBeside(), isByHand = (key) => BY_HAND.includes(key) && (isBeside ? isHandNear(key) : ctx.handNear('sliders'));
     const own = [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && !(playing && SHEET.includes(key))), keys = own.filter((key) => wanted.has(key) || isByHand(key) || (isTime && comesUnasked(key)));
-    const next = ctx.hasParallelCompile && isBeside ? own.find((key) => !programs[key] && !lazyPending.some((it) => it.key === key)) : null;
+    const next = own.find(isToBegin);
     if (next && mayBegin()) lazyPending.push({ key: next, st: stage(next), made: null });
     if (owedDraws.length && kind === 'E' && (keys[0] === 'flowPlaneFastP' || !owed.has('flowPlaneFastP'))) {
       const turns = turnsOf(ctx.gl);

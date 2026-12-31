@@ -282,7 +282,8 @@ test('and where the system has what the Jets, or the Clocks, are opened with and
   for (const [k, [, visit]] of runs) {
     const late = visit.stands.filter((x) => x.at > 100);
     assert.deepEqual(visit.errors, [], k);
-    assert.ok(visit.told.some((x) => x.what === 'link' && x.on === 'chain-gl' && x.at > 100), `${k}: what a press may bring is linked beside it, or nothing is tried here`);
+    // (beside the Clocks they are all begun 70 ms after the first picture, since a Mac's card is known by the first programs that it is through with: Wed 30 Dec 2026. It was 330)
+    assert.ok(visit.told.some((x) => x.what === 'link' && x.on === 'chain-gl' && x.at > 30), `${k}: what a press may bring is linked beside it, or nothing is tried here`);
     assert.ok(lost(late) <= 2, `${k}: ${lost(late)} lost, the longest stand ${longest(late).toFixed(0)} ms`);
   }
 });
