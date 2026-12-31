@@ -54,11 +54,11 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapF
 
   /** The slide q goes on along what it was on, turned round if the path has turned about; or it takes its line again. */
   function goAlong(q, m, turned, aimed) {
+    // (another pace is no other line: whatever a hand or a swipe has made of it, and while the picture is still led over to it. Until Wed 9 Dec 2026 a hyperbolic slide looked for its line anew at every change, which on 433 was another one as soon as a stop had told the picture
+    // from another tile; and until Wed 30 Dec 2026 one of a plane did, and one round a point: after a swipe over 442 it turned from 62 degrees to 45 at another pace, and a dot that had just been pressed led no picture over any more)
+    if (!turned && !aimed) { q.plan = null; return; }
     if (m && m.kind === 'H' && q.F && q.len > 0 && !q.lead && !q.blend && !q.resync && !aimed) {
-      // (a hyperbolic slide that goes on keeps its line too: it looked for one anew at every change, which on 433
-      // was another line as soon as a stop had told the picture from another tile)
-      if (!turned) return;
-      Object.assign(q, turnedRound(q));
+      Object.assign(q, turnedRound(q), { over: null });
       q.dirDeg = computePlayDirDeg(q, m.kind);
       lapFrom(q);
     } else if (m && m.kind === 'H' && (q.horo || q.orbit) && turned && !aimed && !q.resync) {
@@ -71,9 +71,10 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineBack, lapF
       q.sense = -(q.sense || 1);
       if (q.axis) q.axis = q.axis.map((v) => -v + 0);
       q.plan = null;
-    } else if (m && m.kind !== 'H' && q.axis && (!turned || m.kind === 'S') && !aimed) {
-      // (Riemann's sphere, and a ball. That one goes back along the very circle; until Tue 29 Dec 2026 it took one through its middle anew here at another pace too, and left the one that a hand had turned with it)
-      if (turned) { q.axis = q.axis.map((v) => -v + 0); q.dirDeg = computePlayDirDeg(q, m.kind); }
+    } else if (m && m.kind === 'S' && q.axis && !aimed) {
+      // (a ball goes back along the very circle; until Tue 29 Dec 2026 it took one through its middle anew here, at another pace too, and left the one that a hand had turned with it)
+      q.axis = q.axis.map((v) => -v + 0);
+      q.dirDeg = computePlayDirDeg(q, m.kind);
       q.plan = null;
     } else {
       if (aimed) {

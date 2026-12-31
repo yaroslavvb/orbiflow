@@ -1,0 +1,70 @@
+// The line that Play goes along stays the one that it is (src/play-set-path.js, goAlong, aimAgain and asChosen; src/play-controller.js, askedHere and lineAsTold): at another pace, in another round chart, by the lit dot pressed again; and a dot that he pressed leads from center to center again once Reload has
+// brought the picture home.
+//
+// Found by the second reader of Wed 30 Dec 2026, after his notes of Sun 27 Dec, 20:27 ("I select the dot to go to the next six center … they both bloom in the center of the screen") and of Tue 8 Dec, 13:35 ("Every time I press play and stop, it starts scrolling in a different direction"). An angle in an
+// address means a closed line that lies near the middle. A dot of the dial means a way from center to center, and between two of them its number alone finds no line, or another, in two rides of five on the hyperbolic plane.
+//
+// The class (principle 0): every hyperbolic surface and wallpaper of the catalogue; each dot that lies on a line, as he presses it (page-pops.js, onAimed), at home and as Play goes, the ways of the list, a swipe, a turn round a point; every pace; the disc and Klein's, the plane and its projective disc; and a view that Orbiflow Mini sends in the middle of a way.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPlayRig, kindsOf, bring, pointsOf } from './support/play-rig.js';
+import { precoded } from '../tools/jets-list.mjs';
+import { applyView, decode as readModel, parseSignature, makeModel, refreshView, viewToken } from '../src/model.js';
+import { computePlayDirDeg } from '../src/play-meters.js';
+import { pathOf, pathTokens } from '../src/play-path.js';
+import { wayOf } from '../src/play-told.js';
+import { encode, fullLink } from '../mini/viewer/link.js';
+import { github, stand } from '../mini/test/kit.js';
+
+const apart = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+/** Some numbers by lot, the same at every run. */
+function lot(seed) { let s = seed; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; }
+/** The surfaces whose dial may have a dot at any angle. */
+const PLANES = [...new Set(precoded())].filter((sig) => { const p = parseSignature(sig); if (!p || p.bad) return false; try { const m = makeModel(p); return (m.kind === 'H' || m.kind === 'E') && !m.st.frieze && !m.st.rosette; } catch { return false; } });
+/** A dot of the dial is pressed: the page aims Play, and sets it going (path-dial.js; page-pops.js, onAimed). */
+const press = ({ ctrl }, dir) => { ctrl.setPath({ rate: ctrl.getPath().rate, dir }); ctrl.aimAgain(); if (!ctrl.isOn()) ctrl.toggleByHand(); };
+const DISC = { euclidGeom: () => null }, along = ({ m, ctrl }) => wayOf(ctrl.getPlay(), m, DISC);
+const isSame = (a, b, eps = 1e-6) => !!a && !!b && Math.hypot(...a.map((v, i) => v - b[i])) < eps;
+const goes = ({ m, ctrl }) => computePlayDirDeg({ kind: 'go', ...ctrl.getPlay() }, m.kind);
+/** The legs of the way that Play goes, or '' where it goes from no place to another. */
+const legsOf = ({ ctrl }) => (ctrl.getPlay().legs?.list ?? []).map(({ way, time }) => `${way.toFixed(4)} in ${time.toFixed(2)}`).sort().join(', ');
+/** Play goes on over so many places: how far beside the middle the center of its kind comes to each, but for what the picture goes in half a frame. */
+function beside(rig, many = 3) {
+  const { m, ctrl } = rig, off = ({ p }) => (m.kind === 'H' ? Math.acosh(Math.max(1, p[2])) : Math.hypot(p[0], p[1])), out = []; let { end } = ctrl.getPlay().legs, last = [9, 9];
+  for (let f = 0; f < 6000 && out.length < many; f++) {
+    rig.run(1); const { legs, kin, v } = ctrl.getPlay(), far = Math.min(9, ...pointsOf(m, 2).filter((c) => c.id === (kin ?? legs.id)).map(off));
+    if (legs.end !== end) out.push(Math.max(0, Math.min(far, ...last) - v / 118)); end = legs.end; last = [far, last[0]];
+  }
+  return out;
+}
+const told = (list) => `${list.map((d) => d.toFixed(3))} beside the middle`;
+
+test('another pace is no other line: a dot pressed late leads the picture over to its way all the same, on the planes as on the disc, whatever is done to the pace meanwhile', () => {
+  // (until this test a plane looked for its line anew by the angle, the picture was led no farther, and the centers went by up to 0.82 beside the middle for good)
+  for (const [sig, id] of [['442', 'f0'], ['*632', 'f0'], ['2222', 'f0'], ['333', 'f0'], ['4*2', 'f0'], ['*642', 'k0'], ['3333', 'f0']]) for (const paces of [[4], [1.3, 1.6, 2]]) {
+    const rig = createPlayRig(sig), { m, ctrl } = rig; bring(m, kindsOf(m).find((x) => x.id === id).p); ctrl.setPath({ rate: 1, dir: ctrl.pathLineTicks()[0] }, true); ctrl.goOn(true); rig.run(150);
+    const dots = ctrl.pathLineTicks(), dir = dots[Math.floor(dots.length / 3)]; press(rig, dir); rig.run(20); assert.ok(ctrl.getPlay().over, `${sig}: it is on its way over`);
+    for (const rate of paces) { ctrl.setPath({ rate, dir }); rig.run(5); assert.ok(ctrl.getPlay().over, `${sig}, at ${rate}: and goes on over`); }
+    rig.run(180); const far = beside(rig); assert.ok(!ctrl.getPlay().over && ctrl.getPlay().kin === id && far.length === 3 && far.every((d) => d < 1e-3), `${sig}, the dot at ${dir}, at ${paces}: ${told(far)}`);
+  }
+  // (and backwards it goes back from there, and does not turn about on the way)
+  for (const sig of ['*642', '3333', '442']) {
+    const rig = createPlayRig(sig), { ctrl } = rig; ctrl.setPath({ rate: 1, dir: ctrl.pathLineTicks()[0] }, true); ctrl.goOn(true); rig.run(150); const dots = ctrl.pathLineTicks(), dir = dots[Math.floor(dots.length / 3)]; press(rig, dir); rig.run(20); assert.ok(ctrl.getPlay().over, `${sig}: it is on its way over`);
+    ctrl.setPath({ rate: -1, dir }); rig.run(1); const back = goes(rig); rig.run(90); assert.ok(!ctrl.getPlay().over && apart(goes(rig), back) < 0.01, `${sig}, backwards: it went at ${back}, and goes at ${goes(rig)}`);
+  }
+});
+
+test('nor after a hand: Play goes on the way of a swipe over a plane, along a line that a hand has carried aside and round the very point that it went round, at any other pace', () => {
+  let rides = 0;
+  // (442, swiped to 62 degrees, turned to 45 at speed 2 and the dial still had 62)
+  for (const sig of ['442', '2222', '*632', 'o', 'xx']) for (const at of [20, 62, 137, 251]) for (const rate of [2, 0.5, 8]) {
+    const rig = createPlayRig(sig), { ctrl } = rig; ctrl.setPath({ rate: 1, dir: 0 }, true); ctrl.goOn(true); rig.run(40); const a = (at * Math.PI) / 180; rig.flick([Math.cos(a), Math.sin(a)]); rig.run(40);
+    ctrl.setPath({ rate, dir: ctrl.getPath().dir }); rig.run(3); assert.ok(apart(goes(rig), at) < 0.01 && apart(ctrl.getPath().dir, at) < 0.51, `${sig}, swiped to ${at}, at ${rate}: it goes at ${goes(rig)}`); rides++;
+  }
+  const roll = lot(3);
+  for (const sig of ['*642', '3333', '732', '23i', '442', '*632', '22x']) for (const id of createPlayRig(sig).ctrl.pathWays().map((w) => w.id).filter((w) => /^(orbit|mirror|glide|horo)/.test(w))) {
+    const rig = createPlayRig(sig), { ctrl } = rig; ctrl.setPath({ rate: 1, dir: id }, true); ctrl.goOn(true); rig.run(40); rig.drag({ turn: 0.5 * roll(), far: 0.4 + 0.5 * roll(), way: 6 * roll() }); rig.run(30); const was = along(rig);
+    ctrl.setPath({ rate: 3, dir: id }); rig.run(2); assert.ok(isSame(along(rig), was, 1e-5), `${sig}, ${id}: ${along(rig)}, and it went ${was}`); rides++;
+  }
+  assert.ok(rides > 85, `${rides} rides`);
+});
