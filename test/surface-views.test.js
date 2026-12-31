@@ -507,11 +507,11 @@ test('the upper-left key is hidden whenever drawingsOf offers no choice, regardl
       sv.load(null);
       assert.equal(key.hidden, false);
       // Open board on choiceful surface before switching away to verify board closes too.
-      if (toSig === 'o4') { key.click(); assert.equal(sv.isOpen(), true); assert.equal(board.hidden, false); }
+      if (toSig === 'o4') { key.click(); assert.equal(sv.isUp(), true); assert.equal(board.hidden, false); }
       m = makeModel(parseSignature(toSig));
       sv.load(null);
       assert.equal(key.hidden, true, `${fromSig} -> ${toSig}: key is hidden`);
-      assert.equal(sv.isOpen(), false, `${fromSig} -> ${toSig}: board is closed`);
+      assert.equal(sv.isUp(), false, `${fromSig} -> ${toSig}: board is closed`);
       assert.equal(board.hidden, true, `${fromSig} -> ${toSig}: board is hidden`);
       sv.drawing();
       assert.equal(key.hidden, true, `${fromSig} -> ${toSig}: key stays hidden after drawing()`);
@@ -618,13 +618,13 @@ test('under the scissors the key stays and shows the figure, and the tile of a d
   });
   const press = (id) => { const b = board.children.find((c) => c.dataset.sv === id); board.on.click({ target: b, detail: 1 }); return said.splice(0).join(' '); };
   const checked = () => board.children.filter((c) => c.attrs['aria-checked'] === 'true').map((c) => c.dataset.sv).join();
-  const open = () => { if (!sv.isOpen()) key.on.click({ stopPropagation() {} }); };
+  const open = () => { if (!sv.isUp()) key.on.click({ stopPropagation() {} }); };
   sv.load(null); sv.drawing();
   assert.equal(key.hidden, false, '×× opens with the scissors on, and its key is there');
   open(); sv.drawing();
-  assert.deepEqual([sv.isOpen(), checked()], [true, ''], 'the board stays through the pictures under the scissors, and the figure is marked');
+  assert.deepEqual([sv.isUp(), checked()], [true, ''], 'the board stays through the pictures under the scissors, and the figure is marked');
   assert.equal(press('bottle'), 'away address');
-  assert.deepEqual([dec, sv.now(), checked(), sv.isOpen()], [false, 'bottle', 'bottle', true]);
+  assert.deepEqual([dec, sv.now(), checked(), sv.isUp()], [false, 'bottle', 'bottle', true]);
   sv.drawing();
   assert.equal(sv.front(), 'bottle');
   // the scissors taken up again: the figure is in front and marked, the choice is kept, and its tile brings it back
@@ -636,10 +636,10 @@ test('under the scissors the key stays and shows the figure, and the tile of a d
   // the tile of the figure, which is in front there, closes the board and leaves the scissors
   dec = true; open(); sv.drawing();
   assert.equal(press(''), '');
-  assert.deepEqual([dec, sv.isOpen(), sv.now()], [true, false, 'bottle']);
+  assert.deepEqual([dec, sv.isUp(), sv.now()], [true, false, 'bottle']);
   // under Unfold and Zip it up the board goes
   open(); guest = true; sv.drawing();
-  assert.equal(sv.isOpen(), false);
+  assert.equal(sv.isUp(), false);
 });
 
 test('the little picture of the key is drawn in the page\'s own memory, so that reading it back does not wait for the card', (t) => {
