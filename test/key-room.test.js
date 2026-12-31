@@ -30,6 +30,7 @@ test('a figure that the key does not lie over has all of its room, to the pixel,
   const key = PANE.key[3] - PANE.mid[1];                                                      // (the key's lower side, from the figure's middle)
   for (const [what, figure] of Object.entries({
     'a triangle one pixel below it': shape([0, key + 1], [180, 150], [-180, 150]),
+    'one that goes under it by less than a pixel': shape([0, key - 0.6], [180, 150], [-180, 150]),
     'a ball that ends right under it': { rounds: [[0, 0, -key]] },
     'one with two horns, to the left and to the right of it': shape([-120, -195], [0, -100], [120, -195], [0, 190]),
     'a sign beside it': { ...shape([0, -90], [90, 90], [-90, 90]), signs: [[90, -185, 12, 12]] },
@@ -72,8 +73,8 @@ test('figures at random: none is under the key afterwards that has the room, non
   for (let n = 0; n < 400; n++) {
     const points = Array.from({ length: 3 + Math.floor(R(0, 5)) }, (_, i, all) => { const a = R(0, 2 * Math.PI), r = R(100, 205); return [r * Math.cos(a), r * Math.sin(a)]; }).sort((p, q) => Math.atan2(p[1], p[0]) - Math.atan2(q[1], q[0]));
     const dense = points.flatMap((p, i) => { const q = points[(i + 1) % points.length]; return Array.from({ length: 200 }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / 200, p[1] + ((q[1] - p[1]) * k) / 200]); });
-    const room = roomUnderKey({ ...PANE, ...shape(...points) }), was = under(PANE, ALL_ROOM, { points: dense });
-    if (!was.length) { assert.ok(room === ALL_ROOM || room.down <= 6.1, `clear of it, and moved by ${room.down}`); continue; }
+    const room = roomUnderKey({ ...PANE, ...shape(...points) }), was = under(PANE, ALL_ROOM, { points: dense }, -1);
+    if (!was.length) { assert.ok(room === ALL_ROOM || room.down <= 7.1, `clear of it, and moved by ${room.down}`); continue; }
     moved++; if (room.size < 1) smaller++;
     if (room.size > 0.8) assert.deepEqual(under(PANE, room, { points: dense }), [], JSON.stringify([points, room]));
     if (room.size === 1) assert.ok(under(PANE, { ...room, down: room.down - 7.1 }, { points: dense }).length > 0, 'by as little as does it');

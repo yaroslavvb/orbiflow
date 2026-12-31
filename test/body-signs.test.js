@@ -21,10 +21,12 @@ test('each cone point of a triangle\'s cushion has its sign beside it, off the s
     assert.ok(n > 20 && many > 20 && pos.length === 3 * n && tri.length === 3 * many && tri.every((i) => i < n), sig);
   }
 });
-test('they stand where the figure of a cushion that can be cut has its own', () => {
-  const m = modelOf('3333'), own = cushionSigns(m).marks(), cut = createBodyFigure(m).marks([0, 0, 1]).filter((q) => q.f !== undefined);
-  assert.equal(own.length, 4);
-  for (const q of own) { const c = cut.find((x) => x.f === q.f); assert.ok(c && Math.hypot(...q.x.map((v, k) => v - c.x[k])) < 0.03, `${q.key}: ${q.x} and ${c?.x}`); }
+test('they stand where the figure of a cushion that can be cut has its own, each on the same side of its point: none moves as the scissors come', () => {
+  for (const [sig, points] of [['3333', 4], ['2225', 4], ['2345', 4], ['22222', 5]]) {
+    const m = modelOf(sig), own = cushionSigns(m).marks(), cut = createBodyFigure(m).marks([0, 0, 1]).filter((q) => q.f !== undefined);
+    assert.equal(own.length, points, sig);
+    for (const q of own) { const c = cut.find((x) => x.f === q.f); for (const k of ['x', 'at']) assert.ok(c && Math.hypot(...q[k].map((v, i) => v - c[k][i])) < 1e-6, `${sig}, ${q.key}, ${k}: ${q[k]} and ${c?.[k]}`); }
+  }
 });
 test('no other surface has a cushion', () => { for (const sig of ['*237', 'o33', '2222', '532', '23x']) assert.equal(cushionSigns(modelOf(sig)), null, sig); });
 

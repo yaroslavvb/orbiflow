@@ -2,7 +2,7 @@ import { contextOf, pick } from '../../lib/devices.mjs';
 import { section, errors, ok, openBare, rest, waitFrames } from '../harness.mjs';
 import { fingerOn } from '../helpers/finger.mjs';
 
-// The key "Unfold!" stands at the very top of the figure's picture, in the middle (his word of Mon 21 Dec 2026, 12:19), and the board of drawings opens over that picture. On his phone the key lay over the top of one closed shape in eight, with
+// The key "Unfold!" stands at the very top of the figure's picture, in the middle (his word of Mon 21 Dec 2026, 12:19), and the board of drawings opens over that picture. On his phone the key lay over the top of one closed shape in six, or over
 // the sign of its top corner, and the board over 63 to 100 % of the drawing that had just been tapped: a second pass over the page with a finger found both (Wed 30 Dec 2026). The rule of the first: a shape that the key would cover stands lower
 // by as little as clears it (src/key-room.js), one that it does not cover has not moved, and nothing moves under a hand. Of the second: the board is over the picture where there is room for both, and under the bar of the keys elsewhere.
 const UPRIGHT = { id: 'the iPad upright', viewport: { width: 1032, height: 1238 }, dpr: 2, touch: true }, ON_SIDE = { id: 'the phone on its side', viewport: { width: 940, height: 360 }, dpr: 2.44, touch: true };

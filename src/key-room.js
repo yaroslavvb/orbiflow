@@ -1,7 +1,7 @@
 // key-room.js — the room of a closed figure under the key that stands over it, "Unfold!" or "Zip it up!" (page-guest-kinds.js): how much lower it stands for that key, and how much smaller. No WebGL and no DOM here.
 //
 // The key is at the very top of the picture, in the middle: his word of Mon 21 Dec 2026, 12:19, "at the very top, center … so that people know to click it". A figure is fitted into all of its pane, and the key lay over the top corner of
-// ∗333, ∗237, 22222 and their kind with the sign of that corner, over the upper rim of ∗∗ and the top of the ball: one shape in eight on his phone upright, one in six on its side, seven on the laptop. The famous drawings
+// ∗333, ∗237, 22222 and their kind with the sign of that corner, over the upper rim of ∗∗ and the top of the ball: 25 of the 148 shapes on his phone upright, 33 on its side, eight on the laptop. The famous drawings
 // have their room since 28 Dec (gl3-model.js, ABOVE).
 //
 // What he likes about how large a shape is and where it stands stays: one that the key does not cover has all of its room as before, to the pixel. One that it covers goes down by as little as clears it, and only where the pane has no room for
@@ -37,7 +37,8 @@ export function roomUnderKey({ key, mid, high, edges = () => {}, lowest = () => 
   for (let c = 1; c <= wide; c++) up[c] = Math.min(up[c], up[c - 1]);
   /** By how much a figure of that size, where it stood, reaches above the line `to` under the key. */
   const above = (size, to) => signs.reduce((most, [x, y, w, h]) => (Math.abs(size * x) - w < half ? Math.max(most, to - (size * y - h)) : most), to - size * up[Math.min(wide, Math.floor(half / size))]);
-  if (!(above(1, ends) > 0)) return ALL_ROOM;
+  // (a px of it at the key's lower edge is not seen to be under the key: 8× on the laptop)
+  if (!(above(1, ends) > 1)) return ALL_ROOM;
   const low = rounds.reduce((most, [, y, r]) => Math.max(most, y + r), lowest());
   /** And how much lower one may stand. */
   const may = (size) => signs.reduce((least, [, y, , h]) => Math.min(least, foot - (size * y + h)), foot - size * low);
