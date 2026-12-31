@@ -199,6 +199,14 @@ test('beside its line a card is given no more links at once than leave a hand fr
   assert.deepEqual([twice.links.hasHand(twice.it.gl, 'v', 'more', false), twice.links.isFull()], [false, true]);
 });
 
+// (a link that is opened in a tab behind this one: Safari and Chrome give its timers one turn in a second)
+test('a page that is out of sight has all of them at once: nobody sees what stands', () => {
+  let isUnseen = true; const it = createCard({ inLine: false }), links = createLinks({ now: it.now, line: { isClear: () => true, hasBegun: () => true, isFree: () => true }, met: createMet({ storage: () => drawer(), browser: 'one' }), hasHands: () => true, isUnseen: () => isUnseen });
+  for (let i = 0; i < 30; i++) { assert.ok(links.hasHand(it.gl, 'v', `f${i}`, i % 2 === 0), `the ${i}th`); it.link(links, 100, 'v', `f${i}`); }
+  assert.deepEqual([links.isFull(), links.isCrowded()], [false, false]);
+  isUnseen = false; assert.deepEqual([links.isFull(), links.isCrowded(), links.hasHand(it.gl, 'v', 'more', true)], [true, true, false], 'and as it is seen the rest of them has its turns');
+});
+
 // (the Surface is drawn with one long program and fourteen short ones. Three at a time they were all there 2.7 to 3.4 s after the first picture of the Jets, and after a press on it at 3 s the figure came at the end of that row, up to 1.7 s later than before. Wed 30 Dec 2026)
 test('once there are pictures those are the numbers of the long ones: short ones go beside them, twelve of all, and what somebody waits for has a place whatever else is there', () => {
   let k = 0; const line = { isClear: () => true, isFree: () => true, hasBegun: () => true, isResting: () => false }, x = 'x'.repeat(8000);

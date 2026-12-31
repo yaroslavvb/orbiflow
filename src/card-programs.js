@@ -68,8 +68,8 @@ const LONG = 7000, MANY = 12, FEW = 5, WAITS_MS = 50;
 /** So long is a picture's script at what the card has to say of its programs, ms, after the first of them (learn). */
 const LEARN_MS = 1;
 
-/** `hasHands`: is it known from the start that the card links beside its line (device-profile.js, linksBeside)? */
-export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasHands = () => false } = {}) {
+/** `hasHands`: is it known from the start that the card links beside its line (device-profile.js, linksBeside)? `isUnseen`: is the page out of sight, behind another tab? */
+export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasHands = () => false, isUnseen = () => !!globalThis.document?.hidden } = {}) {
   // those at the card, in the order in which they were begun: { gl, prog, status, vs, fs, learn }; and, for the next visit, the names of those that it is through with in its line
   const begun = [], linked = [], names = new Map(), silent = new WeakMap();     // (silent: one that was given up, by its program. Who began it goes on asking)
   // (those that it is through with and nobody has finished yet, by their programs: { learn, isTold }. isTold: what it has to say of the program was asked for as a picture began)
@@ -160,6 +160,8 @@ export function createLinks({ now = nowMs, met = metBefore, line = theLine, hasH
    * first seconds. While pictures run what it said as this one began will do (learn).
    */
   function isAtMoreThan(most, all, gl = null) {
+    // (nobody sees what stands there, and it is given all of them at once: a page that is opened behind another tab has a turn once in a second, and by eight in each turn an opening's thirty were not at the card for three)
+    if (isUnseen()) return false;
     giveUp();
     const isMore = () => { const its = gl ? begun.filter((one) => one.gl === gl) : begun; return its.length >= all || (its.length > most && its.filter(isLong).length > most); };
     if (isMore() && (!line.hasBegun?.() || line.isFree())) lookAtAll();
