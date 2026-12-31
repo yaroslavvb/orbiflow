@@ -25,7 +25,7 @@ import { BALL_GLSL, BALL_PIXEL_GLSL, BALL_MOVED_GLSL, BALL_BACK_GLSL } from './b
 import { DEEP_H_UNIFORMS_GLSL, DEEP_H_FUNCS_GLSL, DEEP_H_PROJECT_GLSL } from './hyp-deep-zoom.js';
 import { RADIAL_GLSL } from './radial-chart.js';
 import { RING_STEP_GLSL, STRIP_TOLD_GLSL } from './fluid-ring-round.js';
-import { GLSL_HEAD, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL, tapNoiseGlsl } from './gl-utils.js';
+import { GLSL_HEAD, SHUTTER_LIGHT_GLSL, GLOBE_SHADE_GLSL } from './gl-utils.js';
 import { worstWallGLSL, overWallXYGLSL } from './fluid-shaders-common.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
 
@@ -256,22 +256,16 @@ ${LIMB_GLSL}    vec2 uv = vec2((pos.x - uCenter.x) / uRpx, -(pos.y - uCenter.y) 
 };
 
 const BLUR_HEAD = `${GLSL_HEAD}uniform sampler2D uShutTex;
-uniform float uOpen;
-uniform int uTaps;
-uniform float uTurn;
-uniform float uJitter;
+uniform int uTaps;       // in how many moments this pass looks back, and of each: how much of the step it goes back over, and of the step before that; how much larger a zoom has made the picture since; and what it weighs (momentsOf, pixel-shutter.js)
+uniform vec4 uTap[16];
 uniform vec2 uSize;
 uniform vec2 uInvPxScale;
 uniform vec2 uCenter;
 uniform float uRpx;
-uniform float uGrown;   // the logarithm of what a zoom made the picture larger by over the step
-uniform vec2 uPivot;    // and the point of the screen that it left where it was
+uniform float uGrown;    // the logarithm of what a zoom made the picture larger by over the step
+uniform vec2 uPivot;     // and the point of the screen that it left where it was
 out vec4 o;
 ${SHUTTER_LIGHT_GLSL}
-float tapPhase() {
-  if (uJitter <= 0.5) return 0.5;
-  return ${tapNoiseGlsl('uTurn')};
-}
 vec4 sampleShutAt(vec2 posAt, out float valid) {
   vec2 uv = vec2(posAt.x / uSize.x, 1.0 - posAt.y / uSize.y);
   valid = step(0.001, uv.x) * step(uv.x, 0.999) * step(0.001, uv.y) * step(uv.y, 0.999);
@@ -284,11 +278,12 @@ vec4 sampleShutAt(vec2 posAt, out float valid) {
 // step, takes the source picture at `taps` moments of it, and averages them as light. (There and back by the pair that
 // the Clocks' shutter has, gl-utils.js. A plain power out of the cubic took dark water of 9 of 255 to 16 in two passes:
 // until Wed 23 Dec 2026 the whole ground of the Ripples grew lighter in the one picture in which a hand began to move
-// it, and dark again in the one after it stopped, on every chart but the globe.) What is each chart's own, as GLSL text
+// it, and dark again in the one after it stopped, on every chart but the globe.) The first pass of a fast picture looks back
+// past the step, over the step before that, and weighs its moments (pixel-shutter.js). What is each chart's own, as GLSL text
 // that is put in where it stands:
 //   uniforms  its declarations, and the GLSL they call (after BLUR_HEAD)
-//   setup     in main(), before the taps: where the pixel is on the surface, and where that stood a step before
-//   at        in the loop: where it stands at the moment tau
+//   setup     in main(), before the taps: where the pixel is on the surface, how far it went from there in the step, and how far in the one before
+//   at        in the loop: where it stands at the moment m, after so much of the one and so much of the other
 //   place     in the loop: its place on the screen then (posAt), and whether that is on the picture (ok)
 const blurShader = ({ uniforms, setup, at, place }) => `${BLUR_HEAD}
 ${uniforms}
@@ -299,23 +294,21 @@ void main() {
   vec3 baseCol = base.rgb / max(1e-4, base.a);
   int taps = clamp(uTaps, 2, 16);
 ${setup}
-  float ph = tapPhase();
   vec3 accLin = vec3(0.0);
   float wSum = 0.0;
   for (int j = 0; j < 16; j++) {
     if (j >= taps) break;
-    // (the slide or the turn beside a zoom goes with it: besideZoom, exposure.js)
-    float u = uOpen * (float(j) + ph) / float(taps), tau = uGrown != 0.0 ? (1.0 - exp(-uGrown * u)) / (exp(uGrown) - 1.0) : u;
+    vec4 m = uTap[j];
 ${at}
     vec2 posAt;
     float ok = 1.0;
 ${place}
-    posAt = mix(uPivot, posAt, exp(uGrown * u));
+    posAt = mix(uPivot, posAt, m.z);
     float v;
     vec4 s = ok > 0.5 ? sampleShutAt(posAt, v) : vec4(0.0);
-    if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += lightIn(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += 1.0; }
+    if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += m.w * lightIn(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += m.w; }
     // (what a zoom brought in past the rim: the pixel's own water stands for it. Left out, it left the bright line of the rim alone in the mean)
-    else if (uGrown != 0.0 && ok > 0.5 && v > 0.5) { accLin += lightIn(baseCol); wSum += 1.0; }
+    else if (uGrown != 0.0 && ok > 0.5 && v > 0.5) { accLin += m.w * lightIn(baseCol); wSum += m.w; }
   }
   vec3 acc = wSum > 0.0 ? lightOut(accLin / wSum) : baseCol;
   o = vec4(acc * base.a, base.a);
@@ -324,13 +317,12 @@ ${place}
 export const BLUR_H = blurShader({
   uniforms: `uniform int uChart;
 uniform vec4 uUhp;
-uniform mat3 uPrevFromNow;
+uniform mat3 uPrevFromNow, uOldFromNow;
 ${HYP_SCREEN_TO_Q_GLSL}${DEEP_H_PROJECT_GLSL}`,
-  setup: `  vec3 qPic = screenToQPic(pos);
-  vec3 qPrev = uPrevFromNow * qPic;
-  qPrev.z = sqrt(1.0 + dot(qPrev.xy, qPrev.xy));`,
-  at: `    vec3 qt = mix(qPic, qPrev, tau);
-    qt.z = sqrt(1.0 + dot(qt.xy, qt.xy));`,
+  setup: `  vec3 qPic = screenToQPic(pos), qPrev = uPrevFromNow * qPic;
+  vec2 went = qPrev.xy - qPic.xy, before = (uOldFromNow * qPic).xy - qPrev.xy;`,
+  at: `    vec2 qAt = qPic.xy + m.x * went + m.y * before;
+    vec3 qt = vec3(qAt, sqrt(1.0 + dot(qAt, qAt)));`,
   place: `    if (uDeepAxis.z > 0.5) {
       // (past 16 times by the camera that the picture has there)
       float k;
@@ -361,11 +353,13 @@ export const BLUR_E = blurShader({
   uniforms: `uniform int uEuclidChart;
 uniform float uScaleE;
 uniform vec4 uEuclidParam;
-uniform vec4 uPrevVi0;
-uniform vec4 uPrevVi1;
-${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}`,
+uniform vec4 uPrevVi0, uPrevVi1, uOldVi0, uOldVi1;
+uniform vec3 uBallTurnWas;    // the ball's turn in the step before, as uBallTurn
+${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}
+vec2 planeWas(vec2 w) { return vec2(uPrevVi0.x * w.x + uPrevVi0.y * w.y + uPrevVi0.z, uPrevVi1.x * w.x + uPrevVi1.y * w.y + uPrevVi1.z); }
+vec2 planeOld(vec2 w) { return vec2(uOldVi0.x * w.x + uOldVi0.y * w.y + uOldVi0.z, uOldVi1.x * w.x + uOldVi1.y * w.y + uOldVi1.z); }`,
   setup: `  vec2 wp = vec2(0.0);
-  vec3 pScreen = vec3(0.0, 0.0, 1.0), eBall = vec3(0.0);
+  vec3 pScreen = vec3(0.0, 0.0, 1.0), eBall = vec3(0.0), ePrev = eBall;
   if (uEuclidChart == 0) {
     wp = vec2((pos.x - uCenter.x) / uScaleE, -(pos.y - uCenter.y) / uScaleE);
   } else if (uEuclidChart == 1) {
@@ -377,13 +371,14 @@ ${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}`,
     float room, up;
     eBall = ballAt(ballD(pos), room, up);
     pScreen = ballUnit(eBall, up);
+    ePrev = ballMoved(eBall, pScreen, 1.0);
   } else if (uEuclidChart == 3) {
     vec2 d = vec2(pos.x - uCenter.x, -(pos.y - uCenter.y));
     float r = max(2.0, length(d));
     wp = vec2(uEuclidParam.x * atan(d.x, d.y), uEuclidParam.x * log(r / uEuclidParam.y));
   }
-  vec2 wpPrev = vec2(uPrevVi0.x * wp.x + uPrevVi0.y * wp.y + uPrevVi0.z, uPrevVi1.x * wp.x + uPrevVi1.y * wp.y + uPrevVi1.z);`,
-  at: `    vec2 wpAt = mix(wp, wpPrev, tau);`,
+  vec2 wpPrev = planeWas(wp), went = wpPrev - wp, before = planeOld(wp) - wpPrev;`,
+  at: `    vec2 wpAt = wp + m.x * went + m.y * before;`,
   place: `    if (uEuclidChart == 0) {
       posAt = uCenter + vec2(wpAt.x, -wpAt.y) * uScaleE;
     } else if (uEuclidChart == 1) {
@@ -393,9 +388,9 @@ ${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}`,
     } else if (uEuclidChart == 2) {
       // (the ball's turn goes by the moment, as the pan does, and back along it. Until Thu 24 Dec 2026 every moment had the
       // whole turn, and the wrong way: a picture two steps ahead of the ball and sharp, which fell back as the hand let go)
-      vec3 to = ballMoved(eBall, pScreen, tau);
+      vec3 to = m.y > 0.0 ? ballTurned(ePrev, ballUnit(ePrev, ballUp(ePrev)), uBallTurnWas, m.y) : ballMoved(eBall, pScreen, m.x);
       // (and after the ball the plane, where Play turns that about a point: uPrevVi0 and uPrevVi1 have it for a place that is told from the anchor's)
-      if (uPrevVi0 != vec4(1.0, 0.0, 0.0, 0.0)) { float px; vec2 w = ballPlane(to, px); to = ballFrom(mix(w, vec2(dot(uPrevVi0.xy, w) + uPrevVi0.z, dot(uPrevVi1.xy, w) + uPrevVi1.z), tau)); }
+      if (uPrevVi0 != vec4(1.0, 0.0, 0.0, 0.0)) { float px; vec2 q = ballPlane(to, px), was = planeWas(q); to = ballFrom(q + m.x * (was - q) + m.y * (planeOld(q) - was)); }
       if (ballUp(to) <= 0.0) ok = 0.0;
       posAt = uBall0.xy + vec2(to.x, -to.y);
     } else if (uEuclidChart == 3) {
@@ -408,9 +403,8 @@ ${BALL_GLSL}${BALL_MOVED_GLSL}${BALL_BACK_GLSL}`,
 export const BLUR_S = blurShader({
   uniforms: `uniform int uSphereChart;
 uniform float uSphereScale;
-uniform vec2 uPeircePan;
-uniform vec2 uPrevPeircePan;
-uniform mat3 uPrevFromNow;
+uniform vec2 uPeircePan, uSlid, uSlidWas;     // where the sheet lies, how far it slid in the step, and how far in the one before
+uniform mat3 uPrevFromNow, uOldFromNow;
 ` + PEIRCE_GLSL + SHEET_GLSL + SHEET_FROM_GLSL,
   setup: `  vec3 pScreen;
   vec2 baseZ = vec2(0.0), onZ = vec2(0.0);
@@ -429,8 +423,8 @@ ${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 
     onZ = baseZ - uPeircePan;
     pScreen = uSphereChart >= 5 ? sheetToS2(uSphereChart, onZ) : peirceToS2(onZ);
   }
-  vec3 pPrev = normalize(uPrevFromNow * pScreen);`,
-  at: `    vec3 ps = normalize(mix(pScreen, pPrev, tau));`,
+  vec3 pPrev = normalize(uPrevFromNow * pScreen), went = pPrev - pScreen, before = uOldFromNow * pScreen - pPrev;`,
+  at: `    vec3 ps = normalize(pScreen + m.x * went + m.y * before);`,
   place: `    if (uSphereChart == 0) {
       if (ps.z <= 0.01) ok = 0.0;
       posAt = uCenter + vec2(ps.x, -ps.y) * uRpx;
@@ -453,8 +447,7 @@ ${INSIDE_GLSL}    pScreen = vec3(2.0 * sqrt(max(0.0, 1.0 - r2)) * uv, 1.0 - 2.0 
       // has no digits: a seventh of the picture stood sharp there as Play turned the ball)
       vec3 gone = ps - pScreen;
       if (dot(gone, gone) > 1e-12) onZ = sheetNear(uSphereChart, sheetFrom(uSphereChart, ps), onZ);
-      vec2 panAt = mix(uPeircePan, uPrevPeircePan, tau);
-      vec2 zAt = onZ + panAt;
+      vec2 zAt = onZ + uPeircePan + m.x * uSlid + m.y * uSlidWas;
       posAt = uCenter + vec2(zAt.x, -zAt.y) * uSphereScale;
     }`,
 });

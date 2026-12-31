@@ -5,6 +5,7 @@
 //   hypMotion(chart, X), flatMotion(chart, …), ballMotion(chart, …)   an even motion of a chart: the n-th picture of it as the renderer is told of it, and where what stood at a pixel so many steps ago stands now, by the page's own maps
 //   takeSteps(pane, motions, …)                            some pictures of motions, one after another
 import { createPixelPrint } from '../src/pixel-print.js';
+import { momentsOf } from '../src/pixel-shutter.js';
 import { apply3, lightIn, lightOut, mul3, rodrigues } from '../src/gl-math.js';
 import { chartGeom, project, unproject } from '../src/chart.js';
 import { apply, inv, mul } from '../src/hyp.js';
@@ -18,7 +19,9 @@ import { fakeCanvas, swapGlobals } from './_dom.js';
 import { createMockGl } from './_gl-mock.js';
 import { shader } from './_glsl-card.js';
 
-const isBlur = (text) => text.includes('uniform sampler2D uShutTex;'), byColumns = (v) => [0, 3, 6].map((c) => Array.from(v.slice(c, c + 3)));
+const isBlur = (text) => text.includes('uniform sampler2D uShutTex;'), byColumns = (v) => [0, 3, 6].map((c) => Array.from(v.slice(c, c + 3))), byFours = (v) => Array.from({ length: v.length / 4 }, (_, i) => Array.from(v.slice(4 * i, 4 * i + 4)));
+/** What one pass of the blur is told of so many equal moments of a whole step, beside a zoom by `grown`: for a test that runs its shader by itself. */
+export const evenTaps = (taps, grown = 0) => ({ uTaps: taps, uTap: byFours(momentsOf({ open: 1, taps }, grown)) });
 
 /**
  * `light(x, y)`: how light the sharp picture is at a place of the window, css px; that is light, 0 to 1, and not the number that is stored. `texels`: its pictures have the canvas's own texels, of eight bits, and are read softly between them, as
@@ -41,7 +44,7 @@ export function pixelPane({ W, H, dpr = 1, light, texels = false }) {
     shaders: null, ext: 'parallel', own: ({ shaderSource, attachShader, ...base }) => ({
       shaderSource: (s, text) => { s.text = text; shaderSource(s, text); }, attachShader: (p, s) => { (p.texts ||= []).push(s.text); attachShader(p, s); }, useProgram: (p) => { prog = p; },
       activeTexture: (n) => { unit = n - base.TEXTURE0; }, bindTexture: (_, tex) => { bound[unit] = tex; }, bindFramebuffer: (_, f) => { into = f; }, framebufferTexture2D: (_, at, kind, tex) => { if (into) into.tex = tex; }, viewport: (x, y, w, h) => { size = [w, h]; },
-      uniform1i: keep(1), uniform1f: keep(1), uniform2f: keep(2), uniform3f: keep(3), uniform4f: keep(4), uniform1fv: (loc, v) => keep(1)(loc, Array.from(v)), uniformMatrix3fv: (loc, _, v) => keep(1)(loc, byColumns(v)),
+      uniform1i: keep(1), uniform1f: keep(1), uniform2f: keep(2), uniform3f: keep(3), uniform4f: keep(4), uniform4fv: (loc, v) => keep(1)(loc, byFours(v)), uniformMatrix3fv: (loc, _, v) => keep(1)(loc, byColumns(v)),
       drawArrays() {
         const text = prog.texts.find((t) => isBlur(t)), [w, h] = size;
         let made;

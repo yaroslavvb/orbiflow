@@ -585,6 +585,7 @@
     "src/place-target.js": "ui",
     "src/pixel-place.js": "ripples",
     "src/pixel-print.js": "ripples",
+    "src/pixel-shutter.js": "ripples",
     "src/plan-draw.js": "draw",
     "src/plan-film.js": "fluid",
     "src/plan-fluid-loop.js": "fluid",

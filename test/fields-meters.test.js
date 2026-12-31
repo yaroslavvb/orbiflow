@@ -264,7 +264,7 @@ test('a hand that throws it by 44 px a picture leaves no ghost where its shutter
 
 test('how much of a ghost its edges make lies between the Ripples\' and the Voronoi\'s', () => {
   assert.ok(PRINT_EDGES.waves < PRINT_EDGES.fields && PRINT_EDGES.fields < PRINT_EDGES.chain, JSON.stringify(PRINT_EDGES));
-  // (Play at 16 times on the ball at the iPad's size, 48.7 px a picture, evenly exposed: his Voronoi counted, src/ghost-model.js. The Waves' shutter lays the same even step)
+  // (Play at 16 times on the ball at the iPad's size, 48.7 px a picture, evenly exposed: his Voronoi counted, src/ghost-model.js. The Waves' shutter lays such a step too, of a slow picture; behind a fast one it has the soft end, which leaves less of either: exposure.js)
   const of = (edges) => computePerceptualGhosting({ stepPx: 48.7, dtMs: FRAME, drawHz: 60, screenHz: 60, dpr: 2, blurActive: true, blurTaps: 132, blurPasses: 2, blurSteps: 1, spanPx: 894, edges }).score;
   assert.ok(of(PRINT_EDGES.chain) >= 0.4 && of(PRINT_EDGES.fields) < 0.4 && of(PRINT_EDGES.waves) < of(PRINT_EDGES.fields), [PRINT_EDGES.chain, PRINT_EDGES.fields, PRINT_EDGES.waves].map(of).join(' '));
 });
