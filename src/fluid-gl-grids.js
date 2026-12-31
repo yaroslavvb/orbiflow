@@ -312,6 +312,6 @@ export function installGrids(ctx) {
     mark2DFbosDirty() { ctx.fbosClean2D = false; },
     /** The fields of a card's first grids are made clamped (createFbo). */
     wrapFromTheFirst() { wrapNowS = wrapNowT = ctx.gl.CLAMP_TO_EDGE; },
-    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, layOut, setSimWrap, wrapAnew, clearAllFbos, forgetPictures, setPassState, blit, blitSquare, blitPiece, texSide, usedRows, starsSide,
+    createFbo, makeGrids, ensureShutFbos, acquireUvCacheFbo, setDyeGrid, setSimGrid, layOut, setSimWrap, clearAllFbos, forgetPictures, setPassState, blit, blitSquare, blitPiece, texSide, usedRows, starsSide,
   });
 }

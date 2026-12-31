@@ -12,15 +12,13 @@ import { turnFor } from './tc-turn.js';
 /** Can the places of a sharp picture of the hyperbolic piece `d` be kept (fluid-display-hyp-uv.js)? Not where it has three inks in slots, nor on a card without such pictures. */
 export const keepsPlaces = ({ displayUvFmt, displayUvCuspFmt }, d) => d?.kind === 'H' && d.colorSym?.mode !== 1 && !!(d.cusps?.length ? displayUvCuspFmt : displayUvFmt);
 
-/** Are the Jets up? They alone have the far part of the pressure (jet-look.js), throw sparks, and run backwards. */
-export const isOfJets = (ctx) => ctx.farOn;
-
 /**
  * Has the first picture of the piece `d` a use for it? (key) -> true or false, by the names of fluid-gl-compile.js. (What a picture that moves is drawn with alone is ofMotion's to say.)
- * The film of a time reversal is not in that picture either, but its first step asks for all of it, and the solve waits for that.
+ * The film of a time reversal is not in that picture either, but its first step asks for all of it, and the solve waits for that. (`farOn`: the Jets are up. They alone run backwards.) Nor are the sparks in the Fluid's,
+ * and they come with it all the same: they fly from under a finger there, and that may be down by then.
  */
 export function firstUse(ctx, d) {
-  const isH = d?.kind === 'H', places = keepsPlaces(ctx, d), films = isOfJets(ctx) && !!turnFor(d), costs = (holdOf(d)?.list ?? []).map(({ parts }) => parts > 0);
+  const isH = d?.kind === 'H', places = keepsPlaces(ctx, d), films = ctx.farOn && !!turnFor(d), costs = (holdOf(d)?.list ?? []).map(({ parts }) => parts > 0);
   // (the hand on the flow, fluid-hold-gl.js: towards a generator that moves colours alone it pulls from the first step on; towards one that costs time when that time has gone by, and till then it keeps the flow, by the flat piece's program on either kind)
   const pulls = costs.includes(false), keeps = costs.includes(true);
   const use = {
@@ -29,5 +27,5 @@ export function firstUse(ctx, d) {
     'hold.flat': keeps || (pulls && !isH), 'hold.table': pulls || films, 'hold.plane': pulls,
     bakeDisplayUvP: places, displayCachedHP: places, displayHFastP: isH && !places,
   };
-  return (key) => use[key] ?? (key.startsWith('turn.') ? films : !key.startsWith('spark.') || isOfJets(ctx));
+  return (key) => use[key] ?? (films || !key.startsWith('turn.'));
 }

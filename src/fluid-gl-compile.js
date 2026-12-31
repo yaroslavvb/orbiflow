@@ -22,14 +22,13 @@ import { HOLD_PROGRAMS } from './fluid-hold-shaders.js';
 import { TURN_PROGRAMS, TURN_ON, turnOnBall } from './fluid-turn-shaders.js';
 import { FAR_PROGRAMS, FAR_ON, farOnBall } from './fluid-far-shaders.js';
 import { SLIDE_PROGRAMS } from './fluid-slide-shaders.js';
-import { SPARK_PROGRAMS } from './fluid-sparks-gl.js';
 import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
 import { LIGHT_PROGRAM } from './fluid-display-mip.js';
 import { turnFor } from './tc-turn.js';
 import { euclidChartsFor, normEuclidChart } from './euclid-chart.js';
 import { INK_H_VS, INK_H_FS, INK_H_RIBBON_VS, INK_H_RIBBON_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, inkTilesOn } from './fluid-gl-ink.js';
 import { firstDrawsOf, isMetWith } from './fluid-gl-warm.js';
-import { firstUse, isOfJets } from './fluid-gl-first.js';
+import { firstUse } from './fluid-gl-first.js';
 import { holdOf } from './fluid-gl-film.js';
 import { BLOOM_PROGRAMS } from './fluid-bloom-gl.js';
 import { shaderCompile } from './shader-compile.js';
@@ -87,7 +86,6 @@ const SPECS = {
   ...under('turn', TURN_PROGRAMS),
   ...under('far', FAR_PROGRAMS),
   ...under('slide', SLIDE_PROGRAMS),
-  ...under('spark', SPARK_PROGRAMS),
 };
 
 /**
@@ -121,7 +119,7 @@ const coreList = () => [
 
 const named = (head, parts) => Object.values(parts).map((name) => `${head}.${name}`);
 /** Those of the pressure's far part, on a flat and on a hyperbolic piece; and those of time that runs backwards, on either. */
-const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = named('turn', TURN_ON), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`), SPARKS = Object.keys(SPARK_PROGRAMS).map((name) => `spark.${name}`);
+const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = named('turn', TURN_ON), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`);
 
 const typeOf = (d) => (d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper');
 
@@ -144,9 +142,6 @@ function alsoFor(d, chart, far) {
 
 /** What the first picture of a piece may need for the first time long after the visit's own (fluid-gl-first.js), and those that not every piece asks for all their kinds of picture. */
 const FIRST = ['curlP', 'bakeDisplayUvP', 'displayCachedHP', 'displayHFastP'], RARE = ['bakeDisplayUvP', 'displayHFastP'];
-
-/** What the steps of a print with offsets ask for once its first picture is there. */
-const SOON = ['syncVelP', 'hold.table', 'hold.plane'];
 
 /** After so many pictures of a visit they come unasked, for whom they do (bringOwed). */
 const UNASKED_AFTER = 60;
@@ -273,7 +268,7 @@ export function installPrograms(ctx) {
   function askOwed(key) { for (const one of [key, ...BY_HAND]) wanted.add(one); return programs[key] || null; }
   const comeUnasked = () => theLinks.isBeside() || metBefore.isReturning();
   /** How many of them are on their way: asked for since, or to come unasked. (fluid-gl-figures.js: whoever measures a motion waits for them.) */
-  const owedNow = () => { const kind = ctx.currentDomain?.kind, all = comeUnasked(); return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (all || wanted.has(key))).length + [...spared].filter((key) => isDue(key) || (all && ctx.hasParallelCompile)).length; };
+  const owedNow = () => { const kind = ctx.currentDomain?.kind, all = comeUnasked(); return [...owed].filter((key) => (ONLY_OF[key] ?? kind) === kind && (all || wanted.has(key))).length + [...spared].filter((key) => wanted.has(key) || (all && ctx.hasParallelCompile)).length; };
   /**
    * The next of them, a step in a frame. Each long one holds all pictures, at its first draw and on a card that links in its line at its link too, so a stranger has them once a picture has moved, or the scissors are on, and not under the hand
    * (finishTwoDRender): the visit of one who only looks has none of it. A card that links beside its line has them linked till then. And while a time reversal is being solved the card has that to do. False: there is none to make now.
@@ -301,25 +296,23 @@ export function installPrograms(ctx) {
 
   // ---- what the first picture had no use for
 
-  /** Does somebody go without it? The Jets after the Fluid, which has no sparks: they begin with none. And who has asked for it (wanted). */
-  const isDue = (key) => wanted.has(key) || (SPARKS.includes(key) && isOfJets(ctx));
   /** The first draws that a program which is there still owes `piece`, or any (null): no piece before asked it for such a picture (`rare`). */
   const undrawn = (key, piece, running = false) => (programs[key]?.drawn ? firstDrawsOf(ctx, [specOf(key)], { piece, running, ways: 'rare' })(0, programs[key]) : []);
   /** One of them, a step in a frame, behind all that is owed: for the next surface, print or level, to whom the others come unasked; but not in a browser that links in the page's own time (Firefox). False: there is none to make now. */
   function bringSpared({ args }) {
     if (gone() || !spared.size || args?.seeding) return false;
-    const isTime = ctx.hasParallelCompile && ctx.renderCount >= UNASKED_AFTER && comeUnasked() && !ctx.handNear('else'), key = [...spared].find((one) => isTime || isDue(one));
+    const isTime = ctx.hasParallelCompile && ctx.renderCount >= UNASKED_AFTER && comeUnasked() && !ctx.handNear('else'), key = [...spared].find((one) => isTime || wanted.has(one));
     if (!key) return false;
     const made = waitedProgram(key), left = made ? undrawn(key, null, true) : [];
-    if (left.length) { const turns = turnsOf(ctx.gl); if (!turns.busy()) { turns.add(left[0]); turns.busy(); } } else if (made || refused.has(key)) {
-      spared.delete(key);
-      if (SPARKS.includes(key) && takeSparks()) { makeSparkFbos(); ctx.wrapAnew(); }
-    }
+    if (left.length) { const turns = turnsOf(ctx.gl); if (!turns.busy()) { turns.add(left[0]); turns.busy(); } } else if (made || refused.has(key)) spared.delete(key);
     return true;
   }
-  /** The sparks' pool gets its programs once all four are there. */
-  const takeSparks = () => SPARKS.every((key) => programs[key]) && ctx.sparks.applyCompiledPrograms(SPARKS.map((key) => programs[key]));
-  const makeSparkFbos = () => ctx.sparks.initFbos(ctx.texSide(ctx.DYE_RES), ctx.dyeFmt, ctx.starsSide(ctx.DYE_RES));
+
+  /** The Fluid has its brush at hand all the time, and none of these steps (finishTwoDRender): there what a cut or a slider needs comes once the scissors are on, one in a picture. */
+  function bringByHand() {
+    const key = !gone() && ctx.handNear('sliders') ? BY_HAND.find((one) => owed.has(one) || spared.has(one)) : null;
+    if (key && (waitedProgram(key) || refused.has(key))) for (const list of [owed, spared]) list.delete(key);
+  }
 
   // ---- the programs made at idle
 
@@ -519,7 +512,7 @@ export function installPrograms(ctx) {
   /** The grids and the sparks' pictures. (The shutter's are made in the first frames, which know the picture's size: finishTwoDRender.) */
   function finish2D(skipSparks) {
     ctx.makeGrids();
-    if (!skipSparks) makeSparkFbos();
+    if (!skipSparks) ctx.sparks.initFbos(ctx.texSide(ctx.DYE_RES), ctx.dyeFmt, ctx.starsSide(ctx.DYE_RES));
     ctx.resources2DReady = true;
   }
 
@@ -567,19 +560,19 @@ export function installPrograms(ctx) {
 
   function begin2DAsync(kindHint, piece) {
     if (compiling2DJob || compile2DFailed) return;
-    // (what the steps ask for soon after it, the hand's and what gives the flow its symmetries again after a pull, comes behind the first picture where a link holds no other. In a phone's line each would cost some of the pictures that come then, and a browser that does not say when a program is linked
-    //  links it in the page's own time, as it would all the others that are left: there they come with the first picture, as they did)
-    const itsUse = useOf(piece), isBeside = ctx.hasParallelCompile && (theLinks.isBeside() || linksBeside()), use = (key) => itsUse(key) || (key !== 'displayHFastP' && (!ctx.hasParallelCompile || (!isBeside && SOON.includes(key))));
-    const { now, later } = coreFor(kindHint), skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
-    const all = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart, ctx.farOn).filter(lacks), ...(!skipSparks && ctx.rgba32fNearestCap ? SPARKS : [])];
+    // (what the first picture has no use for is left out where a link holds no other picture. In a phone's line it would hold those that come after the first, and what stands in the line behind it would come under them too: with the sparks left out, for a trial, the Fluid of ∗642 was there after 1.7 s
+    //  for 2.8 on the tests' card, and lost 99 pictures for 27. There only the swirl that the Jets never ask for is left out. And a browser that does not say when a program is linked links it in the page's own time: it has all of them with the first picture, as it had)
+    const itsUse = useOf(piece), isBeside = theLinks.isBeside() || linksBeside(), use = (key) => itsUse(key) || !(key === 'displayHFastP' || (ctx.hasParallelCompile && (isBeside || key === 'curlP')));
+    const { now, later } = coreFor(kindHint), all = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart, ctx.farOn).filter(lacks)];
     // (what this card has met takes next to nothing, and comes with the others; and one that is known to link beside its line is quick at all but the sheet's)
     const isNew = (key, ways) => !isMetWith(ctx, specOf(key), piece, ways);
     const late = ofMotion(use, { isSemilag: ctx.readKnob('fluid.dyeAdvect') === 'semilag' }).filter((key) => all.includes(key) && (SHEET.includes(key) || !theLinks.isBeside()) && isNew(key));
     // (nor does it wait for what it is not drawn with as it stands either. The hand's come as its steps ask for them, before it pulls: fluid-hold-gl.js)
     const spare = all.filter((key) => key !== 'displayHFastP' && !late.includes(key) && !use(key) && isNew(key)), keys = all.filter((key) => !late.includes(key) && !spare.includes(key));
     const display = kindHint === 'E' ? 'displayEP' : 'displayHFastP', movesLater = keys.includes(display) && !theLinks.isBeside() && isNew(display, 'moving');
-    const bloom = wantsBloom() && !ctx.bloomPass && !bloomJob ? BLOOM_PROGRAMS : [];
-    const specs = [...keys.map((key) => specOf(key)), ...bloom], all1 = firstDrawsOf(ctx, specs, { piece }), still = firstDrawsOf(ctx, specs, { piece, ways: 'atRest' });
+    const skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
+    const sparks = (!skipSparks && ctx.rgba32fNearestCap) ? ctx.sparks.getProgramSpecs() : [], bloom = wantsBloom() && !ctx.bloomPass && !bloomJob ? BLOOM_PROGRAMS : [];
+    const specs = [...keys.map((key) => specOf(key)), ...sparks, ...bloom], all1 = firstDrawsOf(ctx, specs, { piece }), still = firstDrawsOf(ctx, specs, { piece, ways: 'atRest' });
     compiling2DJob = beginBatch(kindHint, specs, {
       firstDraws: (idx, made) => (movesLater && keys[idx] === display ? still : all1)(idx, made),
       onDone(compiled) {
@@ -591,7 +584,7 @@ export function installPrograms(ctx) {
         if (movesLater) { owedDraws.push(...firstDrawsOf(ctx, [specOf(display)], { ways: 'moving', running: true })(0, programs[display])); owedDrawsOf = kindHint; }
         // (the places of a piece with cusps are of another kind than all others': the next surface has a use for those, and its own lowest level)
         for (const key of [...spare.filter((one) => !one.startsWith('hold.')), ...(piece?.cusps?.length && use('bakeDisplayUvP') ? ['bakeDisplayUvP'] : [])]) spared.add(key);
-        takeSparks();
+        if (sparks.length) ctx.sparks.applyCompiledPrograms(compiled.slice(keys.length, keys.length + sparks.length));
         if (bloom.length) ctx.giveBloom(compiled.slice(-bloom.length));
         finish2D(skipSparks);
         ctx.setPendingDomain();
@@ -762,7 +755,7 @@ export function installPrograms(ctx) {
     lateProgram: (key) => (owed.has(key) ? askOwed(key) : waitedProgram(key)),
     /** Whether it is one that the first picture did not wait for, and is not there yet. */
     isOwed: (key) => owed.has(key) && !programs[key],
-    bringOwed, bringSpared, askOwed, owedNow,
+    bringOwed, bringSpared, bringByHand, askOwed, owedNow,
     /** Whether the places of a sharp picture can go into a picture that has them alone, on a piece with cusps: that kind comes behind the first picture (undrawn). It is asked for by this. */
     hasPlainUv() { const { drawn } = programs.bakeDisplayUvP || {}; if (!drawn || drawn.has('uv')) return true; wanted.add('bakeDisplayUvP'); return false; },
     /**

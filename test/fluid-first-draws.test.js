@@ -149,7 +149,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
     /** The same piece in another chart. */
     turnTo(chart) { at.chart = chart; at.riemann = chart === 'riemann' ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : null; },
     /** n frames, and what each asked of the card: draws on the canvas, programs begun, links and targets asked after, targets made, first draws, and passes astray (watchViewports). `move`: the hand's step in each. */
-    frames(n, { move = false, playing = false, zoom = null } = {}) {
+    frames(n, { move = false, playing = false, painting = false, zoom = null } = {}) {
       const out = [];
       watch.take();
       for (let i = 0; i < n; i++) {
@@ -161,7 +161,7 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, phone = false }
           if (at.riemann) at.riemann = mul3(STEP.S, at.riemann);
           else { at.model.st.view = mul3(STEP[at.model.kind], at.model.st.view); refresh(at.model); }
         }
-        const drew = loop.stepAndRender(1 / 60, pace, move ? { movingTouch: !playing, playing } : null);
+        const drew = loop.stepAndRender(1 / 60, pace, move ? { movingTouch: !playing, playing } : painting ? { painting } : null);
         inFrame = false;
         out.push({ drew, painted, begun: events.programsCompiled - was, links: asked.links, targets: asked.targets, made: asked.made, byTable, linked: linked.splice(0), first: watch.take(), astray: astray.splice(0) });
       }
@@ -240,7 +240,7 @@ function watchUse(gl) {
 const whatOf = (prog, into) => `${prog.tag === 'unknown' ? prog.uniforms.slice(0, 4).join(' ') : prog.tag} into ${into}`;
 
 // (Wed 30 Dec 2026: ten first visits from iPhones in seven days, each with a second and more before its first picture. The list went by the kind of the piece alone. Before that day this said, of the Jets of ∗642 with an offset: CURL_FS, SYNC_VEL_FS, the hand's table in two kinds of picture and its pull;
-//  of the Fluid the sparks' four; of 23∞ the places of a surface without cusps; of ∗238c, which keeps no places, the two dearest programs of all)
+//  of 23∞ the places of a surface without cusps; of ∗238c, which keeps no places, the two dearest programs of all)
 test('the first picture waits for nothing that it is not drawn with: what is drawn with ahead of it is at work in that very picture, or within the second after it, in the Jets and in the Fluid, on every kind of piece and chart, whatever the assignment', async () => {
   const views = [...PICTURES.filter(([sig]) => makeModel(parseSignature(sig)).kind !== 'S'), ['*642', 'disc', { tc: 't2.0.0.1' }], ['3333', 'disc', { tc: 't3.1.0.0' }], ['3333', 'disc', { tc: 'c3.1.1.1' }], ['632', 'plane', { tc: 't6.1.2' }], ['*238c', 'disc'], ['222f', 'disc'], ['ff', 'ring'], ['*642', 'disc', { tc: 't2.r0.r0.r0' }], ['*442', 'plane', { tc: 'c2.1.0.0_t2.r0.0.0' }]], said = [];
   for (const print of ['jets', 'fluid']) for (const [sig, chart, opts] of views) {
@@ -253,9 +253,9 @@ test('the first picture waits for nothing that it is not drawn with: what is dra
       v.frames(1);
       const now = ahead.filter((what) => !used.has(what));
       v.frames(40);
-      // (what only a motion is drawn with, or what brings the fluid over to another piece or grid, is ahead of it on a card like this one, that is known to link beside its line: ofMotion. Of a time reversal the first step asks for the whole film, and the solve waits for it. And a cusp's own fluid is pushed by jets alone)
-      const never = ahead.filter((what) => !used.has(what) && !/^(FLOW_|chart |REMAP_FS|SYNC_DYE_FS|DISPLAY_(E|H_FAST)_FS into 35907)/.test(what) && !(isTurned && /^film |uFoldSim uHasFoldSim/.test(what)) && !(print === 'fluid' && /uYRange/.test(what)));
-      said.push([`${sig} in ${chart} ${opts?.tc || ''}, ${print}`, never, ahead.length > 15 && now.length < ahead.length]);
+      // (what only a motion is drawn with, or what brings the fluid over to another piece or grid, is ahead of it on a card like this one, that is known to link beside its line: ofMotion. Of a time reversal the first step asks for the whole film, and the solve waits for it. And a cusp's own fluid is pushed by jets alone, and in the Fluid the sparks fly from under a finger, which may be down as the picture comes)
+      const never = ahead.filter((what) => !used.has(what) && !/^(FLOW_|chart |REMAP_FS|SYNC_DYE_FS|DISPLAY_(E|H_FAST)_FS into 35907)/.test(what) && !(isTurned && /^film |uFoldSim uHasFoldSim/.test(what)) && !(print === 'fluid' && /uYRange|^uState |uSpark| $/.test(what.split(' into ')[0] + (/^ into/.test(what) ? ' ' : ''))));
+      said.push([`${sig} in ${chart} ${opts?.tc || ''}, ${print}`, never, ahead.length > 15 && now.length < ahead.length && v.loop.stats().sparks.on]);
     } finally { v.restore(); }
   }
   assert.deepEqual(said, said.map(([name]) => [name, [], true]));
@@ -301,7 +301,7 @@ test('a sharp picture of the hyperbolic plane is drawn from its places, also whe
   }
 });
 
-test('another surface, or another print, that has a use for what no first picture before it had finds that made, and drawn with: ∗238c after ∗642, a surface without cusps after one with, the Fluid\'s swirl after the Jets; and the Jets after the Fluid get their sparks', async () => {
+test('another surface, or another print, that has a use for what no first picture before it had finds that made, and drawn with: ∗238c after ∗642, a surface without cusps after one with, the Fluid\'s swirl after the Jets', async () => {
   for (const [first, ...then] of [[['*642', 'disc'], ['*238c', 'disc'], ['3333', 'disc']], [['*238c', 'disc'], ['*642', 'disc'], ['23∞', 'disc']], [['23∞', 'disc'], ['3333', 'disc'], ['*238c', 'disc']], [['632', 'plane'], ['*238c', 'disc'], ['*642', 'disc']], [['23∞', 'uhp'], ['632', 'plane'], ['3333', 'disc']]]) {
     const v = visit();
     try {
@@ -326,7 +326,23 @@ test('another surface, or another print, that has a use for what no first pictur
       await shaderCompile.whenIdle();
       const after = []; for (let i = 0; i < 12; i++) { after.push(...v.frames(4)); await shaderCompile.whenIdle(); }
       holds(name, after, { still: true, window: true });
-      assert.ok(to === 'fluid' ? [...used].some((what) => what.startsWith('CURL_FS')) : [...used].some((what) => what.startsWith('uState uVelocity')), `${name}: ${to === 'fluid' ? 'its swirl' : 'its sparks'}`);
+      assert.equal([...used].some((what) => what.startsWith('CURL_FS')), true, `${name}: its swirl`);
+    } finally { v.restore(); }
+  }
+});
+
+// (its brush is at hand all the time, so it has none of the steps by which the others get what is left: fluid-gl-render.js, finishTwoDRender)
+test('the Fluid has what gives a flow its symmetries again after a slider once the scissors are on, and not before', async () => {
+  for (const [sig, chart] of [['*642', 'disc'], ['23∞', 'uhp'], ['632', 'plane']]) {
+    const v = visit(), name = `${sig} in ${chart}`, isOfIt = ({ prog }) => prog.tag === 'SYNC_VEL_FS';
+    try {
+      v.at.print = 'fluid';
+      await v.open(sig, chart, { load: true });
+      const early = v.ahead().some(isOfIt) || v.frames(90, { painting: true }).some(({ first }) => first.some(isOfIt));
+      v.at.near = 'sliders';
+      const rows = v.frames(60, { painting: true });
+      assert.deepEqual([early, rows.some(({ first }) => first.some(isOfIt))], [false, true], name);
+      holds(name, rows, { still: true, window: true });
     } finally { v.restore(); }
   }
 });
