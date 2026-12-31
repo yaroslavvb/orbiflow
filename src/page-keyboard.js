@@ -3,12 +3,12 @@
 
 import { isTypingTarget } from './browser.js';
 
-const SLIDER = 'input[type="range"], [role="slider"]', LIST = '[role="tab"], [role="tablist"], [role="menu"], [role="listbox"], [role="radiogroup"]';
+const SLIDER = 'input[type="range"]', BY_ARROWS = '[role="slider"], [role="tab"], [role="tablist"], [role="menu"], [role="listbox"], [role="radiogroup"]';
 /**
- * Has the control that the keyboard is on a use of its own for this key? A slider has one for the arrows, Home, End and the page keys, a tab and a line of a list for the arrows. (The key of a list has none for the left and the right one. Until Wed
+ * Has the control that the keyboard is on a use of its own for this key? A slider has one for the arrows, Home, End and the page keys; Play's dial, a tab and a line of a list for the arrows. (The key of a list has none for the left and the right one. Until Wed
  * 30 Dec 2026 they were dead there, and a click leaves the keyboard on it: a print was chosen, and the arrow went to no other surface.)
  */
-const keepsKey = (el, key) => !!el && typeof el.closest === 'function' && ((/^(Arrow|Home$|End$|Page)/.test(key) && !!el.closest(SLIDER)) || (/^Arrow/.test(key) && !!el.closest(LIST)));
+const keepsKey = (el, key) => !!el && typeof el.closest === 'function' && ((/^(Arrow|Home$|End$|Page)/.test(key) && !!el.closest(SLIDER)) || (/^Arrow/.test(key) && !!el.closest(BY_ARROWS)));
 
 const isSpace = (ev) => ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space';
 /** What Space presses where the browser is left to it. (A slider has no use for it.) */

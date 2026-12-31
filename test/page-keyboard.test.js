@@ -126,8 +126,10 @@ test('a slider that was drawn leaves the page every key but its own: the arrows,
     try {
       if (how === 'by a hand') K.click(el); else { K.press('Tab'); K.focus(el); }
       for (const [key, does] of Object.entries(DOES)) if (!(what === 'a box to tick' && key === ' ')) assert.deepEqual(K.press(key), [does, key !== 'c'], `${what}, ${how}: ${key}`);
-      const own = what === 'a box to tick' ? [] : ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
+      // (the dial has no use for Home, and there it takes the picture home as anywhere)
+      const own = what === 'a box to tick' ? [] : ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ...(what === 'a slider' ? ['Home', 'End', 'PageUp', 'PageDown'] : [])];
       for (const key of own) assert.deepEqual(K.press(key), ['nothing', false], `${what}, ${how}: ${key} is its own`);
+      if (what !== 'a slider') assert.deepEqual(K.press('Home'), ['the pattern home', true], `${what}, ${how}: Home`);
     } finally { K.end(); }
   }
   const K = keysOver({ tab: 'pattern', both: false });

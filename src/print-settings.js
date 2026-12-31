@@ -6,6 +6,7 @@
 //   isOpen()                  the list is up
 //   place()                   a row came or went: the list is placed anew
 //   setPrintTuning(on, row)   a hand is on the row's slider: the rest of the list makes way for the picture; off, it is whole again
+//   restPrintTuning()         two fingers have come to rest there: it is whole again, unless they go on at once
 //   isTuning(row)             it has made way for that row
 //   unroll(change, row)       `change` makes a row taller or shorter: the list is placed anew, and `row`, where one is
 //                             given, is brought into sight
@@ -19,10 +20,10 @@ import { clamp01 } from './gl-math.js';
 import { wheelSlide } from './wheel-slide.js';
 import { hasPants, pantsCutNames } from './pants-cuts.js';
 
-/** A hand comes to the slider `range`, by a press or by two fingers of a trackpad over its row `over`: `tune` makes the list give way for that row. As the fingers rest it is whole again; a press that ends is page-print-menu.js's to hear. */
+/** A hand comes to the slider `range`, by a press or by two fingers of a trackpad over its row `over`: `tune` makes the list give way for that row. How the list is whole again, as the fingers rest and as a press ends, is page-print-menu.js's. */
 function hearHand(list, range, over, tune) {
   range.addEventListener('pointerdown', tune);
-  wheelSlide(range, { over, onStart: tune, onEnd: () => list.setPrintTuning(false) });
+  wheelSlide(range, { over, onStart: tune, onEnd: list.restPrintTuning });
 }
 
 /** The Jets are what the pane draws: a surface that is not painted shows none. */
