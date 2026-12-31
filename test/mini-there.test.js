@@ -177,3 +177,36 @@ test('from the geodesic strip and from the ring of a tube M opens the band with 
 test('no hand makes the band of another surface smaller than its window is high, as before', () => {
   for (const [sig, least] of [['*642', 1], ['of', 1], ['ff', 0.3]]) { const { eye, step } = mini(`#k=${sig}&chart=band&paused=1`); for (const _ of range(20)) { eye.zoom(0.8); step(); } assert.ok(Math.abs(eye.pose().zoom - least) < 1e-9, `${sig}: ${eye.pose().zoom}`); }
 });
+
+// ---- a print that stands at a moment of its clock
+
+test('stopped Swirls stand at the same moment in the other app, both ways, and in Mini\'s own link; and running ones go on by nobody\'s word', () => {
+  for (const [sig, tc] of [['*642', 'c2.0.0.1_t2.0.0.r1'], ['432', ''], ['*632', 't6.r1.r2.r0'], ['3333', 't3.1.1.1'], ['22x', 't4.r1.1']]) for (const time of [0, 1.23, 4.5, 19.23, 5999.4]) {
+    const law = tc && surface(sig).kind === 'H' && tc, words = `k=${sig}${tc ? `&tc=${tc}` : ''}`, S = full(words), { m } = S, plan = planOf(m), link = urlOf(S, null, () => plan, { kind: 'clocks', paused: time }).miniAddress();
+    assert.ok(link.includes(`&time=${time}`), `${link} ${law}`);
+    const app = mini(link), { state, fullAddress } = app; app.step(3);
+    // (the part of its round that the scroll of each copy is at: src/clocks.js, clockPhase, and mini/render.js)
+    for (const spot of [[0.3, 0.4], [0.4, 0.3], [0.45, 0.62], [0.36, 0.5]].map(([x, y]) => [x * W, y * H])) {
+      const [, late, way] = plan ? copyThere(S, plan, spot) : [0, 0, 1], here = copyHere(app, spot), there = late + (way * time) / 6;
+      assert.ok(whole(there - (here[1] + (here[2] * state.time) / PERIOD)), `${words} at ${time} s: ${here[1] + (here[2] * state.time) / PERIOD} of a round for ${there}`);
+    }
+    const again = mini(app.link()).state, back = new URLSearchParams(new URL(fullAddress()).hash.slice(1));
+    assert.ok(again.paused && Math.abs(again.time - (time % 6)) < 0.006, `Mini's own link: ${app.link()}`);
+    assert.ok(back.get('paused') === '1' && whole((Number(back.get('time') ?? 1.5) - time) / 6), `"Full": ${back}`);
+    app.change({ paused: false });
+    assert.ok(!/time=/.test(app.link() + fullAddress()), 'a running print has no moment');
+  }
+  assert.equal(mini('#k=432&print=clocks&paused=1').state.time, 1.5, 'and a link that says none has the scrolls half full, as before');
+  for (const time of ['x', '-3', '', '1e99']) assert.equal(mini(`#k=432&print=clocks&paused=1&time=${time}`).state.time, time === '' ? 0 : 1.5, time);
+});
+test('and at a part of its round a scroll of Mini is as full as one of the full app, from the same end', () => {
+  // (along the stem, and the spiral round to its tip: the middle of the band at 40 places)
+  const { scene, tc } = load('#k=*642&print=clocks'), { paint } = functionsOf(scene.glsl + 'const vec3 paper = vec3(.07); uniform float open;' + clocks.glsl, { ...scene.uniforms(tc), ...clocks.uniforms(scene, tc), open: 0 });
+  const end = 1.15 * 2 * Math.PI, slope = (0.81 * 0.74) / end, at = (t) => [-Math.sin(t) * (0.81 - slope * t), Math.cos(t) * (0.81 - slope * t)], places = [...range(8).map((i) => [1.05 - (i * 1.05) / 8, 0.81]), ...range(33).map((i) => at((end * i) / 32))], long = [0];
+  places.reduce((a, b) => { long.push(long.at(-1) + Math.hypot(b[0] - a[0], b[1] - a[1])); return b; });
+  for (const phase of range(24).map((i) => (i + 0.3) / 24)) {
+    const [from, to] = fillSpan(phase), isFull = places.map(([x, y]) => paint({ xy: [(x - 0.183) / 1.4, (y - 0.136) / -1.4], pixel: 1e-3, phase, shift: 0 })[2] > 0.5);
+    // (0.19 at both ends are their round caps: mini/prints/clocks.js)
+    isFull.forEach((full, i) => { const u = (long[i] + 0.19) / (long.at(-1) + 0.38); if (Math.min(Math.abs(u - from), Math.abs(u - to)) > 0.03) assert.equal(full, u > from && u < to, `at ${phase.toFixed(2)} of its round, ${u.toFixed(2)} along: from ${from.toFixed(2)} to ${to.toFixed(2)} is full`); });
+  }
+});

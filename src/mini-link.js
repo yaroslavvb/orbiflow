@@ -15,7 +15,7 @@ import { isStripChart } from './strip-chart.js';
 import { turnToken } from './sphere.js';
 
 const PRINTS = ['jets', 'clocks', 'pebbles', 'quotient'];                    // (what Mini draws; any other print opens there in the Jets)
-const TAKES = ['k', 'p', 'print', 'nozzle', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'marks', 'v', 'copy'], LENS = ['z', 'pan', 'ball'];
+const TAKES = ['k', 'p', 'print', 'nozzle', 'chart', 'tc', 'dir', 'rate', 'play', 'paused', 'time', 'marks', 'v', 'copy'], LENS = ['z', 'pan', 'ball'];
 export const NEAREST = 128;                                                  // (Mini's largest zoom)
 
 /** How near the picture is, how far aside, and how its ball stands. Past 8 times Riemann's ball has words of its own for that (ball-words.js), and a rosette opens here on a ball that leans back, which stands upright in Mini. The inverted

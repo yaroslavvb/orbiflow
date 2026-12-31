@@ -1,12 +1,13 @@
 // A link says what is on the screen. It names the print, the chart and the path by id,
 // and leaves out usual settings. A chosen place is not in it, only where the camera is.
 import { charts, zoomRange } from '../charts.js';
+import { PERIOD } from '../clock.js';
 import { unshifted } from '../fold.js';
 import { landing } from '../landing.js';
 import { inReach, quaternionOf, turnOf } from '../math.js';
 import { byWalls } from '../time-color.js';
 
-export const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.8 };
+export const usual = { tc: '', dir: null, play: 0, paused: 0, marks: 0, rate: 1, nozzle: 0.8, time: 1.5 };
 
 // The first value of a repeated key counts.
 const read = (text) => Object.fromEntries([...new URLSearchParams(text.replace(/^#/, ''))].reverse());
@@ -35,7 +36,7 @@ const ballOf = ({ chart }, pose) => chart.ball && words(quaternionOf(pose.ball))
 
 export function decode(hash) {
   const link = { ...usual, ...read(hash) };
-  const { k, tc, chart, dir, rate, nozzle, z } = link;
+  const { k, tc, chart, dir, rate, nozzle, time, z } = link;
   const pan = numbers(link.pan);
   const way = numbers(link.way);
   const pose = readCamera(link.camera);
@@ -54,6 +55,7 @@ export function decode(hash) {
     marks: link.marks === '1',
     rate,
     nozzle,
+    time: within(time, [0, 1e9]) ? time % PERIOD : usual.time, // that of a start has Clocks half full
     // Where the camera is to stand, in our own words or in those of the full app. With no zoom it is that of the start.
     camera: {
       pose,
@@ -69,7 +71,7 @@ export function decode(hash) {
 }
 
 export function encode(state, pose) {
-  const { scene, print, chart, tc, dir, way, playing, paused, marks, rate, nozzle } = state;
+  const { scene, print, chart, tc, dir, way, playing, paused, marks, rate, nozzle, time } = state;
   const link = {
     k: scene.sig,
     print: print.id,
@@ -82,6 +84,7 @@ export function encode(state, pose) {
     marks: +marks,
     rate,
     nozzle,
+    time: paused && print.id === 'clocks' ? +time.toFixed(2) : usual.time, // only these stop at a moment
     camera: pose && words([pose.zoom, ...pose.pan, ...pose.matrix, ...pose.copy]),
     ball: pose && ballOf(state, pose),
   };

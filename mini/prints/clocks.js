@@ -43,7 +43,7 @@ export default {
 
       // A single wipe fills from the foot, then drains in the same direction.
       float u = (along + .19) / 5.115;
-      float front = 2. * fract(s.phase + .25) - u; // half full on a paused start
+      float front = 2. * s.phase - u;
       // The front moves on in an exposure, and is as soft as that way is long.
       float fill = smoothstep(-.5, .5, min(front, 1. - front) * 5.115 / (pixel + 10.23 * open));
       vec3 band = mix(mix(paper, vec3(1), .1), ink, fill);
