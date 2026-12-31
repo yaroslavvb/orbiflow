@@ -643,6 +643,9 @@ test('another chart under the card has other arrows, and so has a ball that a ha
       over(c.rig); assert.deepEqual(says(), [words[then][0], words[first][1]], `${first}, turned over`);
     } finally { c.end(); }
   }
+  // (and a round surface that is opened after that has a Spin of its own, though the page's disc has the ball of before yet: disc.js, euclidGeom)
+  const flat = createPlayRig('442', { chart: 'riemann' }), its = createPlayRig('532'), disc = { stop() {}, hasHand: () => false, moving: () => false, swipeInfo: () => null, euclidGeom: () => flat.paintView().euclidGeom, paintView: () => its.paintView() }; over(flat); assert.ok(flat.paintView().euclidGeom.riemannView[8] < 0);
+  const c = cardOver('532', { deps: { getDisc: () => disc } }); try { c.lit(); assert.deepEqual([c.arrow('spin'), c.title('spin')], ['scale(-1 1)', 'Spin around view center']); } finally { c.end(); }
 });
 
 test('the bent arrow of the dial goes the way that the arrow of the key goes, and is turned that way as Play goes on: Spin with the clock round infinity on the inverted plane, and against it on every ball', () => {
