@@ -510,6 +510,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (frame) standShape();
     updateRoll();
     layAnew();
+    // (the donut and the strip of ∗∗ wear one picture closed and open, and none comes as they are shut: opened by a link, or before they had come to rest, they stayed soft after it for good)
+    if (isShut()) flatAgain();
   }
   /**
    * The shape as the pattern stands now: its way ends at the pattern's own view, and a print that is a rule is told in the
@@ -992,12 +994,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (how !== 'last') unnamed = null;
     return how;
   }
+  /**
+   * The Pattern's 2D canvas, to be read as it is now. Where all of it has been emptied and nothing has been drawn on it since, Chrome 161 hands out what it showed last; and so it is where the card has the strands and there is to be no name. With the
+   * scissors on the names of the small Pattern stood on the shape there: two of them on ∗2222, and once it had a sharp picture, whose parts are read one by one, a row of them from side to side at a Length of 5, with the light of a chosen end as often. One px of
+   * it that is emptied once more is something drawn (a fill that is clear is not). Seen Thu 31 Dec 2026 on a machine with that browser; Chrome 158 does not do so
+   */
+  const asItIs = (canvas) => { const g = canvas.getContext?.('2d'); if (g) { g.save(); g.resetTransform(); g.clearRect(0, 0, 1, 1); g.restore(); } return canvas; };
   function beforeNames(canvas) {
     unnamed ??= document.createElement('canvas').getContext('2d');
     if (!unnamed) return;
     const { canvas: own } = unnamed;
     if (own.width !== canvas.width || own.height !== canvas.height) { own.width = canvas.width; own.height = canvas.height; } else unnamed.clearRect(0, 0, own.width, own.height);
-    unnamed.drawImage(canvas, 0, 0);
+    unnamed.drawImage(asItIs(canvas), 0, 0);
   }
   /** What stands on the stage: each canvas that has a picture, and where it lies there. */
   function piecesOf(box, inDisc) {
@@ -1013,7 +1021,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const r = layer.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       if (layer.classList.contains('fluid-gl')) pitch = Math.min(layer.width/r.width, layer.height/r.height) * disc.scaleE;
-      pieces.push([layer.id === 'c2' && unnamed ? unnamed.canvas : layer, r.left - box.left, r.top - box.top, r.width, r.height]);
+      pieces.push([layer.id !== 'c2' ? layer : unnamed ? unnamed.canvas : asItIs(layer), r.left - box.left, r.top - box.top, r.width, r.height]);
     }
     return { pieces, pitch };
   }
@@ -1292,10 +1300,12 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return !!stage.wearLaid?.(plan);
   }
   const flatCoat = createFlatCoat({ stage, busy: () => busy() || !!stage.parting?.(), subject: flatSheet, paint: paintFlat, tell: updateRoll });
+  /** See to a sharp one at the next rest. */
+  const flatAgain = () => { if (page.view.m.kind === 'E' && !runsOn(page.print.kind)) flatCoat.again(); };
   /** The stage is handed a picture, all in one; null: none. The one that was laid in parts goes (was it there?), and on a shape of the plane comes again at the next rest. */
   function putTile(...picture) {
     const stood = flatCoat.off();
-    if (!picture[0]) flatCoat.drop(); else if (page.view.m.kind === 'E' && !runsOn(page.print.kind)) flatCoat.again();
+    if (!picture[0]) flatCoat.drop(); else flatAgain();
     stage.setTorusTile?.(...picture);
     return stood;
   }

@@ -12,18 +12,29 @@
 //   REACHES                            so far from the edge there is anything of such a rail, in halves of it (gl3.js, standsOut)
 
 import { RAIL } from './drawing-lines.js';
-import { add3 as add, dot3 as dot, mix3, norm3 as unit, scale3 as scale, sub3 as sub } from './gl-math.js';
+import { add3 as add, dot3 as dot, mix3, norm3 as unit, scale3 as scale, smooth, smoothstep, sub3 as sub } from './gl-math.js';
 import { PLANES, apply, sameView } from './three-planes.js';
 
-/** The middle of the rail is so far out beside a strand, in its own halves, and where two sides meet no farther than so, or it had a thorn at a sharp corner. */
-const OFF = 1, CORNER = 1.3;
-export const REACHES = OFF + CORNER;
+/**
+ * The middle of the rail is so far out beside a strand, in its own halves, and no farther where two sides meet: as near as the flat sides of its tube are (gl3-mesh.js, extrudeCurve: it has eight), so that it touches the sheet wherever it is seen from. Where it
+ * stood off by its whole half, and by 1.3 of them at a corner, where the tube is no thicker than elsewhere, the ground was seen between the two: by day white slivers beside the corners of ∗2222, ∗332, ∗632 and ∗442, five px of his laptop's wide
+ * and sixty long, and hairs of it along ∗× (Thu 31 Dec 2026, before it was live)
+ */
+const OFF = Math.cos(Math.PI / 8);
+export const REACHES = OFF + 1;
+/**
+ * Where a side with a strand goes on nearly straight into one that has none, as at the two corners on the upper rim of ∗22∗, the rail comes back over the edge by and by, over so much of the whole line: at a stroke it stepped aside there like a rail that is
+ * broken. Of a corner that is a sharp one, by the cosine of its turn, there is none of that: there the one rail ends beyond the end of the other.
+ */
+const EASES = 0.05, NONE = 0.3, ALL = 0.7;
 /** All the way out it is as soon as the strand has so much of its full width: on ∗333 and ∗632 there are some that never have more than a fifth. */
 const WIDE = 0.15;
 /** A place of the pattern is on a line that it is no farther from. */
 const ON = 1e-3;
 /** A point of a rail is on an edge of the sheet that it is so near to, in the figure's own radius: the rail is a little rounder than the sheet. */
 const CLOSE = 0.005;
+/** And one that it is so near to, squared, it lies on. */
+const SAME = 1e-12;
 
 const at3 = (pos, i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]];
 
@@ -47,15 +58,22 @@ function borderOf(tri) {
   return made;
 }
 
-/** Which line of the pattern each edge of the border lies on, and which class of the weave runs along that. (All of one side lies on one line, and is asked for once) */
+/**
+ * Which line of the pattern each edge of the border lies on, and which class of the weave runs along that. (All of one side lies on one line, and is asked for once. And a sheet of the same triangles has the same sides: under a slider that
+ * leaves it those, as the strip of ∗∗ under its Length, they are found once, and then looked at by the first edge of each and the last)
+ */
 function linesOfBorder({ kappa, home, uv, tri }, along) {
-  const { lift, line, off } = PLANES[kappa], place = (i) => apply(home, lift(uv[2 * i], uv[2 * i + 1])), lines = [], lineOf = new Map();
-  for (const e of borderOf(tri).edges) {
+  const { lift, line, off } = PLANES[kappa], place = (i) => apply(home, lift(uv[2 * i], uv[2 * i + 1])), border = borderOf(tri), isOn = (n, x) => Math.abs(off(n, x)) < ON;
+  const told = ({ first, last }) => { const x = place(first.a), y = place(first.b), n = line(x, y); return { n, k: along(x, y), holds: isOn(n, place(last.a)) && isOn(n, place(last.b)) }; };
+  if (border.sides) { const lines = border.sides.list.map(told); if (lines.every(({ holds }) => holds)) return { lines, lineOf: border.sides.lineOf }; }
+  const lines = [], list = [], lineOf = new Map();
+  for (const e of border.edges) {
     const x = place(e.a), y = place(e.b);
-    let j = lines.findIndex(({ n }) => Math.abs(off(n, x)) < ON && Math.abs(off(n, y)) < ON);
-    if (j < 0) j = lines.push({ n: line(x, y), k: along(x, y) }) - 1;
-    lineOf.set(e, j);
+    let j = lines.findIndex(({ n }) => isOn(n, x) && isOn(n, y));
+    if (j < 0) { j = lines.push({ n: line(x, y), k: along(x, y) }) - 1; list.push({ first: e }); }
+    list[j].last = e; lineOf.set(e, j);
   }
+  border.sides = { list, lineOf };
   return { lines, lineOf };
 }
 
@@ -91,9 +109,9 @@ function innerOf(e, long, pos) {
   return [e.a, e.b];
 }
 
-/** Where two stretches of a line meet, each of them `off` along its own `way`: the place that is so far from both. */
-function meeting({ way: a, off: p }, { way: b, off: q }) {
-  const c = dot(a, b), s = Math.max(1e-6, 1 - c * c), most = CORNER * Math.max(p, q);
+/** Where two stretches of a line meet, the one p off along its way a, and the other q along b: the place that is so far from both, or as near to that as the thickness of the rail lets it be. */
+function meeting(a, p, b, q) {
+  const c = dot(a, b), s = Math.max(1e-6, 1 - c * c), most = Math.max(p, q);
   const out = c > 0.99 ? scale(add(a, b), (p + q) / 4) : add(scale(a, (p - c * q) / s), scale(b, (q - c * p) / s)), long = Math.hypot(...out);
   return long > most ? scale(out, most / long) : out;
 }
@@ -114,9 +132,24 @@ function outward(points, edges, border, pos, much) {
     asked = j; since = 0;
   });
   for (const s of sides) s.way = s.off ? unit(square(s.way, s.t)) : [0, 0, 0];
-  const m = sides.length;
+  const offAt = eased(points, sides, closed), m = sides.length;
   let j = 0;
-  return points.map((_, i) => { while (j < m && sides[j].k < i) j++; return meeting(sides[j - 1] ?? sides[closed ? m - 1 : 0], sides[j] ?? sides[closed ? 0 : m - 1]); });
+  return points.map((_, i) => { while (j < m && sides[j].k < i) j++; const a = sides[j - 1] ?? sides[closed ? m - 1 : 0], b = sides[j] ?? sides[closed ? 0 : m - 1]; return meeting(a.way, offAt(a, i), b.way, offAt(b, i)); });
+}
+/** How far off a side has its rail at the i-th point of the line: less beside a corner behind which that goes on nearly straight and has less (EASES). */
+function eased(points, sides, closed) {
+  if (sides.every(({ off }) => off === sides[0].off)) return ({ off }) => off;
+  const n = points.length, at = [0], joints = [];
+  for (let i = 1; i <= n; i++) at.push(at[i - 1] + Math.hypot(...sub(points[i % n], points[i - 1])));
+  sides.forEach((b, j) => {
+    const a = sides[j - 1] ?? (closed ? sides.at(-1) : b);
+    if (a.off === b.off || (a.k + 1) % n !== b.k) return;
+    const much = smoothstep(NONE, ALL, dot(a.t, b.t) / (a.long * b.long || 1));
+    if (much) joints.push({ at: at[b.k], low: Math.min(a.off, b.off), much });
+  });
+  if (!joints.length) return ({ off }) => off;
+  const whole = at[closed ? n : n - 1], far = (i, x) => { const d = Math.abs(at[i] - x); return (closed ? Math.min(d, whole - d) : d) / (EASES * whole); };
+  return ({ off }, i) => joints.reduce((least, { at: x, low, much }) => (low < off ? Math.min(least, off - much * (off - low) * (1 - smooth(far(i, x)))) : least), off);
 }
 
 /**
@@ -124,14 +157,16 @@ function outward(points, edges, border, pos, much) {
  * a line stands still, for two of its parts were joined there; and where the sheet has a step in its rim. (No edge that runs across it, as where the sheet was cut: those lie as near at the place where they begin)
  */
 function edgeAlong({ edges, at }, pos, p, q, from) {
-  const t = sub(q, p), mid = mix3(p, q, 0.5);
+  const [tx, ty, tz] = sub(q, p), tt = tx * tx + ty * ty + tz * tz, [mx, my, mz] = mix3(p, q, 0.5);
   let edge = null, least = RAIL * RAIL;
   const tryAll = (list) => {
     const had = edge;
     for (const e of list) {
-      const a = at3(pos, e.a), v = sub(at3(pos, e.b), a), w = sub(mid, a), long = dot(v, v);
-      if (!(dot(v, t) ** 2 > 0.5 * long * dot(t, t))) continue;
-      const d = sub(w, scale(v, Math.max(0, Math.min(1, dot(v, w) / long)))), far = dot(d, d);
+      // (none is any nearer than one that it lies on. It is asked of a thousand of them in a picture of a slider, and by numbers alone, with no list made for any)
+      if (least < SAME) break;
+      const a = 3 * e.a, b = 3 * e.b, vx = pos[b] - pos[a], vy = pos[b + 1] - pos[a + 1], vz = pos[b + 2] - pos[a + 2], wx = mx - pos[a], wy = my - pos[a + 1], wz = mz - pos[a + 2], long = vx * vx + vy * vy + vz * vz;
+      if (!((vx * tx + vy * ty + vz * tz) ** 2 > 0.5 * long * tt)) continue;
+      const s = Math.max(0, Math.min(1, (vx * wx + vy * wy + vz * wz) / long)), far = (wx - s * vx) ** 2 + (wy - s * vy) ** 2 + (wz - s * vz) ** 2;
       if (far < least) { least = far; edge = e; }
     }
     return edge !== had;

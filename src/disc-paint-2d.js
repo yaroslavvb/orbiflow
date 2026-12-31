@@ -960,7 +960,8 @@ export function createDiscPaint2D() {
     const ords = o.orders || null, markFrames = (o.commas && o.commas.frames) || null, hypK = o.kind === 'H';
     // (how large a point's mark may be on the surface: less than a tenth of a unit where it has little room, marks.js)
     const mu = o.markUnit || null, unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
-    const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE), most = markMost(W, H), reach = MARK_REACH * most;
+    // (and the largest is as large on the figure in a finer part of the picture that it wears: disc.js, setPart)
+    const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE), most = markMost(W, H) * (p.finer ?? 1), reach = MARK_REACH * most;
     const putMark = (target, c, r, x, y) => {
       const n = ords ? ords[c.f] : 0;
       if (!marked(n) || r < MARK_SHAPE_MIN || !c.T) { markStats.dots++; target.moveTo(x + r, y); target.arc(x, y, r, 0, TAU); return; }

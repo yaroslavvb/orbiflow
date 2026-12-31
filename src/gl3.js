@@ -2107,7 +2107,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!S.pose || !cam) return null;
     ensureSize();
     const labelBoxes = names.boxes(getRect);
-    return pickFeature(x, y, { pose: S.pose.named || S.pose, cam, rectW, rectH, fov: FOV, tubeLines: S.tubeLines, project, labelBoxes, met: meets, touch: !!(opts && opts.touch) });
+    return pickFeature(x, y, { pose: S.pose.named || S.pose, cam, rectW, rectH, fov: FOV, tubeLines: S.tubeLines, project, labelBoxes, met: meets, aside: fig.aside, touch: !!(opts && opts.touch) });
   };
 
   // ---- turning: drag, two fingers on a trackpad (sliding, and in Safari turning), pinch, a finger on the glass

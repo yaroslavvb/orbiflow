@@ -3,6 +3,7 @@
 import { add3 as add, sub3 as sub, scale3 as scale, dot3 as dot, cross3 as cross, mix3 as mix, norm3 as norm } from './gl-math.js';
 import { conesOf, funnelSpots } from './rim.js';
 import { endSpots } from './end-spots.js';
+import { RAIL } from './drawing-lines.js';
 
 /**
  * The way from the eye through the place x, y (css px) of a picture rectW by rectH, by the projection that this was drawn with, for that has where the figure stands in its pane: beside the panel, aside by a hand or by two taps. (Until Mon 28 Dec
@@ -45,9 +46,9 @@ const ON_IT = 0.12;
 /**
  * Pure feature picker for 3D Surface stage: tests handle tubes, interior/ball spikes, crosscaps, necks/mirrors/crowns, the corners of mirrors and the ends that are lines,
  * and visible feature label boxes with silhouette-aware back-limb tolerance and transitive front/proximity ranking.
- * met(way): how far along the line of sight `way` from the eye the figure is first met, Infinity: nowhere.
+ * met(way): how far along the line of sight `way` from the eye the figure is first met, Infinity: nowhere;   aside(line): the points that a mirror's rail was laid along (gl3-figure.js).
  */
-export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLines = [], project, labelBoxes = [], met = () => Infinity, touch = false } = {}) {
+export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLines = [], project, labelBoxes = [], met = () => Infinity, aside = (line) => line.points, touch = false } = {}) {
   if (!pose || !cam || typeof project !== 'function') return null;
   const spikeR = touch ? 24 : 18;
   const crossMin = touch ? 24 : 18, crossPad = touch ? 10 : 7;
@@ -107,18 +108,27 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
   /**
    * The end whose line the tap is nearest to (end-spots.js), as far as that is seen: { key, end, dist, w }. On what pales away of one that runs on, and in the mouth of a rim, it is on the end. And a cross-cap's band is meant as well where
    * the tap is near no line of the piece, and within what the band goes round.
+   * Anywhere on the red of a mirror's rail it is on the mirror, however thick that is seen and wherever it lies: beside its line in the Weave, and over what pales away of the sheet. (By the line alone a click on the outer third of a rail in the Weave meant
+   * nothing on his laptop, and with the shape brought three times nearer one on half of any: Thu 31 Dec 2026, before it was live)
    */
   function onLines(ends) {
     let best = null;
-    const near = (e, dist, at, w) => { if (dist <= linePad && (!best || dist < best.dist) && !isBehind(dot(sub(at, cam.eye), dir))) best = { key: e.key, end: e.end, dist, w }; };
+    const near = (e, far, at, w, half = 0) => {
+      const dist = Math.max(0, far - half), rail = half > 0 && !dist;
+      if (far > Math.max(linePad, half) || (best && !(dist < best.dist || (rail && (!best.rail || w < best.w)))) || isBehind(dot(sub(at, cam.eye), dir))) return;
+      best = { key: e.key, end: e.end, dist, w, rail };
+    };
+    /** So many px a rail is seen thick, half of it, as deep as w. */
+    const halfOf = (w) => (RAIL * rectH) / (2 * w * Math.tan(fov / 2));
     for (const e of ends) {
-      for (const { points, closed } of e.lines) {
-        const seen = points.map(project);
+      for (const line of e.lines) {
+        const { closed, rail } = line, points = rail ? aside(line) : line.points, seen = points.map(project);
         for (let i = closed ? 0 : 1; i < points.length; i++) {
           const h = i ? i - 1 : points.length - 1, a = seen[h], b = seen[i];
           if (!a || !b) continue;
           const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / (vx * vx + vy * vy || 1)));
-          near(e, Math.hypot(x - a.x - t * vx, y - a.y - t * vy), mix(points[h], points[i], t), a.w + t * (b.w - a.w));
+          const w = a.w + t * (b.w - a.w);
+          near(e, Math.hypot(x - a.x - t * vx, y - a.y - t * vy), mix(points[h], points[i], t), w, rail ? halfOf(w) : 0);
         }
       }
       const rows = e.pale?.map((row) => row.map(project)) ?? [], n = rows[0]?.length ?? 0;
@@ -215,5 +225,5 @@ export function pickFeature(x, y, { pose, cam, rectW, rectH, fov = 0.5, tubeLine
     offer(lb.key, lb.end, Number.isFinite(lb.depth) ? lb.depth : 1e6, dist, (dist <= labelCorePx ? 0 : 2) + (lb.away ? 1 : 0));
   }
   // (a shape that is cut says itself what a tap on it means: page-body.js)
-  return best ? best.end : pose.hit?.(x, y, { cam, rectW, rectH, fov, project, touch }) ?? null;
+  return best ? best.end : pose.hit?.(x, y, { cam, rectW, rectH, fov, project, aside, touch }) ?? null;
 }
