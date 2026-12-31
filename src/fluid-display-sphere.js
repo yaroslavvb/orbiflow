@@ -45,7 +45,7 @@ const shutTravelPx = (ctx, shut) => ((shut && ctx.lastFlowTaps && Number.isFinit
  */
 function gainOf(ctx, frame, F, face) {
   if (frame.args?.wornWithin) return Infinity;
-  const film = ctx.ballFilmFine(), { Gs, wantHalfR: halfR } = F.spPlan;
+  const film = ctx.ballFilmFine(), { Gs, gateHalfR: halfR } = F.spPlan;
   return ballWindowGain(Gs.chartId, { face, cell: film?.cell || 0 }, { halfR, dyeRes: Math.max(ctx.sphereWindowRes(), film?.side || 0) }, frame.W / frame.H);
 }
 

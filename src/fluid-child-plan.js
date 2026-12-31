@@ -435,12 +435,15 @@ function placesIn(g, W, H, at, isWorn) {
 const BORDER = Object.freeze([-0.5, -0.25, 0, 0.25, 0.5].flatMap((i, k, all) => all.map((j) => [i, j])).filter((at) => at.some((v) => Math.abs(v) === 0.5)));
 const SIDES = Object.freeze(BORDER.filter((at) => at.includes(0)));
 /** How far these places of what is seen reach from its middle L, across (e1) and up (e2), whichever is more, on the stereographic picture about that. */
-const reaches = (on, places, L, e1, e2) => places.reduce((far, at) => { const p = on(...at); return Math.max(far, Math.abs(dot3(p, e1)) / (1 + dot3(p, L)), Math.abs(dot3(p, e2)) / (1 + dot3(p, L))); }, 0);
+const reaches = (on, places, L, e1, e2) => Math.max(...places.map((at) => { const p = on(...at), c = 1 + dot3(p, L); return c > 1e-9 ? Math.max(Math.abs(dot3(p, e1)), Math.abs(dot3(p, e2))) / c : Infinity; }));
 
-/** Stereographic half-extent and world-space tangent basis for a spherical chart. `at`: where the map's own middle stands in the picture, CSS px (none: in the middle); `isWorn`: a closed figure reads the picture, and all of it. */
+/**
+ * Stereographic half-extent and world-space tangent basis for a spherical chart. `at`: where the map's own middle stands in the picture, CSS px (none: in the middle); `isWorn`: a closed figure reads the picture, and all of it. `gateHalfR`: the side by which a window comes and goes (fluid-ppt.js, ballWindowGain): `wantHalfR`, and on a sheet,
+ * which a hand slides, the most that any place of it asks for, so that no slide brings a window or takes one away.
+ */
 export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peircePan = null, view = null, Gs = null, at = null, isWorn = false } = {}) {
   const g = Gs || sphereChartGeom(chart, W, H, peircePan, zoom), sheet = sheetOf(g.chartId), eps = 1e-3;
-  const inverse = screenToWorld(view), on = sheet ? (i) => sheet.toBall(-g.ox + i, -g.oy) : placesIn(g, W, H, at, isWorn);
+  const inverse = screenToWorld(view), on = sheet ? (i, j) => sheet.toBall((i * W) / g.S - g.ox, (-j * H) / g.S - g.oy) : placesIn(g, W, H, at, isWorn);
   const Lscr = on(0, 0), px = on(eps, 0), d1 = [px[0] - Lscr[0], px[1] - Lscr[1], px[2] - Lscr[2]], along = dot3(d1, Lscr);
   // (the pane's own way across, brought into the ball's face there: where the middle lies past the rim both places are the same one of it)
   const d1p = [0, 1, 2].map((k) => d1[k] - along * Lscr[k]), e1Scr = norm3(Math.hypot(...d1p) > 1e-9 ? d1p : [0, 1, 2].map((k) => (k ? 0 : 1) - Lscr[0] * Lscr[k]));
@@ -459,14 +462,14 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
     e1[2], e2[2], L[2],
   ];
 
-  // Use Peirce's pole/bulk conformal scale (1/sqrt(2)) for child-window framing so the child grid
-  // covers the full viewport everywhere and never jumps octaves when panning past the 4 branch corners.
-  const far = sheet ? (0.5 * Math.max(W, H)) / Math.max(10, 2 * g.S * sheet.evenScale) : reaches(on, isWorn ? BORDER : SIDES, Lscr, e1Scr, e2Scr);
+  // (`most`: as far as the picture reaches where a sheet is smallest, in the middle of the ball's two faces, by its even scale. Until Thu 31 Dec 2026 a sheet's window had that side at every place, so that it did not leap as a hand slid the sheet past a corner of Peirce's square. But at half of the places the picture shows
+  //  three quarters as much of the ball there, or less: near by they had 3.2 px of the screen to a texel for 2.4. Now it goes from place to place as the window is laid anew, a little each time: fluid-sphere-zoom-gl.js, syncWindow)
+  const most = sheet ? (0.5 * Math.max(W, H)) / Math.max(10, 2 * g.S * sheet.evenScale) : Infinity, far = Math.min(most, reaches(on, isWorn ? BORDER : SIDES, Lscr, e1Scr, e2Scr));
   // (whole as far as that. Until Thu 31 Dec 2026 a pane's window went only .04 past it: at two zooms of three a strip along the left and the right side of the picture was the ball's own ink, or half of it, up to a seventh of the way in)
   let wantHalfR = Math.max(far / SPHERE_WIN_OPAQUE, isWorn ? far + ROOM : 0);
   // (a figure reads its picture along both sides of a seam, and the two may lie far from one another in it: over a part of that a window ends in a line across the figure)
   const holds = !isWorn || wantHalfR <= WORN_WIN_MOST;
-  wantHalfR = Math.max(0.015, Math.min(0.92, wantHalfR));
+  const within = (half) => Math.max(0.015, Math.min(0.92, half)); wantHalfR = within(wantHalfR);
   // (originScale: px to a radian of the ball in the middle of what is seen)
-  return { B, lookDir: L, e1, e2, wantHalfR, holds, originScale: sheet ? g.S * sheet.scaleAt(Lscr) : sphereScaleAt(g, Lscr), Gs: g };
+  return { B, lookDir: L, e1, e2, wantHalfR, gateHalfR: sheet ? within(most / SPHERE_WIN_OPAQUE) : wantHalfR, holds, originScale: sheet ? g.S * sheet.scaleAt(Lscr) : sphereScaleAt(g, Lscr), Gs: g };
 }
