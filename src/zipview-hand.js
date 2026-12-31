@@ -89,7 +89,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   /**
    * The patch `by` times as large (0: as it was first), by the wheel or a key. how: 'cut', a jump drawn sharp, at once. A wheel's is a motion, and the
    * stage draws it as it does a turn, a picture to a frame: a wheel may speak twice in one, and each word had a picture of its own, exposed over half of the step.
-   * at: where the wheel's cursor is, [x, y] of the window: that place of the patch stays there. (A key is at none, and zooms about its middle)
+   * at: where the wheel's cursor is, [x, y] of the window: that place of the patch stays there. (A key is at none, and zooms about its middle, and so does a wheel while a finger or a button turns it)
    */
   function zoomPatch(by, how, at = null) {
     const { R } = stageNow(), v = R.getView();
@@ -218,7 +218,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
       ev.preventDefault();
       ev.stopPropagation();
       const dy = Math.max(-1600, Math.min(1600, ev.deltaY * wheelUnit(ev)));
-      if (dy) zoomPatch(Math.exp(Math.max(-0.28, Math.min(0.28, -dy * 0.0025))), undefined, [ev.clientX, ev.clientY]);
+      if (dy) zoomPatch(Math.exp(Math.max(-0.28, Math.min(0.28, -dy * 0.0025))), undefined, dragPts.size ? null : [ev.clientX, ev.clientY]);
       return;
     }
     if (wheelIsPinch(ev) || wheelModHeld(ev, 'ctrl')) return;

@@ -298,6 +298,16 @@ test('a whole pinch over a key is the one that the picture under it would have h
   }));
 });
 
+test('and beside the picture a pinch brings the closed shape, and the patch, nearer about its own middle: not about that of its canvas, which goes on beneath the controls', async () => {
+  // (the page in Node has the controls under the picture: here they stand over the right of it, as in a wide window)
+  const CONTROLS = run(`const c = document.getElementById('c3').getBoundingClientRect(), box = { left: c.right - 400, right: c.right, top: c.top, bottom: c.bottom, width: 400, height: c.height, x: c.right - 400, y: c.top }; document.documentElement.classList.add('bleed'); document.querySelector('main.app').getBoundingClientRect = () => box; window.dispatchEvent(new Event('resize'));`, 20);
+  const SEEN = (o) => { const { zoom, x, y } = o.stage.view, zip = o.zip.state(); return { shift: o.stage.camera().shiftX, zoom: zip.open ? zip.zoom : zoom, aside: zip.open ? zip.lean ?? [0, 0] : [x, y] }; };
+  for (const [name, front, opens] of [['the closed shape', '#c3', []], ['the patch', '#zipc', run('o.zip.open()', 50)]]) for (const how of ['Chrome', 'Safari']) {
+    const [was, , is] = await walk('k=oo&print=clocks&tab=surface&dec=0', [CONTROLS, opens, ask(SEEN), ask(PART, how, front, '#tab-surface', [1.1, 0.1], false), rest(60), ask(SEEN)]);
+    assert.ok(was.shift < -0.1 && is.zoom > 1.3 * was.zoom && Math.hypot(...is.aside) < 1e-3, `${name}, ${how}: from ${JSON.stringify(was)} to ${JSON.stringify(is)}`);
+  }
+});
+
 test('Home and End go along the list that is up, and the picture stays as near as it is: 0 and Home are its own where no list has the keyboard', async () => {
   const AT = (o, line) => { const all = [...document.querySelectorAll(line)].filter((e) => !e.hidden && e.dataset.away !== '1'); return [all.indexOf(document.activeElement), all.length, o.state().zoom]; };
   for (const [opens, line] of [[hold('#print-pick'), '#print-menu .print-opt'], [hold('#reset2'), '#centre-pop .centre-opt']]) {

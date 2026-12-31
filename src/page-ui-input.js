@@ -147,7 +147,8 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
     const canvas = inFront();
     if (target === canvas || (target instanceof Element && target.closest('dialog'))) return null;
     const { left, right, top, bottom } = canvas.getBoundingClientRect(), isOver = x > left && x < right && y > top && y < bottom;
-    return { canvas, at: isOver ? { clientX: x, clientY: y } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 } };
+    // (isBeside: the middle of the canvas is no place that a hand points at. The closed shape and the patch hold the place under a pinch, and their own middle is that of what is clear beside the controls: figure-hold.js)
+    return { canvas, at: { ...(isOver ? { clientX: x, clientY: y } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }), isBeside: !isOver } };
   }
   /** The event is no longer the browser's. → where it goes */
   function take(ev) {
@@ -159,7 +160,7 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
   window.addEventListener('wheel', (ev) => {
     if (!wheelIsPinch(ev) || wheelModHeld(ev, 'ctrl')) return;
     const { deltaY, deltaMode, wheelDeltaY } = ev, to = take(ev);
-    to?.canvas.dispatchEvent(new WheelEvent('wheel', { ...SAME, ctrlKey: true, deltaY, deltaMode, wheelDeltaY, ...to.at }));
+    to?.canvas.dispatchEvent(Object.assign(new WheelEvent('wheel', { ...SAME, ctrlKey: true, deltaY, deltaMode, wheelDeltaY, ...to.at }), { isBeside: to.at.isBeside }));
   }, { passive: false });
   // (Safari's word for a pinch, which every picture of the page hears. scale: how far apart the fingers are now, of how far they were; rotation: by how much they have turned)
   const tell = ({ canvas, at }, type, scale, rotation) => canvas.dispatchEvent(Object.assign(new Event(type, SAME), { scale, rotation, ...at })), GESTURE = ['gesturestart', 'gesturechange', 'gestureend'], isGlass = navigator.maxTouchPoints > 0;
