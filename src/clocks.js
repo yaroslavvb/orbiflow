@@ -19,7 +19,8 @@
 //
 // The law drawn is the one the Jets are laid by ("Time + Color", tc-kernel.js): with φ = (σ, τ) the assignment's map,
 // the scroll of the copy g · (piece) has the colour σ(g)(first colour) and does at the time t what the home copy's
-// did at t − τ(g) T / m. Nothing here is a fluid: the picture has the law exactly, at every moment.
+// did at t − τ(g) T / m. (Of permutations that leave the first colour alone the first that they move: clockFirst.)
+// Nothing here is a fluid: the picture has the law exactly, at every moment.
 //
 // Where g turns time round (a space-time crystal's symmetry, tc-store.js `rev`), the copy does at the time t what the
 // home copy does at −(t − τ(g) T / m): its round runs backwards, the colour coming out of the eye towards the foot
@@ -855,12 +856,24 @@ function roundsOf(set, vi, t) {
 export const clockPhase = (set, vi, t) => frac(roundsOf(set, vi, t));
 /** Whether the copy of the value `vi` runs its round backwards. */
 export const clockBack = (set, vi) => !!set.vals[vi].r;
-/** The number of the colour of the copy of the value `vi` (the home copy's is 0), by its offsets: a scroll's that stands still. */
-export const clockColour = (set, vi) => (set.n > 1 ? set.vals[vi].p[0] : 0);
+/**
+ * The number of the colour that the home copy's scroll has: the first of those that the assignment moves at all. A scroll has one colour, and shows of a permutation what that does with this one. Every offset moves all of them, the first too, and so the home copy is in
+ * the first ink wherever it was. But (2 3) alone, which "Any permutation" offers, leaves the first where it is: until Wed 30 Dec 2026 the key was lit and all scrolls stayed in the first ink, a third of the keys on an uncoloured picture. Now they go between
+ * the second and the third. (Where one row moves some colours and another row others, (1 2) and (3 4), one colour cannot show both: it shows the first's)
+ */
+export function clockFirst({ n, vals }) {
+  if (!(n > 1)) return 0;
+  let c = firsts.get(vals);
+  if (c === undefined) firsts.set(vals, c = Math.max(0, vals[0].p.findIndex((_, i) => vals.some(({ p }) => p[i] !== i))));
+  return c;
+}
+const firsts = new WeakMap();
+/** The number of the colour of the copy of the value `vi`, by its offsets: a scroll's that stands still. */
+export const clockColour = (set, vi) => (set.n > 1 ? set.vals[vi].p[clockFirst(set)] : 0);
 /** And of one that runs, at the time t: [its full part's, its empty part's]. Where time moves the colours that goes by its round, and as it empties the empty part has the next one's. */
 export function clockColours(set, vi, t) {
   if (!set.step) return Array(2).fill(clockColour(set, vi));
-  const x = roundsOf(set, vi, t), k = Math.floor(x), of = (round) => mod(flowOf(set)[vi].p[0] + set.step * round, set.n);
+  const x = roundsOf(set, vi, t), k = Math.floor(x), of = (round) => mod(flowOf(set)[vi].p[clockFirst(set)] + set.step * round, set.n);
   return [of(k), of(x - k < 0.5 ? k : k + 1)];
 }
 
