@@ -2,7 +2,7 @@
 //
 // The display draws every picture of a surface with one text: the inks of the cusps, the turns of a colour symmetry, the charts of a flat surface, the window of a zoom with its stars, the slope of the ink under one. A first visit's pictures have none of it on 49 of the catalogue's 81
 // hyperbolic surfaces and on every flat one, and a card that is new to the page built all of that before it drew the first: on an M4 0.21 s of the opening's first picture, and 0.17 s once that moved (Wed 30 Dec 2026). Told of what there is not (gl-utils.js, withFacts) it takes 0.09 and 0.07.
-// So a card that has not met them is given these first. The whole ones are linked behind the first picture, and are drawn with for the first time when somebody asks for more than a plain picture shows (fluid-gl-compile.js, hasWhole): who looks and drags never does.
+// So a card that has not met them is given these first. The whole ones are linked behind the first picture, and are drawn with for the first time when somebody asks for more than a plain picture shows (fluid-gl-compile.js, hasWhole), or has the list of the surfaces open, where four in ten of the hyperbolic ones ask for them (bringSpared): who looks and drags never does.
 //
 // A fact that does not hold paints a wrong picture. So what the facts are about is found out once for a picture (choosePlain, chooseFlatPlain), and what the programs are told of it goes by that. The tests' cards refuse a draw that is told another value than its text has (test/_gl-mock.js, tools/lib/page-twin/card.mjs).
 
