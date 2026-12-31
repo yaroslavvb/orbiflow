@@ -26,7 +26,13 @@ test('a surface is named in plain words', () => {
   assert.equal(nameOf(sig('22*∞')), 'A disc with two cone points of order 2. Its edge is a mirror with one corner, at infinity. A mirror with corners is a crown.');
   assert.equal(nameOf(sig('22f')), 'A disc with two cone points of order 2. Its edge is an open funnel. The funnel is an end that flares out to infinity.');
   assert.equal(nameOf(sig('of')), 'A torus with a hole. Its edge is an open funnel. The funnel is an end that flares out to infinity.');
-  assert.equal(nameOf(sig('fff')), 'A sphere with three holes. Its edges are three open funnels. A funnel is an end that flares out to infinity.');
+  // (until Wed 30 Dec 2026 fff was a sphere with three holes here, under the name "The pair of pants", and ff an annulus, under "The hyperbolic cylinder")
+  assert.equal(nameOf(sig('fff')), 'A pair of pants. Its edges are three open funnels. A funnel is an end that flares out to infinity.');
+  assert.equal(nameOf(sig('***')), 'A pair of pants. Its edges are three mirrors.');
+  assert.equal(nameOf(sig('ff')), 'A cylinder. Its edges are two open funnels. A funnel is an end that flares out to infinity.');
+  assert.equal(nameOf(sig('**')), 'An annulus. Its edges are two mirrors.');
+  assert.equal(nameOf(sig('2fff')), 'A sphere with three holes and a cone point of order 2. Its edges are three open funnels. A funnel is an end that flares out to infinity.');
+  assert.equal(nameOf(sig('ffff')), 'A sphere with four holes. Its edges are four open funnels. A funnel is an end that flares out to infinity.');
   assert.equal(nameOf(sig('2**')), 'An annulus with a cone point of order 2. Its edges are two mirrors.');
   assert.equal(nameOf(sig('2f*')), 'An annulus with a cone point of order 2. Its edges are an open funnel and a mirror. The funnel is an end that flares out to infinity.');
   assert.equal(nameOf(sig('o∞')), 'A torus with a cusp.');

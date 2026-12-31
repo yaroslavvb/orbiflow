@@ -16,12 +16,15 @@ import { TORUS } from '../src/torus-shape.js';
 import { SEAM_BEAD } from '../src/drawing-lines.js';
 import { parseSignature } from '../src/signature.js';
 import fs from 'node:fs';
-import { encode, makeModel } from '../src/model.js';
+import { cutsOf, encode, makeModel, piecesOf, sigOf } from '../src/model.js';
+import { nameOf } from '../src/describe.js';
+import { build } from '../src/figure-layout.js';
+import { pose } from '../src/figure.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { createSurfaceViews } from '../src/page-surface-views.js';
 import { lookOf } from '../src/page-address.js';
 import { PRINTS } from '../src/print-kinds.js';
-import { movingShapes } from '../src/printed-shapes.js';
+import { movingShapes, printedShape } from '../src/printed-shapes.js';
 import { createSurfacePics } from '../src/surface-view-pics.js';
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -118,7 +121,7 @@ test('a signature is offered the drawings of its surface, and of the surfaces th
   assert.deepEqual(ids('××'), ids('xx'));
   assert.deepEqual(ids('∗532'), ids('*532'));
   assert.deepEqual(ids('*223'), ids('*322'));
-  assert.deepEqual(drawingsOf(parseSignature('x')).slice(0, 3).map((d) => d.name), ['Boy’s surface', 'Roman surface', 'Cross-cap']);
+  assert.deepEqual(drawingsOf(parseSignature('x')).slice(0, 3).map((d) => d.name), ['Boy’s surface', 'Roman surface', 'Crosscap']);
   // none twice, a model before a cover, and a cover says of what
   for (const { typed } of lines()) {
     const all = drawingsOf(parseSignature(typed));
@@ -183,17 +186,38 @@ test('how many copies of a surface make up a cover of it: the order of the group
   assert.equal(n('o:48', '*632'), 48, 'so there it is typed');
 });
 
-test('the page\'s own figure has a name beside them', () => {
-  const name = (s) => figureName(parseSignature(s));
-  assert.equal(name('x'), 'Sphere with a cross-cap');
-  assert.equal(name('××'), 'Sphere with two cross-caps');
-  assert.equal(name('o'), 'Sphere with a handle');
-  assert.equal(name('o**'), 'Sphere with a handle and two mirrors');
-  assert.equal(name('**x'), 'Sphere with a cross-cap and two mirrors');
-  assert.equal(name('632'), 'Sphere');
-  // (as it was typed, for so it stands on the stage, though o× is the surface ×××)
-  assert.deepEqual(['ox', 'xxx', 'oxx'].map(name), ['Sphere with a handle and a cross-cap', 'Sphere with three cross-caps', 'Sphere with a handle and two cross-caps']);
+test('the page\'s own figure has a name beside them: what it is, in the words that the (i) card has for the surface', () => {
+  const name = (s) => figureName(parseSignature(s === '1' ? '' : s));
+  // his board of fff said "Sphere" over a pair of pants until Wed 30 Dec 2026, and so it was over a plane, a cone and a tube; over a triangle, a wedge and a strip it said "Sphere with a mirror"
+  const NAMES = {
+    '.': 'Plane', '*.': 'Half-plane', '2.': 'Cone', '(12).': 'Cone', '*2.': 'Wedge', '*8.': 'Wedge', ii: 'Cylinder', 'i*': 'Cylinder', '22i': 'Cylinder', ix: 'Möbius band', '*ii': 'Strip', '2*i': 'Strip', '*22i': 'Strip',
+    '*': 'Disc', '*632': 'Disc', '*532': 'Disc', '3*2': 'Disc', '4*2': 'Disc', '3*4': 'Disc', '*iii': 'Disc', '*|*|*': 'Disc', '*2': 'Disc', '**': 'Annulus', '*22*': 'Annulus', 'f*': 'Annulus', '*x': 'Möbius band', fx: 'Möbius band', ff: 'Cylinder',
+    fff: 'Pair of pants', '***': 'Pants with three mirrors', 'f**': 'Pants with two mirrors and a funnel',
+    1: 'Sphere', 632: 'Sphere', iii: 'Sphere', 2: 'Sphere', '22*': 'Sphere with a mirror', '22f': 'Sphere with a funnel', ffi: 'Sphere with two funnels', '2f*': 'Sphere with a mirror and a funnel', ffff: 'Sphere with four funnels', '2fff': 'Sphere with three funnels',
+    x: 'Sphere with a crosscap', '××': 'Sphere with two crosscaps', '**x': 'Sphere with a crosscap and two mirrors', '2*x': 'Sphere with a crosscap and a mirror',
+    o: 'Sphere with a handle', 'o**': 'Sphere with a handle and two mirrors', of: 'Sphere with a handle and a funnel', oof: 'Sphere with two handles and a funnel', ooooooo: 'Sphere with seven handles',
+    // (as it was typed, for so it stands on the stage, though o× is the surface ×××)
+    ox: 'Sphere with a handle and a crosscap', xxx: 'Sphere with three crosscaps', oxx: 'Sphere with a handle and two crosscaps',
+  };
+  for (const [typed, says] of Object.entries(NAMES)) assert.equal(name(typed), says, typed);
   assert.equal(figureName(null), 'The figure');
+});
+test('over all of the catalogue, and what is typed beside it: a ball is a sphere or a pair of pants by name where a ball stands on the stage, and what stands there as a sheet, a band or a tube has the name that the (i) card gives it; and nothing else on its board has that name', () => {
+  const typed = [...new Set([...FAMOUS.entries.map((e) => e.ascii), ...lines().map((l) => (l.typed === '1' ? '' : l.typed)), 'f*', 'fx', 'f*2', '*2*3', '*3x', 'f**', 'ff*', '2fff', 'fffff', '2ff', 'iiff', '33*', '2*x', '**x', 'oxf', '22fx', '(12).', '*2|*|*', '****', '2', '*2', '45', '*44', '6*', '7*4', 'i*5'])];
+  const seen = { ball: 0, plate: 0, tube: 0 };
+  for (const t of typed) {
+    const sig = parseSignature(t), m = makeModel(sig), view = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, stands = pose(build(view), view).pieces[0].shape || 'ball', says = figureName(sig), told = nameOf(sig);
+    seen[stands]++;
+    assert.equal(/^(Sphere|Pants|Pair of pants)\b/.test(says), stands === 'ball', `${t}: a ${stands} is a "${says}"`);
+    // (the words of the card: "A disc with a cone point ...", "The whole plane", "A pair of pants")
+    const first = told.split(/[.:]/)[0].toLowerCase();
+    if (stands !== 'ball' || /^P/.test(says)) assert.ok(first.includes(stands === 'ball' ? 'pair of pants' : says.toLowerCase()), `${t}: "${says}" on the board, "${told}" in the card`);
+    assert.ok(!/cross-cap/i.test(says) && !/\d/.test(says), says);
+    const others = drawingsOf(sig).map((d) => d.name).concat(movingShapes[printedShape(m)] ?? []);
+    assert.ok(!others.includes(says), `${t}: another drawing on its board is a "${says}" too`);
+    assert.equal(figureName(sigOf(m)), says, `${t}, as the page holds it`);
+  }
+  assert.ok(seen.ball > 80 && seen.plate > 35 && seen.tube > 25, JSON.stringify(seen));
 });
 
 test('the small picture of a drawing: the figure\'s inks, a red rim, clear around it', () => {

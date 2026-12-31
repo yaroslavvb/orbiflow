@@ -335,7 +335,7 @@ a:active, button:active { opacity:.6 } .go:active { opacity:1 } .go:active img {
 
 const icon = (path, box = '0 0 18 18') => `<svg viewBox="${box}" aria-hidden="true">${path}</svg>`, CROSS = icon('<path d="M4 4l10 10M14 4L4 14"/>');
 const ORBITS = [0, 60, -60].map((turn) => `<ellipse rx="15" ry="6" transform="rotate(${turn})"/>`).join('');
-const LEGEND = [['1', 'sphere'], ['•', 'plane'], ['o', 'handle'], ['×', 'cross-cap'], ['∗', 'rim'], ['∞', 'cusp'], ['f', 'funnel'], ['2 3 4', 'cone points'], ['∗2 ∗∞', 'corners']];
+const LEGEND = [['1', 'sphere'], ['•', 'plane'], ['o', 'handle'], ['×', 'crosscap'], ['∗', 'rim'], ['∞', 'cusp'], ['f', 'funnel'], ['2 3 4', 'cone points'], ['∗2 ∗∞', 'corners']];
 /** A name on its tile: a word with a hyphen stays whole, and only the longest words may part, before their second half. */
 const label = (name) => esc(name).replace(/\p{L}{16,}/gu, (w) => w.replace(/(?=(octa|dodeca)hedron)/, '&shy;')).replace(/\S+[-–]\S+/g, '<i>$&</i>');
 /** One model. It shows the first two of the surfaces that it is, else of those whose copies make it up, or one where two are too long; its story has them all. */
