@@ -53,9 +53,12 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     const { ctx, page: P } = await openBare(desk, 'k=*2223&p=k0-k1-c1.c1-k2-k3&c=1.31696_0_1_a0&print=jets&tc=g1_p4.1032.0213.2310_t2.1.1.0&dec=0');
     await rest(P);
     await openPrints(P, true);
+    // (how many times the list has given way for the row under the fingers: it is whole again as they rest, since Wed 30 Dec 2026)
+    await P.evaluate(() => { const m = document.getElementById('print-menu'); window.gaveWay = 0; new MutationObserver(() => { if (m.classList.contains('tuning')) window.gaveWay++; }).observe(m, { attributes: true, attributeFilter: ['class'] }); });
     const read = () => P.evaluate(() => {
       const r = document.getElementById('wells-range');
       return {
+        gaveWay: window.gaveWay,
         focus: document.activeElement.id, value: Number(r.value), max: Number(r.max),
         count: Number(document.getElementById('wells-out').textContent), wells: window.orbiflow.jets()?.wells?.length,
         alone: getComputedStyle(document.getElementById('print-visc')).visibility === 'hidden' && r.checkVisibility({ visibilityProperty: true }),
@@ -67,9 +70,9 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     const first = await read();
     await wheel(P, -100, 0, 6); await P.waitForTimeout(260);
     const last = await read();
-    ok(first.alone && last.alone && first.value === 0 && last.value === last.max && first.count < last.count &&
+    ok(first.gaveWay === 1 && !first.alone && last.gaveWay === 2 && !last.alone && first.value === 0 && last.value === last.max && first.count < last.count &&
        first.count === first.wells && last.count === last.wells,
-      'two fingers over the Dye wells icon reach both ends of the slider and change the simulation', JSON.stringify({ first, last }));
+      'two fingers over the Dye wells icon reach both ends of the slider and change the simulation; the list gives way while they slide, and is whole again as they rest', JSON.stringify({ first, last }));
     await P.keyboard.press('Escape');
     await P.focus('#print-pick');
     await P.keyboard.press('ArrowDown');
