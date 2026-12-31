@@ -239,7 +239,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
     touchCamera(); invalidate();
     return [now[0] - was[0], now[1] - was[1]];
   }
-  function getView() { return { q: cam.q.slice(), zoom: Math.exp(Math.min(ZL_MAX, Math.max(ZL_MIN, cam.zlRaw))), put: cam.put.slice() }; }
+  function getView() { return { q: cam.q.slice(), zoom: Math.exp(Math.min(ZL_MAX, Math.max(ZL_MIN, cam.zlRaw))), put: cam.put.slice(), ...(cam.lean[0] || cam.lean[1] ? { lean: [...cam.lean, cam.stood] } : null) }; }
   function setView(v, how) {
     if (!v) return;
     if (how === 'cut') expo.cut = true; else if (how === 'move') expo.move = true;
@@ -254,6 +254,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
     if (v.zoom > 0 && Number.isFinite(+v.zoom)) { near.clear(); spot = null; cam.zlRaw = Math.min(ZL_MAX, Math.max(ZL_MIN, Math.log(+v.zoom))); zoomIs(cam.zlRaw); cam.zlVel = 0; }
     // (as it was first)
     if (+v.zoom === 1) cam.lean = [0, 0];
+    if (v.lean?.length === 3 && v.lean.every(Number.isFinite) && v.lean[2] < Math.exp(cam.zl)) { cam.lean = v.lean.slice(0, 2); cam.stood = v.lean[2]; }
     touchCamera(); invalidate();
   }
   function resetView() {

@@ -1,7 +1,7 @@
 // page-guests.js — the two guests of the Surface: Zip it up (zipview.js) and Unfold (unfoldview.js). Each is made when it
 // is first opened, one is open at a time, and the figure stands under it.
 //
-//   zipUp(at), unfoldUp(at)       open one, at a place on its way (null: as a press opens it); false where it cannot
+//   zipUp(at), unfoldUp(at)       open one, at a place on its way (null: as a press opens it); false where it cannot. The first turned as an address says (its third argument)
 //   zipNow(), unfNow()            the guest while it is open, else null
 //   closeGuests(now)              both away, and the address is not written for it; now: at a stroke, where the Surface itself goes from sight
 //   unfoldKey(), unfoldWhy()      the surface's unfolding, and why it has none
@@ -77,7 +77,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
       parts.meters.getSkipLog()?.recordAction('place');
     },
   };
-  function zipUp(at = null, quiet = false) {
+  function zipUp(at = null, quiet = false, view = null) {
     const root = $('zipview');
     if (!root || !page.view.m || !workEl) return false;
     parts.popups.closePopups();
@@ -85,9 +85,9 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     // the one to the other came to the kaleidoscopes)
     if (unfNow()) hushed(() => unfView.close({ focus: false, now: at !== null || !unfView.onTorus() }));
     guestStage(quiet);
-    if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark: parts.theme.isDark, figurePlace, onChange: () => { guestKinds.sync(); parts.print.syncTorus(); if (page.view.m && !page.figure.addrQuiet) parts.url.address(); }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onStill: (at2) => parts.meters.syncMon.idle(at2), onIdle: () => parts.meters.endStreak('surface') });
+    if (!zipView) zipView = createZipView({ root, host: stage3El, bar: decBtn ? decBtn.parentElement : null, stageEl: $('zip-stage'), canvas: $('zipc'), labels: $('zip-labels'), cap: $('zip-cap'), nav: $('zip-nav'), next: $('zip-next'), nextDot: $('zip-next-dot'), scrub: $('zip-scrub'), range: $('zip-range'), ticks: $('zip-ticks'), count: $('zip-count'), key: unfOpenBtn, under: [$('c3'), $('labels3')] }, { isDark: parts.theme.isDark, figurePlace, onChange: () => { guestKinds.sync(); parts.print.syncTorus(); if (page.view.m && !page.figure.addrQuiet) parts.url.address(); }, onFrame: (at2, pace) => parts.meters.recordFrame('surface', at2, pace), onStill: (at2) => parts.meters.syncMon.idle(at2), onIdle: () => parts.meters.endStreak('surface'), onTurn: () => parts.url.touch() });
     const patch = patchOf(page.view.feats);
-    zipView.open(patch, { name: describe(sigOf(page.view.m)).name, at, from: unfOpenBtn });
+    zipView.open(patch, { name: describe(sigOf(page.view.m)).name, at, from: unfOpenBtn, view });
     parts.meters.getSkipLog()?.recordEvent('zip', { to: 'open' });
     return zipView.isOpen();
   }

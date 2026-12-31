@@ -28,6 +28,7 @@ import { readScrollFrame } from './scroll-frame.js';
 import { printIn, takesTc } from './print-kinds.js';
 import { tcParse } from './tc-store.js';
 import { deepMotionTold, deepUnit, encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
+import { viewFromAzEl } from './vendor/zipper/render3d-camera.js';
 import { pathTokens, pathOf } from './play-path.js';
 
 /**
@@ -94,6 +95,21 @@ export function ballToken(R, subtype = 'wallpaper', chart = 'riemann') {
 export function ballOf(token) {
   const q = String(token || '').split('_').map(Number);
   return q.length === 4 && q.every(Number.isFinite) ? quatToMat3(q) : null;
+}
+
+/**
+ * How the patch of Zip it up stands before the eye (zipview.js, view), as the address has it (`patch`): its turn by four numbers, how near it is, and behind those what two taps have taken it aside, in the measure of `put`, and the zoom at which nothing of that is left. '' where it
+ * stands as it opens. (`eye` is the shape's, which stands under it and is there again once it shuts. Until Wed 30 Dec 2026 no address had the patch's own: a link to one that a hand had turned, or a reload, opened it from the front again)
+ */
+export function patchToken({ q, zoom, lean = [] } = {}) {
+  if (!q) return '';
+  const opens = viewFromAzEl(), isTurned = Math.abs(q.reduce((a, x, i) => a + x * opens.q[i], 0)) < 1 - 1e-9;
+  return isTurned || lean.length || Math.abs(zoom - 1) > 5e-4 ? [turnToken(quatToMat3(q)), ...[zoom, ...lean].map(r3)].join('_') : '';
+}
+/** What such a word says: { q, zoom, lean }, or null. */
+function patchStands(word) {
+  const all = (word || '').split('_').map((v) => Number(v.trim() || NaN)), R = (all.length === 5 || all.length === 8) && all.every((v) => Math.abs(v) < 100) && all[4] > 0 ? quatToMat3(all) : null;
+  return R && { q: mat3ToQuat(R), zoom: all[4], ...(all.length === 8 ? { lean: all.slice(5) } : null) };
 }
 
 /**
@@ -203,7 +219,7 @@ export const fullOf = (hash, search = '') => {
 export const withoutFull = (search) => String(search || '').replace(/^\?/, '').split('&').filter((w) => w && !/^full(=|$)/.test(w)).reduce((all, w) => all + (all ? '&' : '?') + w, '');
 
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, unfPos }, slid) {
+function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, zipView, unfPos }, slid) {
   const words = [];
   if (sel.length) words.push('s=' + chosenWords(m, sel));
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
@@ -214,6 +230,8 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
   if (full) words.push('full=1');                                          // (the picture has the whole window)
   if (guestKind === 'zip') words.push('gk=zip');                           // (of the Surface's two guests he chose Zip it up last: said only where it is not Unfold, page-guest-kinds.js)
   if (zipPos !== null && zipPos !== undefined) words.push('zip=' + zipPos);    // (Zip it up is open, with so many steps done: 2.4, and the third has come so far)
+  const turned = patchToken(zipView ?? {});
+  if (turned) words.push('patch=' + turned);                               // (and as a hand has turned it)
   if (unfPos !== null && unfPos !== undefined) {
     // Only the endpoint fills a closed pattern. Don't reopen a partial layer as a whole disc.
     const at = r3(unfPos);
@@ -323,6 +341,7 @@ export function lookOf(hash, model, opts) {
     infoAt: q.get('info') && q.get('info') !== '1' ? q.get('info') : null,
     gk: q.get('gk') === 'zip' ? 'zip' : null,
     zip: q.has('zip') && /^\d+(\.\d+)?$/.test(q.get('zip')) ? Number(q.get('zip')) : null,
+    patch: patchStands(q.get('patch')),
     unf: q.has('unf') && q.get('unf') !== '' && Number.isFinite(Number(q.get('unf'))) ? clamp(Number(q.get('unf')), 0, 1) : null,
     hand: handOf(q.get('hand'), KAPPA[model.kind]),
     go: q.get('play') === '1',

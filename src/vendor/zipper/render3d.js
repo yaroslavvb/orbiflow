@@ -52,7 +52,7 @@
 //   R.render()                                 draw now
 //   R.project([x,y,z]) -> [cssX, cssY, visible]   css px from the canvas's top left; visible = in front of the eye and inside the canvas
 //   R.hidden([[x,y,z], ...]) -> [bool, ...]    which of these points the surface hides from the eye; null when it is too big to ask
-//   R.getView() -> { q: [x,y,z,w], zoom, put: [x,y] }      R.setView(v)
+//   R.getView() -> { q: [x,y,z,w], zoom, put: [x,y], lean: [x,y,stood] where two taps have taken it aside }      R.setView(v)
 //   R.putBy(dx, dy) -> [dx, dy]                a hand takes the whole picture along in its pane, css px; how far it went, for a part of it stays in sight
 //   R.resize()
 //   R.ready() -> bool                          have the card's programs been made? (see "The start" below)

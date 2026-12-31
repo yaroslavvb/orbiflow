@@ -56,7 +56,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       // (where Unfold has laid open the shape that the scissors cut, a page is to open with them for that. Else its own opens, whose copies come another way round: until Fri 25 Dec 2026 a tile of ∗22222 that a hand had slid stood 200 px off in a link)
       decomposing: page.layout.decomposing || (!!parts.guests.unfNow() && parts.body.isScissors()), aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy, full: !!parts.chrome?.isFull(),
       guestKind: parts.guests.guestKinds.kind(),
-      zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null,
+      zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null, zipView: parts.guests.zipNow()?.view() ?? null,
       unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, hand, copy: tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), plan, !!tc),
       playPath: pathTold(stands.deep), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
       printPaused: parts.play.isPrintPaused(),
@@ -116,8 +116,8 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   function touch() { touchedAt = performance.now(); if (!addrTimer) askAgain(REST_MS); }
   /** Whatever waits is written here: once the pattern rests, the figure too, and the hand has changed nothing for REST_MS (the pause between two strokes of a scroll is no rest). */
   function onceStill() {
-    // (and a play of Unfold goes on under a hand that slides what lies open, and while that comes back before the tile folds up)
-    const now = performance.now(), moves3 = parts.layout.shown3() && (parts.stage.wheeling() || parts.guests.unfNow()?.busy());
+    // (and a play of Unfold goes on under a hand that slides what lies open, and while that comes back before the tile folds up; and one of Zip it up under a hand that turns the patch)
+    const now = performance.now(), moves3 = parts.layout.shown3() && (parts.stage.wheeling() || parts.guests.unfNow()?.busy() || parts.guests.zipNow()?.busy());
     const ms = Math.max(patternMoves(now), moves3 ? REST_MS : 0, touchedAt + REST_MS - now);
     if (ms > 0) askAgain(ms); else write();
   }
