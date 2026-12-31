@@ -181,6 +181,8 @@ const ownPlane = (id) => (id === PAINTED.E ? { disc: true, plane: true, lens: 1 
 
 /** The stage off the screen is so wide, CSS px, where no pane says another width (page.css, .slot-small); a disc has so much of it for its radius; and the pen goes over to the Pattern's own in so many steps. */
 const PLAIN = 580, RADIUS = 0.47, PENS = 12;
+/** All of the disc, as far as anybody knows (inkWithin). */
+const ALL_OF_IT = Object.freeze([1, 1]);
 /** The fluid's piece lies about the place that the figure is read about where a cell of its ink is so much narrower there. */
 const FINER_BY = 0.97;
 /** The picture that a figure wears has so many px to its side at the most; and has as many once a hand that has brought it nearer rests. */
@@ -716,7 +718,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       const { unit, sides, off } = laid, mark = `${unit}|${sides}|${off}`, cell = { ...c, sides, aside: beside(off, sides) };
       if (c.ball) return { ...as, from: s.from, mark, ...discIn(unit / RADIUS, sides, off), cell: { ...cell, lens: unit / RADIUS } };
       // (the plane is slid under the picture, so that the middle of the sheet lies in its middle)
-      return { ...as, from: mul([1, 0, off[0] / unit, 0, 1, -off[1] / unit, 0, 0, 1], s.from), mark, zoom: (unit * side) / flatFit(side * sides[0], side * sides[1], disc), cell };
+      const zoom = (unit * side) / flatFit(side * sides[0], side * sides[1], disc);
+      return { ...as, from: mul([1, 0, off[0] / unit, 0, 1, -off[1] / unit, 0, 0, 1], s.from), mark, zoom, cell: { ...cell, lens: zoom } };
     }
     if (way === 'round') { const c = roundPicture(opening(), Math.min(1, Math.ceil(COMES_IN * journey.tile) / COMES_IN), turnedBy()); return { way, opens: true, mark: c.zoom, ...c }; }
     const opens = way === 'pattern' || (way === 'whole' && !!journey && (journey.t < 1 || journey.tile > 0) && !!opening());
@@ -1331,8 +1334,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     reset, paint, paintsApart, unfold, changes, chart, through, painterCame, warms,
     inkAsked,
     flowPlace, isFinerThere,
-    /** Within how much of the radius of a disc about the middle of the picture of a flow lies all that the figure reads of it; 1: nobody has asked. */
-    inkWithin: () => (spot && worn?.way === 'spot' ? spot.within : 1),
+    /** How far all that the closed figure reads of the picture of a flow reaches across and up from its middle, in the disc about that (coat-place.js, within); [1, 1]: nobody has asked. null: the picture that is drawn is not laid over what a figure reads of it. */
+    inkWithin: () => (spot && worn?.way === 'spot' ? spot.within : laid?.cell?.sides ? ALL_OF_IT : null),
     /** How wide the painters' px is in the picture that is drawn next (penOf). */
     // (of a flat shape under the scissors for its own picture alone: the one in their pane, which is in sight, has that pane's)
     px: () => (cell && !rule && page.print.torusMode === 'paint' && (forShape || laid?.way !== 'repeat') && laid?.pen) || null,

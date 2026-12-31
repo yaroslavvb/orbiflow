@@ -19,7 +19,7 @@
 //        eye: the way to the eye, in the mesh's own directions: what it sees counts for more;  own: the view to begin at, in which the figure's own sheet lies in the middle; null: the Pattern's
 //        stays: the view `own` is of the place that was found before, and there it stands
 //        from: the view that the print is painted by;  lens: how many times nearer than the whole disc, of a square picture's side;  sides: how long the picture's own two are for it, of that one's (laidOver);  off: how far beside the
-//        middle of the picture the disc's own stands then, across and down, of that side;  within: how far all that is read reaches about the middle of the picture, by which a window of finer ink may stay over it;  near: which copy each
+//        middle of the picture the disc's own stands then, across and down, of that side;  within: how far all that is read reaches across and up from the middle of the picture, in the disc about that, by which a window of finer ink may lie over it;  near: which copy each
 //        triangle is read off (nearCopies);  C0: where that place is on the surface: the motion there from the hexagon of the pair of pants that the fluid's piece is told from, turned so that the box of a piece about it is the least
 //        (null: a surface that is all tube has none, and one that stays is known)
 //   laidOver({ wide, high }, across)       how a picture is laid over a box of what is read in it, of as many pixels as the square one has
@@ -133,10 +133,13 @@ function boxOf(far) {
   }
   return best;
 }
-/** How far out of the disc about the box's middle the outline reaches: 0 there, 1 at the rim. */
+/** How far the outline reaches across and up from the box's middle, in the disc about that: 0 there, 1 at the rim. */
 function reachAbout(far, { by, x, y }) {
-  const c = Math.cos(by), s = Math.sin(by); let most = 0;
-  for (let i = 0; i < far.length; i += 3) { const u = c * far[i + 1] - s * far[i + 2], v = s * far[i + 1] + c * far[i + 2]; most = Math.max(most, Math.hypot(u - x, v - y) / Math.hypot(1 - x * u - y * v, x * v - y * u)); }
+  const c = Math.cos(by), s = Math.sin(by), most = [0, 0];
+  for (let i = 0; i < far.length; i += 3) {
+    const u = c * far[i + 1] - s * far[i + 2], v = s * far[i + 1] + c * far[i + 2], a = u - x, b = v - y, p = 1 - x * u - y * v, q = y * u - x * v, d = p * p + q * q;
+    most[0] = Math.max(most[0], Math.abs(a * p + b * q) / d); most[1] = Math.max(most[1], Math.abs(b * p - a * q) / d);
+  }
   return most;
 }
 /**

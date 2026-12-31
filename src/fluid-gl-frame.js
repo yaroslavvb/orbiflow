@@ -18,6 +18,9 @@ import { nowMs } from './browser.js';
 import { isSphereDiscChart } from './chart-kinds.js';
 import { copiesOnGrid } from './tc-inks.js';
 
+/** All of the disc is read by a figure that says nothing of it (torus-print.js, inkWithin). */
+const ALL_OF_IT = Object.freeze([1, 1]);
+
 /** A caller that has placed the picture itself says where: its centre and its radius (the geodesic strip has none, and what it tells the shaders for one is its own). */
 function placeAsAsked(G, args) {
   if (args.cx !== undefined) G.cx = args.cx;
@@ -159,7 +162,8 @@ export function installFrame(ctx) {
     // (and no more of them than the Pattern has where it has a window over all that it reads: fluid-display-hyp-child.js, windowHasAll)
     const asks = frame.kindNow === 'H' && args.worn > 0 ? args.worn : 0;
     if (!asks) ctx.windowHasAll = false;
-    ctx.wornAsks = asks; ctx.wornWithin = args.wornWithin ?? 1; ctx.worn = asks && ctx.windowHasAll ? 1 : asks;
+    ctx.isLaid = !!args.wornWithin;
+    ctx.wornAsks = asks; ctx.wornWithin = args.wornWithin ?? ALL_OF_IT; ctx.worn = asks && ctx.windowHasAll ? 1 : asks;
     ctx.updateMovingTouchState(args);
     const surrogateOn = flag('fluid.motionSurrogate') !== false;
     S.playOrPaintR = !!(args.playing || args.painting);

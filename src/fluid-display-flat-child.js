@@ -73,7 +73,8 @@ export function placeFlatWindow(ctx, frame, Vi, eMax) {
   } else {
     const rotT = currentDomain.rosette ? 1 : Math.min(1, Math.max(0, (Math.abs(Vi[1]) - 0.02) / 0.12));
     const spanCoef = 1.12 * Math.max(W, H) * (1 - rotT) + 1.06 * Math.hypot(W, H) * rotT;
-    const rawWantSpan = spanCoef / Math.max(1e-4, scaleE);
+    // (a closed figure reads the picture to within a hundredth and a half of its ends, and has the window whole there: its fade takes a thirteenth of it at every side)
+    const rawWantSpan = (ctx.isLaid ? 1.06 : 1) * spanCoef / Math.max(1e-4, scaleE);
     at.wantSpan = euclidChartId === PLANE_ID
       ? (currentDomain.rosette ? Math.min(eMax * 0.91, rawWantSpan) : rawWantSpan)
       : Math.max(0.25, Math.min(eMax * 0.92, (0.75 * Math.hypot(W, H)) / Math.max(1e-4, Ge ? Ge.originScale : scaleE)));

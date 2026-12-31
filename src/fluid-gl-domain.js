@@ -54,13 +54,18 @@ export function installDomain(ctx) {
     domain: null, chart: 'disc', BASE_SIM_RES: ctx.BASE_SIM_RES, domHx: 0, domHy: 0, displayFilter: undefined, stepRate: undefined,
     tier: 0, lastCanvasW: 0, lastCanvasH: 0,
   };
+  /**
+   * The picture's two sides for the rules that go by how many pixels it has: as many as the whole one, where a late card has it softer (fluid-gl-frame.js, sizePicture). And one that is as long and as high as what a closed figure reads of it counts as the square
+   * that it is as large as: by its shorter side a flat figure and a round one had the coarser grids of a small window.
+   */
+  const sidesFor = (w = ctx.lastCanvasW / ctx.softer.size, h = ctx.lastCanvasH / ctx.softer.size) => { const side = Math.sqrt(w * h); return ctx.isLaid ? [side, side] : [w, h]; };
   const wantAdaptiveSimRes = (domain, chart = 'disc') => {
     const stepRate = ctx.readKnob('fluid.stepRate');
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
     // (a piece about another place, fluid-domain.js, pieceAbout, has the flow grid of the surface's own: the flow that goes over to it is no coarser there)
     simS.domain = domain?.own ?? domain; simS.chart = chart; simS.domHx = ctx.domHx; simS.domHy = ctx.domHy;
     simS.displayFilter = displayFilter; simS.stepRate = stepRate; simS.tier = ctx.lastRenderTier;
-    simS.lastCanvasW = ctx.lastCanvasW / ctx.softer.size; simS.lastCanvasH = ctx.lastCanvasH / ctx.softer.size;      // (as many pixels as the whole picture has: fluid-gl-frame.js, sizePicture)
+    [simS.lastCanvasW, simS.lastCanvasH] = sidesFor();
     const base = fluidPlan.simRes(ctx.dev, simS);
     const fine = displayFilter !== 'bilinear' && stepRate !== 2 && !ctx.dev.isPhone && ctx.lastRenderTier <= 1;
     const simTarget = fine && tcReach(domain) >= 0.44 ? Math.max(base, 224) : base;
@@ -87,7 +92,7 @@ export function installDomain(ctx) {
     const displayFilter = adaptiveGridDisplayFilter(stepRate);
     dyeS.domain = domain?.own ?? domain; dyeS.chart = chart; dyeS.zoom = zoom; dyeS.tier = tier; dyeS.dyeOnlyNow = dyeOnlyNow;
     dyeS.DYE_RES = ctx.DYE_RES / ctx.inkPart; dyeS.domHx = domHx; dyeS.domHy = domHy; dyeS.displayFilter = displayFilter; dyeS.stepRate = stepRate;
-    dyeS.lastCanvasW = lastCanvasW; dyeS.lastCanvasH = lastCanvasH; dyeS.powerVrD = ctx.isPowerVrD;
+    [dyeS.lastCanvasW, dyeS.lastCanvasH] = sidesFor(lastCanvasW, lastCanvasH); dyeS.powerVrD = ctx.isPowerVrD;
     dyeS.inkPitch = domain?.kind === 'H' ? inkPitchH(chart, lastCanvasW, lastCanvasH, zoom, Math.max(domHx, domHy), ctx.DYE_RES_FLAT) : 0;
     const res = fluidPlan.dyeRes(ctx.dev, dyeS);
     if (domain && domain.kind === 'H' && !dyeOnlyNow && displayFilter !== 'bilinear' && stepRate !== 2 && tier <= 1) {
@@ -273,7 +278,7 @@ export function installDomain(ctx) {
     // (src/plan-fluid.js, `sphereLowTier`: both knobs read and handed in, as reading a knob does nothing)
     const lowTier = fluidPlan.sphereLowTier(ctx.dev, { stepRateKnob: ctx.readKnob('fluid.stepRate'), displayFilterKnob: ctx.readKnob('fluid.displayFilter') });
     if (ctx.asyncCompile) seedCanvasDimsFromOverlay();
-    const seen = ctx.asyncCompile && ctx.lastCanvasW > 2 ? { chart: ctx.lastRenderChart, wPx: ctx.lastCanvasW / ctx.softer.size, hPx: ctx.lastCanvasH / ctx.softer.size, tier: ctx.lastRenderTier } : null;
+    const [wPx, hPx] = sidesFor(), seen = ctx.asyncCompile && ctx.lastCanvasW > 2 ? { chart: ctx.lastRenderChart, wPx, hPx, tier: ctx.lastRenderTier } : null;
     if (sg) sg.setDomain(domain, { preserve: kept, lowTier, seen });
     ctx.setVp(0, 0);
     if (!kept) { resetSplatQueues(); if (burst) ctx.burst(); }

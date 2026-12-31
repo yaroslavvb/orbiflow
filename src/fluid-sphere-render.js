@@ -101,7 +101,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
 
   // One frame, written anew at each: what the caller asks (render), and what follows from it (openFrame).
   const f = {
-    wPx: 0, hPx: 0, W: 0, H: 0, fitW: 0, cx: 0, cy: 0, Rpx: 0, chart: 'globe', zoom: 1, dark: false, jets: false, picToDom: null, before: null,
+    wPx: 0, hPx: 0, across: 0, W: 0, H: 0, fitW: 0, cx: 0, cy: 0, Rpx: 0, chart: 'globe', zoom: 1, dark: false, jets: false, picToDom: null, before: null,
     nTaps: 0, open: 0, exposed: 0, shutter: 0, stepBeforePx: 0, turn: 0, filter: 0, targetFbo: null, tier: 0, softer: SOFTER[0], overlay: false, shown: null,
     cover: null,                                  // where a window of finer ink will hide the picture ({ B, halfR }, fluid-sphere-zoom-gl.js, covers), or null
     Gs: null, lut: null, outFbo: null, dpr: 1, meshR: 1, V: null, Vt: null, Vcol: null, darkMode: 0,
@@ -113,7 +113,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   const way = { x: 0, y: 0, z: 0, sLen: 0, th: 0, travelPx: 0, panPx: 0, stepPx: 0, soft: 0, radial: 0 };
 
   function openFrame() {
-    const { wPx, W, H, picToDom, open, exposed, targetFbo } = f;
+    const { wPx, across, W, H, picToDom, open, exposed, targetFbo } = f;
     // The part of the way back to `before` the frame is exposed over: the step itself, or less; never beyond it.
     // `exposed` is the caller's word for it (fluid-shutter.js); without one it is read from `open`, how
     // long the shutter stands open in steps, as it always was: the first half of two steps, or `open` itself.
@@ -122,7 +122,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
     f.tentT = Math.min(1, exposed > 0 ? exposed : (open > 1.25 ? 0.5 * open : open));
     const Gs = f.Gs = sphereChartGeom(f.chart, W, H, picToDom && picToDom.peircePan, f.zoom, f.fitW || W);
     ball.chart = Gs.chart || 'globe';
-    const dyeRes = wantDyeRes(Gs, wPx, f.tier, f.softer);
+    const dyeRes = wantDyeRes(Gs, across, f.tier, f.softer);
     if (dyeRes !== ball.dyeRes) setDyeRes(dyeRes);
     ball.inkPart = f.softer.ink;
     f.lut = tables.get(Gs.chartId)?.ask() ?? null;
@@ -359,7 +359,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   function render(options = {}) {
     if (!programs.isReady() || !ball.domain || !programs.display()) return false;
     ({
-      wPx: f.wPx, hPx: f.hPx, W: f.W, H: f.H, fitW: f.fitW = 0, cx: f.cx, cy: f.cy, Rpx: f.Rpx, chart: f.chart = 'globe', zoom: f.zoom = 1,
+      wPx: f.wPx, hPx: f.hPx, across: f.across = options.wPx, W: f.W, H: f.H, fitW: f.fitW = 0, cx: f.cx, cy: f.cy, Rpx: f.Rpx, chart: f.chart = 'globe', zoom: f.zoom = 1,
       dark: f.dark = false, jets: f.jets = false, picToDom: f.picToDom = null, before: f.before = null, nTaps: f.nTaps = 0, open: f.open = 0,
       exposed: f.exposed = 0, shutter: f.shutter = 0, stepBeforePx: f.stepBeforePx = 0, turn: f.turn = 0, filter: f.filter = 0,
       targetFbo: f.targetFbo = null, tier: f.tier = 0, softer: f.softer = SOFTER[0], overlay: f.overlay = false, shown: f.shown = null, cover: f.cover = null,

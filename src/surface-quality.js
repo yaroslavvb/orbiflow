@@ -57,9 +57,20 @@ export function createSurfaceQuality({
    * (plan-surface.js, coatInk): elsewhere the count goes by the picture, as it did. Its places are told anew for every picture of Play and of a slider there, and with the ink's that took twice to three times as long.
    */
   function inkOf(stage, worn, m, print, fluid) {
-    if (!coatInk(stage.card?.(), begunLate(), 0, 1)) return null;
-    const fm = engineDraws(print.kind) && m?.kind === 'H' && (worn.frame?.near || worn.fine) && fluid?.isActive?.() && fluid.getFidelityMetrics?.(), piece = fm && !fm.childActive && fluid.getDomain?.();
+    if (!coatInk(stage.card?.(), begunLate(), 0, 1) || !engineDraws(print.kind) || !fluid?.isActive?.()) return null;
+    if (m?.kind !== 'H') return inkOnSheet(worn, m, fluid);
+    const fm = (worn.frame?.near || worn.fine) && fluid.getFidelityMetrics?.(), piece = fm && !fm.childActive && fluid.getDomain?.();
     return piece?.kind === 'H' && piece.domHalf && !piece.colorSym?.sheets ? { piece, side: fm.dyeRes, toPiece: (view) => mul(picToDomMatrix(m, piece).M, mul(m.st.view, inv(view))) } : null;
+  }
+  /**
+   * The same of a flat figure and of a round one, whose picture is laid over their sheet (torus-print.js, overSheet), by what the engine says of that: how many of its pixels a texel of the ink covers, with the window of finer ink over it, on the plane anywhere and
+   * on the ball in the middle of the globe. (Until Wed 30 Dec 2026 their ink was not counted. 226 had 2.9 px of the laptop's screen to one by its picture, and a texel of its ink covers nine)
+   */
+  function inkOnSheet({ frame, size }, m, fluid) {
+    const { cell } = frame ?? {}, fm = cell?.sides && fluid.getFidelityMetrics?.(), piece = fm && fluid.getDomain?.(); if (!piece || piece.kind !== m?.kind) return null;
+    if (m.kind === 'E') { const side = (size * cell.k) / fm.ppt; return side > 0 && side < Infinity ? { piece, side, texels: () => side } : null; }
+    // (a step on the sheet is twice as long on the ball in the middle of the globe, and as long at its rim)
+    const side = (0.47 * cell.lens * size) / 2 / fm.centerPpt; return side > 0 && side < Infinity ? { piece, side, texels: (u, v) => (2 * side) / (1 + u * u + v * v) } : null;
   }
   /** So many of its pixels to one of what it wears, { ppt, worstPpt }: of a printed flow that is stretched over the torus, or of any picture over another printed figure. null: a texel is a pixel. */
   function wornPpt({ stage, m, print, fluid }) {

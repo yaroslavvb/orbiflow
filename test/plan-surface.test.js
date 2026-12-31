@@ -39,8 +39,8 @@ test('the stage off the screen has the most pixels its texture takes on the lapt
   for (const d of DEVICES.filter((d) => !d.touch)) assert.ok(coatPixels('desktop_high') ** 2 <= d.viewport.width * d.viewport.height * d.dpr ** 2, d.id);
 });
 
-test('the ink that a figure wears has more cells on the laptop and nowhere else, as many as leave one of them no more than 1.4 px of the screen wide, or the most; on a lower level of the quality it has fewer', () => {
-  const asks = [0, 400, 1400, 1500, 1900, 2100, 2600, 9000], by = [[0, 1024, 1024, 1408, 1408, 1792, 2048, 2048], [0, 1024, 1024, 1408, 1408, 1408, 1408, 1408], [0, 1024, 1024, 1024, 1024, 1024, 1024, 1024]];
+test('the ink that a figure wears has more cells on the laptop and nowhere else, as many as leave one of them no more than 1.4 px of the screen wide, or the most, and never fewer than the 1408 that nearly every one had; on a lower level of the quality it has fewer', () => {
+  const asks = [0, 400, 1400, 1500, 1900, 2100, 2600, 9000], by = [[0, 1408, 1408, 1408, 1408, 1792, 2048, 2048], [0, 1408, 1408, 1408, 1408, 1408, 1408, 1408], [0, 1024, 1024, 1024, 1024, 1024, 1024, 1024]];
   for (const gpu of [...GPU_CLASSES, 'another', undefined, '']) for (const webkit of [false, true]) for (const tier of [0, 1, 2, 3])
     assert.deepEqual(asks.map((n) => coatInk(gpu, webkit, tier, n)), gpu !== 'desktop_high' || webkit ? asks.map(() => 0) : by[Math.min(tier, 2)], `${gpu}${webkit ? ' in WebKit' : ''} on level ${tier}`);
 });

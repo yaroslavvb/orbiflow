@@ -5,7 +5,7 @@ import { chartGeom, unproject as unprojectHyp, scaleMax } from './chart.js';
 import { radialRho } from './radial-chart.js';
 import { bandHeight, isStripGeom, stripSides } from './strip-chart.js';
 import { isRingGeom, ringInPane } from './ring-chart.js';
-import { sphereChartGeom, sheetOf } from './sphere-chart.js';
+import { sphereChartGeom, sheetOf, unprojectSphere } from './sphere-chart.js';
 import { mul as hypMul, rot as hypRot, tx as hypTx, ty as hypTy, inv as hypInv, toOrigin, toDisc as hypToDisc } from './hyp.js';
 import { DEEP_ENTER_LOG_Z, deepMiddle } from './hyp-deep-zoom.js';
 import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
@@ -45,7 +45,7 @@ export function visibleDisc(G, W, H) {
 
 export const HYP_CHILD_FEATHER = 0.085;
 const HYP_RIM_FEATHER = 0.04;
-const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
+export const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
 /** How high on the hyperboloid the middle of a picture stands, over the middle of its disc, from where on its window lies on the rim's half-plane. */
 const RIM_FROM = 1.85;
 /**
@@ -414,27 +414,34 @@ export function computeHypChildPlan(chart, { W = 800, H = 600, uhpAngle = 0, zoo
 export const screenToWorld = view => view?.length === 9 ? transpose3(view) : I3;
 
 /**
- * Where a globe is seen in the middle of a picture that it stands beside the middle of, `at` (its own middle, CSS px), and how far all that is seen of it reaches from there, in the stereographic picture about that place: so a closed round figure wears one
- * (torus-print.js, overSheet). null: it stands in the middle, as the Pattern has it.
+ * So much of a ball's window is whole, from its middle to its side: past that its fade begins (fluid-sphere-zoom-shaders.js, the composite). And over the picture that a closed figure reads it reaches so far at the most, on the stereographic picture about its middle:
+ * with more its 1280 texels a side lie no closer than those of the ball's own ink, 768 to a face of its cube. And ROOM lies between what is read and its side: what flows in over that is the ball's own ink, and is another one for some way, softer and brighter.
  */
-function seenAside(g, W, H, at) {
-  if (!at || g.chartId !== PROJDISC_ID || Math.abs(at[0] - W / 2) + Math.abs(at[1] - H / 2) < 1e-6) return null;
-  const on = (i, j) => { const u = (W / 2 + i * W - at[0]) / g.Rpx, v = (at[1] - H / 2 - j * H) / g.Rpx, r = Math.hypot(u, v), k = r > 0.98 ? 0.98 / r : 1; return [k * u, k * v, Math.sqrt(1 - (k * r) ** 2)]; };
-  const L = on(0, 0); let low = 1;
-  for (const i of [-0.5, 0, 0.5]) for (const j of [-0.5, 0, 0.5]) low = Math.min(low, dot3(L, on(i, j)));
-  return { L, reach: Math.tan(Math.acos(low) / 2) };
+const SPHERE_WIN_OPAQUE = 0.84, WORN_WIN_MOST = 0.5, ROOM = 0.095;
+/**
+ * The place of the ball that lies in a picture so far across and down from its middle, of its two sides, where the globe's own middle is `at` in it (CSS px): so a closed round figure reads one (torus-print.js, overSheet). What lies past the rim is taken on it.
+ * null: nobody reads it so.
+ */
+function placedAside(g, W, H, at) {
+  if (!at || g.chartId !== PROJDISC_ID) return null;
+  const G = { ...g, cx: at[0], cy: at[1] };
+  return (i, j) => { const u = W / 2 + i * W - at[0], v = H / 2 + j * H - at[1], k = Math.min(1, (0.999 * g.Rpx) / Math.max(1e-9, Math.hypot(u, v))); return unprojectSphere(G, at[0] + k * u, at[1] + k * v).p; };
 }
+/** Places along the border of a picture, of its two sides. */
+const BORDER = Object.freeze([-0.5, -0.25, 0, 0.25, 0.5].flatMap((i, k, all) => all.map((j) => [i, j])).filter((at) => at.some((v) => Math.abs(v) === 0.5)));
+/** How far all that such a picture shows of the ball reaches from its middle L, across (e1) and up (e2), whichever is more, on the stereographic picture about that. */
+const reachesAside = (on, L, e1, e2) => BORDER.reduce((far, at) => { const p = on(...at); return Math.max(far, Math.abs(dot3(p, e1)) / (1 + dot3(p, L)), Math.abs(dot3(p, e2)) / (1 + dot3(p, L))); }, 0);
 
 /** Stereographic half-extent and world-space tangent basis for a spherical chart. */
 export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peircePan = null, view = null, Gs = null, at = null } = {}) {
-  const g = Gs || sphereChartGeom(chart, W, H, peircePan, zoom), aside = seenAside(g, W, H, at);
+  const g = Gs || sphereChartGeom(chart, W, H, peircePan, zoom), aside = placedAside(g, W, H, at);
   const inverse = screenToWorld(view);
   let Lscr, e1Scr, e2Scr;
   const sheet = sheetOf(g.chartId), peirceToS2 = sheet && sheet.toBall;
-  if (sheet) {
-    Lscr = peirceToS2(-g.ox, -g.oy);
+  if (sheet || aside) {
+    Lscr = sheet ? peirceToS2(-g.ox, -g.oy) : aside(0, 0);
     const eps = 1e-3;
-    const px = peirceToS2(-g.ox + eps, -g.oy);
+    const px = sheet ? peirceToS2(-g.ox + eps, -g.oy) : aside(eps, 0);
     const d1 = [px[0] - Lscr[0], px[1] - Lscr[1], px[2] - Lscr[2]];
     const d1p = [d1[0] - dot3(d1, Lscr) * Lscr[0], d1[1] - dot3(d1, Lscr) * Lscr[1], d1[2] - dot3(d1, Lscr) * Lscr[2]];
     e1Scr = norm3(d1p);
@@ -443,10 +450,6 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
       Lscr[2] * e1Scr[0] - Lscr[0] * e1Scr[2],
       Lscr[0] * e1Scr[1] - Lscr[1] * e1Scr[0],
     ]);
-  } else if (aside) {
-    Lscr = aside.L;
-    e1Scr = norm3([1 - Lscr[0] * Lscr[0], -Lscr[0] * Lscr[1], -Lscr[0] * Lscr[2]]);
-    e2Scr = [Lscr[1] * e1Scr[2] - Lscr[2] * e1Scr[1], Lscr[2] * e1Scr[0] - Lscr[0] * e1Scr[2], Lscr[0] * e1Scr[1] - Lscr[1] * e1Scr[0]];
   } else {
     Lscr = [0, 0, 1];
     e1Scr = [1, 0, 0];
@@ -471,7 +474,8 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
   } else if (g.chartId === STEREO_ID) {
     wantHalfR = (0.52 * Math.max(W, H)) / Math.max(10, g.S);
   } else if (aside) {
-    wantHalfR = 1.1 * aside.reach;
+    const far = reachesAside(aside, Lscr, e1Scr, e2Scr);
+    wantHalfR = Math.max(far / SPHERE_WIN_OPAQUE, far + ROOM);
   } else if (g.chartId === PROJDISC_ID) {
     wantHalfR = Math.min(0.95, (0.52 * Math.max(W, H)) / Math.max(10, g.Rpx));
   } else if (g.chartId === LAMBERT_ID) {
@@ -483,11 +487,13 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
     const sc = g.S * sheet.evenScale;
     wantHalfR = (0.52 * Math.max(W, H)) / Math.max(10, 2 * sc);
   }
+  // (a figure reads its picture along both sides of a seam, and the two may lie far from one another in it: over a part of that a window ends in a line across the figure)
+  const holds = !aside || wantHalfR <= WORN_WIN_MOST;
   wantHalfR = Math.max(0.015, Math.min(0.92, wantHalfR));
   const originScale = g.chartId === GLOBE_ID
     ? g.Rpx
     : (g.chartId === STEREO_ID
       ? g.S * 0.5
       : ((g.chartId === PROJDISC_ID || g.chartId === LAMBERT_ID) ? 0.5 * g.Rpx : g.S * sheet.scaleAt(Lscr)));
-  return { B, lookDir: L, e1, e2, wantHalfR, originScale, Gs: g };
+  return { B, lookDir: L, e1, e2, wantHalfR, holds, originScale, Gs: g };
 }

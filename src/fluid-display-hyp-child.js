@@ -8,7 +8,7 @@ import { ownScale, windowRound } from './fluid-ring-round.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
-import { computeHypChildPlan, discDetailRadius, halfPlaneOf, reachInWindow, winResAtOne, WIN_PX } from './fluid-child-plan.js';
+import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, winResAtOne, WIN_PX } from './fluid-child-plan.js';
 import { WIN_BAND, WIN_DISC, freshWindow } from './fluid-hyp-window.js';
 import { computeViewportPptGrid, windowGain } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
@@ -113,6 +113,17 @@ function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
 }
 
 /**
+ * Over the picture that a closed figure wears the window lies over all that is read of it, so far across and up from its middle, with the part of it that is whole: the Pattern's fades at the sides of the pane, where a picture that has its disc aside
+ * (coat-place.js) has as much to show as in its middle. As far as a window may go: beyond that it has not all (askHypWindow).
+ */
+const FARTHEST = 0.92;
+function holdAll(plan, within) {
+  if ((plan.winMode || WIN_DISC) !== WIN_DISC || !plan.winHalf) return;
+  plan.winHalf = plan.winHalf.map((half, k) => Math.min(FARTHEST, Math.max(half, within[k] / HYP_WIN_OPAQUE)));
+  plan.wantHalfR = Math.max(plan.wantHalfR, ...plan.winHalf);
+}
+
+/**
  * Where the window is to lie (fluid-child-plan.js); `standing`: where it lies now (winInfo), or null.
  *
  * On the geodesic strip that is over one round of the picture where the ink is the finer for it than without: than in the window over what the pane shows, where that would stand (it has as many texels, on more), or else than the piece's own. An iPad's
@@ -120,6 +131,7 @@ function gainOf(ctx, frame, M, hypPlan, reach, wantRes, isUhp) {
  */
 function placeWindow(ctx, frame, M, standing) {
   const { W, H, chart, uhpAngle, zoom, G, wholeDpr } = frame, ask = { W, H, uhpAngle, zoom, G, lies: standing ? standing.mode : null, own: ownScale(ctx.currentDomain, G) }, over = computeHypChildPlan(chart, { ...ask, round: windowRound(ctx.currentDomain, M, G) });
+  if (ctx.wornAsks) holdAll(over, ctx.wornWithin);
   if (!over.once) return over;
   const wide = computeHypChildPlan(chart, ask), worth = (plan) => gainOf(ctx, frame, M, plan, plan.wantHalfR, winResAtOne(G, W, H, plan.wantHalfR, wholeDpr, plan.round), false);
   over.gain = Math.max(worth(over), wide.visible !== false ? worth(wide) : 0);
@@ -129,8 +141,8 @@ function placeWindow(ctx, frame, M, standing) {
 /** The pane's shape as the window has it, which the window comes to as one zooms in (fluid-hyp-zoom-sync.js, fitGrid): its width by its height, and of a band that stands upright, on a phone or in a high window, its height by its width. 0: it comes to no such shape, as on a tube's strip and ring, where it lies over a round of the picture. */
 export const shapeOfPane = (G, W, H) => (goesByLine(G) ? 0 : G.upright ? H / W : W / H);
 
-/** So many times as fine as the ink that a worn piece may have (plan-surface.js, coatInk) a window has to be to stay over it: that takes the M4's card some five ms more than none. (f× has 2.5 times and 23f 2; o2, the next, has 1.2) */
-const MUCH_FINER = 1.7;
+/** So many times as fine as the ink that a worn piece may have (plan-surface.js, coatInk) a window has to be to stay over it: that takes the M4's card some five ms more than none. (f× has 3.4 times and 23f 2.6; 222f, the next, has 2.2) */
+const MUCH_FINER = 2.4;
 
 // Whether the picture asks for the window, or keeps the one it has (hypChildEnterOut), by the plan's thresholds for this
 // chart, device and surface (hypChildEnterPptOut). Gives the window's reach, the plan's or less where detail needs less.
@@ -165,7 +177,8 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   //  piece's own goes the cheap way under one, plan-fluid-step.js, parentStep. So there is none for it, and its own ink is finer: plan-surface.js, coatInk. Until Tue 29 Dec 2026 oo and 22f had one)
   // (but there is one where it has all that the figure reads, and ink much finer than the piece could have for it: f× and 23f, whose funnels take most of the piece's box, had 2 and 3 px of the screen to a texel with it, and 7 without)
   if (ctx.worn) {
-    ctx.windowHasAll = hypFlagOn && !lowTierH && ctx.wornWithin <= wantHalfR && (sWant.winGain * DYE_RES) / ctx.wornAsks >= MUCH_FINER;
+    const halves = halvesOf(hypPlan, wantHalfR), hasAll = ctx.wornWithin.every((far, k) => far <= HYP_WIN_OPAQUE * (halves?.[k] ?? wantHalfR) + 1e-6);
+    ctx.windowHasAll = hypFlagOn && !lowTierH && hasAll && (sWant.winGain * DYE_RES) / ctx.wornAsks >= MUCH_FINER;
     hypChildEnterOut.wantHypEnter = hypChildEnterOut.wantHypStay = ctx.windowHasAll;
     hypChildEnterOut.syncEnterPptH = hypChildEnterOut.syncExitPptH = 0;
   }

@@ -17,6 +17,11 @@ import { buildJets, jetPackets } from '../src/jets.js';
 import { cutsOf, makeModel, parseSignature, refresh, setLen } from '../src/model.js';
 import { goesOver } from '../src/fluid-loop-domain.js';
 import { coatInk } from '../src/plan-surface.js';
+import { coatPlace } from '../src/coat-place.js';
+import { inv, mul } from '../src/hyp.js';
+import { printedUnfold } from '../src/printed-unfold.js';
+import { isPainted } from '../src/skin-sheet.js';
+import { skinParts, skinPrint } from '../src/skin-print.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 
 const ends = (d, text) => !!text && d.src.endsWith(text), read = (d, name) => (typeof d.u[name] === 'number' ? d.units[d.u[name]] : null);
@@ -110,17 +115,27 @@ test('under a slider the figure wears the shape of now in every picture: the ink
   }
 });
 
-test('the window stays where it has all that the figure reads and is much finer than the piece\'s own ink could be: f× and 23f, whose funnels take most of the piece\'s box; and nowhere else', () => {
-  // (as near as the page has the picture, and within how much of the disc's radius the figure reads that: coat-place.js)
-  for (const [sig, zoom, has] of [['fx', 2.29, true], ['23f', 1.96, true], ['3333', 1.69, false], ['2223', 1.95, false], ['o2', 1.83, false], ['oo', 1.29, false], ['22f', 1.22, false]]) {
-    const J = jetsOn(sig), square = { W: 1024, H: 1024 }, worn = { ...square, worn: WORN, wornWithin: 0.985 / zoom };
+/** The picture that the closed figure of `sig` is read off, as the page's stage has it (coat-place.js, torus-print.js): what a frame is told of it. */
+function pictureOn(sig, { m, piece }) {
+  const laid = printedUnfold(m, { disc: true }), shape = isPainted(laid.id) ? printedUnfold(m) : laid, mesh = shape.mesh.at(1), plain = skinPrint(m, 'quotient', { dark: true });
+  const p = coatPlace(m, shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home), mesh, shape.home, { scale: 850, side: 2048, across: 580, eye: [0.3, 0.3, 0.9], own: isPainted(shape.id) ? shape.from : null });
+  const [W, H] = p.sides.map((v) => 580 * v), zoom = (p.lens * 580) / Math.min(W, H), to = picToDomMatrix(m, piece);
+  return { zoom, p, W, H, more: { W, H, dpr: 2048 / 580, cx: W / 2 + 580 * p.off[0], cy: H / 2 + 580 * p.off[1], Rpx: 0.47 * 580 * p.lens, picToDom: { ...to, M: mul(to.M, mul(m.st.view, inv(p.from))) }, worn: WORN, wornWithin: p.within } };
+}
+
+test('the window stays where it has all that the figure reads, in the part of it that is whole, and is much finer than the piece\'s own ink could be: f× and 23f, whose funnels take most of the piece\'s box; and nowhere else', () => {
+  // (for some hours of Wed 30 Dec 2026 f× and 23f had none: their picture has its disc aside, and the Pattern's window ended at the sides of the pane, a hair within what is read there. They had 4.8 and 5 px of the screen to one, for 2.3 and 2.7)
+  for (const [sig, has] of [['fx', true], ['23f', true], ['3333', false], ['2223', false], ['o2', false], ['oo', false], ['22f', false], ['222f', false], ['oof', false], ['23i', false]]) {
+    const J = jetsOn(sig), { zoom, more, p } = pictureOn(sig, J);
     try {
-      const { draws, window, grid } = J.frames(90, zoom, worn);
+      const { draws, window, grid } = J.frames(90, zoom, more);
       if (!has) { assert.ok(window === 0 && grid === WORN, `${sig}: a window, ${window}, over ${grid} cells`); continue; }
       assert.ok(window > 0.97 && grid <= 1024, `${sig}: ${window} of its window, over ${grid} cells`);
       assert.deepEqual(readTheirTarget(draws), [], `${sig}: no draw reads what it writes`);
+      // (its two halves, as the display is told of them, and where it is whole: 1 - 2 * (0.004 + 0.04) of each, HYP_WIN_OPAQUE)
+      const { half } = J.f.stats().hypZoomWin, far = p.within.map((v, k) => v / half[k]); assert.ok(far.every((v) => v < 0.913), `${sig}: what is read reaches ${far.map((v) => v.toFixed(3))} of the way to its sides`);
       // (and a figure that reads all of the disc has none)
-      assert.equal(J.frames(120, zoom, { ...square, worn: WORN, wornWithin: 1 }).window, 0, `${sig}, all of the disc`);
+      assert.equal(J.frames(120, zoom, { ...more, wornWithin: [1, 1] }).window, 0, `${sig}, all of the disc`);
     } finally { J.end(); }
   }
 });
