@@ -359,6 +359,7 @@ export const FILES = [
   'ui/a-beat-later-the-picture-is-the-same-in-the-next-colors.mjs',
   'model/every-triangle-name-opens-typed-a-sign-at-a-time.mjs',
   'scrolls/the-clocks-follow-the-hand-on-a-small-picture-zoomed-far-out.mjs',
+  'scrolls/by-a-fold-of-a-map-of-a-ball-a-scroll-is-whole.mjs',
   'ui/a-right-click-on-a-mark-brings-it-to-the-middle.mjs',
   'ui/a-deep-zoom-keeps-what-is-under-the-pointer.mjs',
   'ui/a-zoom-on-riemanns-sphere-ends-by-the-place.mjs',
