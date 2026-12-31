@@ -5,7 +5,7 @@ import { still } from '../helpers/still.mjs';
 import { stillsApart } from '../helpers/stills-apart.mjs';
 
 // QUEUE.md, item 54, read off the page's source on Wed 23 Dec 2026 and by nobody seen yet. Chrome keeps eight drawing contexts for a page on Android, and for a ninth it takes away the one that
-// was drawn with longest ago. The page has thirteen painters with one of their own (src/rooms.js), and let none go: after a visit through its prints the Surface was a white box, Unfold with it, and the
+// was drawn with longest ago. The page has fourteen painters with one of their own (src/rooms.js), and let none go: after a visit through its prints the Surface was a white box, Unfold with it, and the
 // Jets a black one, until a reload. (Of 226 pictures of such a visit, in Chrome with room for eight, 30 stood empty: Mon 28 Dec 2026.)
 //   1. The page itself keeps to seven, and its browser finds none to take.
 //   2. Each painter comes back to its print: a second time round every picture is there, and is the one of the first time.
@@ -19,7 +19,7 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, l
 /** What the visit opens, so that each painter is met: its canvas, and where. `turns`: that one draws a ball only while a hand turns it. */
 const TOUR = [
   ['fluid-gl', 'k=*642&print=jets'], ['c3', 'k=*642&print=quotient&tab=surface'], ['clocks-fold', 'k=*642&print=clocks&paused=1&time=1.3'], ['clocks-lines', 'k=*642&print=draw&paused=1&time=0.37'],
-  ['waves-gl', 'k=*642&print=waves&paused=1&time=0.75'], ['pat-gl', 'k=*642&print=commas'], ['clocks-ball', 'k=442&print=clocks&chart=riemann&paused=1&time=1.3'],
+  ['waves-gl', 'k=*642&print=waves&paused=1&time=0.75'], ['fields-gl', 'k=*642&print=fields&paused=1&time=0.75'], ['pat-gl', 'k=*642&print=commas'], ['clocks-ball', 'k=442&print=clocks&chart=riemann&paused=1&time=1.3'],
   ['clocks-gl', 'k=532&print=clocks&paused=1&time=1.3', 'turns'], ['clocks-gl', 'k=532&print=draw&paused=1&time=0.37', 'turns'], ['zipc', 'k=*642&print=quotient&tab=surface&zip=1'], ['c3', 'k=oo&print=quotient&tab=surface&unf=0.5'],
 ];
 

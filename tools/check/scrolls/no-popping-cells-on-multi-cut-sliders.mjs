@@ -81,6 +81,7 @@ section('his notes of Fri 5 Dec 2026 (n-1205-222544) and Mon 14 Dec 2026 (n-1214
       ['77777777-chain-disc-tw', `${h7}&print=chain&chart=disc`, 1],
       ['77777777-jets-disc-tw', `${h7}&print=jets&chart=disc`, 1],
       ['77777777-waves-disc-tw', `${h7}&print=waves&chart=disc`, 1],
+      ['77777777-fields-disc-tw', `${h7}&print=fields&chart=disc`, 1],
       ['3333-clocks-disc-len', `${h3}&print=clocks&chart=disc`, 0],
       ['3333-clocks-disc-tw', `${h3}&print=clocks&chart=disc`, 1],
       ['3333-scrolls-klein-len', `${h3}&print=scrolls&chart=klein`, 0],

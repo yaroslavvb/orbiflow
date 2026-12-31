@@ -1019,7 +1019,7 @@ test('batchSplat, fusePasses, and fastDisplay cut FBO passes and cache static hy
   }
 });
 
-test('each flat and elementary Ripples slider step reaches the picture, including while paused', () => {
+for (const [programme, name] of [['waves', 'Ripples'], ['fields', 'Waves']]) test(`each flat and elementary ${name} slider step reaches the picture, including while paused`, () => {
   const env = createMockWebGL2Env();
   try {
     for (const slack of [false, true]) {
@@ -1029,7 +1029,7 @@ test('each flat and elementary Ripples slider step reaches the picture, includin
         if (m.euclid && !m.st.dim) continue;
         const loop = createFluidLoop({
           canvas: env.overlayCanvas,
-          getModel: () => m, getPrintKind: () => 'jets', getProgramme: () => 'waves',
+          getModel: () => m, getPrintKind: () => 'jets', getProgramme: () => programme,
           getChartKind: () => m.kind === 'E' ? 'plane' : 'disc',
           getUhpAngle: () => 0, isDark: () => false, isShown2: () => true,
           isDecomposing: () => true, isPrintPaused: () => true,
@@ -1053,16 +1053,17 @@ test('each flat and elementary Ripples slider step reaches the picture, includin
   }
 });
 
-test('general hyperbolic Ripples queue the next search promptly while liquid simulations keep their stride', () => {
+test('general hyperbolic Ripples and Waves queue the next search promptly while liquid simulations keep their stride', () => {
   const env = createMockWebGL2Env();
   try {
     setFlags({ 'fluid.deferSliderDomain': true, 'fluid.sliderDomainSlack': true });
-    for (const [sig, print] of [['3333', 'waves'], ['oo', 'waves'], ['*2223', 'waves'], ['xx', 'jets'], ['ff', 'jets'], ['xx', 'fluid']]) {
+    for (const [sig, print] of [['3333', 'waves'], ['oo', 'waves'], ['*2223', 'waves'], ['3333', 'fields'], ['oo', 'fields'], ['*2223', 'fields'], ['xx', 'jets'], ['ff', 'jets'], ['xx', 'fluid']]) {
+      const stands = print === 'waves' || print === 'fields';
       const m = makeModel(parseSignature(sig));
       let next;
       const loop = createFluidLoop({
         canvas: env.overlayCanvas,
-        getModel: () => m, getPrintKind: () => print === 'waves' ? 'jets' : print, getProgramme: () => print,
+        getModel: () => m, getPrintKind: () => stands ? 'jets' : print, getProgramme: () => print,
         getChartKind: () => m.kind === 'E' ? 'plane' : 'disc',
         getUhpAngle: () => 0, isDark: () => false, isShown2: () => true, isDecomposing: () => true,
         getDisc: () => ({ stop() {}, paintView: () => ({ W: 800, H: 600, targetPx: 20, originScale: 200 }) }),
@@ -1074,7 +1075,7 @@ test('general hyperbolic Ripples queue the next search promptly while liquid sim
         const old = loop.getDomain();
         setLen(m, 1, 2 + 0.01 * i);
         assert.equal(loop.ensureDomain(true), old, sig + ' stays off the input path');
-        assert.equal(!!next, print === 'waves', sig + ' ' + print);
+        assert.equal(!!next, stands, sig + ' ' + print);
         if (next) {
           for (let j = 0; j < 3; j++) if (!next()) break;
           next = null;
@@ -1096,7 +1097,7 @@ test('the piece under a slider is made within a time, whether or not the picture
   try {
     resetFlags();
     globalThis.window = { addEventListener() {}, removeEventListener() {}, devicePixelRatio: 1 };
-    for (const [sig, print] of [['oo', 'jets'], ['3333', 'waves'], ['ff', 'jets']]) {
+    for (const [sig, print] of [['oo', 'jets'], ['3333', 'waves'], ['3333', 'fields'], ['ff', 'jets']]) {
       const m = makeModel(parseSignature(sig));
       const loop = createFluidLoop({
         canvas: env.overlayCanvas,

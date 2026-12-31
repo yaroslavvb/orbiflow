@@ -17,6 +17,7 @@ export const LAYERS = Object.freeze({
   // the Pattern
   '.fluid-gl': row('fluid-gl.js', 'fluid-shutter.js'),
   '.waves-gl': row('waves-gl.js', 'fluid-shutter.js'),
+  '.fields-gl': row('fields-gl.js', 'fluid-shutter.js'),
   '.pat-gl': row('vendor/motion/pattern-gl.js', 'vendor/motion/flow-blur.js'),
   '#p2': row('vendor/motion/pattern-ext.js', 'vendor/motion/flow-blur.js'),
   // (these four stand at rest. In motion the pane takes what they paint into its own shutter: disc.js, underPaint and underMesh, and on Riemann's sphere and the projective chart blurRound. Until Sun 27 Dec 2026 it had

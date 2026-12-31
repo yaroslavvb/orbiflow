@@ -2,7 +2,7 @@
 // changes, handed to the engine with the ink that stays, and, while a slider changes the surface at every frame, rebuilt in
 // slices after a frame is handed over, no more often than a rebuild costs (slider-pace.js).
 
-import { buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
+import { baseFluidDomain, buildFluidDomain, domainShapeKey, shapeOfKey, tcKeySuffix, picToDomMatrix } from './fluid-domain.js';
 import { jetVelocityGrid } from './jet-velocity-grid.js';
 import { tcTakeUp, tcToldFrom } from './tc-kernel.js';
 import { mul, inv } from './hyp.js';
@@ -72,7 +72,9 @@ const otherLaw = (a, b) => ((a && a.tc && a.tc.uid) || 0) !== ((b && b.tc && b.t
  */
 export function createLoopDomain({ deps, host, loop, ask, settings, solve, strokeRound, fluidGL, devLoop, showEngine, ui }) {
   const { perf, spans, reqFrame, scheduleLater, unscheduleLater, isPrintPaused } = host;
-  const { isWaves, isJetsOn, isClocksOverlay, usesFluidLayer, overlayEngaged, engineLive } = ask;
+  const { standsIn, isFields, isJetsOn, isClocksOverlay, usesFluidLayer, overlayEngaged, engineLive } = ask;
+  /** The piece for the surface as it is. The Waves are worked out on its own piece whatever an assignment costs, and tell its copies from that (field-piece.js). */
+  const pieceFor = (m) => (isFields() ? baseFluidDomain(m) : buildFluidDomain(m));
 
   let fluidDomainTopo = '';
   let lastDomainRebuildFrame = -999, lastDomainKeyChangeFrame = -999, lastSeenDomainKey = '';
@@ -81,7 +83,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
   // (what the rebuild that is staged has taken so far, and what the last whole one took: slider-pace.js goes by it)
   let rebuildCostMs = 0, lastRebuildCostMs = null;
   // (what a slider makes of a hyperbolic piece, shown at every picture while the fluid stays on that one)
-  const slides = createSlideShow({ loop, fluidGL, goesOver: (m, a, b) => goesOver(m, a, b, null, true), isApart: () => isWaves() || isClocksOverlay(), isByLength: () => !isWaves() && showsLength(loop.fluidDomain, deps.getChartKind?.()), getLevel: () => (typeof deps.getTier === 'function' ? deps.getTier() : 0) });
+  const slides = createSlideShow({ loop, fluidGL, goesOver: (m, a, b) => goesOver(m, a, b, null, true), isApart: () => standsIn() || isClocksOverlay(), isByLength: () => !standsIn() && showsLength(loop.fluidDomain, deps.getChartKind?.()), getLevel: () => (typeof deps.getTier === 'function' ? deps.getTier() : 0) });
   // (for the meters)
   let pendingSlackMs = 0, slackSlices = 0, slackTotalMs = 0, slackMaxMs = 0, slackCommits = 0;
 
@@ -124,10 +126,10 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     const printKind = deps.getPrintKind();
     settings.installSet(m, printKind === 'jets' ? prebuiltJets || settings.buildSet(m, next) : null, cutFrom);
     if (printKind === 'clocks') {
-      if (overlayEngaged() && !isWaves()) settings.activateClocksGL(next, preserve, remap);
+      if (overlayEngaged() && !standsIn()) settings.activateClocksGL(next, preserve, remap);
       loop.needsSeed = false;
       loop.seedRemaining = 0;
-    } else if (!isWaves()) {
+    } else if (!standsIn()) {
       fluidGL.setTuning(settings.numbersFor(printKind, next));
       burstIn.printKind = printKind;
       fluidGL.setDomain(next, {
@@ -162,7 +164,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     }
     const nextTopo = domainTopologyKey(m, nextKey);
     if (nextTopo !== fluidDomainTopo) return false;
-    const next = slides.pieceOf(nextKey) || buildFluidDomain(m);
+    const next = slides.pieceOf(nextKey) || pieceFor(m);
     if (!next) {
       resetDomainEmpty(nextKey);
       return false;
@@ -266,9 +268,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     const sinceChange = loop.stepFrame - lastDomainKeyChangeFrame;
     if (flag('fluid.sliderDomainSlack') && scheduleLater) {
       holdBack(oldPicToDom);
-      // Start the next Ripples search as soon as the previous one is
-      // done. It has no simulation texture to upload between searches.
-      if (!slackQueued && (slides.may() ? slides.isDue(sinceChange) : isWaves() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
+      // Start the next search for the Ripples or the Waves as soon as the previous one is
+      // done. The engine has no picture to take over between searches.
+      if (!slackQueued && (slides.may() ? slides.isDue(sinceChange) : standsIn() || sinceRebuild >= sliderWait(m.kind, lastRebuildCostMs) || sinceChange >= 1)) {
         slackQueued = true;
         scheduleLater('fluid.domain', runSliderSlackSlice, 0.01);
       }
@@ -288,9 +290,9 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     perf.startSpan(spans.domain);
     try {
       const prev = loop.fluidDomain;
-      const next = buildFluidDomain(m);
+      const next = pieceFor(m);
       if (!next) return resetDomainEmpty(nextKey);
-      const keep = preserve && !(isPrintPaused() && isJetsOn() && !isWaves() && otherLaw(prev, next));
+      const keep = preserve && !(isPrintPaused() && isJetsOn() && !standsIn() && otherLaw(prev, next));
       // (another assignment on the same surface, "Time + Color": its piece may have a middle of its own, fluid-domain-kernel.js,
       // openDomainH, and the view may stand on another of the last piece's copies. So the ink goes over through the picture
       // as it stands. Taken over in the pieces' own coordinates, a press on fff or o∞ put another picture up in one frame)
@@ -314,12 +316,12 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
     const m = deps.getModel();
     if (!usesFluidLayer() || !m) return null;
     const nextKey = domainShapeKey(m);
-    if (loop.fluidDomainKey === nextKey && (loop.fluidDomain || !buildFluidDomain(m))) {
+    if (loop.fluidDomainKey === nextKey && (loop.fluidDomain || !pieceFor(m))) {
       clearDeferredDomain();
       lastSeenDomainKey = nextKey;
       // (the offsets are said for the piece that the print stands on, and the pencil's ink over the Clocks lies on another one since a Cut. Until Sat 26 Dec 2026 the two said them anew in turn, twice in every picture, and the
       // address was never written while that ink was there)
-      if (loop.fluidDomain?.tc && !isClocksOverlay()) tcTakeUp(loop.fluidDomain.tc);
+      if (loop.fluidDomain?.tc && !isClocksOverlay()) tcTakeUp(loop.fluidDomain.tc); else if (loop.jetSet?.fields && loop.jetSet.tc) tcTakeUp(loop.jetSet.tc);
       return loop.fluidDomain;
     }
 
@@ -330,11 +332,11 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
       lastDomainKeyChangeFrame = loop.stepFrame;
     }
 
-    // Ripples on a lattice or a tube only need the new analytic sites.
+    // Ripples on a lattice or a tube only need the new analytic sites, and the Waves there a new grid.
     // Waiting for the simulation's upload slot held the old lengths for
     // seven steps, then applied the whole change in one frame. General
     // hyperbolic pieces still need a wall search and a walk of the copies.
-    const directWaves = isWaves() && (m.kind === 'E' || (m.kind === 'H' && m.st.elementary));
+    const directWaves = standsIn() && (m.kind === 'E' || (m.kind === 'H' && m.st.elementary));
     if (
       !force &&
       preserve &&

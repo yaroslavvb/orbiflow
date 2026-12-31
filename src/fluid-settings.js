@@ -1,5 +1,5 @@
-// fluid-settings.js — what the Fluid, the Jets and the Ripples are set to: the Jets' look and style, the viscosity, the wells,
-// the Ripples' inks; the numbers of the engine those come to; and the set of jets, or of pebbles, that streams into the piece.
+// fluid-settings.js — what the Fluid, the Jets, the Waves and the Ripples are set to: the Jets' look and style, the viscosity, the wells,
+// the Waves' equation and its numbers, the Ripples' inks; the numbers of the engine those come to; and the set of jets, or of pebbles, that streams into the piece.
 
 import { domainShapeKey, tcAddressText } from './fluid-domain.js';
 import { MULTISCALE_DEFAULT } from './fluid-quality.js';
@@ -14,6 +14,7 @@ import { copiesOn } from './tc-inks.js';
 import { nozzleOf } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
 import { buildWaves, carryWaves, WAVE_TUNE } from './waves.js';
+import { buildFields, carryFields, equationOf, EQUATION_IDS, FIELD_LOOK, shapeOf, sizeOf } from './fields.js';
 import { JETS_PEN_LOOK } from './fluid-paint.js';
 import { engineRetuning, engineTuning } from './plan-fluid-loop.js';
 
@@ -43,7 +44,7 @@ export function lawSaid(domain, partial = '') {
  * and `devLoop` the device as the plan's levers are handed it.
  */
 export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, devLoop, reqFrame, showEngine, syncUI }) {
-  const { isWaves, styledJets, isClocksOverlay, usesFluidLayer, overlayEngaged, turnWanted } = ask;
+  const { isWaves, isFields, standsIn, styledJets, isClocksOverlay, usesFluidLayer, overlayEngaged, turnWanted } = ask;
 
   // ---- the look and the style of the Jets, and the engine's numbers
 
@@ -162,21 +163,28 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     return loop.jetsLook;
   }
 
-  // ---- the set: the jets and their wells, or the Ripples' pebbles
+  // ---- the set: the jets and their wells, the Waves' equation on its piece, or the Ripples' pebbles
 
   let wellPlan = null, requestedWells = null;
   let scheduleProblem = '', feedbackProblem = '', statusUid = -1, nextFeedbackCheck = 0;
 
   const buildSet = (m, domain) => (isWaves()
     ? buildWaves(m, domain, null, loop.jetSet && loop.jetSet.waves ? loop.jetSet : null)
-    : buildJets(m, domain));
-  /** A new set takes the old one's place: the jets keep their strength (jets.js), the pebbles their time. */
-  const carrySet = (prev, next, cutFrom = null) => (next && next.waves ? carryWaves(prev, next) : carryJets(prev, next, cutFrom));
+    : isFields() ? fieldSet(m, domain) : buildJets(m, domain));
+  /** A new set takes the old one's place: the jets keep their strength (jets.js), the pebbles their time, and the field goes on where it can (fields.js). */
+  const carrySet = (prev, next, cutFrom = null) => (next?.waves ? carryWaves(prev, next) : next?.fields ? carryFields(prev, next) : carryJets(prev, next, cutFrom));
+  /** The Waves go by the assignment's plan on the surface's own piece, as the Swirls do: the page has it. */
+  function fieldSet(m, domain) {
+    const set = buildFields(m, domain, deps.getPlan?.(m, domain)?.tc ?? null, { ...FIELD_LOOK, ...known(loop.fieldLook) });
+    if (set) set.model = m;
+    return set;
+  }
+  const known = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
 
   // Keep an unsuccessful plan's reason with the committed picture. A different
   // print can ask the shared planner for the same surface at a higher limit.
   function scheduleStatus(m, set) {
-    if (!set || set.waves || !tcAddressText(m)) return '';
+    if (!set || set.waves || set.fields || !tcAddressText(m)) return '';
     const { fluidDomain } = loop, tc = fluidDomain?.tc;
     if (!tc) return 'No solution found. ' + (tcInfo().problem || 'These offsets could not be applied.');
     const perSource = new Map();
@@ -189,7 +197,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
   }
   function checkFeedback() {
     const tc = loop.fluidDomain?.tc;
-    if (!tc || (!tc.hold && !turnWanted()) || !loop.jetSet || loop.jetSet.waves || loop.jetClock < nextFeedbackCheck) return;
+    if (!tc || (!tc.hold && !turnWanted()) || !loop.jetSet || standsIn() || loop.jetClock < nextFeedbackCheck) return;
     nextFeedbackCheck = loop.jetClock + 0.5;
     // (a card that cannot keep the film: said once it is known, and the sources go on following the reversal alone)
     const turned = turnWanted() ? fluidGL.turnStats() : null;
@@ -204,11 +212,11 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
   // Keep the natural layout when no count was chosen. Apply the current
   // choice at commit, even if a slider rebuild started before the choice. (cutFrom: carryJets)
   function installSet(m, set, cutFrom = null) {
-    wellPlan = set && !set.waves ? jetWellPresets(set, loop.fluidDomain, sigToken(m)) : null;
+    wellPlan = set && !set.waves && !set.fields ? jetWellPresets(set, loop.fluidDomain, sigToken(m)) : null;
     if (wellPlan && requestedWells !== null) set = { ...set, wells: applyWellCount(requestedWells) };
     loop.jetSet = set && carrySet(loop.jetSet, set, cutFrom);
     loop.turnBack = null;
-    const turn = loop.jetSet && !loop.jetSet.waves ? turnFor(loop.fluidDomain) : null;
+    const turn = loop.jetSet && !loop.jetSet.waves && !loop.jetSet.fields ? turnFor(loop.fluidDomain) : null;
     if (turn) {
       const vals = loop.fluidDomain.tc.vals;
       loop.turnBack = loop.jetSet.jets.map((j) => (vals[j.tcv] && vals[j.tcv].r ? 1 : 0));
@@ -261,6 +269,31 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
   }
   const getWaveInks = () => (WAVE_TUNE.inks === 'own' ? 'own' : 'kind');
 
+  /** The Waves' equation, how large its waves are, and its own third number: as they stand. */
+  function getFieldLook() {
+    const { equation, size, shape } = { ...FIELD_LOOK, ...known(loop.fieldLook) };
+    return { equation, size, shape: shape ?? equationOf(equation).shape.value };
+  }
+  /**
+   * … and set. They are the page's, like the viscosity: they stay while surfaces and prints change. null: as the page opens; another equation has its own third number, unless one is said with it. The field that is there goes on
+   * where it can (fields.js, carryFields), in the same set: Play goes by which one that is.
+   */
+  function setFieldLook(patch = {}, quiet = false) {
+    const was = getFieldLook(), next = { ...loop.fieldLook };
+    if ('equation' in patch) { next.equation = EQUATION_IDS.includes(patch.equation) && patch.equation !== FIELD_LOOK.equation ? patch.equation : null; if (equationOf(next.equation).id !== was.equation) next.shape = null; }
+    if ('size' in patch) next.size = patch.size === null ? null : sizeOf(Number(patch.size)) ?? next.size;
+    if ('shape' in patch) next.shape = patch.shape === null ? null : shapeOf(equationOf(next.equation ?? FIELD_LOOK.equation).id, Number(patch.shape)) ?? next.shape;
+    loop.fieldLook = next;
+    const now = getFieldLook(), m = deps.getModel();
+    if ((now.equation !== was.equation || now.size !== was.size || now.shape !== was.shape) && isFields() && loop.fluidDomain && loop.jetSet?.fields && m) {
+      const set = carryFields(loop.jetSet, fieldSet(m, loop.fluidDomain));
+      if (set) Object.assign(loop.jetSet, { drop: null, states: null, extra: null, locks: null, lockedAt: 0, carries: false }, set);
+      loop.fluidNeedsRender = true;
+      if (!quiet) reqFrame('field-look');
+    }
+    return now;
+  }
+
   /** The tables behind them all, for the tools and the console (orbiflow.jetsTune). */
   function jetsTune(o = {}) {
     Object.assign(JET_TUNE, o.jets || {});
@@ -277,7 +310,7 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
       delete JET_ENGINE.multiscale;
     }
     if (deps.getPrintKind() === 'jets') {
-      if (!isWaves()) {
+      if (!standsIn()) {
         fluidGL.setTuning(jetEngineFor(loop.fluidDomain));
       }
       const m = deps.getModel();
@@ -295,6 +328,6 @@ export function createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, dev
     getJetsLook: () => loop.jetsLook, setJetsLook,
     buildSet, installSet, dropSet, loopProblem, checkFeedback,
     getJetWells, setJetWells, wellOverride: () => requestedWells, askWells: (n) => { requestedWells = n; },
-    getWaveInks, setWaveInks, jetsTune,
+    getWaveInks, setWaveInks, getFieldLook, setFieldLook, jetsTune,
   };
 }

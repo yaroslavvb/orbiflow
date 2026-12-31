@@ -24,8 +24,9 @@ import { handOf, handToken } from './open-hand.js';
 import { clamp } from './gl-math.js';
 import { JETS_NOZZLE, nozzleOf } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
+import { EQUATION_IDS, FIELD_LOOK, FIELD_SIZE, equationOf, shapeOf, sizeOf as fieldSizeOf } from './fields.js';
 import { readScrollFrame } from './scroll-frame.js';
-import { printIn, takesTc } from './print-kinds.js';
+import { engineDraws, printIn, runsOn, takesTc } from './print-kinds.js';
 import { tcParse } from './tc-store.js';
 import { deepMotionTold, deepUnit, encodeDeepUrlParams, parseDeepUrlParams } from './hyp-deep-zoom.js';
 import { pathTokens, pathOf } from './play-path.js';
@@ -119,8 +120,14 @@ function chartIn(hash, q, model) {
   return { chart: named ?? (bare ? opens : 'disc'), chartHis: named === opens ? null : named };
 }
 
+/** What is set of the Waves (fields.js): which equation, where that is not the first; how large its waves are; and its own number, where that is not the one that it comes with. */
+function fieldWords({ equation, size, shape }) {
+  const said = [['eq', equation, FIELD_LOOK.equation], ['size', size, FIELD_SIZE.value], ['shape', shape, equationOf(equation).shape.value]];
+  return said.filter(([, is, opens]) => is !== opens).map(([word, is]) => `${word}=${is}`);
+}
+
 /** The print, always (an address that names none shows the print its reader wants, printWant), and what is set of it. */
-function printWords({ print, marksOn, marksDefault, jetsLook, jetsNozzle, jetsViscosity, jetWells, jetStyle, tc, each, fig, waveInks }) {
+function printWords({ print, marksOn, marksDefault, jetsLook, jetsNozzle, jetsViscosity, jetWells, jetStyle, fieldLook, tc, each, fig, waveInks }) {
   const words = ['print=' + print.kind];
   if (marksOn !== marksDefault) words.push('marks=' + (marksOn ? 1 : 0));   // (the marks of the group: said only where they are not as the print has them)
   if (print.kind === 'jets') {
@@ -131,7 +138,8 @@ function printWords({ print, marksOn, marksDefault, jetsLook, jetsNozzle, jetsVi
     if (Number.isFinite(jetsNozzle) && jetsNozzle !== JETS_NOZZLE) words.push('nozzle=' + r3(jetsNozzle));
     if (Number.isFinite(jetsViscosity) && Math.abs(jetsViscosity - JETS_VISCOSITY) > 5e-4) words.push('visc=' + r3(jetsViscosity));
   }
-  // (the colouring and the timing of the Jets, the Clocks and the Scrolls, "Time + Color": said only while one is on
+  if (print.kind === 'fields' && fieldLook) words.push(...fieldWords(fieldLook));
+  // (the colouring and the timing of the Jets, the Waves, the Clocks and the Scrolls, "Time + Color": said only while one is on
   // for this surface. tc-store.js, tcText)
   if (takesTc(print.kind) && tc) words.push('tc=' + tc);
   if (takesTc(print.kind) && tc && each) words.push('each=' + each);         // (and what each jet has of it, where a cut or a slider has left them otherwise than the surface opens with it: jet-copies.js, tcEachWord)
@@ -224,6 +232,11 @@ function panelWords({ m, sel, mainTab, defaultTabOf, decomposing, aboutToken, to
   return words;
 }
 
+/**
+ * Is what a print shows its clock's to say, so that an address can tell it by the time that it stands at? Of all that move only the Jets and the Fluid are not such: their ink is what has flowed until then. (Of the Waves the film is, and
+ * with it all of the picture where their field stands. That of an equation that never rests lives on: the page of a link has it as it has just formed, at the same moment of its film)
+ */
+const goesByClock = (kind) => runsOn(kind) && !engineDraws(kind);
 /** Play: the way it goes, the place Reload keeps, whether it goes and whether the print stands; and the top line and the theme, where the address says. */
 function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printTime, debugParam = null, theme = '' }) {
   const words = [...pathTokens(playPath)], at = centreAtToken(centreAt);    // (Play's path, where it is not the page's own: play-path.js)
@@ -231,7 +244,7 @@ function playWords({ print, playPath, centreAt, isPlayingGo, printPaused, printT
   if (isPlayingGo) words.push('play=1');                                    // (the slide that goes on is going: a page opened on this sets it going)
   if (printPaused) {
     words.push('paused=1');
-    if ((print.kind === 'clocks' || print.kind === 'waves' || print.kind === 'draw') && Number.isFinite(printTime)) words.push('time=' + printTime);
+    if (goesByClock(print.kind) && Number.isFinite(printTime)) words.push('time=' + printTime);
   }
   if (debugParam === true) words.push('debug=1');
   else if (debugParam === false) words.push('debug=0');
@@ -291,7 +304,7 @@ export function lookOf(hash, model, opts) {
   const sphereChart = sphereChartOf(hash, sphereSubtype(model)), nozzle = Number(q.get('nozzle')?.trim() || NaN);
   const viscRaw = q.has('visc') && q.get('visc') !== '' ? Number(q.get('visc')) : null;
   const printPaused = q.get('paused') === '1', print = printIn(q.get('print'), prints);
-  const time = Number(q.get('time')?.trim() || NaN);
+  const numberIn = (word) => Number(q.get(word)?.trim() || NaN), time = numberIn('time'), equation = EQUATION_IDS.includes(q.get('eq')) ? q.get('eq') : null;
   return {
     ...chartIn(hash, q, model),
     // (a radial view's number as the link has it, or null: the view opens with its own)
@@ -336,6 +349,8 @@ export function lookOf(hash, model, opts) {
     wells: /^(0|[1-9]\d{0,3})$/.test(q.get('wells') || '') ? Number(q.get('wells')) : null,
     nozzle: Number.isFinite(nozzle) ? nozzleOf(nozzle) : null,
     visc: viscRaw !== null && Number.isFinite(viscRaw) ? clamp(viscRaw, 0, 1) : null,
+    // (each null where it does not say it, or says no such thing: then the Waves have it as the page opens with them. A number is held to its slider's ends and steps, and the third to those of the equation that is said)
+    field: { equation, size: fieldSizeOf(numberIn('size')), shape: shapeOf(equation, numberIn('shape')) },
     tc: /^[a-z0-9._]{2,120}$/.test(q.get('tc') || '') ? q.get('tc') : '',
     each: /^(?:c[0-7]{1,99}(?:_t(?:r?[0-9ab]){1,99})?|t(?:r?[0-9ab]){1,99})$/.test(q.get('each') || '') ? q.get('each') : '',
     fig: /^[0-7](?:\.[0-7]){0,7}_\d{1,2}r?$/.test(q.get('fig') || '') ? q.get('fig') : '',

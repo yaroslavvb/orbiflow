@@ -416,5 +416,6 @@ export const FILES = [
   'meters/what-a-frame-asks-for-is-counted-to-the-last-call.mjs',
   'ui/the-inverted-plane-has-infinity-in-the-middle.mjs',
   'ui/a-surface-has-its-models-made-beside-the-page.mjs',
+  'fluid/the-waves-keep-to-the-colors-and-the-times.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

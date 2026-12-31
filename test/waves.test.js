@@ -16,7 +16,7 @@ import { buildFluidDomain } from '../src/fluid-domain.js';
 import { makeModel, parseSignature, piecesOf, cutsOf, setLen, refresh } from '../src/model.js';
 import { JET_INKS, JET_ENGINE } from '../src/jets.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
-import { PRINTS, enginePrint, isFlow, jetsLike } from '../src/print-kinds.js';
+import { PRINTS, enginePrint, isFlow, jetsLike, programmeOf } from '../src/print-kinds.js';
 import { build } from '../src/figure-layout.js';
 import { chartGeom } from '../src/chart.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
@@ -648,7 +648,7 @@ test('saved links still open Ripples, the fluid\'s loop runs it as a programme w
   assert.ok(PRINTS.includes('waves'), 'a print of the page');
   assert.doesNotMatch(html, /data-print="waves"/, 'Ripples is available only through an explicit selection');
   assert.ok(enginePrint('waves') === 'jets' && jetsLike('waves') && isFlow('waves'), 'it has the Jets\' place on the page');
-  assert.ok(js.includes("getProgramme: () => (print.kind === 'waves' ? 'waves' : 'jets'),"));
+  assert.ok(js.includes('getProgramme: () => programmeOf(print.kind),') && programmeOf('waves') === 'waves' && programmeOf('jets') === 'jets');
   ripplesInTheLoop();
   assert.ok(css.includes('.stage:not([data-programme="waves"]) > .waves-gl, .stage:not([data-print="jets"]) > .waves-gl { visibility: hidden; pointer-events: none; }') && css.includes('.stage[data-programme="waves"] > .fluid-gl { visibility: hidden; pointer-events: none; }'), 'and the other canvas is out of sight');
   assert.ok(gl.includes("css: 'waves-gl'") && gl.includes('overlayCanvas.parentElement.insertBefore(canvas, overlayCanvas)'), 'its canvas stands under the page\'s marks');

@@ -2,7 +2,7 @@
 // screen, half as strong, or laid as a comb. What the page itself does is for the browser's section (tools/check/motion/no-layer-rides-sharp-over-a-moving-picture.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fineOf, gridOf, lightOf, partOf, placeOnWay, readSharp, sharpOver, toldBy, wayOf, weightsOf } from '../tools/lib/sharp-layers.mjs';
+import { LATER_PRINTS, fineOf, gridOf, lightOf, partOf, placeOnWay, readSharp, sharpOver, toldBy, wayOf, weightsOf } from '../tools/lib/sharp-layers.mjs';
 import { listsOf } from '../tools/lib/sharp-layers-lists.mjs';
 
 const W = 360, H = 240, STEP = [37, 16], N = 20;
@@ -93,6 +93,19 @@ test('a pose is placed on the way of three, and one beside it is told', () => {
 test('the light of a CSS pixel is the mean of the screen\'s own in it', () => {
   const px = new Uint8Array(4 * 4 * 2).fill(255); px.fill(0, 0, 4); const { w, h, light } = lightOf(px, 4, 2, 2);
   assert.deepEqual([w, h, light[0], light[3]], [2, 1, 0.75, 1]);
+});
+
+// (a line in the middle of the list of prints gave every view after it another motion, and every stage of the Surface another print: with the Waves behind the Jets 69 of the 352 views were gone and 61 were new, and none of those had a budget)
+test('a print that came to the list later has views of its own in every chart and on the Surface, under every motion, and leaves each view of the others as it was', async () => {
+  const lists = await listsOf(), later = Object.keys(LATER_PRINTS), views = gridOf(lists), known = { ...lists, prints: lists.prints.filter((p) => !later.includes(p)) }, before = gridOf(known);
+  assert.deepEqual(later.filter((p) => !lists.prints.includes(p)), [], 'each of them is a line of the page\'s list');
+  // (wherever in the list it stands; and theirs come behind the others', which keep their places)
+  for (const at of [0, 1, 5, known.prints.length]) assert.deepEqual(gridOf({ ...lists, prints: known.prints.toSpliced(at, 0, ...later) }).slice(0, before.length), before, `at place ${at}`);
+  for (const p of later) {
+    const own = views.filter((v) => v.name.endsWith(`/${p}`)), patterns = own.filter((v) => v.name.startsWith('pattern/')), stages = new Set(own.filter((v) => !v.name.startsWith('pattern/')).map((v) => v.name.split('/')[0]));
+    assert.equal(patterns.length, views.filter((v) => /^pattern\/.*\/jets$/.test(v.name)).length); assert.deepEqual([...new Set(patterns.flatMap((v) => v.motions))].sort(), ['place', 'play', 'scroll', 'turn', 'zoom']);
+    assert.deepEqual([...stages].sort(), ['surface', 'surface-scissors', 'unfold-copies', 'unfold-end', 'unfold-opens', 'unfold-tile', 'zip'], p);
+  }
 });
 
 test('the grid has every print of the page\'s menu in every chart of every kind, and every stage', async () => {

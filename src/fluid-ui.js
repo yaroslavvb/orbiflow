@@ -4,7 +4,8 @@ import { PLACE_SAYS } from './place-hand.js';
 import { TWICE_SAYS } from './two-taps.js';
 
 // What the canvas is, in words, for the print that is on it.
-function patternLabel({ printKind, isFluid, isClocks, isJets, isWaves }, loop) {
+function patternLabel({ printKind, isFluid, isClocks, isJets, isWaves, isFields }, loop) {
+  if (isJets && isFields) return 'The pattern, waves: a differential equation runs on the surface, and its waves keep to the colors and the times of the symmetries. Drag to slide it. With the scissors on, tap a feature to choose it.';
   if (isJets && isWaves) return 'The pattern, ripples: a pebble falls on each special place of the surface in turn, and its rings spread over the water at one speed, in the colour of that kind of place. Drag to slide it. With the scissors on, tap a feature to choose it.';
   if (isClocks) {
     return loop.clocksMode === 'draw'
@@ -27,7 +28,7 @@ function patternLabel({ printKind, isFluid, isClocks, isJets, isWaves }, loop) {
 
 /** The bar and the words of one loop. `loop` is the loop's record (fluid-loop-state.js), `ask` its questions. */
 export function createFluidUi({ deps, loop, ask }) {
-  const { inkMode, isWaves, pencilHere, isFluidPrint, isClocksOverlay, usesFluidLayer } = ask;
+  const { inkMode, isWaves, isFields, standsIn, pencilHere, isFluidPrint, isClocksOverlay, usesFluidLayer } = ask;
   const { stage2, fluidBarEl, canvas } = deps, fluidBtns = deps.fluidBtns || [];
   // (what the page last heard: which print, whether it has a fluid, and what a drag does)
   const uiKey = () => `${deps.getPrintKind()}|${usesFluidLayer() && !!loop.fluidDomain ? 1 : 0}|${inkMode()}`;
@@ -48,7 +49,7 @@ export function createFluidUi({ deps, loop, ask }) {
       stage2.dataset.programme = isJets && typeof deps.getProgramme === 'function' ? deps.getProgramme() : '';
     }
     if (stage2) stage2.dataset.held = loop.awaited ? '1' : '0';
-    if (fluidBarEl) fluidBarEl.hidden = !(isFluid || isClocks) || !pencilHere();          // (the Jets and Clocks have the pencil too, not pressed until it is; the Ripples have none)
+    if (fluidBarEl) fluidBarEl.hidden = !(isFluid || isClocks) || !pencilHere();          // (the Jets and Clocks have the pencil too, not pressed until it is; the Waves and the Ripples have none)
     for (const b of fluidBtns) {
       b.setAttribute('aria-pressed', String(b.dataset.fluidMode === curMode));
       if (b.dataset.fluidToggle === undefined) continue;
@@ -57,8 +58,8 @@ export function createFluidUi({ deps, loop, ask }) {
       b.setAttribute('aria-label', `${says} Press to ${curMode === 'draw' ? 'slide the picture instead' : 'paint with it instead'}.`);
     }
     // (where a drag draws two taps are two dabs. The Fluid's own way, to draw, stands under every print that has no fluid)
-    const draws = printKind === 'draw' || ((isFluid || isClocks) && !isWaves() && curMode === 'draw');
-    if (canvas) canvas.setAttribute('aria-label', `${patternLabel({ printKind, isFluid, isClocks, isJets, isWaves: isWaves() }, loop)} ${PLACE_SAYS}${draws ? '' : ` ${TWICE_SAYS}`}`);
+    const draws = printKind === 'draw' || ((isFluid || isClocks) && !standsIn() && curMode === 'draw');
+    if (canvas) canvas.setAttribute('aria-label', `${patternLabel({ printKind, isFluid, isClocks, isJets, isWaves: isWaves(), isFields: isFields() }, loop)} ${PLACE_SAYS}${draws ? '' : ` ${TWICE_SAYS}`}`);
     deps.onUiSync?.();
   }
 

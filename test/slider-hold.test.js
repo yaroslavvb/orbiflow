@@ -283,7 +283,7 @@ function speckOff(sig, { way, tc = '', at, twist }) {
   let queue = null, pieces = 0, speck = null, piece = null, came = null, laid = null;
   const loop = { fluidDomain: null, fluidDomainKey: '', stepFrame: 0, jetSet: null }, dom = createLoopDomain({
     deps: quiet({ getModel: () => m, getPrintKind: () => 'jets' }), host: quiet({ perf: quiet(), spans: {}, scheduleLater: (_, f) => { queue = f; }, unscheduleLater: () => { queue = null; }, isPrintPaused: no }), loop, devLoop: {}, showEngine() {}, ui: quiet({ isStale: no }),
-    ask: { isWaves: no, isJetsOn: yes, isClocksOverlay: no, usesFluidLayer: yes, overlayEngaged: no, engineLive: yes }, settings: quiet({ buildSet: () => null }), solve: quiet(), strokeRound: quiet(),
+    ask: { standsIn: no, isFields: no, isJetsOn: yes, isClocksOverlay: no, usesFluidLayer: yes, overlayEngaged: no, engineLive: yes }, settings: quiet({ buildSet: () => null }), solve: quiet(), strokeRound: quiet(),
     fluidGL: quiet({ setDomain(_, { remapM }) { pieces++; if (speck) came = { piece, remapM }; } }),
   });
   dom.ensure();
@@ -334,7 +334,7 @@ test('a speck of ink three units off the middle stays on its cone point, or on t
     let queue = null, came = 0;
     const loop = { fluidDomain: null, fluidDomainKey: '', stepFrame: 0, jetSet: null }, dom = createLoopDomain({
       deps: quiet({ getModel: () => m, getPrintKind: () => 'jets' }), host: quiet({ perf: quiet(), spans: {}, scheduleLater: (_, f) => { queue = f; }, unscheduleLater: () => { queue = null; }, isPrintPaused: no }), loop, devLoop: {}, showEngine() {}, ui: quiet({ isStale: no }),
-      ask: { isWaves: no, isJetsOn: yes, isClocksOverlay: no, usesFluidLayer: yes, overlayEngaged: no, engineLive: yes }, settings: quiet({ buildSet: () => null }), solve: quiet(), strokeRound: quiet(),
+      ask: { standsIn: no, isFields: no, isJetsOn: yes, isClocksOverlay: no, usesFluidLayer: yes, overlayEngaged: no, engineLive: yes }, settings: quiet({ buildSet: () => null }), solve: quiet(), strokeRound: quiet(),
       fluidGL: quiet({ setDomain(piece, { over, remapM }) {
         if (!over) return;
         const { slide, from, to } = over, onto = byTiles(slide), was = slide.from, middles = (d, y) => d.shape.hex[y].end.filter((e, k) => e.kind !== 'cusp' && !(twist && m.st.pants[y][k].c === id)).map((e) => apply(d.shape.Ci[y], e.kind === 'cone' ? e.P : e.a)); came++;

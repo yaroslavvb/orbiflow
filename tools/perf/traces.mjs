@@ -1058,11 +1058,12 @@ export const OVERNIGHT_TRACES = [
     oracleFrames: [0, 90, 179],
     actions: [{ kind: 'play', startFrame: 0 }],
   },
+  // (the print `waves` is the one that the page calls Ripples, and its traces keep their names, by which the ledger has them. The page's Waves are `fields`)
   {
     id: 'waves-s532-globe-8x',
     priority: 1,
     group: 'overnight',
-    label: '*532 Globe Waves 8x Play',
+    label: '*532 Globe Ripples 8x Play',
     sig: '*532',
     chart: 'globe',
     print: 'waves',
@@ -1078,7 +1079,7 @@ export const OVERNIGHT_TRACES = [
     id: 'waves-s532-globe-16x',
     priority: 1,
     group: 'overnight',
-    label: '*532 Globe Waves 16x Play',
+    label: '*532 Globe Ripples 16x Play',
     sig: '*532',
     chart: 'globe',
     print: 'waves',
@@ -1089,6 +1090,38 @@ export const OVERNIGHT_TRACES = [
     warmup: 90,
     oracleFrames: [0, 90, 179],
     actions: [{ kind: 'play', startFrame: 0, speed: 16 }],
+  },
+  {
+    id: 'fields-s532-globe-8x',
+    priority: 1,
+    group: 'overnight',
+    label: '*532 Globe Waves 8x Play',
+    sig: '*532',
+    chart: 'globe',
+    print: 'fields',
+    tab: 'pattern',
+    dec: 0,
+    hash: 'k=*532&chart=globe&print=fields&rate=8',
+    frames: 180,
+    warmup: 90,
+    oracleFrames: [0, 90, 179],
+    actions: [{ kind: 'play', startFrame: 0, speed: 8 }],
+  },
+  {
+    id: 'fields-3333-disc-pan',
+    priority: 1,
+    group: 'overnight',
+    label: '3333 Disc Waves pan & coast',
+    sig: '3333',
+    chart: 'disc',
+    print: 'fields',
+    tab: 'pattern',
+    dec: 0,
+    hash: 'k=3333&print=fields',
+    frames: 180,
+    warmup: 90,
+    oracleFrames: [0, 20, 90, 179],
+    actions: [{ kind: 'pointer', target: 'pattern', mode: 'pan', strokes: PAN_STROKES_2 }],
   },
   {
     id: 'ghost-s432-globe-pebbles-4x',
@@ -1110,7 +1143,7 @@ export const OVERNIGHT_TRACES = [
     id: 'ghost-532-globe-waves-4x',
     priority: 1,
     group: 'overnight',
-    label: '532 Globe Waves 4x Play ghosting sweep',
+    label: '532 Globe Ripples 4x Play ghosting sweep',
     sig: '532',
     chart: 'globe',
     print: 'waves',
@@ -1240,7 +1273,7 @@ export function episodeHashFromRecord(ep) {
 }
 
 const IDLE_HOTSPOT_ACTIONS = new Set(['idle', 'rest', 'ambient', 'view', 'load']);
-const AMBIENT_PRINTS = new Set(['jets', 'fluid', 'waves', 'clocks', 'geodesics']);
+const AMBIENT_PRINTS = new Set(['jets', 'fluid', 'fields', 'waves', 'clocks', 'geodesics']);
 
 const hasFiniteNum = (v) => v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
 

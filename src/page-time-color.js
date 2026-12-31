@@ -2,12 +2,12 @@
 // surface's group an offset in time and an offset of the colours (tc-ui.js), the generator under the pointer drawn over
 // the picture (tc-over.js), and the pieces of the surface that both, and the Clocks and Draw, say their generators in.
 //
-//   tcFluidDomain()        the fluid's own piece, where it is this surface's
+//   tcFluidDomain()        the fluid's own piece, where it is this surface's and has the assignment on it
 //   tcBase()               that one, or one built here once
 //   scrollBase()           the piece that the Scrolls, the Clocks and Draw are laid on
 //   tcCardBase()           the piece that Play's and Reload's lists and the generator that is lit from them go by
 //   tcListed()             the piece whose generators the card lists: the one that the offsets are said on
-//   clocksPlan(m, base)    the assignment's plan on such a piece, and currentLoopProblem(), why it has none
+//   clocksPlan(m, base)    the assignment's plan on such a piece, for the Swirls, for Draw and for the Waves; and currentLoopProblem(), why it has none
 //   planNow()              the plan that the print in front goes by
 //   countOn()              the copies are counted on to the surface as it is now, before a cut and after it
 
@@ -28,6 +28,11 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
   const { fluid, disc } = parts;
   const print = page.print;
   const { fluidy } = ask;
+  /**
+   * The Waves (fields.js) are a flow to the page and have the fluid's loop, but the piece that it keeps for them is the surface's own, with no assignment on it. They go by the plan on that piece, as the Swirls do: the loop asks for it
+   * (page-fluid.js, getPlan) and keeps it in its set. This is that one, where it is of the assignment that is on: null for the moment until the loop has taken up another.
+   */
+  const isField = () => !!fluid?.isFields?.(), fieldPlan = () => { const tc = fluid.getJetSet()?.tc; return tc && tc.uid === tcUid() ? tc : null; };
 
   // "Time + Color" (his ask of Thu 10 Dec 2026): the card that gives each generator of the surface's group an offset in
   // time and an offset of the colours (tc-ui.js), and the generator under the pointer drawn over the picture (tc-over.js).
@@ -72,7 +77,7 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     canvas: $('tc-over'), getModel: () => page.view.m, getDisc: () => disc, getTheta: () => parts.figures.figureTheta(), ground: () => groundUnder(print.kind, parts.theme.isDark()), picToDom: picToDomMatrix,
     getDomain: (row) => { const b = row ? tcListed() : null; return b && b !== tcCardBase() ? b : tcFluidDomain() || (fluidy() ? null : tcCardBase()); },
     getGroup: (row) => { const b = row ? tcListed() : tcCardBase(); return b ? tcGroup(b) : null; },
-    getPlan: () => { const b = usesScrollLayout(print.kind) ? scrollBase() : null; return b ? clocksPlan(page.view.m, b)?.tc : null; }, planNow: () => planNow(), still: () => !runsOn(print.kind),
+    getPlan: () => { const b = usesScrollLayout(print.kind) ? scrollBase() : null; return b ? clocksPlan(page.view.m, b)?.tc : isField() ? fieldPlan() : null; }, planNow: () => planNow(), still: () => !runsOn(print.kind),
     // (the pane lays the marks of the group, and those of what is lit in yellow; but what is chosen it leaves in its own ink and glow)
     hasMarks: () => ask.marksOn() && !page.choice.sel.length && page.choice.active === null,
     defer: (fn) => later('tc-over', fn), soon: (fn) => soon('tc-look', fn),
@@ -96,11 +101,13 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     onTabSwitch: detail => parts.meters.getSkipLog()?.recordEvent('tc-tab', detail),
     page,
   });
-  // (the Clocks print, clocks-view.js: the assignment's plan on the surface's own piece. The Jets' fluid has a plan of its
-  // own, and a view stands on one copy for both: tc-kernel.js, standsIn)
+  // (the Clocks print, clocks-view.js, and the Waves: the assignment's plan on the surface's own piece. The Jets' fluid has a plan of its
+  // own, and a view stands on one copy for all: tc-kernel.js, standsIn)
   let clocksPlanMemo = { base: null, uid: -1, plan: null, problem: '' };
   function currentLoopProblem() {
     if (print.kind === 'jets') return fluid.loopProblem();
+    // (the plan's, or why the equation that is on does not keep all of it. Whatever piece it was made on: under a slider the loop is a step behind the page, and the words are not to come and go with every step)
+    if (isField()) return (clocksPlanMemo.uid === tcUid() && clocksPlanMemo.problem) || (fieldPlan() && fluid.getJetSet().problem) || '';
     if (print.kind !== 'draw' && print.kind !== 'clocks') return '';
     return page.view.m && clocksPlanMemo.problem && clocksPlanMemo.uid === tcUid() && clocksPlanMemo.base === scrollBase() ? clocksPlanMemo.problem : '';
   }
@@ -148,13 +155,15 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     parts.url.touch(); request('tc');
   });
 
-  /** The plan that the print in front goes by, where an assignment is on; null while the Jets' piece is still to be made. */
-  const planNow = () => ((fluidy() ? tcFluidDomain() : clocksPlan(page.view.m, scrollBase()))?.tc ?? null);
+  /** The plan that the print in front goes by, where an assignment is on; null while the Jets' piece is still to be made, or the Waves'. */
+  const planNow = () => (isField() ? fieldPlan() : (fluidy() ? tcFluidDomain() : clocksPlan(page.view.m, scrollBase()))?.tc ?? null);
   /**
    * The copies are counted on to the surface as it is now, whatever print is up. The page asks for it right before a cut and right after it: a cut has other pairs of pants, and its pieces are laid over the last one of before
    * (tc-kernel.js, tcCutAnew), which has to have this very shape. (Under a print without colours the assignment waits, and a slider that moved there had been seen by nobody: after a cut the Jets came back in other colours,
-   * Fri 25 Dec 2026) And what each jet has is told there and here, for the Jets to have it when they are up again.
+   * Fri 25 Dec 2026) And what each jet has is told there and here, for the Jets to have it when they are up again. (The Jets lay it themselves on the fluid's piece. The Waves lay none, and are counted on as the Swirls are, on the piece that
+   * they have, the surface's own.)
    */
-  const countOn = () => { if (!fluidy() && tcApplies(tcSigOf(page.view.m), true)) tellJets(page.view.m, clocksPlan(page.view.m, scrollBase(), true)?.tc); };
-  return { tcFluidDomain, tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase, planNow, countOn };
+  const countOn = () => { if ((!fluidy() || isField()) && tcApplies(tcSigOf(page.view.m), true)) tellJets(page.view.m, clocksPlan(page.view.m, isField() ? tcBase() : scrollBase(), true)?.tc); };
+  // (who asks for the fluid's piece from outside reads the assignment off it, as for how many copies go round a ring: page-charts.js)
+  return { tcFluidDomain: () => (isField() ? null : tcFluidDomain()), tcBase, tcCardBase, tcOverlay, tcDialog, currentLoopProblem, clocksPlan, scrollBase, planNow, countOn };
 }

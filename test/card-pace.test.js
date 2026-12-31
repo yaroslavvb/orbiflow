@@ -345,11 +345,17 @@ test('a look between two frames leaves what the frame\'s own question told as it
   assert.equal(createGpuFenceTracker({}).look(), 0);
 });
 
-test('the numbers of the painter in sight come with the way to its fences, the Ripples\' too', () => {
-  const clock = { now: 0 }, f = createGpuFenceTracker(fencesOf(clock), { now: () => clock.now }), own = () => fenceMetrics('waves-gl', f, 1);
+test('the numbers of the painter in sight come with the way to its fences, the Waves\' and the Ripples\' too', () => {
+  const clock = { now: 0 }, f = createGpuFenceTracker(fencesOf(clock), { now: () => clock.now }), yes = () => true;
   const pane = { c2El: { width: 1376, height: 894 }, c3El: null, guests: { canvas: () => ({}), view: () => null }, getStage: () => null, getFrameDrawCount: () => 1, isShown3: () => false, isShown2: () => true };
-  const waves = createGpuReport({ ...pane, fluidy: () => true, getDisc: () => ({}), getClocksView: () => null, getFluid: () => ({ hasDomain: () => true, isActive: () => true, isWaves: () => true, getWavesMetrics: own, apiSlice: () => ({ waves: () => ({ gl: { w: 1376, h: 894, frames: 3 } }) }) }) })();
-  const flat = createGpuReport({ ...pane, fluidy: () => false, getFluid: () => null, getClocksView: () => null, getDisc: () => ({ getGpuMetrics: own }) })();
-  for (const m of [waves, flat]) { assert.equal(m.source, 'waves-gl'); assert.equal(typeof m._lookAtFences, 'function', JSON.stringify(m)); }
-  assert.equal(waves.renderW, 1376);
+  for (const label of ['fields-gl', 'waves-gl']) {
+    const own = () => fenceMetrics(label, f, 1), renderer = { canvas: { className: label }, stats: () => ({ w: 1376, h: 894, frames: 3, fboPasses: 3, shutTaps: 40 }) };
+    const flowOf = (getOwnMetrics) => createGpuReport({ ...pane, fluidy: yes, getDisc: () => ({}), getClocksView: () => null, getFluid: () => ({ hasDomain: yes, isActive: yes, standsIn: yes, getOwnGL: () => renderer, getOwnMetrics, getGpuMetrics: assert.fail }) })();
+    const flow = flowOf(own), flat = createGpuReport({ ...pane, fluidy: () => false, getFluid: () => null, getClocksView: () => null, getDisc: () => ({ getGpuMetrics: own }) })();
+    for (const m of [flow, flat]) { assert.equal(m.source, label); assert.equal(typeof m._lookAtFences, 'function', JSON.stringify(m)); }
+    assert.equal(flow.renderW, 1376);
+    // (a renderer whose context is away counts nothing, and says what it had. The engine that rests under it is never asked)
+    const told = flowOf(() => null);
+    assert.deepEqual([told.source, told.renderW, told.renderH, told.drawCalls, told.fboPasses, told.shutTaps, told.timerSupported], [label, 1376, 894, 1, 3, 40, false]);
+  }
 });

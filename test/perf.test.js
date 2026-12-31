@@ -523,6 +523,8 @@ test('overnight/lab traces & eval-fleet cover zoomed views, 4x ghosting, 8x/16x 
     'clocks-2s2-zoom-play',
     'waves-s532-globe-8x',
     'waves-s532-globe-16x',
+    'fields-s532-globe-8x',
+    'fields-3333-disc-pan',
     'ghost-s432-globe-pebbles-4x',
     'ghost-532-globe-waves-4x',
     'ghost-3333-disc-clocks-4x',
@@ -573,6 +575,8 @@ test('overnight/lab traces & eval-fleet cover zoomed views, 4x ghosting, 8x/16x 
   assert.ok(FLEET_SCENARIOS.some((s) => s.act?.speed === 4 && /pebbles/i.test(s.label)));
   assert.ok(FLEET_SCENARIOS.some((s) => s.act?.speed === 8 && /waves/i.test(s.label)));
   assert.ok(FLEET_SCENARIOS.some((s) => s.act?.speed === 16 && /waves/i.test(s.label)));
+  // (the page calls the print `fields` Waves, and `waves` Ripples. Until Wed 30 Dec 2026 the runs of the second were labelled by the first name)
+  for (const s of [...FLEET_SCENARIOS, ...overnight]) assert.deepEqual([/\bWaves\b/.test(s.label), /\bRipples\b/.test(s.label) && !/print=ripples/.test(s.hash)], [/print=fields/.test(s.hash), /print=waves/.test(s.hash)], s.label);
   assert.ok(FLEET_SCENARIOS.some((s) => s.hash.includes('z=27.7')));
 
   const cliFull = parseFleetCli(['--suite', 'telemetry']);

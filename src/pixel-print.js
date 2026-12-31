@@ -11,12 +11,17 @@
 //   label, word, title    how its programs are told apart, and what the bar and the console call it
 //   sources               its shader for each geometry, { H, E, S }, made of PLACE (pixel-place.js)
 //   takes(set)            whether a set is one of its own
+//   ground?(args)         the walls that a place is folded home over, where they are not those of the domain: { walls: [{ w, gInv, flip, vi }], … }. On a flat surface and a
+//                         ball too, which else have none; `vi`, the number of the copy over a wall, stands in the second row of the way back
 //   scale?(), isTimed?()  the part of the screen's own pixels that it is drawn at; whether each frame waits for the card, for measuring
 //   told?(part)           what its stats have besides
 //   part(gl)              what it keeps on a context, made anew with each:
 //       rows              its uniform buffers, bound from slot 1 on (0 is the ground's walls)
 //       bind(p)           a program of its own is new
+//       wants?(set)       the programs that it draws with elsewhere for this set and has not got yet: [{ name, spec, into(gl) }] (gl-utils.js, stageProgramSpec; first-draw.js, drawFirst). They are made then, beside the picture,
+//                         and take(names, programs) is handed them; until they are there no picture is drawn, and the last one stands
 //       before?(args)     before a picture: what is to be drawn elsewhere first
+//       isForming?()      whether what it draws there goes on by itself, while the print is stopped too
 //       tell(u, args, { K, drawDpr, globeView })   its uniforms for this picture; gives { count, culled } for the log. `globeView`: the view, on a globe
 
 import { sheetStep } from './sphere-chart.js';
@@ -84,7 +89,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   const emptyStats = () => ({ ...log, ready: false, active: false });
   const emptyBlur = () => ({ blurActive: false, blurTaps: 0, effectiveTaps: 0, blurPasses: 0, blurJitter: false });
   if (typeof document === 'undefined' || !overlayCanvas) {
-    return { canvas: null, isReady: () => false, isProgramReady: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
+    return { canvas: null, isReady: () => false, isProgramReady: () => false, isForming: () => false, isActive: () => false, setVisible: () => {}, prewarm: () => false, prepare: () => false, render: () => false, redraw: () => false, blurInfo: emptyBlur, stats: emptyStats };
   }
   function newCanvas() {
     const canvas = document.createElement('canvas');
@@ -152,6 +157,25 @@ export function createPixelPrint(overlayCanvas, opts, print) {
     if (isMain) { part.bind(made); return [first(SOURCES[kind], null, () => made)]; }
     const shown = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
     return [first(SOURCES[kind], shown, () => progs[kind]), first(BLUR_SOURCES[kind], shown, () => made)];
+  }
+  let elsewhere = null;
+  /** Are the programs there that the print draws with elsewhere for this set? Those that are not are begun. */
+  function hasElsewhere(set) {
+    const list = part.wants?.(set) ?? [], names = list.map((it) => it.name);
+    if (!list.length) return true;
+    const failed = (err) => { elsewhere = null; tellUnbuilt(names.join(), err, true); };
+    if (!asyncCompile) {
+      try { part.take(names, list.map(({ spec: [vs, fs, how] }) => compileProgramWithUniforms(gl, vs, fs, how))); } catch (err) { failed(err); }
+      return !log.failed;
+    }
+    if (elsewhere || log.failed) return false;
+    elsewhere = shaderCompile.compileBatchAsync(gl, list.map((it) => it.spec), {
+      label: `Compiling ${print.word} steps`, priority: 2, isCancelled: () => lost || !gl || !ready,
+      firstDraws: (i, made) => { const { spec: [vs, fs], into } = list[i]; return [{ key: `${nameOfTexts(vs, fs)}elsewhere`, weight: vs.length + fs.length, draw() { drawFirst(gl, vao, made, { into: into(gl) }); } }]; },
+      onDone(made) { elsewhere = null; if (lost || !gl || !ready) return; part.take(names, made); if (onShadersReady) onShadersReady(); },
+      onError: failed, onCancel() { elsewhere = null; },
+    });
+    return false;
   }
   function compileCached(kind, cache, srcText, isMain) {
     if (cache[kind] !== undefined) return cache[kind];
@@ -280,6 +304,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   /** Nothing is held of what was made on the context. */
   function forget() {
     cancelWarm(); cancelCompiles();
+    elsewhere?.cancel(); elsewhere = null;
     lost = false; tried = false; ready = false; vao = null; wallUbo = null; part = null; wallsOf = null; shutFbo = null; shutTmpFbo = null;
     shutPool.length = 0; shutTmpPool.length = 0;
     for (const map of [progs, blurProgs, stagedBlur]) for (const k of Object.keys(map)) delete map[k];
@@ -305,7 +330,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       }
     }
     // (within the circle that touches the nearest wall, a point is on the ground and is not folded at all)
-    inradiusCosh = wallCount > 0 && least < Infinity ? Math.max(1, Math.sqrt(0.5 * (least + 1)) * (1 - 1e-4)) : 1;
+    inradiusCosh = wallCount > 0 && least < Infinity && domain.kind === 'H' ? Math.max(1, Math.sqrt(0.5 * (least + 1)) * (1 - 1e-4)) : 1;
     const inrad = inradiusCosh > 1.002 ? Math.acosh(inradiusCosh) : 0;
     const rDom = domain && domain.rMaxP > 0 && domain.rMaxP < 0.99 ? 2 * Math.atanh(domain.rMaxP) : 2.5;
     maxFoldSteps = (!domain || domain.hasIdeal || domain.hasFunnel || !(inrad > 0.08))
@@ -345,15 +370,17 @@ export function createPixelPrint(overlayCanvas, opts, print) {
     gl.uniform2f(u.uPeircePan, Gs.ox, Gs.oy);
   }
   /** Where a pixel is on the surface: the chart, and the ground. */
-  function setGround(u, domain, picToDom, view) {
-    if (domain.kind === 'H') {
-      packWalls(domain);
+  function setGround(u, domain, picToDom, view, ground) {
+    if (ground !== domain || domain.kind === 'H') {
+      packWalls(ground);
       gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, wallUbo);
+      gl.uniform1i(u.uWallCount, wallCount);
+    }
+    if (domain.kind === 'H') {
       setHypUniforms(u, view.geom);
       bindDeepUniforms(gl, u, view.geom);
       gl.uniformMatrix3fv(u.uPicToDom, false, colMajor(picToDom.M));
       bindRingStep(gl, u, pieceRound(domain, picToDom.M, view.geom));
-      gl.uniform1i(u.uWallCount, wallCount);
       gl.uniform1i(u.uMaxFoldSteps, maxFoldSteps);
       gl.uniform1f(u.uInradiusCosh, inradiusCosh);
     } else if (domain.kind === 'E') {
@@ -435,7 +462,9 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   const api = {
     get canvas() { return canvas; },
     isReady: () => ready && !lost,
-    isProgramReady: (kind) => Boolean(ready && !lost && progs[kind]),
+    isProgramReady: (kind) => Boolean(ready && !lost && progs[kind] && !(last && part.wants?.(last.set).length)),
+    /** Whether what it draws elsewhere goes on by itself: the page comes to rest once it does not. */
+    isForming: () => !!(ready && !lost && active && part.isForming?.()),
     isActive: () => active && ready && !lost,
     setVisible(on) {
       active = !!on && init();
@@ -448,6 +477,15 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       return active;
     },
     prewarm,
+    /**
+     * Its programs for the ground `kind`, and those that a set like `set` draws with elsewhere, before anybody has pressed the print: nothing of this is seen. -> whether something of it is still on its way: asked again and again,
+     * it begins nothing twice, and says no once all is there, or the card would not have it.
+     */
+    prepare(kind, set = null) {
+      if (!init() || lost || !SOURCES[kind] || log.failed) return false;
+      const p = programFor(kind), isWhole = !set || hasElsewhere(set);
+      return !log.failed && !(p && isWhole);
+    },
     /** One frame. -> whether it was drawn. */
     render(args) {
       if (!active || !ready || lost || !args || !args.set || !args.domain || !args.view) return false;
@@ -474,8 +512,8 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       const wPx = Math.max(2, Math.round(W * eff)), hPx = Math.max(2, Math.round(H * eff));
       // (as long as nothing stands on it the canvas has its size before the program is begun, and not in the first picture: the page stood there until the card was through with what the others had begun)
       if (!log.frames) sizeCanvas(canvas, wPx, hPx);
-      const p = programFor(K);
-      if (!p) return false;
+      const p = programFor(K), isWhole = hasElsewhere(set);
+      if (!p || !isWhole) return false;
       last = args;
       part.before?.(args);
       sizeCanvas(canvas, wPx, hPx);
@@ -500,7 +538,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       const { count = 0, culled = 0 } = part.tell(u, args, { K, drawDpr, globeView }) || {};
       gl.uniform2f(u.uSize, W, H);
       gl.uniform2f(u.uInvPxScale, W / drawW, H / drawH);
-      setGround(u, domain, picToDom, view);
+      setGround(u, domain, picToDom, view, print.ground?.(args) ?? domain);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       let shutTaps = 0, shutN1 = 0, shutN2 = 0, blurPasses = 0, blurJitter = false;
@@ -575,7 +613,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       return true;
     },
     /** The last frame again (a snapshot reads the canvas in the turn it was drawn in). */
-    redraw() { return last ? api.render(last) : false; },
+    redraw() { return last ? api.render({ ...last, goesOn: false, whole: false }) : false; },
     blurInfo: () => ({ blurActive: log.blurActive, blurTaps: log.blurTaps, effectiveTaps: log.blurTaps, blurPasses: log.blurPasses, blurJitter: log.blurJitter }),
     getGpuMetrics() {
       if (!ready || lost || !gl || !fence) return null;

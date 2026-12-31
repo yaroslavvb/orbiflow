@@ -562,7 +562,8 @@ export function compactReportForStorage(entry) {
   };
 }
 
-const AMBIENT_PRINT_RE = /^(?:fluid|jets|waves|geodesics)$/i;
+// (`fields` is the print that the page calls Waves; `waves` is the Ripples)
+const AMBIENT_PRINT_RE = /^(?:fluid|jets|fields|waves|geodesics)$/i;
 
 export function resolvePrimaryAction({
   actions = [], swipes = [], view = null, framePhase = null, fid = null, prevView = null, frames = 0, reason = '',
@@ -579,7 +580,7 @@ export function resolvePrimaryAction({
     if (lastSw?.op) return String(lastSw.op);
   }
   const fidSrc = String(fid?.source || '');
-  if (frames > 0 && (ph === 'fluid' || AMBIENT_PRINT_RE.test(String(view?.print || '')) || fidSrc.startsWith('fluid') || fidSrc === 'waves')) {
+  if (frames > 0 && (ph === 'fluid' || AMBIENT_PRINT_RE.test(String(view?.print || '')) || fidSrc.startsWith('fluid') || /^(?:fields|waves)$/.test(fidSrc))) {
     return 'ambient';
   }
   if (!prevView && (reason === 'visit' || reason === 'init')) return 'load';

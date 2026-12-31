@@ -37,7 +37,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     return buildFullAddress({
       m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn: defaultEuclidChart,
       print, marksOn: marksOn(), marksDefault: marksDefault(),
-      jetsLook: parts.fluid.getJetsLook(), jetsNozzle: parts.fluid.getNozzle(), jetsViscosity: parts.printMenu.getViscosity(), jetWells: parts.fluid.wellOverride(), jetStyle: parts.fluid.getJetStyle(), tc, each: tc ? tcEachWord() : '', fig: tc ? parts.body.copyWord() : '', waveInks: parts.fluid.getWaveInks(),
+      jetsLook: parts.fluid.getJetsLook(), jetsNozzle: parts.fluid.getNozzle(), jetsViscosity: parts.printMenu.getViscosity(), jetWells: parts.fluid.wellOverride(), jetStyle: parts.fluid.getJetStyle(), fieldLook: parts.fluid.getFieldLook(), tc, each: tc ? tcEachWord() : '', fig: tc ? parts.body.copyWord() : '', waveInks: parts.fluid.getWaveInks(),
       patZoom: page.view.patZoom, paneSize: ask.paneSize, viewOffset: stands.off,
       deepZoom: stands.deep,
       deepView: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.view : null,

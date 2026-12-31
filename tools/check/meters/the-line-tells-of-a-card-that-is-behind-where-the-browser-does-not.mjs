@@ -8,7 +8,7 @@ import { onOwnScreen } from '../helpers/on-own-screen.mjs';
 // in three took the graphics card much longer than the two after it. WebKit tells a page neither how long the card took nor
 // when a picture was shown, but it has fences, and the page looks at them now (src/card-pace.js, with its numbers in
 // test/card-pace.test.js). The class: every painter that keeps fences of its own: the strands, the Jets' fluid, the
-// Ripples, the Clocks, the Surface.
+// Ripples and the Waves, the Clocks, the Surface.
 
 /** A card of the check's own, over the screen of its own (own-screen.mjs): each picture's fence is through `card.takes(k)` ms after the one before it is, or after it was asked for. */
 function ownCard() {
@@ -29,6 +29,7 @@ section('his note of Sat 19 Dec 2026, 20:08 ("it\'s quite slow, but it\'s still 
     { name: '∗842 in the Quotient, a hand (his)', hash: 'k=*842&print=quotient&marks=0', start: down('c2') },
     { name: 'the Jets, a hand', hash: 'k=3333&print=jets&marks=0', start: down('c2') },
     { name: 'the Ripples, a hand', hash: 'k=3333&print=waves&marks=0', start: down('c2') },
+    { name: 'the Waves, a hand', hash: 'k=3333&print=fields&marks=0', start: down('c2') },
     { name: 'the Surface, a hand', hash: 'k=3333&print=chain&tab=surface', start: down('c3') },
   ];
   const even = [], uneven = [], cost = [];
@@ -46,7 +47,7 @@ section('his note of Sat 19 Dec 2026, 20:08 ("it\'s quite slow, but it\'s still 
     await ctx.close();
   }
   const only = (l) => (l.some((x) => x[0] === '!') ? l.filter((x) => x[0] === '!') : l).join('; ');
-  ok(!even.some((x) => x[0] === '!'), 'a card that takes as long with every picture is no skip: the line says 60 and none, on the pattern, the Jets, the Ripples and the Surface', `(${only(even)})`);
+  ok(!even.some((x) => x[0] === '!'), 'a card that takes as long with every picture is no skip: the line says 60 and none, on the pattern, the Jets, the Ripples, the Waves and the Surface', `(${only(even)})`);
   ok(!uneven.some((x) => x[0] === '!'), 'one picture in three late by the card, every frame on time: the line says fewer than 60, and the skips, and why', `(${only(uneven)})`);
   ok(Math.max(...cost) <= 5, 'the fences of an even card are asked no more than five times a picture, the painter\'s own questions with them', `(${cost.map((x) => x.toFixed(1)).join(', ')})`);
 }, 12);

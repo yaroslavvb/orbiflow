@@ -12,7 +12,10 @@ import { offsetsOpen, offsetsWith } from '../src/tc-group.js';
 import { tcEachAsked, tcGens, tcRows, tcStandOn } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
+import { EQUATIONS } from '../src/fields.js';
 
+/** The first and the last equation of the Waves, as they come (src/fields.js). */
+const [FIRST, LAST] = [EQUATIONS[0], EQUATIONS.at(-1)].map(({ id, shape }) => ({ equation: id, size: 1, shape: shape.value }));
 /** Anything the page may be asked, answered with nothing. */
 const nothing = () => new Proxy(() => null, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => null });
 
@@ -21,7 +24,7 @@ function pageAt(run) {
   let T = 1000, id = 0;
   const due = new Map(), was = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: performance.now, history: globalThis.history, location: globalThis.location };
   let puts = 0;
-  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null, fig: '', nozzle: 1 };
+  const written = [], told = [], says = { hand: false, disc: false, wheel: false, surface: true, unfolds: null, fig: '', nozzle: 1, field: FIRST };
   globalThis.setTimeout = (f, ms) => { due.set(++id, { f, at: T + ms }); return id; };
   globalThis.clearTimeout = (k) => due.delete(k);
   performance.now = () => T;
@@ -36,7 +39,7 @@ function pageAt(run) {
       stage: { wheeling: () => says.wheel, view: { az: -0.32, el: 0.2, zoom: 1, roll: 0 } },
       disc: { hasHand: () => says.hand, moving: () => says.disc, placed: () => ({ off: [0, 0], deep: null }), RpxBase: () => 300 },
       meters: { getSkipLog: () => ({ onAddressChange: (h) => told.push(h) }) },
-      fluid: { getJetsLook: () => null, getNozzle: () => says.nozzle, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getWaveTime: () => 0 },
+      fluid: { getJetsLook: () => null, getNozzle: () => says.nozzle, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getFieldLook: () => says.field, getWaveTime: () => 0 },
       printMenu: { getViscosity: () => null }, surfaceViews: { addressId: () => '' },
       guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => says.unfolds }, openHand: { part: () => null }, timeColor: { planNow: () => null },
       play: { getPath: () => ({ kind: 'line', dir: 0 }), isOn: () => false, isPrintPaused: () => false },
@@ -213,6 +216,15 @@ test('the address says how large the Jets\' nozzles are where that is not as the
   assert.deepEqual(['fluid', 'waves', 'clocks', 'weave'].map((kind) => said(kind, 0.2)), [null, null, null, null]);
 }));
 
+test('the address says which equation the Waves run by, how large they are and what is that equation\'s own, each where it is not as the page opens, and under the Waves alone', () => pageAt(({ page, url, says }) => {
+  const said = (kind, field) => { page.print.kind = kind; says.field = field; const q = new URLSearchParams(url.fullAddress()); return ['eq', 'size', 'shape'].map((word) => q.get(word)); };
+  const { min } = EQUATIONS.at(-1).shape;
+  assert.deepEqual(said('fields', FIRST), [null, null, null]);
+  assert.deepEqual(said('fields', { ...LAST, size: 0.6 }), [LAST.equation, '0.6', null]);
+  assert.deepEqual(said('fields', { ...LAST, shape: min }), [LAST.equation, null, String(min)]);
+  for (const kind of ['jets', 'waves', 'clocks', 'weave']) assert.deepEqual(said(kind, { ...LAST, size: 0.6, shape: min }), [null, null, null], kind);
+}));
+
 test('the address says how 2222 lies after its cuts where nothing else does, under a print that shows no "Time + Color" too; and nothing where it lies as anybody would guess, or a slide aside', () => pageAt(({ page, url }) => {
   // (until Sat 26 Dec 2026 only beside an assignment: in the page of the link the names on its points stood on their heads, and after a second cut the bands went round it another way)
   const said = (copy) => { page.view.m = decode('k=2222&e=01.32_2_0_1'); if (copy) tcStandOn(page.view.m.st, copy); return /copy=([^&]*)/.exec(url.fullAddress())?.[1] ?? ''; };
@@ -225,7 +237,7 @@ test('the address says what each jet has and on which copy of the pattern the cu
   try {
     const said = (kind, word) => { page.print.kind = kind; tcEachAsked(word); return /tc=[^&]*(?:&each=[^&]*)?(?:&fig=[^&]*)?/.exec(url.fullAddress())?.[0] ?? ''; };
     assert.equal(said('jets', 'c012'), 'tc=c3.0.1.2&each=c012');
-    for (const kind of ['scrolls', 'clocks', 'draw']) assert.equal(said(kind, 'c012'), 'tc=c3.0.1.2&each=c012', kind);
+    for (const kind of ['fields', 'scrolls', 'clocks', 'draw']) assert.equal(said(kind, 'c012'), 'tc=c3.0.1.2&each=c012', kind);
     assert.equal(said('jets', ''), 'tc=c3.0.1.2'); assert.equal(said('weave', 'c012'), '');
     says.fig = '1.2.0_0'; assert.equal(said('scrolls', ''), 'tc=c3.0.1.2&fig=1.2.0_0'); assert.equal(said('weave', 'c012'), '');
   } finally { tcClear(); }

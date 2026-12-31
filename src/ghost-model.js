@@ -177,8 +177,13 @@ const edgePower = (u) => Math.exp(-((Math.PI * u) ** 2)) / (EDGE_FROM * EDGE_FRO
  * day, and a drag of the Jets on his phone was counted, as their frames said. A print that was not measured counts as the
  * Voronoi: a print of drawn lines is the likelier kind, and a ghost counted that is not seen costs less than one
  * seen and not counted. The Scrolls and the Drops were not measured (QUEUE.md).
+ *
+ * The Waves (`fields`) are an estimate, and no frame of theirs was read (QUEUE.md). What edges they have goes by the
+ * equation that is chosen. All of them fill the pane, so there are more than the Ripples' thin rings on their even water;
+ * and they stand as far apart as the waves are long, so there are fewer than the Voronoi's borders. The number is the
+ * middle of those two, a factor of two from either. (`waves` here is the Ripples, by their id.)
  */
-export const PRINT_EDGES = Object.freeze({ chain: 1, clocks: 0.9, jets: 0.8, fluid: 0.37, quotient: 0.35, pebbles: 0.28, waves: 0.25, commas: 0.08 });
+export const PRINT_EDGES = Object.freeze({ chain: 1, clocks: 0.9, jets: 0.8, fields: 0.5, fluid: 0.37, quotient: 0.35, pebbles: 0.28, waves: 0.25, commas: 0.08 });
 export const printEdges = (kind) => (Object.prototype.hasOwnProperty.call(PRINT_EDGES, kind) ? PRINT_EDGES[kind] : 1);
 
 const ghostMemo = new Map();

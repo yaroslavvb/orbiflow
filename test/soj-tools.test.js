@@ -582,14 +582,16 @@ test('upgraded runners expose core traces, --suite soj, bench-ios waves/hotspots
 
   // bench-ios.mjs waves/pebbles/clocks backend detection + hotspots suite + uhp-23i-chain-play print=chain fix
   assert.equal(detectIosBackend({ gesture: { kind: 'fling' } }, { print: 'waves' }, null, {}), 'waves-webgl2');
+  assert.equal(detectIosBackend({ gesture: { kind: 'fling' } }, { print: 'fields' }, null, {}), 'fields-webgl2');
   assert.equal(detectIosBackend({ gesture: { kind: 'fling' } }, { print: 'pebbles' }, null, {}), 'pebbles-webgl2');
   assert.equal(detectIosBackend({ gesture: { kind: 'fling' } }, { print: 'clocks', chainGL: true }, null, {}), 'clocks-webgl2');
   const iosCore = selectIosScenarios({ suite: 'core', durationMs: 3200 });
   const uhpChain = iosCore.find((s) => s.id === 'uhp-23i-chain-play');
   assert.ok(uhpChain && uhpChain.hash.includes('print=chain'), 'uhp-23i-chain-play must pass print=chain');
   const iosHot = selectIosScenarios({ suite: 'hotspots', durationMs: 3200 });
-  assert.equal(iosHot.length, 6);
+  assert.equal(iosHot.length, 7);
   assert.ok(iosHot.some((s) => s.id === 'waves-642-drag'));
+  assert.ok(iosHot.some((s) => s.id === 'fields-642-drag'));
   assert.ok(iosHot.some((s) => s.id === 'projdisc-s532-jets-play'));
 
   // bench-safari.mjs timeout constant and compact summary builder

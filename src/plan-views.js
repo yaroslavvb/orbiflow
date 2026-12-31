@@ -3,7 +3,7 @@
 // His ask, Sat 19 Dec 2026: "I want to experiment with views which make it easier to visualize orbifolds, with the
 // central tile taking excessive space, such as oooooo ... Give me an option to select some of those." The list of views
 // has four radial ones (radial-chart.js). A print is drawn in one by a painter that lays its picture out through
-// the view's own projection, and six painters do:
+// the view's own projection, and seven painters do:
 //   'fluid'     the fluid's display pass turns every pixel into a point of the plane (fluid-shaders-parts-h.js,
 //               screenToQPic), so the Jets and the Fluid are drawn in any view;
 //   'strands'   the painter of the still picture lays every vertex out through one projection (chain-gl-shaders.js,
@@ -20,10 +20,11 @@
 //               Kagome are laid through chart.js (kagome-geom.js); without WebGL a band is its outline (chart.js,
 //               radialBand). Since the same day;
 //   'waves'     the Ripples' shader takes a pixel to its point as the Jets' does (waves-gl.js), and so does its shutter;
+//   'fields'    and so do the Waves' (fields-gl.js), by the same lines: both take them from pixel-place.js. Since they came, Wed 30 Dec 2026;
 //   'strokes'   Draw's strokes and tiles go through the chart's carrier, each stroke as wide as the view has it straight
 //               across it (draw-ink.js), and what lies past the rim is cut, on the canvas and by the chip (draw-view.js,
 //               draw-chip.js).
-// Since that Sunday every print has one. Under one that comes without, the page shows a radial view gray in the view's
+// Since that Sunday (27 Dec) every print has one. Under one that comes without, the page shows a radial view gray in the view's
 // card, takes none from a link, and goes back to Poincaré's disc when it is chosen (page-charts.js, page-print.js and
 // page-load.js): so it was with six of them, and three times it threw him out of the log-radial disc.
 //
@@ -50,6 +51,7 @@ export const RADIAL_PAINTER = Object.freeze({
   weave: 'woven',
   kagome: 'woven',
   waves: 'waves',
+  fields: 'fields',
   draw: 'strokes',
 });
 
@@ -58,8 +60,9 @@ export const radialPainter = (print) => (radialViewDraws(print) ? RADIAL_PAINTER
 /** Does a radial view draw this print? (A name the table does not hold, or no name at all: no.) */
 export const radialViewDraws = (print) => typeof print === 'string' && Object.prototype.hasOwnProperty.call(RADIAL_PAINTER, print);
 /**
- * And may the Surface wear it from one, where its sheet goes far out (torus-print.js, ownCell)? What is as wide as the surface has it is right there: the fluid's ink and the strands. Not what is told by the px, the
+ * And may the Surface wear it from one, where its sheet goes far out (torus-print.js, ownCell)? What is as wide as the surface has it is right there: the fluid's ink, the strands, and the Waves, which are read off a
+ * field on the surface (by the px goes what of them is finer than one). Not what is told by the px, the
  * scrolls' outlines and the Ripples' crests: the figure draws a pressed picture out again, and at the far ends of a handle they would be several times as wide one way as the other. They are worn from Poincaré's disc, as
  * they were before they had a radial view; and so are the Weave and Draw.
  */
-export const radialWorn = (print) => ['fluid', 'strands'].includes(radialPainter(print));
+export const radialWorn = (print) => ['fluid', 'strands', 'fields'].includes(radialPainter(print));

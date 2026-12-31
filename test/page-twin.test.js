@@ -231,6 +231,11 @@ test('the ground is the style sheet\'s: one colour is told as a browser tells it
   ['rgb(19, 19, 23) | rgb(0, 170, 255) | rgb(1, 2, 3) | rgba(0, 0, 0, 0) | rgb(255, 255, 255) | rgba(0, 0, 0, 0)']);
 });
 
+test('what is put out of sight takes along what stands in it, as the pane that is not in front does with its canvas', async () => {
+  const css = '.away { visibility: hidden } .seen { visibility: visible }', body = '<div class="away"><p id="p"></p><div class="seen"><p id="q"></p></div></div><p id="r"></p>';
+  assert.deepEqual(await saidBy(`console.log(['p', 'q', 'r'].map((id) => getComputedStyle(document.getElementById(id)).visibility).join());`, {}, { css, body }), ['hidden,visible,visible']);
+});
+
 test('the card and the screen are those of the device: what a shader declares, what the card can, what the browser says it is', async () => {
   const script = `const g = document.getElementById('c2').getContext('webgl2'), p = g.createProgram();
     const add = (type, source) => { const s = g.createShader(type); g.shaderSource(s, source); g.compileShader(s); g.attachShader(p, s); };

@@ -248,6 +248,8 @@ test('a figure that is up before the first picture of a fluid wears the ground: 
     }
     page.print.kind = 'waves'; awaited = dark = true;
     assert.deepEqual(put('*642'), ['#141418 0,0,8,8'], 'the Ripples have the other prints\' dark');
+    page.print.kind = 'fields';
+    assert.deepEqual(put('*642'), ['#000000 0,0,8,8'], 'and the Waves the Jets\'');
     page.print.kind = 'quotient'; awaited = true;
     assert.deepEqual(put('*642'), [null], 'a rule needs none');
   } finally { globalThis.document = had; }

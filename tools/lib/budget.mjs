@@ -3,7 +3,7 @@
 // 99 of his requests of 2 to 12 Dec 2026 were each one view that nobody had timed (docs/reports/skips-ghosts-refactors, r9), and he asked to "gate the laptop's frame rate" (Sat 12 Dec 2026, 19:52). A view is a surface in a chart in a
 // print, with what lies over it; a cell is a view and what the hand does in it. The numbers of a cell are counts (frame-count.mjs), so they are the same on every machine and in every run, and a budget is what the cell had when it was set.
 import { OF_THE_WHOLE, UNITS } from './frame-count.mjs';
-import { gridOf, partOf } from './sharp-layers.mjs';
+import { LATER_PRINTS, gridOf, partOf } from './sharp-layers.mjs';
 
 // ---------------------------------------------------------------------------------------------- the views
 
@@ -13,7 +13,7 @@ export const PHASES = Object.freeze(['rest', 'drag', 'zoom', 'play']);
 const ALSO = ['*642', '23i', 'fff', 'oo', 'o3x', '*442', '2222'];
 /** Assignments of Time + Color: his own (the page opens with it), two that turn time round, colours alone and times alone on a surface of each other kind. */
 const ASSIGNED = [['*642', 'c2.0.0.1_t2.0.0.1'], ['*642', 't2.r0.0.1'], ['*442', 't2.r0.r0.r0'], ['3333', 'c3.1.1.1'], ['632', 't2.1.0'], ['*532', 'c2.1.1.1'], ['22i', 't2.1.1']];
-const TAKES = ['jets', 'scrolls', 'clocks', 'draw'];
+const TAKES = ['jets', 'fields', 'scrolls', 'clocks', 'draw'];
 /** Pictures that a hand has gone far into, which are drawn in another way: past 16 times on the hyperbolic plane, a hundred times by the far point of Riemann's sphere. (A ball stands at 8, as near as the page lets anybody come: the 20 is not reached.) */
 const FAR = [['3333', '20'], ['*532', '20'], ['*442', '100', '&chart=riemann']];
 /** Whose generators are lit, line by line, and in which print: turns, mirrors and glides, handles, a cusp's horocycle, a ball's, a strip's. */
@@ -24,7 +24,7 @@ function shownIn(view, prints, has) {
   const at = new URLSearchParams(view.hash), print = at.get('print'), sig = at.get('k');
   if (has(sig, print)) return view;
   if (view.name.startsWith('pattern/')) return null;
-  const n = prints.indexOf(print), next = [...prints.slice(n + 1), ...prints.slice(0, n)].find((p) => p !== 'draw' && has(sig, p));
+  const n = prints.indexOf(print), next = [...prints.slice(n + 1), ...prints.slice(0, n)].find((p) => p !== 'draw' && !(p in LATER_PRINTS) && has(sig, p));
   return { ...view, name: view.name.replace(/[^/]+$/, next), hash: view.hash.replace(`print=${print}`, `print=${next}`) };
 }
 
@@ -56,15 +56,20 @@ export function viewsOf(lists) {
 const partsOf = ({ name, hash }) => { const at = new URLSearchParams(hash), stage = name.split('/')[0]; return [stage, ...['k', 'chart', 'print'].map((k) => (at.has(k) ? `${k}=${at.get(k)}` : '')).filter(Boolean), ...(at.has('tc') ? ['tc'] : [])]; };
 /**
  * The gate's sample: the fewest views, one after another by how much each has that none before it had, so that every stage, surface, chart and print of the list is in one of them. Of those that have as much, one in the print that is worn
- * the least so far, and rather one in which nothing has to be done first (Draw needs strokes, and is the slowest of all to go through).
+ * the least so far, and rather one in which nothing has to be done first (Draw needs strokes, and is the slowest of all to go through). A print that came to the list once the views had their budgets has its turn when the others are
+ * through (LATER_PRINTS): the gate goes on asking for the views that it knows, and for one of that one's.
  */
 export function sampleOf(views, first = ['page', 'ways/*642/chain']) {
-  const out = views.filter((v) => first.includes(v.name)), seen = new Set(out.flatMap(partsOf)), left = views.filter((v) => !out.includes(v)), print = (v) => new URLSearchParams(v.hash).get('print'), worn = (v) => out.filter((o) => print(o) === print(v)).length + (v.act ? 1 : 0);
-  for (;;) {
-    const [n, , most] = left.map((v) => [partsOf(v).filter((p) => !seen.has(p)).length, worn(v), v]).reduce((a, b) => (b[0] > a[0] || (b[0] === a[0] && b[1] < a[1]) ? b : a), [0, 0, null]);
-    if (!n) return out;
-    out.push(most); partsOf(most).forEach((p) => seen.add(p)); left.splice(left.indexOf(most), 1);
+  const out = views.filter((v) => first.includes(v.name)), seen = new Set(out.flatMap(partsOf)), print = (v) => new URLSearchParams(v.hash).get('print'), worn = (v) => out.filter((o) => print(o) === print(v)).length + (v.act ? 1 : 0);
+  for (const isLater of [false, true]) {
+    const left = views.filter((v) => !out.includes(v) && (print(v) in LATER_PRINTS) === isLater);
+    for (;;) {
+      const [n, , most] = left.map((v) => [partsOf(v).filter((p) => !seen.has(p)).length, worn(v), v]).reduce((a, b) => (b[0] > a[0] || (b[0] === a[0] && b[1] < a[1]) ? b : a), [0, 0, null]);
+      if (!n) break;
+      out.push(most); partsOf(most).forEach((p) => seen.add(p)); left.splice(left.indexOf(most), 1);
+    }
   }
+  return out;
 }
 /** A night's order of them: some of every kind first, whatever the night has time for, and another part each night. */
 export function nightOrder(views, night, n = 8) {
@@ -152,7 +157,8 @@ export function budgetPage({ beats = 24, setOut = { rest: 0, drag: 6, zoom: 6, p
   };
   /** The page's own word of the shutter in the last of them (moments: how many places of the way a pixel is made of), and of its level. Then the hand lets go, and all is put away. */
   B.end = async (phase, cell) => {
-    const o = page(), f = o.fluid(), b = o.motion.blurInfo() || {}, moments = motion === 'rest' ? 0 : f.active && f.flowTaps ? f.flowTaps.total ?? f.flowTaps.taps ?? 0 : b.blurActive ? b.blurTaps : 0, { tier } = o.perf.tier();
+    // (a print that is worked out at every pixel has a shutter of its own, and the engine and the pane say nothing of it: the Waves)
+    const o = page(), f = o.fluid(), own = o.fields?.(), b = (own?.on ? own.gl : o.motion.blurInfo()) || {}, moments = motion === 'rest' ? 0 : f.active && f.flowTaps ? f.flowTaps.total ?? f.flowTaps.taps ?? 0 : b.blurActive ? b.blurTaps : 0, { tier } = o.perf.tier();
     if (motion === 'play') o.goOn(false);
     // (the hand stands before it lifts, or the picture is thrown; and a wheel's zoom runs out)
     if (held) { await S.frames(4); await S.frame(() => { point('pointerup', 0); held = null; }); }

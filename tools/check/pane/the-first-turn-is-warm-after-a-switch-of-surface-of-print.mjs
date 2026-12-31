@@ -13,14 +13,14 @@ section('his notes of Fri 11 Dec 2026, 11:24 and 11:25, from the iPad ("I just s
     { to: '*532', alone: '632' }, { chart: 'stereo', alone: '*532' }, { chart: 'peirce', alone: '*532' },
     { to: '3333', alone: '632' }, { chart: 'uhp', alone: '3333' }, { chart: 'klein', alone: '3333' },
     { to: '632', alone: '3333' }, { chart: 'riemann', alone: '632' }, { chart: 'proj', alone: '632' }];
-  for (const print of [...FIGURES, 'waves']) {
+  for (const print of [...FIGURES, 'fields', 'waves']) {
     tours.push({ print, open: `k=632&print=${print}`, steps: round });
     if (print !== 'chain') tours.push({ print, open: 'k=632&print=chain', steps: [{ to: '*532', was: 'chain', alone: '632' }, { to: '3333', was: 'chain', alone: '632' }, { to: '632', was: 'chain', alone: '3333' }] });
   }
   tours.push({ print: 'jets', open: 'k=632&print=jets', steps: [{ to: '.', alone: '632' }, { to: '*532', alone: '632' }] });
   // (the Clocks at a phone's size too: under a million points their moving picture is the flat canvas, sent up as textures)
   tours.push({ print: 'clocks', size: 'pixel-10', open: `k=632&print=clocks`, steps: round });
-  const bandTours = [...FIGURES, 'waves'].map((print) => ({ print, open: `k=3333&print=${print}`, steps: [{ chart: 'band', alone: '3333' }] }));
+  const bandTours = [...FIGURES, 'fields', 'waves'].map((print) => ({ print, open: `k=3333&print=${print}`, steps: [{ chart: 'band', alone: '3333' }] }));
   bandTours.push({ print: 'clocks', size: 'pixel-10', open: 'k=3333&print=clocks', steps: [{ chart: 'band', alone: '3333' }] });
   // (the hand has turned the picture before it switches. In the first turn of a visit some 240 of the page's functions run for the first time, the hand's own and the
   // meter's, and the browser reads each as it comes to it: 130 of them, 58,000 characters, as the finger comes down on the Clocks. That is no part of a switch, and goes by how
@@ -68,10 +68,10 @@ section('his notes of Fri 11 Dec 2026, 11:24 and 11:25, from the iPad ("I just s
   };
   const dearest = (list) => [...list].sort((a, b) => b.over - a.over).slice(0, 4).map((r) => `${r.at}: frame ${r.frame}, ${r.top.toFixed(1)} against ${r.calm.toFixed(1)}`).join('; ');
   const main = await runTours(tours), mainDear = main.said.filter((r) => r.calm);
-  ok(main.rows.length === 0 && main.said.length === main.all, `after each of ${main.all} switches (eight prints round the globe, the disc and the plane and their charts, and from Voronoi on each of the three; the Jets to the point • and to the globe; the Clocks once more at a phone's size) the first turn makes nothing on the card, and has no frame 8 ms dearer than the second turn's dearest`,
+  ok(main.rows.length === 0 && main.said.length === main.all, `after each of ${main.all} switches (nine prints round the globe, the disc and the plane and their charts, and from Voronoi on each of the three; the Jets to the point • and to the globe; the Clocks once more at a phone's size) the first turn makes nothing on the card, and has no frame 8 ms dearer than the second turn's dearest`,
     main.rows.length ? main.rows.join('; ') : `(${main.all - mainDear.length} first turns have no frame above 8 ms at all; of the other ${mainDear.length} the dearest is ${Math.max(0, ...mainDear.map((r) => r.over)).toFixed(1)} ms over the second turn's, ${dearest(mainDear)})`);
   const band = await runTours(bandTours), bandDear = band.said.filter((r) => r.calm);
-  ok(band.rows.length === 0 && band.said.length === band.all, `after each of ${band.all} switches to the band (eight prints and Clocks once more at a phone's size) the first turn makes nothing on the card, and has no frame 8 ms dearer than the second turn's dearest`,
+  ok(band.rows.length === 0 && band.said.length === band.all, `after each of ${band.all} switches to the band (nine prints and Clocks once more at a phone's size) the first turn makes nothing on the card, and has no frame 8 ms dearer than the second turn's dearest`,
     band.rows.length ? band.rows.join('; ') : `(${band.all - bandDear.length} first turns have no frame above 8 ms at all; of the other ${bandDear.length} the dearest is ${Math.max(0, ...bandDear.map((r) => r.over)).toFixed(1)} ms over the second turn's, ${dearest(bandDear)})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);

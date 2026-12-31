@@ -1,0 +1,244 @@
+// field-piece.js — the surface's own piece, for a field that is worked out on it (fields.js): its walls and what the way over each costs in colors and in
+// time, its outline in one chart that keeps angles, the grid over that, and the places that its waves come from. Pure: no DOM, no WebGL.
+//
+// The law of "Time + Color" (tc-kernel.js): the picture at g x is that at x with its colors changed by σ(g), τ(g) T later, and run backwards where g turns
+// time round. A film A(x, t) = e^{iωt} B(x), with such a field for each color, keeps to it when
+//
+//     B(g x) = e^{−2πiτ} B(x),     and where g turns time round     B(g x) = e^{−2πiτ} conj B(x),     and the fields of the colors change places by σ(g).
+//
+// So the field is worked out once, on the surface's own piece, whatever the law costs, and a copy is told from it by the number of its value. (The fluid of the Jets
+// has a piece as large as all the copies that differ, and a film of its last period for a time that runs backwards: a flow has no such symmetry.)
+//
+// All places are told in one frame, with the piece's own point p0 at the middle of the chart: a point of the hyperboloid, of the plane (x, y, 1) or of the
+// sphere, p0 = (0, 0, 1) in each; and its place in the chart, z: Poincaré's disc, the plane itself, or the sphere from the point opposite the middle. A ball's piece may lie far to one side of p0, half of the ball about a
+// place near its edge: there the frame has the piece's own middle in the middle, and p0 beside it (`own`).
+
+import { tcGroup } from './tc-kernel.js';
+import { apply3, invIso, mul3 } from './gl-math.js';
+import { flipsIso } from './tc-group.js';
+import { jetFrames } from './jet-nozzles.js';
+import { ROSETTE_CELL } from './euclid-rosette.js';
+
+const TAU = 2 * Math.PI, I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], OPPOSITE = I3.map((x) => -x);
+/** How far the piece is followed in its chart where it has no end: in a cusp or a funnel, and on a ball toward the point opposite its middle. */
+const FAR = { H: 0.97, E: Infinity, S: 4 };
+/** So many ways out of its middle the piece is measured along. */
+const WAYS = 1440;
+/** So many texels beyond the piece's walls the field is told from its home: a stencil reaches one, and the picture's soft reading two. */
+const BESIDE = 3;
+/** A home is told by a cubic where so many of the sixteen texels about it are the piece's own. */
+const NARROW = 9;
+
+/** The isometry that carries the point p to the middle of the chart. */
+export function toMiddle(kind, p) {
+  if (kind === 'E') return [1, 0, -p[0], 0, 1, -p[1], 0, 0, 1];
+  const [x, y, z] = p, r = Math.hypot(x, y);
+  if (r < 1e-12) return kind === 'S' && z < 0 ? [1, 0, 0, 0, -1, 0, 0, 0, -1] : I3.slice();
+  const c = x / r, s = y / r, k = kind === 'H' ? -r : r;
+  return mul3([c, -s, 0, s, c, 0, 0, 0, 1], mul3([z, 0, -r, 0, 1, 0, k, 0, z], [c, s, 0, -s, c, 0, 0, 0, 1]));
+}
+
+/** The isometry that carries the middle of a ball's piece about p0, its places in the mean, to the middle of the chart. */
+function middleOfBall({ p0, walls: { all } }) {
+  const In = toMiddle('S', p0), ends = all.map((g) => apply3(In, apply3(g, p0))), sum = [0, 0, 0];
+  for (let i = 0; i < 360; i++) {
+    const c = Math.cos(i * TAU / 360), s = Math.sin(i * TAU / 360);
+    let R = Math.PI;
+    for (const w of ends) R = Math.min(R, Math.atan2(1 - w[2], w[0] * c + w[1] * s));
+    const out = 0.5 * R - 0.25 * Math.sin(2 * R);
+    sum[0] += c * out; sum[1] += s * out; sum[2] += 0.5 * Math.sin(R) ** 2;
+  }
+  const l = Math.hypot(...sum);
+  return l > 1e-6 ? mul3(toMiddle('S', sum.map((x) => x / l)), In) : In;
+}
+
+/** The place in the chart of the point x, and the point of the place (a, b): null off the plane. */
+export const placeOf = (kind, x) => (kind === 'E' ? [x[0], x[1]] : [x[0] / (1 + x[2]), x[1] / (1 + x[2])]);
+export function pointOf(kind, a, b) {
+  if (kind === 'E') return [a, b, 1];
+  const r2 = a * a + b * b;
+  if (kind === 'H') { if (!(r2 < 0.99999)) return null; const k = 1 / (1 - r2); return [2 * a * k, 2 * b * k, (1 + r2) * k]; }
+  const k = 1 / (1 + r2);
+  return [2 * a * k, 2 * b * k, (1 - r2) * k];
+}
+/** How long the chart's unit is on the surface, r² from its middle. */
+export const unitAt = (kind, r2) => (kind === 'H' ? 2 / Math.max(1e-3, 1 - r2) : kind === 'S' ? 2 / (1 + r2) : 1);
+/** How far the points x and y of the surface are from one another. */
+export const farOf = (kind, x, y) => (kind === 'H' ? Math.acosh(Math.max(1, x[2] * y[2] - x[0] * y[0] - x[1] * y[1])) : kind === 'S' ? Math.acos(Math.max(-1, Math.min(1, x[0] * y[0] + x[1] * y[1] + x[2] * y[2]))) : Math.hypot(x[0] - y[0], x[1] - y[1]));
+
+/**
+ * The piece of the surface whose own domain is `base` (baseFluidDomain), under the assignment `tc` that is on (tcPlanOn), or none:
+ *   own            the piece's own point p0 in that frame, the middle but on a ball
+ *   kind, walls    { w (where the wall's motion carries the middle), g, gInv, flip, vi (its value's number) }, and In, Out: from the domain's frame to this one and back
+ *   N, mul, kinds  the values, their table of products, and each as { t (a part of the period), r, p (the colors' places) }; n: how many colors
+ *   lat            of a flat surface: its two slides { e1, e2, inv }, and the numbers of the powers of their values, `pa` and `pb`; null: it has none
+ *   strip, rim     where a strip ends either way of the middle's height, { lo, hi }; and a rosette's round rim, { x, y, r }
+ *   reach(a)       how far it goes from its middle that way, in the chart; box: [x0, y0, x1, y1]; area; size: the side of a square as large
+ */
+export function fieldPiece(base, tc = null) {
+  const grp = tcGroup(base);
+  if (!grp) return null;
+  const { kind, p0 } = grp, In = kind === 'H' ? I3 : kind === 'S' ? middleOfBall(grp) : toMiddle(kind, p0), Out = kind === 'H' ? I3 : invIso(kind, In), into = (M) => (kind === 'H' ? M : mul3(mul3(In, M), Out));
+  const list = tc ? tc.walls.map(({ g, gInv, vi }) => ({ g, gInv, vi })) : grp.walls.all.map((g) => ({ g, gInv: invIso(kind, g), vi: 0 }));
+  const own = kind === 'S' ? apply3(In, p0) : [0, 0, 1], walls = list.map(({ g, gInv, vi }) => { const G = into(g); return { g: G, gInv: into(gInv), w: apply3(G, own), flip: flipsIso(kind, G), vi }; });
+  // (a ball without a symmetry has no wall, and no chart has all of it. Its field is one that is alike at opposite places, so that half of the ball has it)
+  if (kind === 'S' && !walls.length) walls.push({ g: OPPOSITE, gInv: OPPOSITE, w: own.map((x) => -x), flip: true, vi: 0 });
+  const N = tc ? tc.N : 1, m = tc ? tc.m : 1, n = tc ? tc.n : 1;
+  const kinds = tc ? tc.vals.map((v) => ({ t: v.t / m, r: v.r ? 1 : 0, p: v.p })) : [{ t: 0, r: 0, p: [0] }];
+  const L = kind === 'E' && !base.rosette ? { e1: base.e1, e2: base.e2, inv: base.inv, frieze: !!base.frieze, pa: tc ? tc.lat.pa : [0], pb: tc ? tc.lat.pb : [0] } : null;
+  const c = 0.5 * ROSETTE_CELL, P = {
+    kind, key: base.key, own, walls, In, Out, N, n, mul: tc ? tc.mul : [0], kinds, lat: L,
+    strip: base.frieze ? { lo: -base.stripHalf - p0[1], hi: base.stripHalf - p0[1] } : null,
+    rim: base.rosette ? { x: c - p0[0], y: c - p0[1], r: c * base.rosette.rim } : null,
+    hasIdeal: !!(base.hasIdeal || base.hasFunnel || (base.allCusps && base.allCusps.length)),
+  };
+  P.reach = (a) => reachOf(P, Math.cos(a), Math.sin(a));
+  measure(P);
+  return P;
+}
+
+/** How far the piece goes from its middle the way (c, s), as its chart has it: half the way to where the nearest wall's motion carries the middle stands the wall. */
+function reachOf({ kind, own, walls, strip, rim }, c, s) {
+  let r = FAR[kind];
+  for (const { w } of walls) {
+    const k = w[0] * c + w[1] * s;
+    if (kind === 'S') r = Math.min(r, Math.tan(0.5 * Math.atan2(own[2] - w[2], k - own[0] * c - own[1] * s)));
+    else if (kind === 'E') { if (k > 0) r = Math.min(r, (0.5 * (w[0] * w[0] + w[1] * w[1])) / k); } else if (k > w[2] - 1) { const t = (w[2] - 1) / k; r = Math.min(r, t / (1 + Math.sqrt(1 - t * t))); }
+  }
+  if (strip && s) r = Math.min(r, (s > 0 ? strip.hi : strip.lo) / s);
+  if (rim) { const b = rim.x * c + rim.y * s; r = Math.min(r, b + Math.sqrt(Math.max(0, b * b + rim.r * rim.r - rim.x * rim.x - rim.y * rim.y))); }
+  return r;
+}
+
+function measure(P) {
+  const box = [0, 0, 0, 0], ways = new Float64Array(WAYS);
+  let area = 0;
+  for (let i = 0; i < WAYS; i++) {
+    const a = (i * TAU) / WAYS, c = Math.cos(a), s = Math.sin(a), r = reachOf(P, c, s), r2 = r * r;
+    ways[i] = r;
+    box[0] = Math.min(box[0], r * c); box[1] = Math.min(box[1], r * s); box[2] = Math.max(box[2], r * c); box[3] = Math.max(box[3], r * s);
+    area += P.kind === 'E' ? 0.5 * r2 : P.kind === 'H' ? (2 * r2) / (1 - r2) : (2 * r2) / (1 + r2);
+  }
+  P.ways = ways; P.box = box; P.area = (area * TAU) / WAYS; P.size = Math.sqrt(P.area);
+}
+
+const mod = (a, n) => ((a % n) + n) % n;
+/**
+ * Which copy of the piece the point x lies in, and where it is at home: { x (its home), vi (the number of the value of that copy) }, and with `G` asked for the
+ * motion that brings it home. The shader's own steps (field-shaders.js, homeOf): whole slides of the lattice first, and then over the wall that it is farthest beyond, until it is in.
+ */
+export function homeOf(P, x, wantsG = false) {
+  const { kind, own, walls, N, mul, lat } = P;
+  let [a, b, c] = x, vi = 0, G = wantsG ? I3 : null;
+  if (lat) {
+    const { e1, e2, inv, pa, pb } = lat, i = Math.round(inv[0] * a + inv[1] * b), j = lat.frieze ? 0 : Math.round(inv[2] * a + inv[3] * b);
+    if (i || j) {
+      const u = i * e1[0] + j * e2[0], v = i * e1[1] + j * e2[1];
+      a -= u; b -= v; vi = mul[pa[mod(i, pa.length)] * N + pb[mod(j, pb.length)]];
+      if (G) G = [1, 0, -u, 0, 1, -v, 0, 0, 1];
+    }
+  }
+  for (let step = 0; step < 400; step++) {
+    let best = null, most = kind === 'H' ? 1e-9 * c : kind === 'E' ? 1e-9 : 1e-12;
+    for (const wall of walls) { const d = beyond(kind, wall.w, a, b, c, own); if (d > most) { most = d; best = wall; } }
+    if (!best) break;
+    const g = best.gInv, u = g[0] * a + g[1] * b + g[2] * c, v = g[3] * a + g[4] * b + g[5] * c;
+    c = kind === 'H' ? Math.sqrt(1 + u * u + v * v) : kind === 'E' ? 1 : g[6] * a + g[7] * b + g[8] * c;
+    a = u; b = v; vi = mul[vi * N + best.vi];
+    if (G) G = mul3(g, G);
+  }
+  return { x: [a, b, c], vi, G };
+}
+/** How far the point (a, b, c) is beyond the wall whose motion carries the middle to w: more than nothing where it is nearer to w than to the middle, and the most for the nearest. */
+const beyond = (kind, w, a, b, c, own) => (kind === 'H' ? c - c * w[2] + a * w[0] + b * w[1] : kind === 'S' ? a * (w[0] - own[0]) + b * (w[1] - own[1]) + c * (w[2] - own[2]) : a * w[0] + b * w[1] - 0.5 * (w[0] * w[0] + w[1] * w[1]));
+
+/**
+ * The grid over the piece, its texels `dx` wide in the chart: { w, h, x0, y0, dx, own, map }, x0 and y0 the corner of its first texel. `map` has four numbers a texel: where its home is, in
+ * texels from the first one's middle, the number of the copy's value, and 1 for one of the piece's own, 0 for one beside it (a quarter where it touches the piece, and an eighth more where that is narrow at its home), -1 for one that nobody reads. Beyond the end of a strip or a rosette lies what
+ * is as far within it, as over a mirror that costs nothing: no wave comes back from there with another phase.
+ */
+export function gridOf(P, dx) {
+  const { kind, box, ways } = P, pad = BESIDE + 1, x0 = box[0] - pad * dx, y0 = box[1] - pad * dx, w = Math.ceil((box[2] - x0) / dx) + pad, h = Math.ceil((box[3] - y0) / dx) + pad, map = new Float32Array(4 * w * h), ring = new Uint8Array(w * h);
+  const at = (i, j) => [x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx], homeAt = (a, b) => { const x = pointOf(kind, ...within(P, a, b)), h = x && homeOf(P, x); return h && { vi: h.vi, z: placeOf(kind, h.x) }; };
+  let own = 0;
+  // (between two of the ways out the piece has no corner that reaches much farther than either, and what lies by its edge is asked of the walls themselves)
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
+    const [a, b] = at(i, j), r = Math.hypot(a, b), way = mod(Math.atan2(b, a) / TAU, 1) * WAYS, n = Math.floor(way) % WAYS, one = ways[n], next = ways[(n + 1) % WAYS];
+    map[4 * k] = i; map[4 * k + 1] = j; map[4 * k + 3] = -1;
+    if (r > Math.max(one, next) + 1.5 * dx) continue;
+    if (r >= Math.min(one, next) - 1.5 * dx) { const it = homeAt(a, b); if (!it || Math.hypot(it.z[0] - a, it.z[1] - b) > 1e-7) continue; }
+    map[4 * k + 3] = 1; own++;
+  }
+  // (by the rings about it: told by how far a texel lies beyond the piece on its way out of the middle, those by the walls of a sharp corner were nobody's, and each such corner had a star)
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (map[4 * (j * w + i) + 3] === 1) for (let b = -BESIDE; b <= BESIDE; b++) for (let a = -BESIDE; a <= BESIDE; a++) {
+    const u = i + a, v = j + b, k = v * w + u, far = Math.max(Math.abs(a), Math.abs(b));
+    if (u >= 0 && v >= 0 && u < w && v < h && map[4 * k + 3] !== 1 && (!ring[k] || ring[k] > far)) ring[k] = far;
+  }
+  for (let k = 0; k < w * h; k++) if (ring[k]) {
+    const it = homeAt(...at(k % w, Math.floor(k / w)));
+    if (!it) continue;
+    const u = (it.z[0] - x0) / dx - 0.5, v = (it.z[1] - y0) / dx - 0.5, i0 = Math.floor(u) - 1, j0 = Math.floor(v) - 1;
+    let n = 0;
+    // (where the piece is narrow, in a sharp corner or down a cusp, the sixteen texels about a home are for the most part not the piece's own: they read one another, and a cubic through them grows without end)
+    for (let j = j0; j < j0 + 4; j++) for (let i = i0; i < i0 + 4; i++) if (i >= 0 && j >= 0 && i < w && j < h && map[4 * (j * w + i) + 3] === 1) n++;
+    map[4 * k] = u; map[4 * k + 1] = v; map[4 * k + 2] = it.vi; map[4 * k + 3] = (ring[k] === 1 ? 0.25 : 0) + (n < NARROW ? 0.125 : 0);
+  }
+  return { w, h, x0, y0, dx, own, map };
+}
+/** A place beyond the end of a strip, or of a rosette, as far within it; any other as it is. */
+function within({ strip, rim }, a, b) {
+  if (strip) return [a, b > strip.hi ? 2 * strip.hi - b : b < strip.lo ? 2 * strip.lo - b : b];
+  if (!rim) return [a, b];
+  const u = a - rim.x, v = b - rim.y, r = Math.hypot(u, v), k = r > rim.r ? (2 * rim.r - r) / r : 1;
+  return [rim.x + k * u, rim.y + k * v];
+}
+
+// ---- where the waves come from
+
+/** The features that a wave comes from, at the place of their own frame. A cusp sends it from its tip; the open ends of a strip, a rosette and a funnel take what comes. */
+const SENDS = { cone: 1, corner: 1, free: 1, mirror: 1, cross: 1, port: 1, round: 1, cusp: 1, 'ideal-corner': 1 };
+/** A step of the length d along a frame's heading. */
+const along = (kind, d) => (kind === 'H' ? [Math.cosh(d), 0, Math.sinh(d), 0, 1, 0, Math.sinh(d), 0, Math.cosh(d)] : I3);
+/** So far about a place it is looked at from all sides, in the surface's own size. */
+const ROUND = 0.02;
+
+/**
+ * The sources of the surface's waves: { kind, fi, order, x (the place, at home), tip (a cusp: the ideal point, as long as its horocycle of length 1 has it), isCore, turn }. isCore: to go round the place
+ * costs time, so that the field is nothing there and turns about it, `turn` times in a round (a part of one or more, with its sign); at a corner of mirrors, NaN. around: the kinds of the copies that lie about it.
+ * A surface that has none has one, in the middle of its piece.
+ */
+export function sourcesOf(model, base, P) {
+  const out = [], seen = new Set();
+  for (const f of jetFrames(model, base)) {
+    // (the two ends of a handle stand on one line, about which they are one another's image: the second half of its length farther on)
+    const D = f.kind === 'round' ? mul3(f.D, along(P.kind, 0.5 * (f.whole || f.len))) : f.D, x = apply3(P.In, [D[2], D[5], D[8]]), name = `${f.kind}:${f.fi}:${f.sub}`;
+    if (!SENDS[f.kind] || !x.every(Number.isFinite) || seen.has(name)) continue;
+    seen.add(name);
+    const isTip = f.kind === 'cusp' || f.kind === 'ideal-corner', src = { kind: f.kind, fi: f.fi, order: f.order || 1, x: homeOf(P, x).x, tip: null, isCore: false, turn: 0 };
+    if (isTip) { const t = apply3(P.In, apply3(f.D, [0, -1, 1])), h = homeOf(P, apply3(P.In, apply3(f.D, DEEP)), true); src.tip = apply3(h.G, t); src.x = h.x; }
+    Object.assign(src, costOf(P, src, isTip ? { D: f.D } : null));
+    out.push(src);
+  }
+  return out.length ? out : [{ kind: 'free', fi: 0, order: 1, x: [0, 0, 1], tip: null, isCore: false, turn: 0, around: [P.kinds[0]] }];
+}
+/** A place inside a cusp, at x = 0.25 and y = 3 of its frame. */
+const DEEP = [0.25 / 3, (1 - 0.0625 - 9) / 6, (1 + 0.0625 + 9) / 6];
+
+/** What a round about the source costs in time: by the copies that lie about it, one after another. */
+function costOf(P, { x }, cusp) {
+  const { kind, kinds } = P, n = 48, seen = new Set();
+  const at = cusp
+    ? (i) => { const u = i / n, y = 3; return apply3(P.In, apply3(cusp.D, [u / y, (1 - u * u - y * y) / (2 * y), (1 + u * u + y * y) / (2 * y)])); }
+    : (() => { const back = invIso(kind, toMiddle(kind, x)), e = ROUND * P.size, r = kind === 'E' ? e : kind === 'H' ? Math.tanh(0.5 * e) : Math.tan(0.5 * e); return (i) => apply3(back, pointOf(kind, r * Math.cos((i + 0.37) * (TAU / n)), r * Math.sin((i + 0.37) * (TAU / n)))); })();
+  let sum = 0, isMirrored = false, last = null;
+  for (let i = 0; i <= n; i++) {
+    const p = at(i % n || (cusp && i === n) ? i : 0), h = homeOf(P, i === n && !cusp ? at(0) : p, true), k = kinds[h.vi], flip = flipsIso(kind, h.G);
+    seen.add(k);
+    if (last && (last.flip !== flip || last.r !== k.r)) isMirrored = true;
+    // (from one copy to the next the phase goes the short way: a part of a round between -1/2 and 1/2)
+    if (last && !isMirrored && k.t !== last.t) { let d = k.t - last.t; d -= Math.round(d - 1e-9); sum -= d; }
+    last = { t: k.t, r: k.r, flip };
+  }
+  const isCore = new Set([...seen].map((s) => s.t)).size > 1;
+  return { isCore, turn: isCore ? (isMirrored ? NaN : sum) : 0, around: [...seen] };
+}

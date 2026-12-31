@@ -5,7 +5,7 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
   const errP0 = errors.length;
   const CENTRO_SIGS = ['x', '3x', '2*', '*222', '2*3', '3*2', '*432', '*532'];
   const NONCENTRO_SIGS = ['1', '*', '22', '33', '*33', '2x', '*223', '2*2', '332', '*332', '432', '532'];
-  const ALL_PRINTS = ['jets', 'chain', 'scrolls', 'drops', 'weave', 'pebbles', 'waves', 'clocks', 'draw'];
+  const ALL_PRINTS = ['jets', 'fields', 'chain', 'scrolls', 'drops', 'weave', 'pebbles', 'waves', 'clocks', 'draw'];
 
   const glErrOf = (pg) => pg.evaluate(() => {
     let err = 0;
@@ -60,6 +60,9 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
     if (pr === 'jets') {
       await pg.waitForFunction(() => window.orbiflow.fluid().ready && !!window.orbiflow.jets(), null, { timeout: 12000 }).catch(() => null);
       await pg.evaluate(() => { if (typeof window.orbiflow.jetsStep === 'function') window.orbiflow.jetsStep(120); });
+      await waitFrames(pg, 2);
+    } else if (pr === 'fields') {
+      await pg.waitForFunction(() => { const f = window.orbiflow.fields(); return f.on && f.gl.active && f.gl.frames > 0 && !f.forming; }, null, { timeout: 12000 }).catch(() => null);
       await waitFrames(pg, 2);
     } else if (pr === 'waves') {
       await pg.waitForFunction(() => {
@@ -200,7 +203,7 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
     await ctx.close();
   }
 
-  // 4. All 9 prints + Drag + Play & motion blur on x (projdisc) and 532 (lambert)
+  // 4. All 10 prints + Drag + Play & motion blur on x (projdisc) and 532 (lambert)
   for (const [sig, chartName] of [['x', 'projdisc'], ['532', 'lambert']]) {
     const { ctx, page: V } = await openBare({ viewport: { width: 1280, height: 900 } }, `k=${sig}&chart=${chartName}&print=jets`);
     await rest(V);
@@ -216,7 +219,7 @@ section('predicated spherical views: Projective disc (centrosymmetric) and Equal
         printBad.push(`${pr}(chart=${st.chart},disc=${dm.discColors},nonBg=${dm.discNonBg},corners=${dm.cornerColors},gl=${ge})`);
       }
     }
-    ok(printBad.length === 0, `${sig} (${chartName}) renders all 9 prints with non-empty disc ink, clean corners outside the disc, and zero WebGL errors`, printBad.join('; '));
+    ok(printBad.length === 0, `${sig} (${chartName}) renders all ${ALL_PRINTS.length} prints with non-empty disc ink, clean corners outside the disc, and zero WebGL errors`, printBad.join('; '));
 
     // Drag inside disc in chainmail
     await waitPrintReady(V, 'chain');

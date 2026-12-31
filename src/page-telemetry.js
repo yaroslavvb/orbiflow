@@ -34,6 +34,12 @@ export function startPageTelemetry(deps, host, given) {
     if (!fluidy() && !getDisc()?.isGlActive?.()) meter.triggerImmediateProbe();
   }
 
+  /** What the fluid's engine says of itself, for an episode's grid and its thickness. Under a print with a renderer of its own, the Waves or the Ripples, it rests, and has the law of the colors alone to say. */
+  function engineSays() {
+    const fluid = getFluid(), says = fluid?.stats?.() || null;
+    return says && fluid.standsIn?.() ? { tc: says.tc } : says;
+  }
+
   const { getFramePhase, ...says } = createPageReport(deps, host, given);
   // (the meters' tape numbers these in the order they stand in: tools/meter-tape.mjs)
   const log = createSkipLogger({
@@ -59,7 +65,7 @@ export function startPageTelemetry(deps, host, given) {
     getGhostWindowMax: (since, opts) => fidelity.ghostWindowMax(since, opts),
     getGovernor: () => governor.snapshot() || null, getMarkFace: () => meter.meterFace().text,
     getSkipMeter: meter.getSkipMeter, resetSkipMeterWindow: meter.resetSkipMeterWindow,
-    getPacer: () => getMotionPacer()?.snapshot() || null, getFluidStats: () => getFluid()?.stats?.() || null,
+    getPacer: () => getMotionPacer()?.snapshot() || null, getFluidStats: engineSays,
     getFluidMotion: () => fluidMotion(getFluid()),
     getZoom: zoomTold, getWheelKind: () => getDisc()?.wheelKind?.() || '',
     getPlaySummary: () => getPlayCtrl()?.playSummary?.() || null, getPaintState: () => getFluid()?.painted?.() || null,
@@ -98,8 +104,8 @@ export function startPageTelemetry(deps, host, given) {
   });
   syncLateGlDevice();
 
-  // Nothing moves: for a second no hand has been on the page and no pane has drawn a picture. The Jets and the Waves
-  // flow by themselves and never come to rest, so there it is that nothing but the flow moves: no coast, no slide, no
+  // Nothing moves: for a second no hand has been on the page and no pane has drawn a picture. The Jets, the Waves and the
+  // Ripples flow by themselves and never come to rest, so there it is that nothing but the flow moves: no coast, no slide, no
   // Play, and no shape that turns, unfolds or zips up (Unfold and Zip it up draw only as they move. What opens on the
   // stage is no guest's picture there, and the stage's own loop knows nothing of it: the view says that it plays, and that
   // it rests at the tile and goes on).

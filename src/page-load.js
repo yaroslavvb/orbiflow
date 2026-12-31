@@ -2,7 +2,7 @@
 
 import { request } from './loop.js';
 import { refreshView, encode, decode, viewToken, endTokens, chosenOf, featuresOf, isCorner, sigOf, sigText, rootAt, ROOT_NEAR } from './model.js';
-import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, takesTc } from './print-kinds.js';
+import { FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, isWoven, entryOf, poorOnFrieze, programmeOf, takesTc } from './print-kinds.js';
 import { defaultPrintOf, noPrintOn, canUseFnPrint } from './print-on.js';
 import { build, layoutFrom } from './figure-layout.js';
 import { chartZoomMax, isRadialChart } from './chart.js';
@@ -216,7 +216,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     const { sig, n } = tcGet(), step = tcStep();
     if (step) tcSet({ ...tcFresh(), sig: m.st?.colorSym ? '' : tcSigOf(m), n, step }); else if (sig) tcClear();
   }
-  /** What the prints that move are set to: the Jets' nozzles, viscosity and look, the Ripples' inks, "Time + Color". */
+  /** What the prints that move are set to: the Jets' nozzles, viscosity and look, the Waves' equation and its numbers, the Ripples' inks, "Time + Color". */
   function takeFluid(look) {
     if (look) fluid.setNozzle(look.nozzle);                                    // (null, where the address does not say it, is the size that the page opens with)
     if (look) parts.printMenu.setViscosity(look.visc !== null && look.visc !== undefined ? look.visc : JETS_VISCOSITY, { syncAddr: false });
@@ -231,7 +231,9 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look && (look.jets || (look.named && look.print === 'jets'))) fluid.setJetsLook(look.jets || 'glow', true);
     if (look) fluid.setJetStyle(look.jetStyle || 'reset', true);
     if (look) fluid.setWaveInks(look.inks || 'kind', true);
-    fluid.applyOnLoad(look?.print === 'waves' ? look.printTime : null);
+    if (look) fluid.setFieldLook(look.field, true);
+    // (the time that it stands at, of one that is worked out at every pixel in the Jets' seat, the Waves or the Ripples: the Swirls and Draw have had theirs, takePath)
+    fluid.applyOnLoad(programmeOf(look?.print) === 'jets' ? null : look.printTime);
   }
 
   /** The print's keys and cards say what is on. */

@@ -1,11 +1,12 @@
 // rooms.js — the page's drawing contexts (WebGL2): each is opened here, and here is known which of them are open, whose they are, and which can go.
 //
 // A browser keeps so many for a page and no more, eight in Chrome on Android (plan-rooms.js). For one more it takes away the one that was drawn with longest ago, whatever stands on it. That one comes
-// back only when another goes, or where the page asks for it: then the browser takes another for it. The page has thirteen painters with a context of their own, by the print, the chart and the figure that
+// back only when another goes, or where the page asks for it: then the browser takes another for it. The page has fourteen painters with a context of their own, by the print, the chart and the figure that
 // they are for:
 //
 //   surface                       the Surface (gl3.js)                     pattern                  whatever the Pattern's pane draws itself, and its shutter (chain-gl.js)
 //   fluid                         the Jets and the Fluid (fluid-gl.js)     ripples                  the Ripples (waves-gl.js)
+//   fields                        the Waves (fields-gl.js)
 //   clocks fold, clocks ball      the Clocks and the Scrolls on a hyperbolic surface, and on Riemann's sphere and the projective disc (clocks-fold-gl.js, clocks-ball-gl.js)
 //   clocks shutter, draw shutter  a ball under them, or under a drawing, that turns (clocks-shutter-gl.js)
 //   draw mirrors, draw tiles      the mirrors over a drawing, and the strokes of a heavy one (clocks-fold-gl.js, draw-tile-gl.js)

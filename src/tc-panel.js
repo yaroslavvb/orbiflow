@@ -250,7 +250,7 @@ function headHtml(v, tab, { tabs, plainColor, plainTime, plainPairs }) {
  */
 function noteOf(v, tab, { half, bare }, { draft, whyNot, problem, lacks }) {
   let note = '', tone = '';
-  if (v.wait) note = 'One moment: the Jets are getting ready.';
+  if (v.wait) note = 'One moment: the picture is getting ready.';
   else if (v.off) { note = v.off; tone = 'warn'; }
   else if (bare) note = half.note;
   else if (whyNot) note = whyNot + '.';   // (a gray count was pressed: why it is gray, for a moment)

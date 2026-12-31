@@ -142,7 +142,7 @@ function countOfPane(sig, kind, [W, H], { wide = 0, worn = 0, zoom = 1 } = {}) {
     loop.applyOnLoad(); for (let i = 0; i < 3; i++) assert.equal(loop.stepAndRender(1 / 60, { openSec: 1 / 60, stepSec: 1 / 60 }), true, `${sig}: a picture`);
     const host = createPageFidelity(withPage({
       rootEl: { classList: { toggle: noop, add: noop, contains: no } }, c2El: size, c3El: size, isDark: () => true, getModel: () => m, getPrint: () => ({ kind, torusMode: 'paint' }), getDisc: () => disc, getChainGl: none, getMotionPacer: none, getStage: none, getPaneBridge: () => ({ on: false, getGl: none }), getPane: none,
-      getFluid: () => ({ hasDomain: () => true, isActive: () => true, isWaves: no, isPainting: no, isRunning: () => true, getGlContext: none, getSceneTex: none, getGpuMetrics: none, consumeTransitions: () => [], stats: () => ({}), getFidelityMetrics: () => loop.getFidelityMetrics() }),
+      getFluid: () => ({ hasDomain: () => true, isActive: () => true, standsIn: no, isPainting: no, isRunning: () => true, getGlContext: none, getSceneTex: none, getGpuMetrics: none, consumeTransitions: () => [], stats: () => ({}), getFidelityMetrics: () => loop.getFidelityMetrics() }),
       getPlayCtrl: () => ({ getPlay: none }), getFluidInitStats: () => ({}), getFstate: () => ({ fluidRunning: true }), getLodGov: () => ({}), getSlideSettleFrames: zero, decSlideSettleFrames: noop, getFrameDrawCount: zero, getLastFrameBlurred: no, isShown2: () => true, isShown3: () => true,
       fluidy: () => true, activeChart: () => 'disc', isRosette: no, getTimes: () => ({}), fitMain: noop, request: noop,
     }));

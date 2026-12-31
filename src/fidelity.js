@@ -1,7 +1,7 @@
 // fidelity.js — asynchronous GPU perceptual pop detector and sharpness tracker.
 
 import { clampVal, analyzePixelGrid, discMaskOf, asideOf, middleOf, sixteenthsOf, partOf, isSliver, isScrap, explainedByMotion, outOfMotion, meanOr, besideMiddle } from './fidelity-math.js';
-import { usesScrollLayout } from './print-kinds.js';
+import { programmeOf, usesScrollLayout } from './print-kinds.js';
 import { createFidelityGL, CADENCE_BURST_LEN } from './fidelity-gl.js';
 import { createGhostWindows } from './fidelity-ghosts.js';
 import { createPictureCadence, createCameraCadence } from './fidelity-cadence.js';
@@ -55,6 +55,11 @@ const SHUTTER = 0.4, SHUTTER_FROM_PX = 6, SHUTTER_MOST = 0.5, OF_SURFACE = 0.25;
 const LIGHT_STEP = 0.05, LEAST_LIGHT = 0.01;
 // What a picture of the fluid must change beyond the ones beside it: a step of the light by a twenty-seventh of white.
 const CHANGE_STEP = 0.08;
+// What a sixteenth of a film that goes by itself has to change beyond the pair of pictures beside it to be a leap: this much of the
+// way from black to a full colour. In the film itself one changes by up to 0.06 in a picture, and by as much in the next to it within
+// 0.025, at any zoom; a third of a round further on, by 0.11 to 1 (the Ripples of seven surfaces through their round, and films of the
+// kinds that the Waves have, flat tones as well as lines of light, Wed 30 Dec 2026. A faint net of light leaps by 0.06, and is not told).
+const FILM_LEAP = 0.08;
 // So many pictures at most lie between two steps of a picture that goes by steps.
 const STEPS_APART = 8;
 const NEAR_MISS_CAP = 16;
@@ -104,6 +109,9 @@ const isAside = (meta) => asideOf(meta?.discMask).some(Boolean);
 
 const positiveOr = (v, other) => (Number.isFinite(v) && v > 0 ? v : other);
 
+/** Is that a print which is worked out at every pixel, and goes on by itself in the engine's seat: the Waves, the Ripples (pixel-print.js)? */
+const ownFilm = (srcName) => programmeOf(srcName) !== 'jets';
+
 function gradeWithHysteresis(curGrade, v, hadValid) {
   if (!hadValid) return v <= SHARP_MAX ? 'sharp' : v <= SOFT_MAX ? 'soft' : 'blurry';
   if (curGrade === 'sharp') return v > SOFT_MAX + GRADE_HYST ? 'blurry' : v > SHARP_MAX + GRADE_HYST ? 'soft' : 'sharp';
@@ -122,7 +130,8 @@ export function createFidelityTracker({
   // What `pops` counts: 4, the pictures that step out of their own motion. Until Thu 24 Dec 2026 it was 1, whatever was another
   // than it had been some pictures before, and uneven steps of the camera with them; that day 2, with the fingers that caught a
   // flick of a fluid's print among them; and until Sat 26 Dec 2026 it was 3, with a flow's pictures compared eight or twenty-four at a
-  // time (fidelity-gl.js). An episode carries the number, as it does the skips'.
+  // time (fidelity-gl.js). An episode carries the number, as it does the skips'. (Since Wed 30 Dec 2026 the meter has an eye for such a
+  // step in the two prints of pixel-print.js, filmLeap, that it lacked. The rule is the same.)
   const popRule = 4;
   let generation = 0, pops = 0, popSeq = 0, nearSeq = 0, anomalySeq = 0, lastPopAt = -Infinity;
   const events = [], nearMisses = [], anomalies = [], lastAnomalyAt = new Map();
@@ -704,8 +713,8 @@ export function createFidelityTracker({
 
     if (uhpTopBlurStreak >= 3 && (GRADE_RANK[empiricalBlurGrade] || 0) < GRADE_RANK.soft) empiricalBlurGrade = 'soft';
     // (a seam through the middle is where a painter of the Pattern joins two halves of a picture. The Surface's is painted whole, and what lies across its middle is the figure: the white cuffs of 2222 cut in
-    // two were told as such a seam, Thu 24 Dec 2026)
-    if (!isLightSparseGround && srcOut !== 'surface' && st.seamScore >= 0.15) { if (++seamStreak >= 2) recordAnomaly('center-seam', { t: nowT, seamScore: +st.seamScore.toFixed(3), source: srcOut }); }
+    // two were told as such a seam, Thu 24 Dec 2026. Nor has a print that is worked out at every pixel two halves: what lies there is a mirror of the surface, with another colour beyond it)
+    if (!isLightSparseGround && srcOut !== 'surface' && !ownFilm(srcName) && st.seamScore >= 0.15) { if (++seamStreak >= 2) recordAnomaly('center-seam', { t: nowT, seamScore: +st.seamScore.toFixed(3), source: srcOut }); }
     else seamStreak = 0;
 
     if ((meta?.isCircularOrRosette || onDisc(meta)) && !meta?.isDeep && discInside(meta) && nowT >= suppressUntil && Number.isFinite(st.borderFgFrac) && st.borderFgFrac > 0.08 && st.flatFrac > 0.65) {
@@ -739,7 +748,7 @@ export function createFidelityTracker({
       || (isFluid ? hint && hint !== 'visual-jump' : QUALITY_HINT_RE.test(hint)));
     // (a print that moves by itself while the picture stands, and is not looked at then: the Clocks' scrolls fill and
     // empty, so a look taken seconds ago shows other scrolls full. Like a fluid's, such a look is no measure of a pop.)
-    const self = (isFluid && !meta?.paused) || srcName === 'clocks' || srcName === 'waves' || srcName === 'draw' || Boolean(meta?.alive);
+    const self = (isFluid && !meta?.paused) || srcName === 'clocks' || ownFilm(srcName) || srcName === 'draw' || Boolean(meta?.alive);
     const going = Boolean(meta?.moving || meta?.sliding || meta?.zooming || stepPx > 0);
     // How many pictures the pane drew from that look to this one: what the two panes' own count says, or else the time.
     const ms = was ? nowT - was.t : 0, n = meta?.picture;
@@ -747,15 +756,17 @@ export function createFidelityTracker({
     // (over a gap the picture went on at about the mean of the two paces it was seen at. How far what lies open flat has gone meanwhile its stage says: the open tile sets out slowly for home and comes there slowly, and of its two
     // looks, 100 px apart, the meter thought that they were of one place)
     const between = meta?.gonePx - was?.meta?.gonePx, px = between >= 0 ? between : pictures > 1 ? 0.5 * (stepPx + was.speedPx) * pictures : stepPx;
+    // (a picture that is still coming, as the Waves' field forms, is compared with none: what it was in the look before is no picture that it went on from)
+    const unsettled = nowT < suppressUntil || Boolean(meta?.coming);
     looks.push({
-      ...st, t: nowT, unsettled: nowT < suppressUntil, srcName, renderPath, meta, speedPx: stepPx, openPx: meta?.openPx ?? stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
+      ...st, t: nowT, unsettled, srcName, renderPath, meta, speedPx: stepPx, openPx: meta?.openPx ?? stepPx, ppt: meta?.ppt ?? ppt, turned, lodOrZoomSnap, known, self, going,
       ms, pictures, px, shown: meta?.pair?.ms, moved: ms > 0 && (going || self || was.going), fineToo: !opts.skipZoomPop,
       nearZoom: nowT - lastZoomAt <= 450, inked: was?.meta?.inkLaid !== meta?.inkLaid,
       part: partOf(meta?.discMask),
       // (a look at a view that was still being made is no measure either, where the pane drew others since that nobody looked at. The Clocks,
       // which stand and still go on, are looked at every half second, and what they do in that time their looks tell. Of a flow that is
       // looked at in every picture only those next to each other do: far in a zoom its light goes by a tenth of white in eight)
-      judged: !(ms > 0) || nowT < suppressUntil || (was.unsettled && n > was.meta?.picture + 1)
+      judged: !(ms > 0) || unsettled || (was.unsettled && n > was.meta?.picture + 1)
         || (srcName === 'clocks' ? ms > 600 : isFluid && n > 0 ? pictures > 2 : ms > 250 && (isFluid || srcName === 'draw' || Boolean(meta?.alive))),
     });
     if (looks.length > LOOKS_KEPT) looks.shift();
@@ -858,6 +869,23 @@ export function createFidelityTracker({
     else pushNearMiss({ t: st.t, kind: d > 0 ? 'zoom-sharpen-pop' : 'zoom-blur-pop', score, thresh: 0.22, ...fields, suppressed: false, reason: 'below-threshold' });
   }
 
+  /** How much the sixteenth of the picture that changed the most did since the look before, in the next picture of a pane that stands; null of any other pair. */
+  function sixteenthStep(j) {
+    const now = looks[j], was = looks[j - 1];
+    if (!was || !nextTo(now) || now.px >= 0.05 || now.meta?.sliding || now.meta?.zooming || now.meta?.coming || was.meta?.coming || !now.blockRgb || !was.blockRgb) return null;
+    let most = 0;
+    for (let b = 0; b < now.blockRgb.length; b += 3) most = Math.max(most, Math.hypot(now.blockRgb[b] - was.blockRgb[b], now.blockRgb[b + 1] - was.blockRgb[b + 1], now.blockRgb[b + 2] - was.blockRgb[b + 2]));
+    return most;
+  }
+  /**
+   * How far a film that is worked out at every pixel leaps at look `i`. Rings that are a third of a round further on all at once are as light, as full and as coloured as they were, and none of the measures of the whole picture says a
+   * word. So each sixteenth of it is held against itself, and what the pair beside it changed is the film's own way (over as long a time: a picture that came late shows more of it).
+   */
+  function filmLeap(i) {
+    const own = sixteenthStep(i), beside = [i - 1, i + 1].map((j) => { const step = sixteenthStep(j); return step === null ? null : step * Math.max(1, looks[i].ms / looks[j].ms); }).filter((step) => step !== null);
+    return own === null || !beside.length ? 0 : Math.max(0, own - MOTION_SPARE * Math.max(...beside));
+  }
+
   /** Judge the look `i` by the one before it. */
   function compareLooks(i) {
     const st = looks[i], was = looks[i - 1], { t, meta, srcName, lodOrZoomSnap } = st;
@@ -893,7 +921,10 @@ export function createFidelityTracker({
       // ring crosses its percentile. Neither alone shows that a line jumped.
       // Keep the observation, and still judge every other channel. Adjacent
       // pictures, camera motion and known quality changes keep the direct test.
-      if (kind === 'thickness-pop' && ratio >= 1 && srcName === 'waves' && st.ms >= 50 && both('inkMass')
+      // The Waves fill the pane with soft slopes that go on between two looks
+      // in the same way, and are held to the same. (The two words of the
+      // reason are the telemetry's, of either.)
+      if (kind === 'thickness-pop' && ratio >= 1 && ownFilm(srcName) && st.ms >= 50 && both('inkMass')
         && !known && !meta?.zooming && !meta?.sliding && st.speedPx === 0 && (st.lumaMean < 0.5) === (was.lumaMean < 0.5)) {
         const reason = Math.abs(fields.dInk) <= Math.abs(dBgL) ? 'waves-background-shift'
           : Math.abs(fields.dInk) < MIN_INK_STEP ? 'waves-coverage-only' : null;
@@ -999,6 +1030,7 @@ export function createFidelityTracker({
         const dDiag = rest('diagAniso'), dHv = rest('hvAniso'), d = Math.abs(dDiag) >= Math.abs(dHv) ? dDiag : dHv;
         considerChange('structure-pop', Math.min(Math.abs(d) / 0.24, Math.max(st.meanEdge, was.meanEdge) / 0.04), 0.24, d);
       }
+      if (ownFilm(srcName)) { const leap = filmLeap(i); consider('structure-pop', leap, FILM_LEAP, leap); }
     }
 
     if (uncertainThickness) pushNearMiss({ t, ...uncertainThickness, ...fields, suppressed: true });
@@ -1224,7 +1256,7 @@ export function createFidelityTracker({
       isHyperbolicDisc: Boolean(opts.isHyperbolicDisc), isUhPlane: Boolean(opts.isUhPlane), isCircularOrRosette: Boolean(opts.isCircularOrRosette), isDeep: Boolean(opts.isDeep),
       discMask: opts.discMask || null, moving: Boolean(opts.moving), paused: Boolean(opts.paused), motionOnset: Boolean(opts.motionOnset), restSnap: Boolean(opts.restSnap),
       blurChanged: Boolean(opts.blurChanged), drsChanged: Boolean(opts.drsChanged), lodChanged, zoomSettled,
-      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive), flat: Boolean(opts.flat), gonePx: opts.gonePx, openPx: opts.openPx, onePiece: Boolean(opts.skipBlank),
+      zooming: Boolean(opts.zooming), sliding: Boolean(opts.sliding), alive: Boolean(opts.alive), coming: Boolean(opts.coming), flat: Boolean(opts.flat), gonePx: opts.gonePx, openPx: opts.openPx, onePiece: Boolean(opts.skipBlank),
       blurActive: Boolean(opts.blurActive), renderPath: opts.renderPath ? String(opts.renderPath) : '', causeHint: activeHint,
       drsScale: opts.drsScale, stepPx: opts.stepPx, picture: opts.picture, ppt: opts.ppt !== undefined ? opts.ppt : ppt,
     };

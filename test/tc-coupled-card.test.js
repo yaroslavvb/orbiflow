@@ -64,9 +64,9 @@ function cardOn(t, sig, { kind = 'jets', tab = 'coupled', text = '' } = {}) {
   });
 }
 
-test('n-1228-182757: the prints that go by rounds have the third tab, Draw has two and the Scrolls one; a print that comes with fewer puts Color in front, and none asks more of a surface', (t) => {
+test('n-1228-182757: the prints that go by rounds have the third tab, the Waves and Draw have two and the Scrolls one; a print that comes with fewer puts Color in front, and none asks more of a surface', (t) => {
   const has = Object.fromEntries(PRINTS.filter(takesTc).map((kind) => { const it = cardOn(t, '*642', { kind }), tabs = it.tabs(); return [kind, [tabs.join(' '), it.card.state().tab]]; }));
-  assert.deepEqual(has, { scrolls: ['color', 'color'], jets: ['color time coupled', 'coupled'], clocks: ['color time coupled', 'coupled'], draw: ['color time', 'color'] });
+  assert.deepEqual(has, { scrolls: ['color', 'color'], jets: ['color time coupled', 'coupled'], fields: ['color time', 'color'], clocks: ['color time coupled', 'coupled'], draw: ['color time', 'color'] });
   assert.ok(PRINTS.every((kind) => !takesStep(kind) || (takesTc(kind) && runsOn(kind))), 'what has a step is live for an assignment, and moves');
   const it = cardOn(t, '*642');
   assert.match(it.pop.innerHTML, /role="tablist" aria-label="Color, time, or both"/);

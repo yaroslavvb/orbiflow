@@ -50,7 +50,7 @@ section('the print is chosen from a list: weave, addresses, phone', async () => 
     // Test what a new visitor sees before entering Cut mode. Since n-1214-100316,
     // Cut defaults to Pebbles only when there is no recognized explicit print.
     const cases = [
-      ...['weave', 'ripples', 'pebbles', 'rings', 'drops', 'waves'].map(id => ['k=2345&print=' + id, id]),
+      ...['weave', 'ripples', 'pebbles', 'rings', 'drops', 'fields', 'waves'].map(id => ['k=2345&print=' + id, id]),
       ['k=3333&print=commas&cuts=1', 'commas'], ['k=3333&print=chain', 'chain'],
       ['k=3333&cuts=1', null], ['k=3333&print=zebra', null],
     ];

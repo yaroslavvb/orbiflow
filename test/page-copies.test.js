@@ -7,12 +7,14 @@ import { createPageCopies } from '../src/page-copies.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { thePace } from '../src/first-draw.js';
 import { loop } from '../src/loop.js';
+import { decode } from '../src/model.js';
+import { roomsNow } from '../src/rooms.js';
 
 /** The page round a pane of a ball that says what it is asked to begin; its clock goes by `to(ms)`. */
 function page(t) {
   let now = 0;
-  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, figure: false, left: 0, ball: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false, short: 0, kept: false, told: true }, nothing = new Proxy({}, { get: () => () => null });
-  const keys = Object.fromEntries(['print-pick', 'views-key', 'tab-surface'].map((id) => [id, { heard: {}, addEventListener(type, fn) { this.heard[type] = fn; } }]));
+  const begun = [], timers = [], turns = [], is = { front: true, moves: false, asleep: false, making: false, figure: false, left: 0, ball: 0, forPress: 0, beside: 0, names: 0, list: '', fluid: false, quick: true, hand: false, play: false, short: 0, waves: 0, kept: false, told: true }, nothing = new Proxy({}, { get: () => () => null });
+  const keys = Object.fromEntries(['print-pick', 'print-menu', 'views-key', 'tab-surface'].map((id) => [id, { heard: {}, addEventListener(type, fn) { this.heard[type] = fn; } }]));
   t.mock.method(performance, 'now', () => now);
   let made = 0;
   t.mock.method(globalThis, 'setTimeout', (fn, ms, ...a) => { timers.push({ id: ++made, at: now + ms, fn: () => fn(...a) }); timers.sort((x, y) => x.at - y.at); return made; });
@@ -28,15 +30,16 @@ function page(t) {
     hasHand: () => is.hand, moving: () => false, prepareAside: () => is.beside > 0 && !!begun.push('beside' + is.beside--),
     nameAhead: () => is.names > 0 && !!is.names--, hasNamesToCome: () => is.names > 0 };
   const parts = Object.fromEntries(['fluid', 'timeColor', 'play', 'loop', 'meters', 'pacer', 'cuts', 'pick'].map((k) => [k, nothing])), governor = { get tier() { return is.late ? 1 : 0; } };
+  parts.fluid = new Proxy({ prepareFields: (kind) => is.waves > 0 && !!begun.push('waves' + kind + is.waves--) }, { get: (o, name) => o[name] ?? (() => null) });
   Object.assign(parts, { meters: new Proxy({}, { get: (_, name) => (name === 'governor' ? governor : () => null) }), stage: { isComing: () => is.figure }, play: { getPlay: () => is.play }, printMenu: { isPrintMenuOpen: () => is.list.startsWith('prints'), isWholeListOpen: () => is.list === 'prints, all' }, views: { isNoteOpen: () => is.list === 'views' } });
-  const copies = createPageCopies({
-    page: { print: { kind: 'quotient' }, view: { m: { kind: 'S' } }, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false, fluidy: () => is.fluid },
+  const view = { m: { kind: 'S' } }, copies = createPageCopies({
+    page: { print: { kind: 'quotient' }, view, pane: {}, hand: {}, choice: { sel: [] }, layout: {} }, ask: { paintingTorus: () => false, fluidy: () => is.fluid },
     parts: { ...parts, disc, camera: { clocksCam: {} }, layout: { shown2: () => is.front }, theme: { isDark: () => false } }, dom: { $: (id) => keys[id] ?? null, stage2: null },
   });
   const to = (ms) => { while (timers.length && timers[0].at <= ms) { const next = timers.shift(); now = next.at; next.fn(); } now = ms; return [begun.join(' '), timers.length]; };
   /** The same, with a picture drawn at each sixtieth of a second, after which one waiting turn is taken. */
   const runTo = (ms) => { while (now + 1000 / 60 <= ms) { to(now + 1000 / 60); disc.draw({}); turns.splice(0, 1)[0]?.fn(); } return begun.join(' '); };
-  return { is, disc, to, runTo, turns, copies, hand: (key, type, pointerType = 'mouse') => keys[key].heard[type]({ pointerType }), draw: () => disc.draw({}) };
+  return { is, disc, view, to, runTo, turns, copies, hand: (key, type, pointerType = 'mouse') => keys[key].heard[type]({ pointerType }), draw: () => disc.draw({}) };
 }
 
 test('what one press can bring is begun once nothing has been drawn for a second, one thing at a time, and then nothing waits', (t) => {
@@ -63,9 +66,44 @@ test('then the first draws that another print or chart would wait for, one at a 
   p.is.moves = false;
   assert.deepEqual(p.to(8430), ['pane globe draw3 draw2', 1]);
   p.draw();
-  assert.deepEqual(p.to(8500), ['pane globe draw3 draw2 draw1', 0], 'a picture that they asked for is no end of the rest');
+  assert.deepEqual(p.to(8600), ['pane globe draw3 draw2 draw1', 0], 'a picture that they asked for is no end of the rest');
   p.is.left = 1; p.disc.sphereChart = 'lee'; p.draw();
   assert.deepEqual(p.to(16000), ['pane globe draw3 draw2 draw1 pane lee draw1', 0]);
+});
+
+// (the Waves have a drawing context and programs of their own, and are a line of the long list alone: Wed 30 Dec 2026)
+test('the Waves\' programs are made behind all else as the page rests; and under a picture that moves once a hand has the long list open, and not for the short one', (t) => {
+  const p = page(t);
+  Object.assign(p.is, { waves: 2, left: 1 }); p.draw();
+  assert.deepEqual(p.to(3000), ['pane globe draw1 wavesS2 wavesS1', 0]);
+  p.disc.kind = 'H'; p.disc.chart = 'disc'; p.is.waves = 1; p.draw();
+  assert.match(p.to(6000)[0], / wavesH1$/, 'a surface of another geometry has another program');
+  t.mock.restoreAll();
+  // (under the running Jets, which never rest)
+  const q = page(t);
+  Object.assign(q.is, { moves: true, fluid: true, waves: 2, list: 'prints' });
+  q.hand('print-pick', 'pointerenter');
+  assert.equal(q.runTo(2000), 'pane globe', 'they are two presses from here');
+  q.is.list = 'prints, all';
+  assert.equal(q.runTo(2500), 'pane globe', 'and nobody looks for them');
+  q.hand('print-menu', 'pointerenter');
+  assert.equal(q.runTo(3000), 'pane globe wavesS2 wavesS1', 'as the hand comes into the long list');
+  t.mock.restoreAll();
+});
+test('… and not for a surface that has no Waves, nor where the browser has no room for every painter\'s context: there the press opens it', (t) => {
+  const p = page(t);
+  p.is.waves = 1; p.disc.kind = 'E'; p.disc.euclidChart = 'plane'; p.view.m = decode('k=(13).'); p.draw();
+  assert.doesNotMatch(p.to(4000)[0], /waves/, 'a rosette of thirteen, which the fluid has no piece of');
+  p.view.m = decode('k=7.'); p.disc.euclidChart = 'riemann'; p.draw();
+  assert.match(p.to(8000)[0], /wavesE1$/);
+  t.mock.restoreAll();
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 10 Pro XL)' }, configurable: true, writable: true });
+  t.after(() => { if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator; });
+  assert.equal(roomsNow().most < 8, true, 'Chrome on Android keeps eight');
+  const q = page(t);
+  q.is.waves = 1; q.draw();
+  assert.deepEqual(q.to(4000), ['pane globe', 0]);
 });
 
 // (Mon 28 Dec 2026: they were made at the first rest of any surface, and fell under an Unfold; then with no surface but a ball, and a finger on one that had just been pressed met them all)

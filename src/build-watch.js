@@ -10,8 +10,8 @@
 // tools/build.mjs stamps as it stamps the page). Only when that one names a newer build does it read the page's own
 // address, as far as the stamp: the mark is for a page that a press will find there, not for one on its way.
 //
-// When. Once a minute at most, with the tab in front and nothing moving (the flow of the Jets and the Waves, which
-// never rests, is none of his doing and does not count), and a motion that begins meanwhile ends it. Never from a
+// When. Once a minute at most, with the tab in front and nothing moving (the flow of the Jets, the Waves and the Ripples,
+// which never rests, is none of his doing and does not count), and a motion that begins meanwhile ends it. Never from a
 // file or a local server, and not while the page sleeps (idle-sleep.js). A look takes the page about a millisecond,
 // in pieces, and draws nothing.
 

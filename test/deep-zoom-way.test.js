@@ -788,7 +788,7 @@ test('that a view is one from past 16 times goes from its camera to the meter of
     let frames = 0;
     const waves = createWavesProbe({ page, tell: {}, c2El: canvas, isShown2: () => true, isPageHiddenNow: () => false, getSkipLog: () => null, meter: { inTurn: () => (then) => then(), fidelity: asked, shrink() {}, lookSoon() {}, createRuns: () => ({ due: () => true, picture: 1, last: true }), looker: { lookAt: (el, own, take) => { take(new Uint8Array(4096)); return true; } } } });
     const looks = () => {
-      const f = { t: 1000, m: pic.m, disc: pic.disc, fstate: { didMove: true }, box: { width: 1200, height: 800 }, camMotion: null, shown2Now: true, stepPx: 20, sampled: { drsScale: 1, transitionKind: '' }, playCtrl: { getPlay: () => null }, fluid: { apiSlice: () => ({ waves: () => ({ gl: { frames: ++frames } }) }) } };
+      const f = { t: 1000, m: pic.m, disc: pic.disc, fstate: { didMove: true }, box: { width: 1200, height: 800 }, camMotion: null, shown2Now: true, stepPx: 20, sampled: { drsScale: 1, transitionKind: '' }, playCtrl: { getPlay: () => null }, fluid: { getOwnGL: () => ({ canvas: { className: 'waves-gl', width: 1200, height: 800 }, stats: () => ({ frames: ++frames }) }) } };
       told.length = 0; travel.readChart(f); quality.look(f); waves.look(f);
       return told.map((o) => {
         // figures on a black ground, and more of them at the sides from the twentieth picture on

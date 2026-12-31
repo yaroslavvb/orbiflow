@@ -5,7 +5,7 @@
 // This file imports nothing, and touches no canvas, no GL, no DOM and no clock.
 
 /** So many painters of the page have a context of their own: rooms.js has their names. */
-export const PAINTERS = 13;
+export const PAINTERS = 14;
 
 /**
  * most     so many contexts at a time at the most

@@ -37,12 +37,12 @@ const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (j
 const looked = (what, who = []) => run(`const c = window.__contexts, r = o.rooms?.().rooms ?? [], names = (list) => list.map((it) => it.who); return JSON.stringify({ what: ${JSON.stringify(what)}, who: ${JSON.stringify(who)}, open: c.open(), most: c.most, taken: c.taken, lost: c.lost(),
   all: names(r), used: names(r.filter((it) => it.used)), away: names(r.filter((it) => it.used && it.is !== 'open')), told: o.rooms?.().told })`);
 /** By which painter a print is drawn on a surface of that kind, beside the pattern's own. (The Commas have one of their own on the disc of a closed surface: page-pane.js, takesPane.) */
-const painterOf = (print, kind, chart, sig) => ({ jets: ['fluid'], fluid: ['fluid'], waves: ['ripples'] }[print] ?? (['clocks', 'scrolls'].includes(print) ? kind === 'H' ? ['clocks fold'] : ['riemann', 'proj'].includes(chart) ? ['clocks ball'] : []
+const painterOf = (print, kind, chart, sig) => ({ jets: ['fluid'], fluid: ['fluid'], waves: ['ripples'], fields: ['fields'] }[print] ?? (['clocks', 'scrolls'].includes(print) ? kind === 'H' ? ['clocks fold'] : ['riemann', 'proj'].includes(chart) ? ['clocks ball'] : []
   : print === 'draw' && kind === 'H' ? ['draw mirrors'] : print === 'commas' && kind === 'H' && chart === 'disc' && !sig.includes('i') ? ['commas'] : []));
 const SURFACES = [['*642', 'H', CHARTS], ['*23i', 'H', ['uhp', 'band']], ['442', 'E', EUCLID_WALLPAPER_CHARTS], ['*22i', 'E', EUCLID_FRIEZE_CHARTS], ['532', 'S', SPHERE_CENTRO_CHARTS]];
 const HOME = { H: 'disc', E: 'plane', S: 'globe' };
 /** All the painters there are, but for Unfold's sheet of paper: that opens only where a surface has no figure of its own to open (open-unfold.js), and Zip it up has the same painter. */
-const MET = ['clocks ball', 'clocks fold', 'clocks shutter', 'commas', 'draw mirrors', 'draw shutter', 'draw tiles', 'fluid', 'pattern', 'ripples', 'surface', 'zip'];
+const MET = ['clocks ball', 'clocks fold', 'clocks shutter', 'commas', 'draw mirrors', 'draw shutter', 'draw tiles', 'fields', 'fluid', 'pattern', 'ripples', 'surface', 'zip'];
 assert.equal(MET.length, PAINTERS - 1);
 /** A turn of the ball under a hand: the shutter of the prints that lie on it. */
 const turn = [{ act: 'down', x: 0.5, y: 0.5, type: 'touch' }, ...[0.53, 0.57, 0.61, 0.65, 0.69].map((x) => ({ act: 'move', x, y: 0.5, type: 'touch' })), { act: 'up', x: 0.69, y: 0.5, type: 'touch' }];
@@ -100,7 +100,7 @@ test('a browser that keeps fewer than the page takes it for takes one or two, an
 });
 
 test('a context that is taken from under the picture in sight comes back by itself, whichever painter\'s it is; and the telemetry counts it', async () => {
-  const IN_SIGHT = [['fluid', 'fluid-gl', 'k=*642&print=jets'], ['clocks fold', 'clocks-fold', 'k=*642&print=clocks'], ['ripples', 'waves-gl', 'k=*642&print=waves'], ['commas', 'pat-gl', 'k=*642&print=commas'], ['pattern', 'chain-gl', 'k=*642&print=quotient'],
+  const IN_SIGHT = [['fluid', 'fluid-gl', 'k=*642&print=jets'], ['clocks fold', 'clocks-fold', 'k=*642&print=clocks'], ['ripples', 'waves-gl', 'k=*642&print=waves'], ['fields', 'fields-gl', 'k=*642&print=fields'], ['commas', 'pat-gl', 'k=*642&print=commas'], ['pattern', 'chain-gl', 'k=*642&print=quotient'],
     ['clocks ball', 'clocks-ball', 'k=442&print=clocks&chart=riemann'], ['draw mirrors', 'clocks-lines', 'k=*642&print=draw'], ['surface', 'c3', 'k=*642&print=quotient&tab=surface'], ['zip', 'zipc', 'k=*642&print=quotient&tab=surface&zip=1']];
   const goTo = (address) => [{ act: 'address', hash: `#${address}` }, ...rest(50)];
   const { lines, fell } = await playApart({ file: file ||= builtPage(), walk: { id: 'taken in sight', device: 'pixel-10', address: '#k=*642&print=quotient', theme: 'dark', brief: true, steps: [

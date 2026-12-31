@@ -5,8 +5,8 @@ import { parseSignature } from '../../src/model.js';
 import { sigTextOf } from '../../src/signature.js';
 import { cellId, hashOf } from './golden.mjs';
 
-// page-play.js's isAnimatedPrint. Each gets a long clean interval at rest and under Play.
-const movesOnItsOwn = (p) => ['jets', 'waves', 'fluid', 'clocks', 'draw'].includes(p);
+// page-play.js's isAnimatedPrint (`fields` is the print that the page calls Waves, `waves` the Ripples). Each gets a long clean interval at rest and under Play.
+const movesOnItsOwn = (p) => ['jets', 'fields', 'waves', 'fluid', 'clocks', 'draw'].includes(p);
 
 function cell(sig, chart, print, motion, pane = 'pattern', view = '') {
   const spec = { sig, chart, print, motion };

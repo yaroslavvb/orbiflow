@@ -1,4 +1,4 @@
-// fluid-loop.js — the page's loop of the Fluid, the Jets and the Ripples: their engines, what each of a frame's parts does and
+// fluid-loop.js — the page's loop of the Fluid, the Jets, the Waves and the Ripples: their engines, what each of a frame's parts does and
 // in what order, and what the page may ask of them. Its parts are files of their own:
 //
 //   fluid-loop-state.js    what they know together             fluid-paint.js        the pencil
@@ -19,6 +19,7 @@ import { createStrokeRound, BRUSH_SLOTS } from './stroke-round.js';
 import { setJetLook } from './jets.js';
 import { turnFor } from './tc-turn.js';
 import { createWavesGL } from './waves-gl.js';
+import { createFieldsGL } from './fields-gl.js';
 import { perf as defaultPerf, readRealNow } from './perf.js';
 import { defineFlag, flag } from './flags.js';
 import { defineKnob, knob, knobDefs, onKnobsChange } from './knobs.js';
@@ -30,6 +31,7 @@ import { createLoopState } from './fluid-loop-state.js';
 import { createFluidSettings } from './fluid-settings.js';
 import { createTurnSolve } from './fluid-turn-solve.js';
 import { filmKey } from './film-key.js';
+import { needsOf } from './fields.js';
 import { wireFilms } from './film-wire.js';
 import { createFluidShutter } from './fluid-shutter.js';
 import { createFluidUi } from './fluid-ui.js';
@@ -63,8 +65,8 @@ const STILL_MS = 500;
  *   isToBeWorn()?     is the Surface about to wear the print, and the figure for it still to come (page-print.js, takeUp)?
  *   getWornInk()?     how many cells a side the closed figure that wears the picture asks of the piece's ink (plan-surface.js, coatInk); 0: as many as the Pattern has. getWornWithin()?: within how much of the disc's radius it reads the picture
  *   getProgramme()?   what the Jets' engine is fed while getPrintKind() says `jets`: `jets` (where there is none),
- *                     or `waves`, the Ripples print (waves.js), which has the Jets' place on the page and a renderer
- *                     of its own (waves-gl.js): the engine rests
+ *                     or a print that has the Jets' place on the page and a renderer of its own, while the engine rests:
+ *                     `fields`, the Waves (fields.js, fields-gl.js), or `waves`, the Ripples (waves.js, waves-gl.js)
  *   getDisc(), hitAt(p, unit), choose(item), promote(item)
  *   onSetPrint(kind), onPaneOff(), onArrive()?, request(reason?), perf?
  */
@@ -82,20 +84,24 @@ export function createFluidLoop(deps) {
     const k = deps.getPrintKind();
     return k === 'jets' ? loop.jetsMode : k === 'clocks' ? loop.clocksMode : loop.fluidMode;
   };
-  // (the Ripples, `waves`, use waves-gl.js, and have no pencil)
-  const isWaves = () => typeof deps.getProgramme === 'function' && deps.getProgramme() === 'waves';
-  const pencilHere = () => !isWaves();
-  const styledJets = () => deps.getPrintKind() === 'jets' && !isWaves();
+  // (the Waves and the Ripples have renderers of their own, and no pencil)
+  const programme = () => (typeof deps.getProgramme === 'function' ? deps.getProgramme() : 'jets');
+  const isWaves = () => programme() === 'waves', isFields = () => programme() === 'fields';
+  /** The renderer of its own of the print that is up, or null: then the engine draws. */
+  const ownGL = () => (isWaves() ? wavesGL : isFields() ? fieldsGL : null);
+  const standsIn = () => isWaves() || isFields();
+  const pencilHere = () => !standsIn();
+  const styledJets = () => deps.getPrintKind() === 'jets' && !standsIn();
   const isFluidPrint = () => engineDraws(deps.getPrintKind());
-  const isClocksOverlay = () => deps.getPrintKind() === 'clocks' && !isWaves();
+  const isClocksOverlay = () => deps.getPrintKind() === 'clocks' && !standsIn();
   const usesFluidLayer = () => isFluidPrint() || isClocksOverlay();
   const overlayEngaged = () => isClocksOverlay() && (loop.clocksMode === 'draw' || loop.hasOverlayInk);
   const isJetsOn = () => {
     const { fluidDomain, jetSet } = loop;
-    return deps.getPrintKind() === 'jets' && !!fluidDomain && !!jetSet && (jetSet.jets.length > 0 || (jetSet.wells && jetSet.wells.length > 0) || (!!jetSet.rays && jetSet.rays.length > 0) || (!!jetSet.waves && jetSet.sites.length > 0));
+    return deps.getPrintKind() === 'jets' && !!fluidDomain && !!jetSet && (jetSet.jets.length > 0 || (jetSet.wells && jetSet.wells.length > 0) || (!!jetSet.rays && jetSet.rays.length > 0) || !!jetSet.fields || (!!jetSet.waves && jetSet.sites.length > 0));
   };
   /** The piece's copies run backwards for a part, and the engine can show them so (fluid-turn-gl.js). */
-  const turnWanted = () => deps.getPrintKind() === 'jets' && !isWaves() && !!turnFor(loop.fluidDomain);
+  const turnWanted = () => deps.getPrintKind() === 'jets' && !standsIn() && !!turnFor(loop.fluidDomain);
 
   // ---- the engines
 
@@ -127,7 +133,7 @@ export function createFluidLoop(deps) {
     // (a context that was taken away comes back without the ink. A print that runs grows it again, and solves again what it had solved; one that is stopped is
     //  made anew, as where its piece changes)
     onGl(gl) {
-      if (!gl || !isJetsOn() || isWaves()) return;
+      if (!gl || !isJetsOn() || standsIn()) return;
       solve.arm(true);
       if (isPrintPaused()) loop.needsSeed = true;
     },
@@ -136,17 +142,14 @@ export function createFluidLoop(deps) {
     isKept: () => !!aside,
     handNear: deps.handNear,
   });
-  const wavesGL = createWavesGL(deps.canvas, {
-    asyncCompile: !!deps.asyncCompile,
-    onReady: handleShadersReady,
-  });
-  /** Whether what draws this print is up: the fluid's engine, or under the Ripples their own renderer. */
-  const engineLive = () => (isWaves() ? wavesGL.isActive() : fluidGL.isActive());
-  /** One of the two is shown, or neither. (While the first picture is awaited the other one stands: arrive.) */
+  const ownOpts = { asyncCompile: !!deps.asyncCompile, onReady: handleShadersReady };
+  const wavesGL = createWavesGL(deps.canvas, ownOpts), fieldsGL = createFieldsGL(deps.canvas, ownOpts);
+  /** Whether what draws this print is up: the fluid's engine, or its own renderer. */
+  const engineLive = () => (ownGL() ?? fluidGL).isActive();
+  /** One of them is shown, or none. (While the first picture is awaited the one before stands: arrive.) */
   const showEngine = (on) => {
-    const waves = !!on && isWaves(), fluid = !!on && !waves;
-    if (waves || !loop.awaited) wavesGL.setVisible(waves);
-    if (fluid || !loop.awaited) fluidGL.setVisible(fluid);
+    const up = on ? ownGL() ?? fluidGL : null;
+    for (const gl of [wavesGL, fieldsGL, fluidGL]) if (gl === up || !loop.awaited) gl.setVisible(gl === up);
   };
 
   // Register policy-free Fluid quality knobs (defaulting to exact current device values)
@@ -174,17 +177,17 @@ export function createFluidLoop(deps) {
     scheduleLater: typeof deps.later === 'function' ? deps.later : (typeof window !== 'undefined' ? (key, fn, budgetMs) => defaultSoon(key, fn, 50, budgetMs) : null),
     unscheduleLater: typeof deps.cancelLater === 'function' ? deps.cancelLater : (typeof window !== 'undefined' ? defaultCancelLater : null),
   };
-  const ask = { inkMode, isWaves, pencilHere, styledJets, isFluidPrint, isClocksOverlay, usesFluidLayer, overlayEngaged, isJetsOn, turnWanted, engineLive };
+  const ask = { inkMode, isWaves, isFields, standsIn, pencilHere, styledJets, isFluidPrint, isClocksOverlay, usesFluidLayer, overlayEngaged, isJetsOn, turnWanted, engineLive };
   const strokeRound = createStrokeRound({ slot0: Math.max(0, SPARK_EMITTERS - BRUSH_SLOTS) });
   const ui = createFluidUi({ deps, loop, ask });
   const settings = createFluidSettings({ deps, loop, ask, strokeRound, fluidGL, devLoop, reqFrame, showEngine, syncUI: ui.sync });
   const solve = createTurnSolve({ deps, loop, turnWanted, fluidGL });
-  const shutter = createFluidShutter({ deps, loop, isWaves, devLoop });
+  const shutter = createFluidShutter({ deps, loop, standsIn, devLoop });
   const domain = createLoopDomain({ deps, host, loop, ask, settings, solve, strokeRound, fluidGL, devLoop, showEngine, ui });
   const ensureFluidDomain = domain.ensure;
   const paint = createFluidPaint({ deps, loop, ask, settings, strokeRound, fluidGL, devLoop, reqFrame, ensureFluidDomain });
   const feed = createFluidFeed({ deps, loop, ask, strokeRound, fluidGL, devLoop, perf, span: spans.feed });
-  const told = createFluidTold({ deps, loop, ask, wavesGL, reqFrame, isPrintPaused });
+  const told = createFluidTold({ deps, loop, ask, wavesGL, fieldsGL, reqFrame, isPrintPaused });
   /** What the flow of a time reversal goes by, the grid it is found on too: the word that its film is kept under is told from it. */
   const filmUp = () => ({ domain: loop.fluidDomain, set: loop.jetSet, engine: settings.numbersFor('jets', loop.fluidDomain), speed: styledJets() ? loop.styleOverrides.speed : undefined, grid: fluidGL.flowGrid?.() });
   wireFilms(solve, filmUp);
@@ -193,7 +196,7 @@ export function createFluidLoop(deps) {
   /** Ink over the Clocks: laid, or being laid. */
   const isInked = () => loop.hasOverlayInk || paint.isDown();
   const isOverlayActive = () => isClocksOverlay() && !!loop.fluidDomain && fluidGL.isActive() && isInked();
-  const isPainting = () => usesFluidLayer() && !isWaves() && !!loop.fluidDomain && inkMode() === 'draw';
+  const isPainting = () => usesFluidLayer() && !standsIn() && !!loop.fluidDomain && inkMode() === 'draw';
 
   function setFluidMode(mode) {
     if (mode !== 'draw' && mode !== 'pan') return;
@@ -252,31 +255,31 @@ export function createFluidLoop(deps) {
     };
   }
 
-  /** What the Ripples' renderer is handed for one frame of the picture as it stands (W, H: the picture's size). */
-  function wavesFrame(W, H, dpr, shut = null, pic = null) {
+  /** What such a renderer is handed for one frame of the picture as it stands (W, H: the picture's size). */
+  function ownFrame(W, H, dpr, shut = null, pic = null) {
     const m = deps.getModel(), disc = deps.getDisc();
-    return { W, H, dpr, size: SOFTER[knob('fluid.softer')].size, dark: deps.isDark(), set: loop.jetSet, domain: loop.fluidDomain, picToDom: pic || picToDomMatrix(m, loop.fluidDomain), view: disc.paintView(), tier: typeof deps.getTier === 'function' ? deps.getTier() : 0, shut };
+    return { W, H, dpr, size: SOFTER[knob('fluid.softer')].size, dark: deps.isDark(), set: loop.jetSet, clock: loop.jetClock, domain: loop.fluidDomain, picToDom: pic || picToDomMatrix(m, loop.fluidDomain), view: disc.paintView(), tier: typeof deps.getTier === 'function' ? deps.getTier() : 0, shut };
   }
 
-  // The Ripples: the clock goes on by the frame's own step, and the frame is worked out whole.
-  function renderWaves(stepSec, pace, frameMotion) {
-    if (!loop.jetSet || !loop.jetSet.waves) return false;
+  // The Waves and the Ripples: the clock goes on by the frame's own step, and the frame is worked out whole.
+  function renderOwn(gl, stepSec, pace, frameMotion) {
+    if (!loop.jetSet || !(loop.jetSet.waves || loop.jetSet.fields)) return false;
     const m = deps.getModel(), disc = deps.getDisc(), r = disc.rect();
     const pic = picToDomMatrix(m, loop.fluidDomain);
     const shut = shutter.expose(pic, pace, r.width, r.height, frameMotion);
     lastRenderedShut = !!shut;
-    if (!wavesGL.isProgramReady || wavesGL.isProgramReady(loop.fluidDomain.kind)) {
+    if (!gl.isProgramReady || gl.isProgramReady(loop.fluidDomain.kind)) {
       if (!isPrintPaused()) feed.run(stepSec);
     }
     // (their picture is as large as the Jets' is at the level: the knob is 1 but at the lowest. And as soft)
-    const drawn = wavesGL.render(wavesFrame(r.width, r.height, density() * knob('fluid.drsScale'), shut, pic));
+    const drawn = gl.render({ ...ownFrame(r.width, r.height, density() * knob('fluid.drsScale'), shut, pic), goesOn: true, runs: !isPrintPaused() && !loop.wavesHeld, sec: stepSec });
     if (!drawn) {
-      if (loop.awaited && wavesGL.stats().failed) arrive();                  // (as below)
+      if (loop.awaited && gl.stats().failed) arrive();                  // (as below)
       loop.fluidNeedsRender = true;
       return false;
     }
     if (loop.awaited) arrive();
-    loop.fluidNeedsRender = false;
+    loop.fluidNeedsRender = !!gl.isForming?.();
     loop.stepFrame++;
     return true;
   }
@@ -402,7 +405,8 @@ export function createFluidLoop(deps) {
     // (what a pencil draws lies on the piece of now, and so does what another view shows)
     ensureFluidDomain(true, null, (paint.isDown() && domain.isRebuilding()) || domain.isOtherView() ? { force: true } : null);
     if (!loop.fluidDomain) return false;
-    return isWaves() ? renderWaves(stepSec, pace, frameMotion) : renderFluid(stepSec, pace, frameMotion, clocksOver);
+    const own = ownGL();
+    return own ? renderOwn(own, stepSec, pace, frameMotion) : renderFluid(stepSec, pace, frameMotion, clocksOver);
   }
 
   /** Step & redraw for `shot()` snapshot capture. */
@@ -411,9 +415,9 @@ export function createFluidLoop(deps) {
     const clocksOver = isClocksOverlay();
     if ((!isFluidPrint() && !(clocksOver && loop.hasOverlayInk)) || !engineLive()) return;
     ensureFluidDomain(true, null, { force: true });
-    if (isWaves()) {
-      // (a snapshot reads the canvas in the turn it was drawn in: the moment as it stands, drawn again)
-      if (loop.fluidDomain && loop.jetSet && loop.jetSet.waves) wavesGL.render(wavesFrame(box.width, box.height, dpr));
+    if (standsIn()) {
+      // (a snapshot reads the canvas in the turn it was drawn in: the moment as it stands, drawn again. Of the Waves once they have formed, for nobody can wait for them)
+      if (loop.fluidDomain && loop.jetSet && (loop.jetSet.waves || loop.jetSet.fields)) ownGL().render({ ...ownFrame(box.width, box.height, dpr), whole: true });
       loop.fluidNeedsRender = false;
       return;
     }
@@ -433,7 +437,7 @@ export function createFluidLoop(deps) {
   function drawAgain() {
     if (!isFluidPrint() || !engineLive() || !loop.fluidDomain || loop.fluidNeedsRender || loop.seedRemaining > 0) return false;
     const m = deps.getModel(), disc = deps.getDisc(), r = disc.rect(), dpr = density();
-    if (isWaves()) return !!wavesGL.render(wavesFrame(r.width, r.height, dpr));
+    if (standsIn()) return !!ownGL().render(ownFrame(r.width, r.height, dpr));
     return fluidGL.render(torusRaster(buildRenderOpts(r.width, r.height, dpr, picToDomMatrix(m, loop.fluidDomain), Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: false, seeding: false, ...slideShown() }), deps.getTorusCell?.())) !== false;
   }
 
@@ -447,7 +451,8 @@ export function createFluidLoop(deps) {
   function oldStands() {
     if (!(deps.isShown2() || deps.isToBeWorn?.()) || deps.stage2?.dataset.print === undefined) return false;
     const kind = deps.getModel()?.kind;
-    return !(isWaves() ? wavesGL.isProgramReady(kind) : fluidGL.isShadersReady(kind));
+    const own = ownGL();
+    return !(own ? own.isProgramReady(kind) : fluidGL.isShadersReady(kind));
   }
 
   /** The print that came has its first picture, or will have none: what stood before it goes, in this same frame. */
@@ -516,6 +521,7 @@ export function createFluidLoop(deps) {
     if (resetState) resetFluidState(true);
     const dom = ensureFluidDomain(false);
     if (isPrintPaused() && loop.jetSet?.waves) loop.jetSet.t = (time ?? 0.75) % loop.jetSet.loop;
+    if (isPrintPaused() && loop.jetSet?.fields) loop.jetClock = time ?? 0;
     showEngine(!!dom);
     if (loop.awaited && !(dom && (engineLive() || fluidGL.isComing?.()))) arrive(!!dom);
     enterIn.dom = dom; enterIn.kind = kind;
@@ -540,13 +546,13 @@ export function createFluidLoop(deps) {
   /**
    * A print that makes way for a while alone, as Unfold opens in the Quotient (page-print.js, forUnfold), keeps its ink out of sight, and goes on with it once it is up again. Begun anew the Jets take ten seconds to fill the
    * surface, and some more to solve a reversal of time, and what the pencil has painted would be gone for good.
-   * aside: { print, waves, epoch }: which one it is, as this loop is told of it, and how often its ink had been begun by then (a card that took the context away since has none of it).
+   * aside: { print, runs, epoch }: which one it is, as this loop is told of it, what ran in its seat (programmeOf), and how often its ink had been begun by then (a card that took the context away since has none of it).
    */
   let aside = null;
   const inkEpoch = () => fluidGL.getInkEpoch?.() ?? 0;
-  const hasWaited = (kind) => !!aside && aside.print === kind && aside.waves === isWaves() && aside.epoch === inkEpoch() && !!loop.fluidDomain;
+  const hasWaited = (kind) => !!aside && aside.print === kind && aside.runs === programme() && aside.epoch === inkEpoch() && !!loop.fluidDomain;
   function makeWay(print) {
-    aside = { print, waves: !!loop.jetSet?.waves, epoch: inkEpoch() };
+    aside = { print, runs: loop.jetSet?.fields ? 'fields' : loop.jetSet?.waves ? 'waves' : 'jets', epoch: inkEpoch() };
     paint.drop();
     solve.rest(true);
     showEngine(false);
@@ -614,8 +620,8 @@ export function createFluidLoop(deps) {
     const pxPerTexel = Number.isFinite(rawPpt) && rawPpt > 0 ? +rawPpt.toFixed(2) : null;
     return {
       ...st,
-      // (the print's picture is still to come, where the pattern is in sight: asked last, for the meters read this before the page has a layout)
-      awaited: (loop.awaited || (fluidGL.isActive() && (fluidGL.isCompiling() || !fluidGL.isShadersReady()))) && deps.isShown2(),
+      // (the print's picture is still to come, or that of a field that forms, where the pattern is in sight: asked last, for the meters read this before the page has a layout)
+      awaited: (loop.awaited || !!ownGL()?.isForming?.() || (fluidGL.isActive() && (fluidGL.isCompiling() || !fluidGL.isShadersReady()))) && deps.isShown2(),
       tier: Number.isFinite(gm?.tier) ? gm.tier : null,
       pxPerTexel,
       tc,
@@ -627,14 +633,18 @@ export function createFluidLoop(deps) {
   const readShutLog = () => ({ ...shutter.log });
 
   return {
-    gl: fluidGL, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves,
+    gl: fluidGL, isOverlayActive, hasOverlay: () => isOverlayActive(), isActive: () => engineLive(), isWaves, isFields,
+    /** The Waves' programs, made ahead of a press while another print is up. -> whether some are still on their way (pixel-print.js, prepare). The page asks first whether it has room for their drawing context. */
+    prepareFields: (kind) => !isFields() && fieldsGL.prepare(kind, needsOf(settings.getFieldLook().equation)),
+    /** Whether the print that is up is worked out at every pixel by a renderer of its own, with no ink of the engine's; and that renderer. */
+    standsIn, getOwnGL: ownGL,
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
-      (isWaves() ? (!wavesGL.isProgramReady || !loop.fluidDomain || wavesGL.isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
+      (standsIn() ? (!loop.fluidDomain || ownGL().isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || solve.isDue() || loop.brushPending ||
-       paint.isDown() || domain.isRebuilding() || (!isWaves() && (domain.isComing() || !!fluidGL.slidesAwaited?.())) ||
+       paint.isDown() || domain.isRebuilding() || (standsIn() ? !!ownGL().isForming?.() : domain.isComing() || !!fluidGL.slidesAwaited?.()) ||
        // (and until the light of a stroke is out, half a second after the hand. Until Fri 25 Dec 2026 a print that was stopped rested before that, and what it showed last had the light in it for good. The Ripples have no pencil, and the
        // ink over the Clocks gives off none)
-       (isFluidPrint() && !isWaves() && paint.isShining())),
+       (isFluidPrint() && !standsIn() && paint.isShining())),
     /** What stood before a print that has just been put on is still the picture: nobody draws over it. */
     isAwaited: () => loop.awaited,
     isJetsOn, isPainting, hasDomain: () => !!loop.fluidDomain, getDomain: () => loop.fluidDomain, getDomainKey: () => loop.fluidDomainKey,
@@ -645,19 +655,19 @@ export function createFluidLoop(deps) {
     getJetStyle: settings.getJetStyle, setJetStyle: settings.setJetStyle,
     onThemeChange: () => { if (styledJets() && loop.fluidDomain) settings.applyEngineTuning('theme'); },
     getJetWells: settings.getJetWells, setJetWells: settings.setJetWells, loopProblem: settings.loopProblem, wellOverride: settings.wellOverride,
-    getWaveInks: settings.getWaveInks, setWaveInks: settings.setWaveInks, wasShut: () => lastRenderedShut,
+    getWaveInks: settings.getWaveInks, setWaveInks: settings.setWaveInks, getFieldLook: settings.getFieldLook, setFieldLook: settings.setFieldLook, wasShut: () => lastRenderedShut,
     getOverlayDirty: () => loop.fluidOverlayDirty, setOverlayDirty: (v) => { loop.fluidOverlayDirty = !!v; },
     getNeedsRender: () => loop.fluidNeedsRender, setNeedsRender: (v) => { loop.fluidNeedsRender = !!v; },
     markDirty() { loop.fluidOverlayDirty = true; loop.fluidNeedsRender = true; },
     invalidateSize: () => fluidGL.invalidateSize(), captureOldPicToDom: domain.captureOldPicToDom, ensureDomain: ensureFluidDomain,
-    /** A slider has moved, and the fluid goes over to the piece of that shape now, if it has not yet: a cut or a join is to follow, whose ink goes over by one motion, from the picture as it is shown. (The Ripples have none.) */
-    takeShape: () => { if (!isWaves() && domain.isRebuilding()) ensureFluidDomain(true, null, { force: true }); },
+    /** A slider has moved, and the fluid goes over to the piece of that shape now, if it has not yet: a cut or a join is to follow, whose ink goes over by one motion, from the picture as it is shown. (The Waves and the Ripples have none.) */
+    takeShape: () => { if (!standsIn() && domain.isRebuilding()) ensureFluidDomain(true, null, { force: true }); },
     feedJets: feed.run, stepAndRender, stepForShot, drawAgain, burst: fluidBurst,
     resetOnLoad, applyOnLoad, applyOnPrintChange, syncUI: ui.sync, onPaintStart: paint.onPaintStart, onPaintMove: paint.onPaintMove, onPaintEnd: paint.onPaintEnd,
     stats: engineStats, state: fluidState,
     getFidelityMetrics: () => glCall('getFidelityMetrics'),
     getStepClock: step.clock,
-    getGpuMetrics: () => glCall('getGpuMetrics'), getWavesMetrics: () => (typeof wavesGL.getGpuMetrics === 'function' ? wavesGL.getGpuMetrics() : null),
+    getGpuMetrics: () => glCall('getGpuMetrics'), getOwnMetrics: () => ownGL()?.getGpuMetrics?.() ?? null,
     resetGpuMonitor: () => glCall('resetGpuMonitor', undefined),
     getSceneTex: () => glCall('getSceneTex'),
     getTcDye: () => glCall('getTcDye'),
@@ -667,13 +677,13 @@ export function createFluidLoop(deps) {
     /** The flow of a time reversal's period, once it is solved, and one that is known for the solve that is to come; `onFilm(fn)` hears where each is asked for (fluid-turn-solve.js; what a film is: fluid-turn-film.js). */
     readFilm: solve.readFilm, giveFilm: solve.giveFilm, onFilm: solve.onFilm,
     fluidShutter: readShutLog, painted: paint.state,
-    getWaveTime: () => loop.jetSet?.waves ? loop.jetSet.t : null,
+    getWaveTime: () => (loop.jetSet?.waves ? loop.jetSet.t : loop.jetSet?.fields ? loop.jetClock % loop.jetSet.period : null),
     // (what the jets, or the Ripples' pebbles, are laid as just now, and the clock that they go by: page-tact.js)
     getJetSet: () => loop.jetSet, getJetClock: () => loop.jetClock,
     apiSlice: () => ({
       setFluidMode, fluid: engineStats, fluidBurst, jets: told.jetsState, jetsTune: settings.jetsTune, jetsStep: step.jetsStep, jetsTurn: step.jetsTurn,
       jetsFilm: { read: solve.readFilm, give: solve.giveFilm, key: () => filmKey(filmUp()) },
-      waves: told.wavesState, specks: feed.specksState, fluidShutter: readShutLog, painted: paint.state,
+      waves: told.wavesState, fields: told.fieldsState, specks: feed.specksState, fluidShutter: readShutLog, painted: paint.state,
     }),
   };
 }

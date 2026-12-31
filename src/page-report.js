@@ -14,11 +14,14 @@ const windowSays = (name) => (typeof window !== 'undefined' && window[name] ? St
 export function createPageReport(deps, { meter, governor, paintMode, getFrameResChanged, isAsleep }, { perf, getCatalogOpenSnap, getUiFlags, addressNow = () => deps.page.layout.addrLast }) {
   const { page, isDark, getDisc, getFluid, getStage, getPlayCtrl, getFstate, getTimes, isShown3, fluidy, activeChart, zoomTold = () => page.view.patZoom } = deps;
 
+  /** How thick the fluid is, and whether its grids are nested. Not where a print with a renderer of its own is in the engine's seat, the Waves or the Ripples: the engine rests, and these are the Jets'. */
+  const flowSettings = (ui) => (getFluid()?.standsIn?.() ? {} : { visc: ui.visc, multiscale: ui.multiscale });
+
   function uiState() {
     const box = getDisc()?.rect?.(), catalog = getCatalogOpenSnap(), ui = getUiFlags(), doc = typeof document !== 'undefined' ? document : null;
     return {
       mainTab: ui.mainTab, theme: isDark() ? 'dark' : 'light', framed: !!ui.framedElsewhere,
-      marksOn: ui.marksOn, full: !!ui.full, visc: ui.visc, multiscale: ui.multiscale,
+      marksOn: ui.marksOn, full: !!ui.full, ...flowSettings(ui),
       fluidMode: fluidy() ? (getFluid().getMode() || '') : '', toplineOn: !meter.isToplineOff(),
       ...meter.toplineReading(),
       cssPx: box?.width > 0 ? `${Math.round(box.width)}x${Math.round(box.height)}` : '',

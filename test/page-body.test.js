@@ -229,7 +229,7 @@ test('as the rims of the donut have closed a print that runs goes on on the stag
   // (found Sun 27 Dec 2026: under the last picture the Jets stood still for a moment, and were seen twice for a quarter of a second)
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const had = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = () => 1; t.after(() => { globalThis.requestAnimationFrame = had; });
-  for (const [kind, unpainted, kept] of [['jets', false, 0], ['clocks', false, 0], ['waves', false, 0], ['quotient', false, 1], ['scrolls', false, 1], ['jets', true, 1]]) {
+  for (const [kind, unpainted, kept] of [['jets', false, 0], ['clocks', false, 0], ['waves', false, 0], ['fields', false, 0], ['quotient', false, 1], ['scrolls', false, 1], ['jets', true, 1]]) {
     const m = model('o'), what = unpainted ? 'Plain' : kind, said = { last: 0, laid: 0 }, page = { view: { m, feats: [] }, print: { kind, unpainted, cut: 'own', torusMode: unpainted ? 'plane' : 'paint' }, layout: { decomposing: false, mainTab: 'surface' }, figure: { phases: [] }, pane: {} };
     giveFigure(m, createBodyFigure(m));
     const figure = figureOf(m), parts = {

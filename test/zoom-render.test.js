@@ -443,12 +443,13 @@ test('fluidShutter suppresses shutter blur on zoom changes and fluid-loop passes
   }
 });
 
-for (const [chart, sig, print] of [['disc', '*2223', 'jets'], ['klein', '3333', 'fluid']]) {
+// (the Waves and the Ripples have renderers of their own, which the loop hands the same exposure: fluid-loop.js, renderOwn)
+for (const [chart, sig, print] of [['disc', '*2223', 'jets'], ['klein', '3333', 'fluid'], ['disc', '3333', 'fields'], ['klein', '*2223', 'waves']]) {
   test(`off-centre zoom exposes only the recorded gesture on ${chart} ${print}`, t => {
     const env = createMinimalFluidGLMockEnv();
     t.after(env.restore);
     resetFlags();
-    const m = makeModel(sig);
+    const m = makeModel(sig), own = print === 'fields' || print === 'waves';
     const { width, height } = pick('laptop-frame')[0].viewport;
     let cx = width / 2, cy = height / 2;
     const disc = {
@@ -457,16 +458,16 @@ for (const [chart, sig, print] of [['disc', '*2223', 'jets'], ['klein', '3333', 
       paintView: () => ({ W: width, H: height, targetPx: 20, originScale: 200 * disc.zoom }),
     };
     const loop = createFluidLoop({
-      canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => print, getProgramme: () => print,
+      canvas: env.overlayCanvas, getModel: () => m, getPrintKind: () => (own ? 'jets' : print), getProgramme: () => print,
       getDisc: () => disc, getChartKind: () => chart, getUhpAngle: () => 0,
       isShown2: () => true, isDark: () => true, isDecomposing: () => false, getMotionShutter: () => 1, request() {},
     });
     loop.applyOnLoad();
-    const render = t.mock.method(loop.gl, 'render');
+    const render = own ? t.mock.method(loop.getOwnGL(), 'render', () => true) : t.mock.method(loop.gl, 'render');
     const draw = motion => {
       render.mock.resetCalls();
       assert.equal(loop.stepAndRender(1 / 60, { stepSec: 1 / 60, openSec: 1 / 60 }, motion), true);
-      const { before } = render.mock.calls.at(-1).arguments[0];
+      const frame = render.mock.calls.at(-1).arguments[0], before = own ? frame.shut?.before : frame.before;
       assert.equal(loop.wasShut(), !!before);
       return before;
     };

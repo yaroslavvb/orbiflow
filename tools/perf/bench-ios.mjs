@@ -221,13 +221,26 @@ export function buildHotspotScenarios(durationMs = 3200) {
       id: 'waves-642-drag',
       catId: 'hotspots',
       category: 'Hotspots',
-      label: '642 Disc · Waves Drag',
+      label: '642 Disc · Ripples Drag',
       sig: '642',
       chart: 'disc',
       print: 'waves',
       tab: 'pattern',
       dec: 0,
       hash: 'k=642&print=waves',
+      gesture: { kind: 'fling', target: 'pattern', swipes: [{ from: [0.34, 0.58], to: [0.68, 0.34], steps: 16, stepMs: 12, coastMs: 1100 }] },
+    },
+    {
+      id: 'fields-642-drag',
+      catId: 'hotspots',
+      category: 'Hotspots',
+      label: '642 Disc · Waves Drag',
+      sig: '642',
+      chart: 'disc',
+      print: 'fields',
+      tab: 'pattern',
+      dec: 0,
+      hash: 'k=642&print=fields',
       gesture: { kind: 'fling', target: 'pattern', swipes: [{ from: [0.34, 0.58], to: [0.68, 0.34], steps: 16, stepMs: 12, coastMs: 1100 }] },
     },
     {
@@ -710,6 +723,7 @@ export function detectBackend(scenario, state, discBlur, flags) {
   if (state.main === 'surface' || scenario.tab === 'surface') return 'surface-webgl2';
   if (state.print === 'jets') return 'jets-webgl2';
   if (state.print === 'fluid') return 'fluid-webgl2';
+  if (state.print === 'fields') return 'fields-webgl2';
   if (state.print === 'waves' || state.print === 'ripples') {
     return (flags && flags['ripples.gl'] === false) ? '2d-canvas+gl-blur' : 'waves-webgl2';
   }

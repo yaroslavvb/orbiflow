@@ -127,9 +127,16 @@ export const LAPTOP_WEBKIT_CASES = Object.freeze([
   },
   {
     id: 's532-waves-play8',
-    label: '*532 Waves globe (Play x8)',
+    label: '*532 Ripples globe (Play x8)',
     print: 'waves',
     hash: 'k=*532&print=waves&marks=0&z=0.92&rate=8',
+    mode: 'play',
+  },
+  {
+    id: 's532-fields-play8',
+    label: '*532 Waves globe (Play x8)',
+    print: 'fields',
+    hash: 'k=*532&print=fields&marks=0&z=0.92&rate=8',
     mode: 'play',
   },
   {

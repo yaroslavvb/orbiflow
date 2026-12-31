@@ -172,7 +172,7 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
 
     let renderPath = '2d-blur';
     let blurInfoNow = { blurActive: true, blurTaps: 4, effectiveTaps: 12, blurPasses: 2, blurSteps: 1, drewCones: true, marksInTex: true };
-    let fluidMode = false;
+    let ownPrint = null;
     let marksOff = false;
     const fstate = {
       didMove: true, zoomChanged: false, hadSlide: false, hadPhase: false,
@@ -190,7 +190,7 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
       c3El: { width: W * dpr, height: H * dpr },
       isDark: () => true,
       getModel: () => model,
-      getPrint: () => ({ kind: fluidMode ? 'waves' : 'clocks' }),
+      getPrint: () => ({ kind: ownPrint || 'clocks' }),
       getDisc: () => ({
         rect: () => ({ width: W, height: H }),
         Rpx: () => Rpx,
@@ -207,24 +207,21 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
         isGlActive: () => true,
       }),
       getFluid: () => ({
-        hasDomain: () => fluidMode,
-        isActive: () => fluidMode,
-        isWaves: () => fluidMode,
+        hasDomain: () => !!ownPrint,
+        isActive: () => !!ownPrint,
+        standsIn: () => !!ownPrint,
         isPainting: () => false,
-        isRunning: () => fluidMode,
+        isRunning: () => !!ownPrint,
         getGlContext: () => null,
         getSceneTex: () => null,
         getFidelityMetrics: () => null,
         getGpuMetrics: () => null,
         consumeTransitions: () => [],
-        apiSlice: () => ({
-          waves: () => ({
-            gl: {
-              blurInfo: () => ({ blurActive: true, blurTaps: 182, effectiveTaps: 182, blurPasses: 2, blurSteps: 1, blurJitter: false }),
-              stats: () => ({ shutTaps: 182, blurActive: true }),
-            },
-          }),
-        }),
+        getOwnGL: () => ownPrint && {
+          canvas: { className: `${ownPrint}-gl`, width: W * dpr, height: H * dpr },
+          blurInfo: () => ({ blurActive: true, blurTaps: 182, effectiveTaps: 182, blurPasses: 2, blurSteps: 1, blurJitter: false }),
+          stats: () => ({ shutTaps: 182, blurActive: true }),
+        },
       }),
       getChainGl: () => null,
       getMotionPacer: () => ({ snapshot: () => ({ hz: 60, div: 1, drawHz: 60 }), hz: () => 60, div: () => 1, drawHz: () => 60 }),
@@ -246,7 +243,7 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
       isInTick: () => false,
       isShown2: () => true,
       isShown3: () => false,
-      fluidy: () => fluidMode,
+      fluidy: () => !!ownPrint,
       activeChart: () => 'ring',
       isRosette: () => false,
       getPatZoom: () => 1,
@@ -301,21 +298,23 @@ test('Principle 0 sweep: createPageFidelity detects conformal-ring spin ghosting
     spinFrames(5, 0.08, 1 / 60, true);
     assert.ok(ghostNotified >= 3, `${entry.sig} (unblurred marks on ${renderPath}): expected generator ghost frames, got ${ghostNotified}`);
 
-    // 4. Waves / fluid in chart=ring with visible 2D marks overlay (`marks=1`) counts generator ghosting, and with `marks=0` + 182-tap shutter counts 0 ghosts.
-    pf.fidelity.reset();
-    t += 1200;
-    fluidMode = true;
-    fstate.fluidRunning = true;
-    fstate.generatorDraw = 'sharp';
-    marksOff = false;
-    spinFrames(5, 0.08, 1 / 60, false);
-    assert.ok(ghostNotified >= 3, `${entry.sig} (waves + marks=1): expected generator ghost frames, got ${ghostNotified}`);
+    // 4. A print with a renderer of its own, the Ripples (waves) and the Waves (fields), in chart=ring with visible 2D marks overlay (`marks=1`) counts generator ghosting, and with `marks=0` + 182-tap shutter counts 0 ghosts.
+    for (const print of ['waves', 'fields']) {
+      pf.fidelity.reset();
+      t += 1200;
+      ownPrint = print;
+      fstate.fluidRunning = true;
+      fstate.generatorDraw = 'sharp';
+      marksOff = false;
+      spinFrames(5, 0.08, 1 / 60, false);
+      assert.ok(ghostNotified >= 3, `${entry.sig} (${print} + marks=1): expected generator ghost frames, got ${ghostNotified}`);
 
-    pf.fidelity.reset();
-    t += 1200;
-    marksOff = true;
-    spinFrames(6, 0.28, 1 / 60, false);
-    assert.equal(ghostNotified, 0, `${entry.sig} (waves + marks=0, 182 taps): expected 0 ghosts, got ${ghostNotified}`);
+      pf.fidelity.reset();
+      t += 1200;
+      marksOff = true;
+      spinFrames(6, 0.28, 1 / 60, false);
+      assert.equal(ghostNotified, 0, `${entry.sig} (${print} + marks=0, 182 taps): expected 0 ghosts, got ${ghostNotified}`);
+    }
 
     pf.meter.clearSurfaceProbe();
     pf.meter.clearFidelityReadbackTimer();

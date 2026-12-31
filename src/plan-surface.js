@@ -80,8 +80,8 @@ const SWIFT = Object.freeze({
 });
 export const edgesSwift = (gpuClass, step, was = false) => step >= (SWIFT[gpuClass] || SWIFT.any)[was ? 1 : 0];
 
-/** The Jets' dark ground is black (page.css, .stage-disc), and their first pictures are nothing else: a figure in it shows no step as they come. */
-export const coatGround = (print, dark) => (!dark ? '#ffffff' : print === 'jets' ? '#000000' : '#141418');
+/** The Jets' dark ground is black (page.css, .stage-disc), and their first pictures are nothing else: a figure in it shows no step as they come. The Waves have the same, there and in their own shader (fields-gl.js). */
+export const coatGround = (print, dark) => (!dark ? '#ffffff' : print === 'jets' || print === 'fields' ? '#000000' : '#141418');
 
 /** The picture of one of several moments, [across, down] in px, for a canvas of w by h px that is cw by ch CSS px: never finer than the canvas. */
 export function momentSize(gpuClass, w, h, cw = w, ch = h) {

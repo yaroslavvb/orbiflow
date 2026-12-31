@@ -23,12 +23,13 @@ const CAUSES = 'A line that moved reads so where it was reworded on its way, or 
 test('what counts: the three expressions the 706 were counted by', () => {
   assert.deepEqual(KINDS, ['print', 'device', 'chart']);
   // (a change here changes every count: it comes with a baseline recorded anew)
-  assert.equal(String(RULES.print), String.raw`/(?:print(?:Kind)?|\.kind|kind)\s*[!=]==?\s*'(jets|fluid|waves|clocks|scrolls|chain|pebbles|commas|weave|kagome|drops|pinwheels|rings|ripples)'/g`);
+  assert.equal(String(RULES.print), String.raw`/(?:print(?:Kind)?|\.kind|kind)\s*[!=]==?\s*'(jets|fluid|fields|waves|clocks|scrolls|chain|pebbles|commas|weave|kagome|drops|pinwheels|rings|ripples)'/g`);
   assert.equal(String(RULES.device), '/(isPhone|isTablet|tablet_high|mobile_low|mobile_mid|desktop_high|gpuClass|isIOS|isSafari|isWebKit|isAndroid|SYNC_ANDROID|PowerVR)/g');
   assert.equal(String(RULES.chart), String.raw`/chart\w*\s*[!=]==?\s*'(disc|uhp|klein|globe|stereo|peirce|projdisc|lambert|plane|proj|riemann|ring)'/g`);
   for (const [text, want] of [
     ["if (print === 'jets') go();", [1, 0, 0]],
     ["o.kind !== 'kagome' && printKind == 'ripples' || S.print!='waves'", [3, 0, 0]],
+    ["print.kind === 'fields' ? 1 : 0", [1, 0, 0]],
     ["chart === 'uhp' || chartKey !== 'klein' || o.chart == 'globe'", [0, 0, 3]],
     ["isPhone && gpuClass === 'tablet_high'", [0, 3, 0]],
     ["/PowerVR/.test(renderer) || SYNC_ANDROID || isIOS || isSafari || isWebKit || isAndroid || isTablet", [0, 7, 0]],

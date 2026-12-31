@@ -14,15 +14,15 @@ import { PRINTS, entryOf } from './print-kinds.js';
 import { noPrintOn } from './print-on.js';
 import { fitPrintMenu } from './print-menu-place.js';
 import { holdOpens } from './page-pops.js';
-import { createCutRow, createJetStyleRow, createMultiscale, createNozzleRow, createViscosityRow, createWellsRow } from './print-settings.js';
+import { createCutRow, createFieldRows, createJetStyleRow, createMultiscale, createNozzleRow, createViscosityRow, createWellsRow } from './print-settings.js';
 import { createTcKey } from './tc-key.js';
 
 export { computePrintMenuLayout } from './print-menu-place.js';
 
 /** The prints that are a line of the list only while a link has them in front. */
 const FROM_LINKS = ['drops', 'waves'];
-/** The names that are not a print's id with a capital. */
-const NAMES = new Map([['clocks', 'Swirls'], ['drops', 'Commas'], ['waves', 'Ripples'], ['ripples', 'Still ripples'], ['plane', 'Plain'], ['plain', 'Plain']]);
+/** The names that are not a print's id with a capital. (The Waves are `fields`: the word `waves` is the Ripples', and every old link has it for them) */
+const NAMES = new Map([['clocks', 'Swirls'], ['drops', 'Commas'], ['fields', 'Waves'], ['waves', 'Ripples'], ['ripples', 'Still ripples'], ['plane', 'Plain'], ['plain', 'Plain']]);
 /** What the page calls a print, or the coat of the Surface that is none. */
 export const nameOfPrint = (k) => (k ? NAMES.get(k) ?? k[0].toUpperCase() + k.slice(1) : '');
 
@@ -106,12 +106,12 @@ export function createPrintMenuUI(deps) {
     else printMenuEl.scrollTop = row.offsetTop;
   }
 
-  const inList = { ...deps, list: { isOpen: () => printMenuOpen, place: placePrintMenu, setPrintTuning, isTuning: (row) => printTuning === row, unroll } };
-  const nozzle = createNozzleRow(inList), visc = createViscosityRow(inList), wells = createWellsRow(inList);
-  const cut = createCutRow(inList), jetStyle = createJetStyleRow(inList);
-  const rows = [nozzle, visc, wells, cut, jetStyle];
-  const { getMultiscale, setMultiscale } = createMultiscale(deps);
   const { syncTimeColorKey } = createTcKey({ ...deps, closeLists() { closePrintMenu(false); closeViewsNote(false); } });
+  const inList = { ...deps, syncTimeColorKey, list: { isOpen: () => printMenuOpen, place: placePrintMenu, setPrintTuning, isTuning: (row) => printTuning === row, unroll } };
+  const nozzle = createNozzleRow(inList), visc = createViscosityRow(inList), wells = createWellsRow(inList);
+  const cut = createCutRow(inList), jetStyle = createJetStyleRow(inList), fields = createFieldRows(inList);
+  const rows = [nozzle, visc, wells, cut, jetStyle, fields];
+  const { getMultiscale, setMultiscale } = createMultiscale(deps);
 
   function listed(kind) {
     if (!PRINTS.includes(kind)) return;
@@ -239,6 +239,7 @@ export function createPrintMenuUI(deps) {
     setMultiscale,
     syncJetWellsUI: wells.sync,
     setPantsCut: cut.setPantsCut,
+    setFieldLook: fields.setFieldLook,
     syncJetStyle: jetStyle.sync,
     syncTimeColorKey,
     listed,

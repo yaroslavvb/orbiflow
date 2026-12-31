@@ -19,7 +19,7 @@ const BALLMAPS = {
     const q = new URLSearchParams(hash);
     await P.waitForFunction(([chart, print]) => { const s = window.orbiflow.state(); return s.kind === 'S' && s.chart === chart && s.print === print && !s.moving && !s.settling; }, [q.get('chart') || 'globe', q.get('print')], { timeout: 20000 });
     await pictured(P);
-    if (q.get('print') === 'fluid' || q.get('print') === 'jets' || q.get('print') === 'waves') await P.evaluate(() => window.orbiflow.jetsStep && window.orbiflow.jetsStep(90));
+    if (/^(fluid|jets|fields|waves)$/.test(q.get('print'))) await P.evaluate(() => window.orbiflow.jetsStep && window.orbiflow.jetsStep(90));
     await waitFrames(P, 4);
   },
   /** How much of the picture has ink on it and in how many colours, told over a grid of it. */

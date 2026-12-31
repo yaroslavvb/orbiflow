@@ -12,6 +12,7 @@ import { createPrintMenuUI, installPrintKey } from '../src/page-print-menu.js';
 import { PRINTS } from '../src/print-kinds.js';
 import { noPrintOn } from '../src/print-on.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { EQUATIONS } from '../src/fields.js';
 
 const template = fs.readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8');
 /** The template's lines: [the print, is it the long list's alone, does it stand in the pair]. */
@@ -45,7 +46,11 @@ function el(id = '', className = '') {
 const getComputedStyle = () => ({ position: 'absolute', bottom: 'auto', top: '0px', getPropertyValue: () => '' });
 const win = { innerHeight: 1000, heard: new Map(), addEventListener(type, fn) { win.heard.set(type, [...(win.heard.get(type) || []), fn]); }, getComputedStyle };
 const doc = { activeElement: null, documentElement: el('html'), defaultView: win, createElement: () => el(), addEventListener() {} };
-const ROWS = [['print-nozzle', 'nozzle-range'], ['print-visc', 'visc-range'], ['print-wells', 'wells-range'], ['print-cut', 'cut-range']];
+const ROWS = [['print-nozzle', 'nozzle-range'], ['print-visc', 'visc-range'], ['print-wells', 'wells-range'], ['print-cut', 'cut-range'], ['print-equation', 'equation-range'], ['print-fsize', 'fsize-range'], ['print-fshape', 'fshape-range']];
+/** What is set of the Waves there, and those of the rows that are theirs. */
+const LAST = EQUATIONS.at(-1), FIELD = { equation: LAST.id, size: 1.5, shape: LAST.shape.max }, WAVES = ['print-equation', 'print-fsize', 'print-fshape'];
+/** The settings that the open list has in sight. */
+const rowsOf = (p) => (p.rows.hidden ? [] : p.rows.children.filter((r) => !r.hidden).map((r) => r.id));
 const names = { document: doc, window: win, Element: Object, getComputedStyle }, was = Object.keys(names).map((k) => [k, globalThis[k]]);
 before(() => Object.assign(globalThis, names));
 after(() => { for (const [k, v] of was) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } });
@@ -59,9 +64,9 @@ function page(sig, print = 'jets', coat = '') {
     if (paired) { if (!pair.children.length) menu.append(pair); pair.append(b); } else menu.append(b);
   }
   const rows = put('print-rows'); rows.hidden = true; menu.append(rows);
-  for (const [row, range] of ROWS) { rows.append(put(row)); for (const id of [range, range.replace('range', 'out'), range.replace('range', 'stops')]) els[row].append(put(id)); }
+  for (const [row, range] of ROWS) { rows.append(put(row)); for (const id of [range, range.replace('range', 'out'), range.replace('range', 'stops'), range.replace('range', 'lab')]) els[row].append(put(id)); }
   const state = { view: { m: makeModel(parseSignature(sig)) }, print: { kind: print, surfacePrint: coat, cut: 'own' }, choice: {}, pane: {} }, events = [];
-  const fluid = { getNozzle: () => 0.2, getViscosity: () => 0.75, getJetWells: () => ({ counts: [1, 2, 4], count: 2, natural: 2 }), getJetStyle: () => null };
+  const fluid = { getNozzle: () => 0.2, getViscosity: () => 0.75, getJetWells: () => ({ counts: [1, 2, 4], count: 2, natural: 2 }), getJetStyle: () => null, getFieldLook: () => FIELD };
   const ui = createPrintMenuUI({ $: (id) => els[id] || null, page: state, getFluid: () => fluid, getSkipLog: () => ({ recordEvent: (op, d) => events.push(`${op} ${d.to}`) }), closeViewsNote() {}, hostFoot() {}, onSetPrint() {}, address() {}, touch() {} });
   installPrintKey({ parts: { popups: { closePopups: (keep) => events.push(`others away but ${keep}`) }, printMenu: ui }, dom: { $: (id) => els[id] || null } });
   ui.syncPrintUI();
@@ -77,7 +82,7 @@ function page(sig, print = 'jets', coat = '') {
 
 test('which lines are the short list\'s is written on them: Jets, Clocks, Weave and Quotient', () => {
   assert.deepEqual(LINES.filter(([, more]) => !more).map(([id]) => id), SHORT);
-  assert.deepEqual(LINES.map(([id]) => id), ['jets', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'pants', 'draw'], 'the long list, in its order');
+  assert.deepEqual(LINES.map(([id]) => id), ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'pants', 'draw'], 'the long list, in its order');
   assert.match(template, /<div class="print-rows" id="print-rows" hidden>\s*<div class="print-visc" id="print-nozzle"/, 'the settings stand in one block of the list, not there until the long one opens');
 });
 
@@ -91,7 +96,7 @@ test('a press is the short list, with no settings under it: the four, and the pr
     assert.equal(p.menu.dataset.all, undefined);
   }
   // (the print in front keeps its place in the list's order; the Kagome weave is under the Weave)
-  const more = { chain: 'jets chain clocks weave quotient', scrolls: 'jets scrolls clocks weave quotient', pebbles: 'jets clocks weave pebbles quotient', pants: 'jets clocks weave quotient pants', draw: 'jets clocks weave quotient draw', kagome: 'jets clocks weave quotient', pinwheels: 'jets clocks weave quotient pinwheels' };
+  const more = { fields: 'jets fields clocks weave quotient', chain: 'jets chain clocks weave quotient', scrolls: 'jets scrolls clocks weave quotient', pebbles: 'jets clocks weave pebbles quotient', pants: 'jets clocks weave quotient pants', draw: 'jets clocks weave quotient draw', kagome: 'jets clocks weave quotient', pinwheels: 'jets clocks weave quotient pinwheels' };
   for (const [print, want] of Object.entries(more)) { const p = page('3333', print); p.press(); assert.equal(p.up().join(' '), want, print); }
   // (the Shape of the Surface: Plain is a line of the long list, and of the short one while it is on)
   const o = page('oo', 'quotient', 'quotient'); o.press();
@@ -151,11 +156,13 @@ test('the arrow keys walk what is in sight: the four of the short list; the line
   p.arrow();
   assert.deepEqual(p.walk(LINES.length + 3), [...LINES.map(([id]) => id).slice(1), 'nozzle-range', 'visc-range', 'wells-range', 'jets']);
   assert.deepEqual([1, 2, 3].map(() => { p.tab(); return doc.activeElement.id; }), ['nozzle-range', 'visc-range', 'wells-range'], 'and Tab goes from the lines to the settings, and through them');
+  const waves = page('3333', 'fields');
+  waves.arrow(); assert.equal(doc.activeElement.dataset.print, 'fields');
+  assert.deepEqual(waves.walk(LINES.length + 3), [...LINES.map(([id]) => id).slice(2), 'equation-range', 'fsize-range', 'fshape-range', 'jets', 'fields'], 'and so through those of the Waves');
 });
 
 // His ask, typed Mon 28 Dec 2026, about 16:54: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it." (What the row does: nozzle-row.test.js.)
 test('the size of the Jets\' nozzles is on the long list alone, the first of what is set there, and under no other print', async () => {
-  const rowsOf = (p) => (p.rows.hidden ? [] : p.rows.children.filter((r) => !r.hidden).map((r) => r.id));
   for (const [sig, way] of [['3333', 'hold'], ['*642', 'right'], ['532', 'arrow'], ['*632', 'right'], ['22i', 'arrow'], ['oo', 'right'], ['7.', 'arrow']]) {
     const p = page(sig, 'jets');
     p.press(); assert.deepEqual(rowsOf(p), [], `${sig}, a press`);
@@ -165,6 +172,20 @@ test('the size of the Jets\' nozzles is on the long list alone, the first of wha
   }
   for (const print of PRINTS.filter((k) => k !== 'jets')) { const p = page('3333', print); p.arrow(); assert.ok(!rowsOf(p).includes('print-nozzle'), print); }
   const shape = page('oo', 'jets', 'plane'); shape.arrow(); assert.deepEqual(rowsOf(shape), [], 'a Shape in Plain shows no Jets');
+});
+
+// His ask, typed Wed 30 Dec 2026, about 21:30: "implement another layer … with some extra choices of layers using other differential equations". (What the rows do: fields-rows.test.js.)
+test('the Waves have three settings on the long list, their equation, their size and what is the equation\'s own, under the Waves alone; and none of another print\'s is there with them', async () => {
+  for (const [sig, way] of [['3333', 'hold'], ['*642', 'right'], ['532', 'arrow'], ['*632', 'right'], ['22i', 'arrow'], ['oo', 'right'], ['7.', 'arrow']]) {
+    const p = page(sig, 'fields');
+    p.press(); assert.deepEqual(rowsOf(p), [], `${sig}, a press`);
+    if (way === 'arrow') p.press();
+    await p[way](); assert.deepEqual(rowsOf(p), WAVES, `${sig}, ${way}`);
+    const [equation, , shape] = WAVES.map((id) => p.rows.children.find((r) => r.id === id).children);
+    assert.deepEqual([equation.find((c) => c.id === 'equation-out').textContent, shape.find((c) => c.id === 'fshape-lab').textContent, Number(shape.find((c) => c.id === 'fshape-out').textContent)], [LAST.name, LAST.shape.name, LAST.shape.max], 'and they say what the fluid has');
+  }
+  for (const print of PRINTS.filter((k) => k !== 'fields')) { const p = page('3333', print); p.arrow(); assert.ok(!rowsOf(p).some((id) => WAVES.includes(id)), print); }
+  const shape = page('oo', 'fields', 'plane'); shape.arrow(); assert.deepEqual(rowsOf(shape), [], 'a Shape in Plain shows no Waves');
 });
 
 test('right and left go between the Scrolls and the Clocks where both are in sight, and from the Clocks of the short list to no line that is not there', () => {

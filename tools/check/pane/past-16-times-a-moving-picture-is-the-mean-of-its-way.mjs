@@ -23,7 +23,7 @@ function deepHand() {
   const over = (dx = 0, dy = 0) => { const r = document.getElementById('c2').getBoundingClientRect(), [x, y] = D.paneMiddle(); return { ax: x + dx, ay: y + dy, at: { clientX: r.left + x + dx, clientY: r.top + y + dy }, W: r.width, H: r.height }; };
   H.stand = async (hash, zoom) => {
     location.hash = hash; await S.breathe(); await S.frames(60); await S.breathe(); await S.made(); if (zoom) O.setZoom(zoom, true);
-    const p = O.state().print; if (p === 'clocks' || p === 'scrolls') O.clocks(1.5); if (p === 'jets' || p === 'waves') { O.setPrintPaused(false); await S.pictured(); await S.frames(110); O.setPrintPaused(true); }
+    const p = O.state().print; if (p === 'clocks' || p === 'scrolls') O.clocks(1.5); if (/^(jets|fields|waves)$/.test(p)) { O.setPrintPaused(false); await S.pictured(); await S.frames(110); O.setPrintPaused(true); }
     await S.frames(50); await S.breathe(); await S.made(); await S.frames(10); const s = O.state(); return `${s.sig} ${s.chart} ${s.print} at ${s.zoom >= 1000 ? s.zoom.toExponential(0) : Math.round(s.zoom)} times`;
   };
   let was = null, shown = null;
@@ -34,7 +34,7 @@ function deepHand() {
     for (let i = 0; i < 6; i++) { await S.frame(() => wheel(dx, dy, does === 'zoom', spot.at)); logs.push(log()); stood.push([st().view.slice(), st().root]); }
     shown = read(); const s = st(), t = O.state().print === 'jets' ? O.fluid().flowTaps : null, b = D.blurInfo();
     was = { V: s.view.slice(), root: s.root, M: geo().M.map((m) => m.slice()), perm: s.colorPerm ? s.colorPerm.slice() : null, deep: D.deep() };
-    return { steps: t ? t.steps : O.state().print === 'waves' ? 1 : b.blurSteps || 1, by: [logs[6] - logs[5], logs[5] - logs[4]], stood: stood.slice(-3), deep: was.deep, ax: spot.ax, ay: spot.ay, W: spot.W, H: spot.H, R: D.RpxBase(), S: D.SBase() };
+    return { steps: t ? t.steps : /^(fields|waves)$/.test(O.state().print) ? 1 : b.blurSteps || 1, by: [logs[6] - logs[5], logs[5] - logs[4]], stood: stood.slice(-3), deep: was.deep, ax: spot.ax, ay: spot.ay, W: spot.W, H: spot.H, R: D.RpxBase(), S: D.SBase() };
   };
   /** Beside the mean of the sharp pictures at the poses told, { G: the motion of the picture's frame, deep: its camera }: how far off it is and how far the sharp one, % of white, and how much more light it has, %. */
   H.beside = async (poses, share) => {
@@ -80,6 +80,8 @@ section('past 16 times a moving picture is the mean of the sharp ones that it we
     [`k=3333&chart=klein&print=weave&${RIM}`, 28, 'slide', 14], [`k=3333&chart=klein&print=quotient&${RIM}`, 28, 'zoom', -4], ['k=3333&chart=uhp&print=weave&z=8', 28, 'slide', 14], ['k=2224&chart=uhp&print=quotient&z=8', 28, 'zoom', 4],
     ['k=2224&chart=band&print=quotient&z=8', 28, 'slide', 14], ['k=2224&chart=band&print=quotient&z=8', 28, 'zoom', -4], [`k=3333&chart=disc&print=clocks&${RIM}`, 28, 'zoom', 4], [`k=*642&chart=disc&print=pebbles&${FAR}`, 1e4, 'slide', 14], [`k=3333&chart=disc&print=kagome&${FAR}`, 1e4, 'zoom', 4],
     [`k=2224&chart=disc&print=jets&${RIM}`, 28, 'zoom', -4],
+    // (the Waves, whose shutter lays one even step of each way: pixel-print.js)
+    [`k=3333&chart=disc&print=fields&${RIM}`, 28, 'slide', 14], [`k=3333&chart=klein&print=fields&${RIM}`, 28, 'zoom', -4], ['k=3333&chart=uhp&print=fields&z=8', 28, 'slide', 14],
   ]) {
     const a = Math.PI / 6, way = does === 'zoom' ? [does, 0, px] : [does, -px * Math.cos(a), px * Math.sin(a)], stand = () => page.evaluate((a) => window.__deep.stand(...a), [hash + rest, zoom]), go = () => page.evaluate((a) => window.__deep.go(...a), way);
     // (a flick is averaged from the pictures before it too, by a program that the first of them asks for: chain-gl-kept.js. It comes under that very hand, in the fifth picture or the sixth, and the first picture that is made with it has none before it: 3.6 of 9.6 off. So the hand has gone that way once)

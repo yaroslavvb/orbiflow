@@ -1,5 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, openPrints, rest } from '../harness.mjs';
+import { EQUATION_IDS } from '../../../src/fields.js';
 
 section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slider should support the two-fingered left and right ... I shouldn\'t need to click the button"): two fingers on a trackpad slide every slider of the page, with no press first', async () => {
   const err0 = errors.length, desk = contextOf(pickDevices('laptop')[0]);
@@ -17,6 +18,7 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     // (from the middle of its way: the page opens with the nozzles near the slider's right end)
     ['the nozzles', 'k=3333&print=jets&nozzle=0.4', 'prints', 'nozzle-range', '#nozzle-range', '#nozzle-range'],
     ['the viscosity', 'k=3333&print=jets', 'prints', 'visc-range', '#visc-range', '#visc-range'],
+    ['the size of the Waves', 'k=3333&print=fields', 'prints', 'fsize-range', '#fsize-range', '#fsize-range'],
     ['Play\'s pace', 'k=442&print=chain', 'pace', 'path-rate', '#path-rate', '#path-rate'],
   ];
   for (const [what, hash, opens, id, over, way] of list) {
@@ -46,7 +48,7 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
     if (!(r > 20 && l < -40 && near(b.v, right) && b.v > a.v && near(c.v, left) && c.v < a.v && Math.abs(d.v - c.v) < 1e-9)) bad.push(`${line}, for ${right.toFixed(3)} and ${left.toFixed(3)} (${r} px right and ${-l} px left on a way of ${Math.round(px)}); up and down ${d.v.toFixed(2)}`);
     await ctx.close();
   }
-  ok(bad.length === 0 && said.length === list.length, 'two fingers going right over Unfold\'s rail (and over the keys beside it), Zip it up\'s, the nozzles, the viscosity and Play\'s pace take the knob as far as they go, going left back, and up and down not at all; the cut cards\' Length and Twist had it', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
+  ok(bad.length === 0 && said.length === list.length, 'two fingers going right over Unfold\'s rail (and over the keys beside it), Zip it up\'s, the nozzles, the viscosity, the size of the Waves and Play\'s pace take the knob as far as they go, going left back, and up and down not at all; the cut cards\' Length and Twist had it', bad.length ? bad.join('; ') : `(${said.join('; ')})`);
 
   // Dye wells uses integer stops and starts at the natural count, which can be an endpoint.
   {
@@ -95,6 +97,25 @@ section('his note of Sat 12 Dec 2026, 19:50, in Unfold on the laptop ("the slide
       if (v === hi) moved.push(id);
     }
     ok(moved.length === 4, 'Two fingers can adjust every Turbulence slider without pressing.', moved.join(', '));
+    await ctx.close();
+  }
+
+  // The Waves' other two: the equation, a stop for each, of which the page opens on the first; and the equation's own number, which may open at an end as well. Both are taken from end to end, and what is drawn goes with them.
+  {
+    const { ctx, page: P } = await openBare(desk, 'k=3333&print=fields&dec=0');
+    await rest(P);
+    await openPrints(P, true);
+    const ends = [];
+    for (const id of ['equation-range', 'fshape-range']) {
+      const at = await middle(P, '#' + id);
+      await P.mouse.move(at.x, at.y);
+      for (const [end, dx] of [['hi', -100], ['lo', 100]]) {
+        await wheel(P, dx, 0, 6); await P.waitForTimeout(260);
+        const r = await val(P, id), look = await P.evaluate(() => window.orbiflow.fieldLook());
+        ends.push({ id, end, there: r.hi > r.lo && r.v === r[end], drawn: id === 'equation-range' ? look.equation === EQUATION_IDS[r.v] : Math.abs(look.shape - r.v) < 1e-9 });
+      }
+    }
+    ok(ends.every((e) => e.there && e.drawn), 'two fingers take the Waves\' equation, and the equation\'s own number, from one end of the slider to the other, and what is drawn goes with them', JSON.stringify(ends));
     await ctx.close();
   }
 

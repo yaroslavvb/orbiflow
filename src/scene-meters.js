@@ -120,7 +120,7 @@ export function createSceneMeters({
     const now = looking(), chart = now && m?.kind === 'E' && disc.euclidChart;
     if (chart === 'riemann' && f.shown2Now && print.kind !== 'draw' && (fstate.drewPattern2 || fstate.drewNonFluid2) && !isPageHiddenNow()) {
       now.riemannPole.frame({ t, geom: disc.euclidGeom, canvas: c2El,
-        fluid: f.isFluidNow, waves: f.isWavesNow, looker,
+        fluid: f.isFluidNow, own: f.ownNow ? fluid.getOwnGL().canvas : undefined, looker,
         limited: isWoven(print.kind) && disc.renderPath?.() === '2d' });
     }
     join = chart === 'ring' && dyeNow && !isPageHiddenNow() ? now.ringWrap : null;

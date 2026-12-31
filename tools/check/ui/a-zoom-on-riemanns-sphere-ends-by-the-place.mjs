@@ -167,7 +167,7 @@ section('his notes of Fri 18 and Mon 21 Dec 2026: on Riemann\'s sphere every han
   // -- infinity itself, a thousand times in: nothing there is as large as a pixel, and the picture is one even tone
   {
     const rows = [], bad = [];
-    for (const print of ['jets', 'clocks', 'draw', 'weave']) {
+    for (const print of ['jets', 'fields', 'clocks', 'draw', 'weave']) {
       const { ctx, page: P } = await stepped(`k=442&chart=riemann&print=${print}&ball=${ballAt(0)}&z=1000&marks=0`, 'laptop');
       const r = await P.evaluate(() => {
         const g = window.__ink.grab(2), byte = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055), n = 300, x0 = (g.w - n) >> 1, y0 = (g.h - n) >> 1, lo = [255, 255, 255], hi = [0, 0, 0];

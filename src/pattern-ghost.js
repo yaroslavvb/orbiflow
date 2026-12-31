@@ -4,14 +4,14 @@
 
 import { GAP_SEEN_PX, hasUnblurredPatternMarks, resolveEffectiveGhostHz } from './ghost-model.js';
 import { usesScrollLayout } from './print-kinds.js';
-import { readWavesGl } from './waves-probe.js';
+import { readOwnGL } from './waves-probe.js';
 
 // What each painter says of the exposure it drew: whether its shutter ran, from how many pictures, in how many passes, jittered or not, and
 // its length in steps (1: even over the step; 2: a tent of two; ghost-model.js). Only the renderer of this picture can vouch for its
 // shutter: the disc's overlay can still report a previous exposure, that of a painter which no longer draws.
-const wavesExposure = ({ wStats, wBlur }) => ({
-  active: !!(wBlur?.blurActive || wStats?.blurActive), taps: wBlur?.effectiveTaps ?? wBlur?.blurTaps ?? wStats?.shutTaps ?? 0,
-  passes: wBlur?.blurPasses || 0, jitter: !!wBlur?.blurJitter, steps: wBlur?.blurSteps ?? 1,
+const ownExposure = ({ stats, blur }) => ({
+  active: !!(blur?.blurActive || stats?.blurActive), taps: blur?.effectiveTaps ?? blur?.blurTaps ?? stats?.shutTaps ?? 0,
+  passes: blur?.blurPasses || 0, jitter: !!blur?.blurJitter, steps: blur?.blurSteps ?? 1,
 });
 export function dyeExposure(motion) {
   const flow = motion?.flowTaps, taps = flow?.effective ?? flow?.n2 ?? motion?.shut?.taps ?? 0;
@@ -79,10 +79,10 @@ export function createPatternGhost({
     // behind it, out of sight and with no shutter, and its step there was a severe ghost in nine pictures of ten)
     if (f.slid) return;
     if (!camMotion || !(fstate.zoomChanged || (fstate.didMove && stepPx > 0.1))) return;
-    const waves = isFluidNow && fluid.isWaves?.() ? readWavesGl(fluid) : null;
-    const bInfo = (getPaneBridge().on && getPane()?.state().glInfo) || waves?.wBlur || disc.blurInfo?.();
-    const motion = !waves && fstate.fluidShutNow ? fluidMotion(fluid) : null;
-    const shutter = waves ? wavesExposure(waves) : isFluidNow ? dyeExposure(motion) : painterExposure(bInfo, blurNow);
+    const own = isFluidNow && fluid.standsIn?.() ? readOwnGL(fluid) : null;
+    const bInfo = (getPaneBridge().on && getPane()?.state().glInfo) || own?.blur || disc.blurInfo?.();
+    const motion = !own && fstate.fluidShutNow ? fluidMotion(fluid) : null;
+    const shutter = own ? ownExposure(own) : isFluidNow ? dyeExposure(motion) : painterExposure(bInfo, blurNow);
     // Use travel in the displayed frame only if its shutter actually
     // ran. Never reuse the previous moving frame's ghost measurement.
     if (f.shown2Now && m?.kind === 'S' && activeChart() === 'globe' && shutter.active) f.exposurePx = stepPx;

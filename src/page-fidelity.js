@@ -30,7 +30,8 @@ export function createPageFidelity(deps) {
     page,
   } = deps;
   // (a drag paints: the Fluid, the Jets and the Clocks with their pencil on, and Draw with any tool but the hand: draw-ui.js)
-  const fluidMotion = (fluid) => fluid?.gl?.getMotionStats?.() ?? fluid?.stats?.();
+  // (of the engine: where a print with a renderer of its own stands in its seat it rests, and what it says is of a picture that is gone)
+  const fluidMotion = (fluid) => (fluid?.standsIn?.() ? null : fluid?.gl?.getMotionStats?.() ?? fluid?.stats?.());
   const paintMode = () => !!(((fluidy() || getFluid()?.hasOverlay?.()) && getFluid()?.isPainting?.()) || deps.isDrawPainting?.());
 
   // What starts with the telemetry (page-telemetry.js); null until then.
@@ -189,9 +190,9 @@ export function createPageFidelity(deps) {
     zoomActiveGlobal: false, nonFluidZoomSettled: false, fidZoomingNow: false, turnPx: 0, stepPxCombined: 0, wheelActiveNow: false,
     // watchSize: the renderer's own count of the frame, and whether the picture has another size
     gpuMFrame: null, dimensionsChanged: false,
-    // readScene: what flows (the Waves, or the dye of the Jets and the Fluid; fm and stepClock are the dye solver's), whether it is
+    // readScene: what flows (a print with a renderer of its own, the Waves or the Ripples, or the dye of the Jets and the Fluid; fm and stepClock are the dye solver's), whether it is
     // paused and no brush can change it
-    isWavesNow: false, dyeNow: false, fm: null, stepClock: null, printPaused: false, pausedNow: false,
+    ownNow: false, dyeNow: false, fm: null, stepClock: null, printPaused: false, pausedNow: false,
     // sampleFlow: a quality switch in this frame, and the scene's picture (null: none to read)
     hadQualityTransition: false, sceneTex: null,
     // samplePicture: what the painter of the pattern said of its resolution (null: a flow drew it, or nothing)
@@ -269,20 +270,22 @@ export function createPageFidelity(deps) {
   /** What flows in the picture, and whether it stands still for a pause. */
   function readScene(f) {
     const { fluid, playCtrl, isFluidNow } = f;
-    // A running dye solver supplies the scene in both Jets and Fluid.
-    // Waves shares the loop but has no advected dye.
-    const isWavesNow = isFluidNow && !!fluid.isWaves?.(), dyeNow = isFluidNow && !isWavesNow;
+    // A running dye solver supplies the scene in both Jets and Fluid. The
+    // Waves and the Ripples share the loop but have no advected dye, and
+    // what the resting engine has is of another picture.
+    const ownNow = isFluidNow && !!fluid.standsIn?.(), dyeNow = isFluidNow && !ownNow;
     const fm = dyeNow ? fluid.getFidelityMetrics() : null;
     const stepClock = dyeNow ? fluid.getStepClock?.() : null;
     const printPaused = dyeNow && !!playCtrl.isPrintPaused?.(), pausedNow = printPaused && !paintMode();
-    f.isWavesNow = isWavesNow; f.dyeNow = dyeNow; f.fm = fm; f.stepClock = stepClock; f.printPaused = printPaused; f.pausedNow = pausedNow;
+    f.ownNow = ownNow; f.dyeNow = dyeNow; f.fm = fm; f.stepClock = stepClock; f.printPaused = printPaused; f.pausedNow = pausedNow;
   }
 
-  /** The switches of quality that the flow made since the last frame, each told to the tracker and to the episode. */
+  /** The switches of quality that the flow made since the last frame, each told to the tracker and to the episode. (Those of an engine that rests are taken, and told to nobody: they were made for the print before) */
   function noteFlowSwitches(f) {
     const { fluid, slidingNow } = f;
     let hadQualityTransition = false;
     for (const tr of fluid.consumeTransitions()) {
+      if (f.ownNow) continue;
       if (!slidingNow || tr.abrupt || tr.kind !== 'init') fidelity.noteTransition(tr.kind, tr);
       if (QUALITY_TRANSITION_KINDS.has(tr.kind) && !(tr.kind === 'child-init' && tr.initial)) {
         hadQualityTransition = true;
@@ -295,12 +298,12 @@ export function createPageFidelity(deps) {
 
   /** Everything that is measured of a flow's picture in one frame. */
   function sampleFlow(f) {
-    const { t, fluid, exposurePx, gpuMFrame, isWavesNow, fm } = f;
+    const { t, fluid, exposurePx, gpuMFrame, ownNow, fm } = f;
     // (a flow says how its picture is made once it has one: the programs of the look at it would be made before the flow's own)
     if (fm) ensureFidelityGlAttached(fluid);
     if (gpuMFrame) noteGpuMetrics(gpuMFrame, t);
     if (fm) fidelity.sampleMetrics(onScreen(fm), exposurePx);
-    else if (isWavesNow) waves.sample(fluid, exposurePx);
+    else if (ownNow) waves.sample(fluid, exposurePx);
     else patternQuality.sampleNonFluidFidelity(f);
     noteFlowSwitches(f);
     // (the picture before its glow, where it has one)
@@ -309,7 +312,7 @@ export function createPageFidelity(deps) {
     pausedStars.frame(f);
     sceneSample.cadence(f);
     sceneSample.frame(f);
-    if (isWavesNow) waves.look(f);
+    if (ownNow) waves.look(f);
     if (getSlideSettleFrames() > 0 && !f.pendingSlide) decSlideSettleFrames();
   }
 
@@ -404,7 +407,7 @@ export function createPageFidelity(deps) {
     const fluid = getFluid();
     if (isShown3() && !isShown2()) surfaceQuality.sample({ stage: getStage(), m: page.view.m, print: page.print, fluid });
     else if (!fluidy()) patternQuality.sampleNonFluidFidelity();
-    else if (fluid?.isWaves?.()) waves.sample(fluid);
+    else if (fluid?.standsIn?.()) waves.sample(fluid);
     else {
       const fm = fluid?.getFidelityMetrics?.();
       fidelity.sampleMetrics(fm ? onScreen(fm) : { ppt: 1, simPpt: 1, drsScale: 1, source: page.print.kind || 'fluid', canvasW: c2El?.width || 0, canvasH: c2El?.height || 0 });

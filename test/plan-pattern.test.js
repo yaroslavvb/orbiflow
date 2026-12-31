@@ -1787,9 +1787,9 @@ function plannedStage() {
 }
 
 // ══════════════════════════════════════ a combination, and a run of it ═══════════════════════════════════════════
-const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'waves', 'clocks'];   // (print-kinds.js, PRINTS)
+const PRINTS = ['chain', 'commas', ...MOTIFS, 'weave', 'kagome', ...CELL_PRINTS, 'quotient', 'pants', 'fluid', 'jets', 'fields', 'waves', 'clocks'];   // (print-kinds.js, PRINTS)
 // (page-ask.js: strandy, fluidy, woven; print-kinds.js: figured)
-const jetsLike = (kind) => kind === 'jets' || kind === 'waves';
+const jetsLike = (kind) => kind === 'jets' || kind === 'fields' || kind === 'waves';
 const figuredOf = (kind) => kind === 'commas' || (isMotifReal(kind) && !usesScrollLayoutReal(kind));
 const strandyOf = (kind) => !figuredOf(kind) && kind !== 'weave' && kind !== 'kagome' && kind !== 'fluid' && !jetsLike(kind) && !usesScrollLayoutReal(kind);
 const fluidyOf = (kind) => kind === 'fluid' || jetsLike(kind);

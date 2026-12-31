@@ -1,0 +1,220 @@
+// fields.js — the Waves print: the waves of a differential equation on the surface, one of a few to choose from, that keep to the colors and the times of its symmetries ("Time + Color").
+// His typed ask of Wed 30 Dec 2026: "implement another layer … with some extra choices of layers using other differential equations. Differential equations that obey the color and time
+// symmetries … I basically want to play around with novel animations after specifying orbifolds/symmetries". And that evening: "I want to avoid the visible boundary that defines fundamental domain".
+//
+// The film is A(x, t) = e^{iωt} B(x), and B is worked out once, on the surface's own piece (field-piece.js has the law of its walls, field-gl.js the steps on the card, fields-gl.js the picture). An
+// equation belongs here if it is one that a turn of the phase leaves as it is: then an offset of time is a turn, and a reversal of time is the field turned over, whatever surface and law he sets. And a color is a field of its own,
+// which goes everywhere and passes through those of the other colors, so that where a symmetry changes them they mix, and no copy of the piece has an edge.
+// Each row says what the card is told of it: how long its waves are, how fine its grid, its numbers, what it begins with, how many steps it takes to form.
+//
+//   buildFields(model, domain, tc, look) -> the set that the loop and the card go by; carryFields(prev, next)
+//
+// Pure: no DOM, no WebGL (test/fields.test.js).
+
+import { TC_PERIOD } from './tc-store.js';
+import { JET_INKS, tcInk } from './ink-palette.js';
+import { shapeOfKey } from './fluid-domain-key.js';
+import { fieldPiece, gridOf, sourcesOf } from './field-piece.js';
+import { patchesOf, ringsOf, startOf, stirOf, stirsOf } from './field-start.js';
+import { createStates, quantumGrid, quantumKeeps } from './field-quantum.js';
+import { clamp } from './gl-math.js';
+
+const TAU = 2 * Math.PI;
+/** The grid has so many texels either way at the most. */
+const MOST = 250;
+/** So many steps the Crystal is to form in, about. */
+const LONG = 3600;
+/** How far out of its middle a piece with a cusp or a funnel is asked how fine its grid is to be, in the disc's radius: beyond it the waves are let grow too small for it. */
+const BODY = 0.8;
+
+/** What the grid is measured by: the least and the most that the chart's unit is long on the piece, on its body and on all of it, and the mean. */
+function unitsOf(P) {
+  const R = P.ways.reduce((a, r) => Math.max(a, r), 0);
+  if (P.kind === 'E') return { least: 1, most: 1, mean: 1 };
+  if (P.kind === 'S') return { least: 2 / (1 + R * R), most: 2, mean: 2 / (1 + R * R / 3) };
+  const r = P.hasIdeal ? Math.min(BODY, R) : R;
+  return { least: 2, most: 2 / (1 - r * r), mean: 2 / (1 - r * r / 2) };
+}
+/** How wide a texel is in the chart where the finest place of the piece is to have `texels` of them to a length `long` of the surface, and no more than the card has room for. */
+const texelFor = (P, long, texels, unit) => Math.max(long / (texels * unit), Math.max(P.box[2] - P.box[0], P.box[3] - P.box[1]) / MOST);
+
+/**
+ * How long a wave is, as a part of the piece's size. On a wallpaper, whose piece is some 255 px across at the opening view of a laptop, it is `px` long there; on a larger piece longer, and on a smaller one shorter, but by less
+ * than the piece is (`by`), so that a triangle of the hyperbolic plane has a few of them and a surface with two handles no single one; and never more than the part `most`. (By eye, on the sheets of the first evening)
+ */
+const PX = { H: 211, E: 180, S: 423 };
+const sideOf = (P) => P.size * PX[P.kind];
+const partOf = (P, px, by, most) => Math.min(most, (px * (sideOf(P) / 255) ** by) / sideOf(P));
+/** How many of its own units an equation has across a piece larger than a wallpaper's, by the many that it has across that. */
+const unitsAcross = (P, many) => many * Math.max(1, sideOf(P) / 255) ** 0.5;
+/** Is there a mirror, or a glide, that changes the colors? */
+const isMirrored = (P) => P.walls.some((w) => w.flip && P.kinds[w.vi].p.some((to, c) => to !== c));
+/**
+ * Which tiles of a set have a field: one for each color, and where time turns round one for the other way too. Of the law's colors those that the piece's own, the first, becomes in some copy, that way. (Of four colors that go on by two
+ * steps at a time there are two.)
+ */
+const waysOf = (P) => (P.kinds.some((k) => k.r) ? 2 : 1);
+const usedOf = (P, K, ways) => Array.from({ length: K * ways }, (_, i) => P.kinds.some(({ r, p }) => (ways < 2 || !!r === i >= K) && (P.n < 2 || p[0] === i % K)));
+const numbersOf = (list) => { const out = new Array(16).fill(0); list.forEach((four, i) => four.forEach((v, j) => { out[4 * i + j] = v; })); return out; };
+
+/**
+ * The equations. `make(P, sources, { size, shape, K, colorOf })` gives what the card is told; K: how many inks there are, a field for each.
+ *   wave            how long its waves are, in the surface's measure
+ *   dx, dt, num     how wide a texel is in the chart, how long a step, and the equation's numbers, four fours (field-equations.js)
+ *   forms, lives    how many steps until it has formed; and for how much of its own time a second it goes on after that (0: it stands)
+ *   tiles, ways     a field for each color, side by side; and twice as many where the waves of the copies whose time turns round are told apart
+ *   states(G, from)   of those by the processor: what finds them, a little at a time, and `from` what stood before, under a slider
+ *   begin(G, begins)   what it begins with on the grid (field-start.js); `begins` false: what stays with it alone, for the field goes on
+ * `by` is how it is worked out (field-gl.js): `plain`, `crystal` or `pool`, by steps on the card, or `states`, by the processor (field-quantum.js); `look` is how it is lit (field-look.js); `name` and `says` are the list's; `shape` is what the third slider is, { name, min, max, step, value, says }.
+ */
+export const EQUATIONS = [
+  {
+    id: 'pool', name: 'Pool', says: 'the wave equation, stirred at every center: nets of light on the floor of a pool', by: 'pool', look: 4,
+    shape: { name: 'Depth', min: 0.25, max: 0.7, step: 0.05, value: 0.45, says: 'how deep the floor lies: soft light, then burning lines' },
+    make(P, sources, { size, shape, K }) {
+      // (a wave has run out after three and a half of its lengths; and the pool is at rest after five times as long)
+      const wave = partOf(P, 140, 0.4, 0.8) * size * P.size, unit = unitsOf(P), dx = texelFor(P, wave, 22, unit.most), way = 0.6 * dx * unit.least, turn = Math.acos(1 - 0.5 * (TAU * way / wave) ** 2), ways = waysOf(P), lost = Math.exp(-way / (3.5 * wave)), wide = 0.22 * wave;
+      const stirs = stirsOf(P, sources, { wave, colorOf: () => 0 }), kinds = stirs.length;
+      // (each source a part of the period after the one before, so that the light never goes out everywhere at once; without a law of colors each has a color of its own, and a color that has none the first's, later)
+      const list = P.n > 1 ? stirs.map((s) => ({ ...s, late: (s.f % 3) / 3 })) : Array.from({ length: Math.max(K, kinds) }, (_, i) => ({ ...stirs[i % kinds], color: i % K, late: (i % 3) / 3 }));
+      return {
+        wave, dx, dt: 1, ways, tiles: K, extra: [shape, 0], forms: Math.ceil((17.5 * wave) / way), lives: 0, rounds: TAU / turn,
+        num: numbersOf([[lost * Math.cos(turn), -lost * Math.sin(turn), lost * lost * Math.cos(2 * turn), -lost * lost * Math.sin(2 * turn)], [(way / dx) ** 2, 0.00625, (1.42 * way * way) / (wide * wide), 0.25]]),
+        begin: (G) => stirOf(P, list, G, { wave, wide, tiles: K, ways, sources }),
+      };
+    },
+  },
+  {
+    id: 'quantum', name: 'Quantum', says: 'Schrödinger: two standing waves of the surface, one that turns once in the period and one twice', by: 'states', look: 3,
+    shape: { name: 'Beat', min: 0, max: 1, step: 0.05, value: 0.45, says: 'how much there is of the second wave: with none the figure stands and only its hues go round' },
+    make(P, sources, { size, shape }) {
+      // (the colors go round with the phase, a wheel of them where the law has none, and two inks where time turns round, for there a wheel would run back. Where a mirror changes the colors, or they change otherwise than by a step round,
+      // each has a wave of its own, and of either way: by one phase the wave would be nothing all along that mirror. Those of the other way stand turned over already, and the walls exchange them. A mirror that only turns time round
+      // needs no second: the wave is real along it, but by the time that the first state is nothing there the second is at its height)
+      const wave = partOf(P, 115, 0.4, 0.7) * size * P.size, back = waysOf(P), isParted = isMirrored(P) || !quantumKeeps(P), ways = isParted ? back : 1, K = P.n > 1 ? P.n : back, tiles = isParted ? K : 1, all = tiles * ways;
+      const its = isParted ? { ...P, n: all, kinds: P.kinds.map((k) => ({ ...k, p: Array.from({ length: all }, (_, i) => (P.n > 1 ? k.p[i % K] : i % K) + K * ((i >= K) !== !!k.r ? ways - 1 : 0)) })) } : P;
+      return {
+        wave, dx: quantumGrid(its, { wave, tiles: all }), dt: 1, num: numbersOf([]), forms: 1, lives: 0, tiles, ways, extra: [shape, isParted ? 2 : P.n > 1 || back > 1 ? 1 : 0], ...(P.n < 2 && back > 1 ? { K, inks: [JET_INKS[0], JET_INKS[4]] } : {}),
+        states: (G, from) => createStates(its, G, sources, { wave, tiles: all, from }), begin: () => ({}),
+      };
+    },
+  },
+  {
+    id: 'crystal', name: 'Crystal', says: 'Swift–Hohenberg: gems in a setting, another crystal for every surface', by: 'crystal', look: 1,
+    shape: { name: 'Another', min: 1, max: 9, step: 1, value: 1, says: 'a surface has several crystals that stand: this one begins from another seed' },
+    make(P, sources, { size, shape, K }) {
+      // (fifteen texels to a wave where the piece is as crowded as in its mean, and nine at its farthest corner: with ten and six a gem in a sharp corner of mirrors had a faint star. Where the crystal would be too long in forming, fewer)
+      const wave = partOf(P, 204, 0.4, 0.8) * size * P.size, q = TAU / wave, tau = 0.5, unit = unitsOf(P), stepOf = (dx) => Math.min(0.2, (0.75 * 2 * Math.sqrt(tau)) / Math.max(1, 5.334 / (q * dx * unit.least) ** 2 - 1));
+      const fine = Math.min(texelFor(P, wave, 15, unit.mean), texelFor(P, wave, 9, unit.most)), dx = fine * clamp(Math.sqrt(100 / stepOf(fine) / LONG), 1, 1.5), dt = stepOf(dx);
+      // (its colors crowd one another and take turns, g and β. Where a mirror changes them that would make both nothing along it, and the mirror a line: there they hardly heed one another)
+      const [g, beta] = isMirrored(P) ? [0.2, 0] : [0.7, K > 1 ? 0.8 : 0];
+      const ways = waysOf(P), used = usedOf(P, K, ways);
+      return { wave, dx, dt, num: numbersOf([[q, 0.5, g, beta], [tau, 0.25]]), forms: Math.ceil(100 / dt), lives: 0, tiles: K, ways, begin: (G) => ringsOf(P, G, { wave, tiles: K * ways, used, seed: Math.round(shape) }) };
+    },
+  },
+  {
+    id: 'spirals', name: 'Spirals', says: 'Ginzburg–Landau: rings run out of every center, and spirals where a turn costs time', by: 'plain', look: 0,
+    shape: { name: 'Winding', min: 0.4, max: 2, step: 0.05, value: 1, says: 'how tightly the spirals wind and how the rings push one another' },
+    make(P, sources, { size, shape: c, K, colorOf }) {
+      // (with the first q2 a spiral and a ring come to rest together. Without a spiral the waves are stronger with the second)
+      const ways = waysOf(P), many = usedOf(P, K, ways).filter(Boolean).length, wave = partOf(P, 62 * many ** 0.35, 0.45, 0.55) * size * P.size, stirs = stirsOf(P, sources, { wave, colorOf }), q2 = stirs.some((s) => s.arms) ? 0.096 : 0.2, D = q2 * (wave / TAU) ** 2, unit = unitsOf(P), dx = texelFor(P, wave, 18, unit.most);
+      const dt = Math.min(0.1, (0.2 * dx * dx * unit.least ** 2) / D);
+      return {
+        wave, dx, dt, num: numbersOf([[c - q2 * c, 0, c, D], [3, 1 / wave]]), forms: Math.ceil((q2 < 0.1 ? 190 : 90) / dt), lives: 0, tiles: K, ways,
+        begin: (G, begins) => startOf(P, stirs, G, { wave, tiles: K, ways, begins }),
+      };
+    },
+  },
+  {
+    id: 'storm', name: 'Storm', says: 'Ginzburg–Landau past where any wave is stable: weather in two lights, or one for each color', by: 'plain', look: 2,
+    shape: { name: 'Wildness', min: 1.4, max: 3, step: 0.05, value: 2, says: 'from large soft shapes to fine dark ones' },
+    make(P, sources, { size, shape: c, K }) {
+      const own = (P.size * size) / unitsAcross(P, 26), D = own * own, unit = unitsOf(P), dx = texelFor(P, own, 1 / 0.8, unit.mean), dt = Math.min(0.12, (0.3 * dx * dx * unit.least ** 2) / (2 * D)), ways = waysOf(P), used = usedOf(P, K, ways);
+      return { wave: 10 * own, dx, dt, num: numbersOf([[0.8 + 0.5 * (c - 1.4), -1, c, D], [0, 1 / (6 * own)]]), forms: Math.ceil(40 / dt), lives: 0.35, tiles: K, ways, begin: (G) => patchesOf(P, G, { tiles: K * ways, used, count: 12 }) };
+    },
+  },
+];
+export const EQUATION_IDS = EQUATIONS.map((e) => e.id);
+export const equationOf = (id) => EQUATIONS.find((e) => e.id === id) ?? EQUATIONS[0];
+
+/** How large the waves are, by what each equation has as its own; and what the page opens with. */
+export const FIELD_SIZE = Object.freeze({ min: 0.5, max: 2, step: 0.05, value: 1 });
+export const FIELD_LOOK = Object.freeze({ equation: EQUATIONS[0].id, size: FIELD_SIZE.value, shape: null });
+/** A size, or a shape of the equation `id`, brought onto the slider's own steps; null for one that is no number. */
+const onSteps = ({ min, max, step }, v) => (Number.isFinite(v) ? clamp(Number((min + Math.round((v - min) / step) * step).toFixed(3)), min, max) : null);
+export const sizeOf = (v) => onSteps(FIELD_SIZE, v);
+export const shapeOf = (id, v) => onSteps(equationOf(id).shape, v);
+
+/**
+ * The inks of a set, and with them its fields: { K, tones: [{ a, b }], colorOf(source) }. Under a law of colors those of the law, and the piece at home sends the first of them, so that every copy sends its own. Else the Rings have
+ * the features' own, as their marks and their jets have them, three at the most, and two where there are rings that run in as well; the Nets three, the Gems two, and the Storm its two lights.
+ */
+function inksOf(P, sources, look) {
+  if (P.n > 1) return { K: P.n, tones: Array.from({ length: P.n }, (_, c) => tcInk(P.n, c)), colorOf: () => 0 };
+  if (look) { const K = look === 4 ? 3 : look === 1 ? 2 : 1; return { K, tones: JET_INKS.slice(0, K), colorOf: () => 0 }; }
+  const numberOf = (s) => ((s.fi % 8) + 8) % 8, own = [...new Set(sources.map(numberOf))], K = Math.min(4 - waysOf(P), own.length);
+  return { K, tones: own.slice(0, K).map((i) => JET_INKS[i]), colorOf: (s) => own.indexOf(numberOf(s)) % K };
+}
+
+/** The piece of a surface's own domain under a law, and its sources: a slider of the print's own changes neither, nor the grid of a texel's width that it had. */
+const pieces = new WeakMap();
+function pieceOf(model, domain, tc) {
+  const law = tc ? tc.uid : 0, had = pieces.get(domain);
+  if (had?.law === law) return had;
+  const P = fieldPiece(domain, tc), it = P && { law, P, sources: sourcesOf(model, domain, P), grid: null };
+  if (it) pieces.set(domain, it);
+  return it;
+}
+
+/**
+ * The Waves on the surface: what the loop keeps as its set, with neither jets nor wells. `domain`: the surface's own piece (baseFluidDomain); `tc`: the plan of the assignment that is on, on it, or null; `look`: { equation,
+ * size, shape (null: the equation's own) }. `problem`: why the law is not kept in full, or ''.
+ */
+export function buildFields(model, domain, tc, look = FIELD_LOOK) {
+  const eq = equationOf(look.equation), it = pieceOf(model, domain, tc);
+  if (!it) return null;
+  const { P, sources, law } = it, size = sizeOf(look.size) ?? FIELD_SIZE.value, shape = shapeOf(eq.id, look.shape) ?? eq.shape.value, inks = inksOf(P, sources, eq.look), { begin: make, ...made } = eq.make(P, sources, { size, shape, K: inks.K, colorOf: inks.colorOf });
+  if (it.grid?.dx !== made.dx) it.grid = gridOf(P, made.dx);
+  // (what the field begins with, or keeps: a slider that changes neither the grid nor the waves changes nothing of it)
+  const starts = [shapeOfKey(domain.key), law, eq.id, size, eq.id === 'crystal' ? shape : ''].join('|');
+  return {
+    fields: true, kind: P.kind, key: domain.key, sig: domain.tcSig || '', radius: 0, jets: [], wells: [], period: tc?.period ?? TC_PERIOD, tc, law, equation: eq.id, by: eq.by, look: eq.look, size, shape, problem: '',
+    piece: P, sources, grid: it.grid, make, begin: null, inks: inks.tones, K: inks.K, extra: null, ...made, ...fieldsOf(P, made.K ?? inks.K, eq.by, made), starts, stamp: `${starts}|${made.num?.join() ?? shape}`, goesOn: false, heals: Math.ceil(0.4 * made.forms),
+  };
+}
+/**
+ * What the picture has: how many tiles its pictures have side by side (`shows`), in how many ways each ink comes, and which of those there are, a bit for each. The Pool's two ways are one water when it is read; and the Quantum has a
+ * tile for each, or one for all of its colors.
+ */
+function fieldsOf(P, K, by, { tiles, ways }) {
+  const seen = by === 'pool' ? 1 : ways, used = by === 'pool' ? Array.from({ length: K }, (_, c) => P.n < 2 || P.kinds.some(({ p }) => p[0] === c)) : usedOf(P, K, ways);
+  return { shows: tiles * seen, seen, used: used.reduce((bits, is, i) => bits | (is ? 1 << i : 0), 0) };
+}
+/** What the card is to have for an equation before anybody has pressed the print, as a set of it would say (field-gl.js, wants). */
+export const needsOf = (id) => ({ fields: true, by: equationOf(id).by });
+
+/** The next set goes on from what the card has of the last, under a slider: the same equation, on the same surface reshaped, or in another size, and under the same law. Else it begins; and what it begins with is worked out here. */
+export function carryFields(prev, next) {
+  if (!next) return next;
+  next.goesOn = !!prev?.fields && prev.equation === next.equation && prev.law === next.law && prev.K === next.K && prev.kind === next.kind && prev.sig === next.sig && !(next.equation === 'crystal' && prev.shape !== next.shape);
+  next.begin = next.goesOn && prev.starts === next.starts ? prev.begin : next.make(next.grid, !next.goesOn);
+  return next;
+}
+
+/** When a wave is at its height at a source, in a copy of the value `value` (tc-group.js): { every, at }, seconds of the print's clock (play-legs.js). */
+export const crestAt = (set, value) => ({ every: set.period, at: set.period * ((value ? value.t / set.tc.m : 0) % 1) });
+
+const toLight = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), fromLight = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055), meanOf = (list) => fromLight(list.reduce((s, v) => s + toLight(Math.min(1, v)), 0) / list.length);
+/** How strong each color's light is in the mean, by the look: 0 the Rings, 2 the Storm's colors, 3 the Quantum's inks, 4 the Nets (field-look.js, mixed). Read off their pictures. */
+const MUCH = { 0: 0.21, 2: 0.2, 3: 0.3, 4: 0.16 };
+const BACK = { dark: [0.030, 0.035, 0.050], light: [0.975, 0.970, 0.955] };
+/** The picture of a set in the mean, over all of a period and all of its inks: what a place shows where the copies are smaller than its pixels. */
+export function evenTone({ look, inks, K, extra }, dark) {
+  return [0, 1, 2].map((i) => {
+    if (look === 1) return dark ? 0.3 * meanOf(inks.map(({ a }) => a[i])) + 0.24 * [0.98, 0.72, 0.26][i] : 0.55 * meanOf(inks.map(({ a }) => a[i])) + 0.34 * [0.95, 0.9, 0.8][i];
+    if (look === 2 && K < 2) return dark ? 0.35 * [1.2, 1.22, 1.27][i] : 0.35 * [1.15, 1.13, 1.09][i] + 0.29;
+    if (look === 3 && !extra[1]) return dark ? [0.36, 0.34, 0.5][i] : [0.62, 0.55, 0.62][i];
+    const sum = inks.reduce((s, { a }) => s + MUCH[look] * (dark ? a[i] : 1.02 - a[i]), 0), gone = Math.exp(-1.5 * sum);
+    return dark ? BACK.dark[i] * gone + 1 - gone : BACK.light[i] * gone;
+  });
+}

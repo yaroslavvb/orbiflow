@@ -139,7 +139,7 @@ function stand(sig, kind, { dec = false, card = 'desktop_high', level = 0 } = {}
 test('the stage draws a flow about that place, as near as it is read, and the figure is told both; what stands, and the Ripples, whose rings are so many px wide, are drawn as they were, and so is all of it on other cards', () => {
   for (const sig of ['oo', 'ooo', '3333', '22f', '23i', 'ff']) {
     const chain = stand(sig, 'chain');
-    for (const kind of ['jets', 'fluid']) {
+    for (const kind of ['jets', 'fluid', 'fields']) {
       const s = stand(sig, kind), f = s.frame(), name = `${sig}, ${kind}`;
       assert.ok(f.near && f.view && f.cell.lens === s.told.zoom && f.cell.reach === 0 && s.told.chart === 'disc', name);
       assert.ok(matDiff(s.from(), f.view) < 1e-12, `${name}: the picture is seen from where it is read`);
@@ -202,7 +202,7 @@ test('the closed figure asks for a finer ink under a flow, with the scissors on 
     page.layout.decomposing = true; print.paint(true); print.paint(true); assert.equal(print.inkAsked(), 1408, `${sig}, with the scissors on`); assert.equal(print.inkWithin(), 1, `${sig}: anywhere in the small pane's`); page.layout.decomposing = false; print.paint(true); print.paint(true);
     told.level = 1; assert.equal(print.inkAsked(), 1024, `${sig}, on a lower level`); told.level = 0;
     told.piece = { ...told.piece, tc: {} }; assert.equal(print.inkAsked(), 0, `${sig}, by an assignment`);
-    assert.equal(stand(sig, 'chain').print.inkAsked(), 0, sig); assert.equal(stand(sig, 'jets', { card: 'tablet_high' }).print.inkAsked(), 0, sig);
+    for (const kind of ['chain', 'waves', 'fields']) assert.equal(stand(sig, kind).print.inkAsked(), 0, `${sig}, ${kind}: no ink of the engine's`); assert.equal(stand(sig, 'jets', { card: 'tablet_high' }).print.inkAsked(), 0, sig);
   }
   const { print, m } = stand('oo', 'jets'); whole(makeOpen(m)); print.unfold({ t: 1, tile: 0 }); print.paint(true); assert.equal(print.inkAsked(), 1408, 'shut as yet');
   print.unfold({ t: 0.6, tile: 0 }); print.paint(true); assert.equal(print.inkAsked(), 0, 'on its way');

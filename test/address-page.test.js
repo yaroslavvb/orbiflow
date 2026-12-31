@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { playApart } from '../tools/lib/page-twin/thread.mjs';
+import { EQUATIONS, shapeOf } from '../src/fields.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let dir = '';
@@ -221,6 +222,35 @@ test('n-1214-155117: the view that he chose stays with every surface, over a rel
   assert.deepEqual(inView(said.slice(-4)), ['ff band', 'f× band', '3333 disc', 'ff klein']);
   // (loaded again in the middle of it, the page goes on as it would have: on ff the band is no sign of a choice, and the tab remembers whose it was)
   await Promise.all(['band', 'log'].map(async (chart) => { const at = its[chart][1], [here, on] = await again(at, says('237')); assert.deepEqual([here.bar, ...inView([on])], [at.bar, `237 ${chart}`], chart); }));
+});
+
+// His ask, typed Wed 30 Dec 2026, about 21:30: "another layer … with some extra choices of layers using other differential equations … I basically want to play around with novel animations". (The rows by themselves: fields-rows.test.js.)
+test('the Waves\' equation, their size and the equation\'s own number, set on the long list: the page and the address have them, a reload has them again, a surface that is typed and another print keep them, and an address that does not say them opens as the page does', async () => {
+  const hold = [{ act: 'pointerdown', on: '#print-pick', type: 'touch' }, ...rest(40), { act: 'pointerup', type: 'touch' }, ...rest(3)], away = [{ act: 'click', on: '#print-pick' }, ...rest(6)], set = (js) => [run(js), rest(25)];
+  /** A slide of one of the three, to these parts of its way. The rest of the list makes way for it, and is there again with the next hold. */
+  const slide = (on, ...places) => [hold, ...places.map((f) => ({ act: 'range', on, f })), { act: 'range', on, f: places.at(-1), last: true }, ...rest(25), away];
+  const LOOK = { act: 'run', js: `const s = o.state(), f = o.fields(), row = (id) => { const el = document.getElementById(id); return !el.hidden && !el.parentElement.hidden; }, log = o.skipLog.flush('manual'); return JSON.stringify({ sig: s.sig, print: s.print, look: s.fieldLook, runs: f.on ? [f.equation, f.size, f.shape] : null, t: f.t, rows: ['print-equation', 'print-fsize', 'print-fshape', 'print-nozzle'].filter(row), shown: ['equation-out', 'fsize-out', 'fshape-lab', 'fshape-out'].map((id) => document.getElementById(id).textContent), bar: decodeURIComponent(location.hash), log: (log?.trace ?? []).filter((x) => /^(equation|field)/.test(x.op)).map((x) => [x.op, x.from, x.to]), session: Object.fromEntries(Array.from({ length: sessionStorage.length }, (_, i) => [sessionStorage.key(i), sessionStorage.getItem(sessionStorage.key(i))])) });` };
+  const said = (s) => ['eq', 'size', 'shape'].map((word) => new URLSearchParams(s.bar.slice(1)).get(word)), its = (s) => [Object.values(s.look), s.runs, s.shown], NONE = [null, null, null];
+  // (whatever equations there are: the page opens in the first of them, and the last stands at the slider's other end)
+  const [A, B] = EQUATIONS, Z = EQUATIONS.at(-1), told = ({ shape }, v) => v.toFixed(shape.step < 1 ? 2 : 0), half = shapeOf(B.id, (B.shape.min + B.shape.max) / 2), end = Z.shape.max === Z.shape.value ? Z.shape.min : Z.shape.max;
+  /** What a page says of itself that has this equation, this size and this number of its own; and what its address says of them. */
+  const stands = (e, size, v) => [[e.id, size, v], [e.id, size, v], [e.name, size.toFixed(2), e.shape.name, told(e, v)]], words = (e, size, v) => [e === A ? null : e.id, size === 1 ? null : String(size), v === e.shape.value ? null : String(v)], first = stands(A, 1, A.shape.value);
+  const [opens, held, slid, other, bare, link, api, weave, back] = await walk('#k=3333&print=fields', LOOK, hold, LOOK, away, slide('#equation-range', 0.34, 0.67, 1), slide('#equation-range', 1 / (EQUATIONS.length - 1)), slide('#fsize-range', 0.6, 0.2), slide('#fshape-range', 0.5), LOOK, typed('*642'), LOOK,
+    type('k=532&print=fields'), LOOK, type(`k=3333&print=fields&eq=${Z.id}&size=0.7&shape=${end}`), LOOK, set(`o.fieldLook({ equation: '${B.id}', shape: ${half} })`), LOOK, set("o.setPrint('weave')"), LOOK, set("o.setPrint('fields')"), LOOK);
+  assert.deepEqual([its(opens), said(opens), opens.rows], [first, NONE, []]); assert.deepEqual(held.rows, ['print-equation', 'print-fsize', 'print-fshape'], 'a hold of the key brings the rows, and none of the Jets\'');
+  assert.deepEqual([its(slid), said(slid)], [stands(B, 0.8, half), words(B, 0.8, half)]);
+  assert.deepEqual(slid.log, [['equation', A.id, Z.id], ['equation', Z.id, B.id], ['fieldSize', 1, 0.8], ...(half === B.shape.value ? [] : [['fieldShape', B.shape.value, half]])], 'four slides, and one entry of the log for each');
+  assert.deepEqual([other.sig, ...its(other), said(other)], ['*642', ...its(slid), said(slid)], 'another surface, typed');
+  assert.deepEqual([bare.sig, ...its(bare), said(bare)], ['532', ...first, NONE], 'an address that does not say them');
+  assert.deepEqual([its(link), said(link)], [stands(Z, 0.7, end), words(Z, 0.7, end)]);
+  assert.deepEqual([its(api), said(api)], [stands(B, 0.7, half), words(B, 0.7, half)]);
+  // (they are the Waves', whatever other print is in front for a while: principle 5)
+  assert.deepEqual([weave.look, said(weave), its(back), said(back)], [api.look, NONE, its(api), said(api)]);
+  const [, loaded] = await again(slid, LOOK);
+  assert.deepEqual([its(loaded), loaded.bar], [its(slid), slid.bar], 'loaded again');
+  // and stopped they stand at the time that they stood at, in the page of the link too
+  const [stopped, there] = await walk(`#k=*642&print=fields&eq=${Z.id}&paused=1&time=2.5`, LOOK, rest(60), LOOK), [, anew] = await again(there, LOOK);
+  assert.deepEqual([stopped, there, anew].map((s) => [s.t, new URLSearchParams(s.bar.slice(1)).get('time'), s.bar === there.bar]), Array(3).fill([2.5, '2.5', true]));
 });
 
 // His ask, typed Mon 28 Dec 2026, about 16:54, of the very small nozzle that Orbiflow Mini had got that day: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it." (The row by itself: nozzle-row.test.js.)
