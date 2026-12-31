@@ -55,7 +55,7 @@ function openSurface(t, { sig, kind }) {
   page.view.m = figure.model; page.layout.decomposing = false; page.print.torusMode = 'paint'; page.print.kind = kind;
   const viewNow = () => ({ orders: page.view.m.st.orders, pieces: piecesOf(page.view.m), cuts: cutsOf(page.view.m) });
   page.figure.L = page.figure.now3 = build(viewNow());
-  const parts = { loop: { fstate: { drewSurface3: false } }, pacer, url: { touch() {} }, cuts: {}, meters: { recordFrame() {}, endStreak() {}, syncMon: { idle() {} }, getSkipLog: () => ({ recordAction: (what) => { hands.push(what); } }) } };
+  const parts = { loop: { fstate: { drewSurface3: false } }, pacer, url: { touch() {} }, cuts: {}, meters: { recordFrame() {}, endStreak() {}, noteStill() {}, getSkipLog: () => ({ recordAction: (what) => { hands.push(what); } }) } };
   const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? canvas : null) } });
   const surface = createPageDraw3({
     page, stage, still: false, RGB: [[1, 0, 0]], spans: {}, ensureLayoutFresh() {}, viewOf: viewNow, cutNo: () => '', getDrawing: null, shown3: () => shows.on, touch() {}, pageFidelity: { getLastGlRendererSeen: () => true },

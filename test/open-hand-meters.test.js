@@ -55,7 +55,7 @@ function openStage(t, sig, { tile = 1e-9, shutter = 2 } = {}) {
     document: { documentElement: { classList: { contains: (c) => c === 'bleed' && panel.left !== null } }, getElementById: () => null, querySelector: () => ({ getBoundingClientRect: () => ({ left: panel.left, width: 300 }) }), createElement: () => ({ getContext: () => null, style: {} }) },
   });
   t.after(() => { clock.uninstall(); globals.restore(); });
-  const page = createPageState(), parts = { loop: { fstate: {} }, pacer, url: { touch() {} }, cuts: {}, meters: { recordFrame() {}, endStreak() {}, syncMon: { idle() {} }, getSkipLog: () => null } };
+  const page = createPageState(), parts = { loop: { fstate: {} }, pacer, url: { touch() {} }, cuts: {}, meters: { recordFrame() {}, endStreak() {}, noteStill() {}, getSkipLog: () => null } };
   const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? canvas : null) } });
   const model = makeModel(parseSignature(sig)), shape = sig === 'o' ? torusSheet(model, torusCell(model, 'weave')) : sig === '**' ? printedUnfold(model, CELL) : shapeOf(model), kappa = shape.kappa ?? 0;
   const stood = { zoom: 1, off: [0, 0], goes: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
