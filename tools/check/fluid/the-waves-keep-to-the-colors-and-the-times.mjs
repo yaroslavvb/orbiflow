@@ -11,7 +11,8 @@ import { tcInk } from '../../../src/ink-palette.js';
 // generator costs, in the colors that it leads to; and where it turns time round, at the mirrored moment. Every equation, on the plane, where a place and its copy are drawn alike. (On every surface, for the fields and for the shaders' own
 // text: tools/fields-sweep.mjs, test/fields-law.test.js.)
 
-const formed = (page) => page.waitForFunction(() => { const f = window.orbiflow.fields(); return f.on && f.gl.frames > 0 && !f.forming; }, null, { timeout: 20000, polling: 50 }).then(() => true, () => false);
+// (of: the equation that the card has. While the programs of another are linked the last one's picture stands, on a slow card for seconds; and a small chip that draws a laptop's whole screen takes half a minute over the Crystal)
+const formed = (page) => page.waitForFunction(() => { const f = window.orbiflow.fields(); return f.on && f.gl.frames > 0 && f.gl.of === f.equation && !f.forming; }, null, { timeout: 45000, polling: 50 }).then(() => true, () => false);
 
 /**
  * The first generator that `which` holds of: how far, of 255, the picture where it carries the places is from what the law says (`kept`), and from the same places at the same moment in the colors that they have (`still`); over three moments. `inks`: the law's two inks,

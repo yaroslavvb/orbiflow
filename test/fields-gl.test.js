@@ -81,7 +81,8 @@ test('a slider that is moved before an equation has its programs has the field t
     give(stands); field.take(stands); field.step({ goesOn: true });
     const pressed = on(then, {}, stands), slid = on(then, { size: 1.25 }, pressed);      // (of the first of these the card hears nothing)
     assert.ok(slid.goesOn, 'the loop has it go on from the one that was pressed');
-    give(slid); did(); field.take(slid);
+    assert.equal(field.told().of, first, 'and says so as long as it has the old one');
+    give(slid); did(); field.take(slid); assert.equal(field.told().of, then);
     assert.equal(field.told().left, stepsOf(on(then, { size: 1.25 })), `${first}, ${then}, and a slider: all of its steps`);
     assert.ok(!did().includes('move'), `${first}, ${then}, and a slider: nothing of the ${first} is in it`);
     // … and a slider that goes on from what the card has does so

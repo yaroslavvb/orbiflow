@@ -44,7 +44,7 @@ const PASSES_OF = { plain: 1, crystal: 4, pool: 2 };
  */
 export function createField(gl) {
   const P = {}, vao = gl.createVertexArray(), state = stateKind(gl), soft = softKind(gl), isWhole = state.internal === gl.RGBA32F;
-  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, stamp = '', starts = '', states = null, owed = 0, born = null, piece = null;
+  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, stamp = '', starts = '', states = null, owed = 0, born = null, piece = null, of = '';      // (of: the equation that it has. The loop's set is one object, and says another as soon as it is pressed)
 
   const table = (data, w, h, internal = gl.RGBA32F, format = gl.RGBA) => { const tex = gl.createTexture(); bindTex2D(gl, tex, 0); gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data); setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); return tex; };
   function target(w, h, kind, count, filter) {
@@ -130,7 +130,7 @@ export function createField(gl) {
       if (!goesOn) { since = 0; pace = null; if (next.by === 'crystal') { begin(); wallPass('state'); } }
       isSoft = false;
     }
-    stamp = next.stamp; starts = next.starts; born = next.born; piece = next.piece;
+    stamp = next.stamp; starts = next.starts; born = next.born; piece = next.piece; of = next.equation;
     end();
   }
 
@@ -201,7 +201,7 @@ export function createField(gl) {
       if (u.uRound) gl.uniform2i(u.uRound, lat ? lat.pa.length : 0, lat && !lat.frieze ? lat.pb.length : 0);
       gl.activeTexture(gl.TEXTURE0);
     },
-    told: () => ({ grid: T ? `${T.w}x${T.h}` : '', tiles: set?.tiles ?? 0, ways: set?.ways ?? 0, steps: taken, left: states ? states.of - states.steps : left, ease, isWhole }),
+    told: () => ({ of, grid: T ? `${T.w}x${T.h}` : '', tiles: set?.tiles ?? 0, ways: set?.ways ?? 0, steps: taken, left: states ? states.of - states.steps : left, ease, isWhole }),
     /** The state as it stands, read back (for the tests and the tools). */
     read() {
       const it = T.state?.read ?? T.soft, out = new Float32Array(4 * it.w * it.h);
