@@ -125,8 +125,9 @@ export function copiesInView(grp, at, W, H, from = null, most = 900, round = nul
 // what a generator is drawn by, and its copies
 
 /**
- * What the generator is drawn by: { line, dashed, centre, near, way, horo }, each null where it has none.
+ * What the generator is drawn by: { line, wall, dashed, centre, near, way, horo }, each null where it has none.
  *   line    E: { n, c }, the line { x : n·x = c } with n a unit vector; S, H: the unit normal of { x : ⟨x, n⟩ = 0 }
+ *   wall    a mirror's stretch of it from corner to corner, where it has one; and `ways`, by which a copy of the piece has a copy of the mirror on each of its sides (tc-mirror.js)
  *   centre  a turn's centre; `near`: a point near it and where a quarter of the turn takes that point; and a third, hard by
  *           the centre, in the direction in which the mark lies (headFigure). A copy has the images of all three. `M`: the
  *           turn itself, and `sense` 1 where it goes counter-clockwise there, -1 where it goes the other way
@@ -136,7 +137,7 @@ export function copiesInView(grp, at, W, H, from = null, most = 900, round = nul
  * `shapes`: tcGenShapes' account of it (tc-over.js).
  */
 export function figureOf(kind, p0, M, shapes) {
-  const what = shapes.what, out = { kind, type: what.type, order: what.order || 0, line: null, lineDir: null, wall: null, dashed: !!shapes.dashed, centre: null, near: null, way: null, horo: null };
+  const what = shapes.what, out = { kind, type: what.type, order: what.order || 0, line: null, lineDir: null, wall: null, ways: shapes.ways || null, dashed: !!shapes.dashed, centre: null, near: null, way: null, horo: null };
   if (kind === 'E' && what.type === 'slide') { out.way = [Array.from(p0), fixOf('E')(apply3(M, p0))]; return out; }
   if (shapes.axis) out.line = kind === 'E' ? flatLine(shapes.axis.at, shapes.axis.dir) : upright(shapes.axis);
   if (shapes.axisDir) out.lineDir = shapes.axisDir.map((x) => Array.from(x));
@@ -191,7 +192,7 @@ function wallKey(kind, w, unit) {
   if (w.type === 'semi') return `m|${ptKey(kind, w.m, GRID)}`;
   return `r|${ptKey(kind, w.a, unit)}|${ptKey(kind, w.d, GRID)}`;
 }
-/** A mirror's stretch of line (tc-over.js, mirrorWallOf) as the symmetry C carries it. `fix`: fixOf(kind). */
+/** A mirror's stretch of line (tc-mirror.js) as the symmetry C carries it. `fix`: fixOf(kind). */
 export function mapWall(kind, fix, C, w) {
   const a = fix(apply3(C, w.a));
   if (w.type === 'seg') return { type: 'seg', a, b: fix(apply3(C, w.b)) };
@@ -283,20 +284,25 @@ export function figureCopies(grp, fig, list, was = null, since = null, round = n
   if (fig.centre) oncePoint(fig.centre);
   if (fig.way) once('w', keyOf(fig.way[0], unit));
   if (fig.horo) once('h', keyOf(fig.horo.n));
+  // (a mirror that lies on several sides of the piece is met by each of them: by the one side that the generator is, a copy whose own part of it is out of the picture was missing. Where the list has all copies there are it is met anyway)
+  const ways = fig.ways && !fewCopies(grp) ? fig.ways : [null];
   for (const { M: C } of list) {
-    // (every line that a generator of a tube goes along is its waist, and round the ring there is one)
-    if (fig.line && kind !== 'E' && !round) {
-      const n = upright(apply3(C, fig.line)), key = lineKey(kind, n, scale);
-      if (once('l', key)) {
-        const dir = fig.lineDir ? dirOf(n, key, C) : null;
-        out.lines.push(n);
-        out.lineDirs.push(dir);
-        if (dir) out.went.set(key, dir);
+    for (const way of ways) {
+      const D = way ? mul3(C, way) : C;
+      // (every line that a generator of a tube goes along is its waist, and round the ring there is one)
+      if (fig.line && kind !== 'E' && !round) {
+        const n = upright(apply3(D, fig.line)), key = lineKey(kind, n, scale);
+        if (once('l', key)) {
+          const dir = fig.lineDir ? dirOf(n, key, C) : null;
+          out.lines.push(n);
+          out.lineDirs.push(dir);
+          if (dir) out.went.set(key, dir);
+        }
       }
-    }
-    if (fig.wall) {
-      const w = mapWall(kind, fix, C, fig.wall);
-      if (onceWall(w)) out.walls.push(round ? { ...w, of: fig.wall, C } : w);
+      if (fig.wall) {
+        const w = mapWall(kind, fix, D, fig.wall);
+        if (onceWall(w)) out.walls.push(round ? { ...w, of: fig.wall, C: D } : w);
+      }
     }
     if (fig.centre) {
       const c = fix(apply3(C, fig.centre));

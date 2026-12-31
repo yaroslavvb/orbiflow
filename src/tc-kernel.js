@@ -169,7 +169,7 @@ export function tcGroup(base) {
   return keptOn(base, grp);
 }
 /** The motions across the sides of the group's piece, each once. */
-const ownWalls = ({ walls: { all, own } }) => own.map((i) => all[i]);
+export const ownWalls = ({ walls: { all, own } }) => own.map((i) => all[i]);
 /** How far a walk over the words goes on the hyperbolic plane: by the farthest of those walls. */
 const reachOf = (grp) => Math.min(13, 2.5 * Math.max(...ownWalls(grp).map((M) => moveOf('H', M, grp.p0))) + 2);
 const keptOn = (base, grp) => { Object.defineProperty(base, '_tcGroup', { value: grp, enumerable: false, writable: true }); return grp; };

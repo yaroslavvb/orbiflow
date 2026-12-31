@@ -661,7 +661,8 @@ test('distinct mirror generators highlight disjoint fundamental walls and copies
     '*3.', '*4.', '*5.', '*6.', '*.',
     '*234', '*332', '*532', '*223', '*224', '*225', '*55', '*',
   ];
-  const DOUBLY_INFINITE = new Set(['*iii', '*ii', '*.', '*']);
+  // (no corner is on these mirrors, and all of the line is one: a side of the piece alone, which was lit of the last seven until Wed 30 Dec 2026, is a part of it. test/tc-mirror.test.js holds how far each goes)
+  const DOUBLY_INFINITE = new Set(['*iii', '*ii', '*.', '*', '3*i', 'o*', 'i*', '**', '*x', '22*']);
   const wallMidpoint = (kind, w) => {
     if (w.type === 'semi') return w.m;
     if (w.type === 'seg') {

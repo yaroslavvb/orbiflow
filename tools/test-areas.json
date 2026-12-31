@@ -768,6 +768,7 @@
     "src/tc-key.js": "ui",
     "src/tc-look.js": "model",
     "src/tc-marks.js": "model",
+    "src/tc-mirror.js": "model",
     "src/tc-offset-solve.js": "model",
     "src/tc-open.js": "model",
     "src/tc-over.js": "model",
