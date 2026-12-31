@@ -81,6 +81,18 @@ test('nor does it stand as another print opens there: the Fluid, the Ripples, th
 // (his ask of Mon 28 Dec 2026 of a view that he had found: "slow to open … on the phone first time I boot it up (compiling kernels, and then solving for equations)". Its first picture, and the solve after it, waited for 4.3 s here,
 // 2.3 of them for programs that draw nothing until somebody turns the sphere; ∗642's for 3.9, and 1.7)
 const FOUND = '#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&ball=0.999999_0.0000028_-0.0013702_0.0001575&z=1.751&pan=-0.2133567_-0.0049849&at=k2';
+// (his ask of Wed 23 Dec 2026, "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches". What is seen in the window of that view is the film's, and the four programs of the window's own ink were made too, and waited for: his phone stood for them for half a second after each release that had
+//  changed them, and lost 58 pictures in four seconds here, for 13 without: Thu 31 Dec 2026)
+test('a window over his view of ∗442, whose film is known, comes with the one program that shows the film; what its own ink is laid and carried by a card that links beside its line has linked, and none has drawn with it', async () => {
+  const ofWindow = ({ told }, what) => told.filter((x) => x.on === 'fluid-gl' && x.what === what && x.by.some((name) => /(^|\.)(warmStep|warmForFilm|showFilm)$/.test(name))).length;
+  const near = '#k=2222&print=jets&tc=c2.0.0.1_t2.0.0.r0&z=9', disc = '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r1&z=3', phone = ['--seconds', '4', '--pass', '0.2', '--address'], mac = ['--seconds', '6', '--device', 'laptop', '--links', 'beside', '--address'];
+  const all = (await Promise.all([[...phone, FOUND], [...phone, near], [...phone, disc], [...mac, FOUND]].map((at) => opened(...at)))).map(([visit]) => visit), [his] = all;
+  // (in the disc the film's inks are brought over to the window's own frame, by the program that fills it too, which draws into two kinds of picture)
+  assert.deepEqual(all.map((x) => [ofWindow(x, 'link'), ofWindow(x, 'draw')]), [[1, 1], [1, 1], [2, 3], [5, 1]], 'on the phone, there on the plane and in the disc, and on a Mac');
+  assert.ok(lost(his.stands) <= 24, `${lost(his.stands)} pictures lost`);
+  assert.deepEqual(all.map((x) => [x.errors, asked(x)]), all.map(() => [[], []]));
+});
+
 test('the first picture waits for no program that only a picture that moves is drawn with; those come once it has moved, each once, and until then it is drawn without them', async () => {
   const views = [[FOUND.replace(/&tc=[^&]*/, ''), 2000, 5], ['#k=*642&print=jets', 2500, 2]], [looks, drags] = await Promise.all([[], ['--drag', '700']].map((acts) => Promise.all(views.map(([at]) => opened('--seconds', '7', '--address', at, ...acts)))));
   for (const [i, [at, soon, many]] of views.entries()) {

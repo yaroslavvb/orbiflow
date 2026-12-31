@@ -178,6 +178,11 @@ export function installFilm(ctx) {
     inkRests: () => (isInkOld = ctx.unseen && !ctx.currentDomain.cusps?.length && !isFed(windowNow())),
     renewInks,
     isInkOld: () => isInkOld,
+    /**
+     * Whether that is so, or is to be in a moment: a zoom's window that is still to be made is made for the film alone then (fluid-display-child.js, makeOn). It is known, and the walks over it take half a second; or the piece has just come, and is given what is kept of it before its solve
+     * would begin (TURN_SOLVE.standMs, a third of a second).
+     */
+    filmComes: () => ctx.unseen || !!turnGL?.isKnown() || (ctx.rendersSinceDomain < 20 && ctx.turnWanted() && !turnGL?.hasBegun()),
     /** All ink is gone, and what comes is another's: there is nothing old. */
     forgetOldInk() { ctx.unseen = isAlone = hasRested = isInkOld = false; },
     /** How many texels a side the picture of a hyperbolic piece has that is shown: as many as the fluid's own ink, or a film's, which may have fewer (plan-film.js, shownSides). */

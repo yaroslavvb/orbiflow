@@ -220,10 +220,12 @@ function createZoomTargets(gl, { simRes, dyeRes, velFmt, dyeFmt, scalarFmt, mult
  * `mayComeAhead` (their texts) says may be: a card that links in its line holds every picture meanwhile. And once it asks the first draws
  * of its programs (`firstDraws(spec, made)`: fluid-gl-warm.js), after which it is ready. Until Wed 23 Dec 2026 a desk linked nine
  * programs and made twelve pictures in one frame, and drew with five programs for the first time in two.
+ *
+ * While a film is all that is seen in the window (fluid-gl-film.js, readUnseen) it needs none of this but its pictures and the first `forFilm` of the core programs, by which that is brought here and laid over the piece: warmForFilm makes them first, and it `stands` with these.
  */
 function createZoomPrograms(gl, {
   label, coreFsList, getSplatFsList, staggered = false, splatBudget = 2, queueSplatEarly = false, requireReadyForSplat = true,
-  onAssignCore, onAssignSplat, onSplatReady, makeNextTarget, mayBegin = () => true, mayComeAhead = () => true, firstDraws = null,
+  onAssignCore, onAssignSplat, onSplatReady, makeNextTarget, mayBegin = () => true, mayComeAhead = () => true, firstDraws = null, forFilm = 0,
 }) {
   const parallelExt = parallelCompileOf(gl);
   const hasParallelCompile = !!parallelExt;
@@ -240,10 +242,15 @@ function createZoomPrograms(gl, {
     if (firstDraws) undrawn.push([item.spec, made]);
     return made;
   }
-  /** Whether the card is through with the first draws of all that was linked; they are asked for here. (Of one whose turn comes when the window is gone, nothing.) */
-  function drawnFirst() {
+  /** Whether the card is through with the first draws of all that was linked, or of `only` these; they are asked for here. (Of one whose turn comes when the window is gone, nothing.) */
+  function drawnFirst(only = null) {
     if (!firstDraws) return true;
-    for (const [spec, made] of undrawn.splice(0)) for (const { draw, ...one } of firstDraws(spec, made)) turnsOf(gl).add({ ...one, draw() { if (!gone) draw(); } });
+    const now = undrawn.filter(([, made]) => !only || only.includes(made));
+    for (const one of now) {
+      const [spec, made] = one;
+      undrawn.splice(undrawn.indexOf(one), 1);
+      for (const { draw, ...first } of firstDraws(spec, made)) turnsOf(gl).add({ ...first, draw() { if (!gone) draw(); } });
+    }
     return !turnsOf(gl).busy();
   }
 
@@ -252,6 +259,7 @@ function createZoomPrograms(gl, {
   const compiledCore = new Array(coreFsList.length);
   let linkedCoreCount = 0;
   let ready = false;
+  let standing = false;                                  // (what a film is shown with is there)
   let drawn = !firstDraws;
   let failed = false;
   let allPrograms = [];
@@ -260,6 +268,7 @@ function createZoomPrograms(gl, {
   let gone = false;
 
   function cleanupCorePending() {
+    standing = false;
     if (pendingBatch) {
       cleanupStagedPrograms(gl, pendingBatch);
       pendingBatch = null;
@@ -274,24 +283,27 @@ function createZoomPrograms(gl, {
     }
   }
 
+  /** The core programs are linked up to the number `most`, `limit` in this call. Gives whether they are there, and hands them over then. */
+  function linkCore(most, stepped, limit) {
+    for (let n = 0; linkedCoreCount < most && n < limit; n++) {
+      const item = pendingBatch[linkedCoreCount];
+      if (hasParallelCompile && stepped && limit < Infinity && !isDone(gl, item)) return false;
+      compiledCore[linkedCoreCount] = linkCompiledItem(item);
+      pendingBatch[linkedCoreCount++] = null;
+    }
+    if (linkedCoreCount < most) return false;
+    onAssignCore(Object.fromEntries(compiledCore.slice(0, most).map((p, i) => [coreFsList[i].name, p])));
+    return true;
+  }
+
   function finalizeBatch(stepped = false, linkLimit = Infinity) {
     if (ready) return true;
     if (!pendingBatch) return false;
     try {
       if (linkedCoreCount < coreFsList.length) {
-        let linkedThisCall = 0;
-        while (linkedCoreCount < coreFsList.length && linkedThisCall < linkLimit) {
-          const item = pendingBatch[linkedCoreCount];
-          if (hasParallelCompile && stepped && linkLimit < Infinity && !isDone(gl, item)) return false;
-          compiledCore[linkedCoreCount] = linkCompiledItem(item);
-          pendingBatch[linkedCoreCount] = null;
-          linkedCoreCount++;
-          linkedThisCall++;
-        }
-        if (linkedCoreCount < coreFsList.length) return false;
+        if (!linkCore(coreFsList.length, stepped, linkLimit)) return false;
         pendingBatch = [];
         allPrograms = compiledCore.slice();
-        onAssignCore(Object.fromEntries(compiledCore.map((p, i) => [coreFsList[i].name, p])));
         if (stepped && linkLimit === 1) return false;
       }
       if (stepped) {
@@ -349,6 +361,18 @@ function createZoomPrograms(gl, {
 
   const isReady = () => ready && drawn;
 
+  /** A step towards what a film alone is shown with: one of its programs begun or linked, or a picture or two made. False: it is there, or the card will not have it. */
+  function warmForFilm() {
+    if (standing || failed) return false;
+    try {
+      if (compiledQueued < forFilm) {
+        if (mayBegin()) pendingBatch.push(startBatch([coreFsList[compiledQueued++]])[0]);
+      } else if (linkedCoreCount < forFilm) linkCore(forFilm, true, 1);
+      else if (drawnFirst(compiledCore.slice(0, forFilm))) standing = ready || makeNextTarget();
+      return true;
+    } catch { failed = true; cleanupCorePending(); return false; }
+  }
+
   function warmStep(budget = 2, asked = false) {
     if (ready) {
       const inked = warmSplatStep(budget, asked) || splatFailed;
@@ -398,8 +422,8 @@ function createZoomPrograms(gl, {
   if (!hasParallelCompile && !staggered) finalizeBatch(false);
 
   return {
-    hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, ensureSplatProgs, isReady,
-    splatFailed: () => splatFailed || failed,
+    hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady,
+    stands: () => standing, splatFailed: () => splatFailed || failed,
     dispose(extraPrograms) {
       gone = true;
       cleanupCorePending();
@@ -420,10 +444,10 @@ export function createZoomRuntime(gl, { emptyVao = null, perf = null, ...spec })
   let lastFbo = null;
   const targets = createZoomTargets(gl, spec);
   const programs = createZoomPrograms(gl, { ...spec, makeNextTarget: targets.makeNext });
-  const { hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, ensureSplatProgs, isReady, splatFailed } = programs;
+  const { hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady, stands, splatFailed } = programs;
   const { getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye, spareDye } = targets;
   return {
-    vao, hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, ensureSplatProgs, isReady, splatFailed,
+    vao, hasParallelCompile, startBatch, linkCompiledItem, drawnFirst, mayBegin, pollReady, warmStep, warmForFilm, ensureSplatProgs, isReady, stands, splatFailed,
     getDyeRes, getDyeSize, getSimSize, getFbos, releaseSpareDye, spareDye,
     setPerf(p) { perfHooks = p || null; },
     getLastFbo: () => lastFbo,
@@ -465,8 +489,8 @@ function createLateProgram(gl, rt, spec) {
   const beside = rt.hasParallelCompile && !!ext;
   let prog = null, pending = null, failed = false, drawn = false;
   return {
-    /** Is it there, drawn with once? (Nothing is begun by this.) */
-    isMade: () => drawn && !!prog,
+    /** Is it there, drawn with once? (Nothing is begun by this.) And is it still to come: the card has not refused it. */
+    isMade: () => drawn && !!prog, isAwaited: () => !drawn && !failed,
     get() {
       if (drawn || failed) return prog;
       try {
@@ -480,7 +504,7 @@ function createLateProgram(gl, rt, spec) {
         failed = true; prog = null;
         return null;
       }
-      drawn = rt.drawnFirst();
+      drawn = rt.drawnFirst([prog]);
       return drawn ? prog : null;
     },
     take() {
@@ -506,7 +530,7 @@ function createLateProgram(gl, rt, spec) {
  *   off()                no film is shown: tex(own) is the window's own ink again;  rest(): nor will one be soon
  *   tex(own)             the picture, or `own` where none was made for this frame
  *   intoInk()            the picture is the window's ink from now on: the piece is about to go, and the film with it (fluid-gl-film.js, filmIntoInk). Gives whether there was one
- *   isMade()             whether the program is there
+ *   isMade(), isAwaited()   whether the program is there, and whether it is still to come
  *   take()               the program, to be deleted with the runtime's own;  dispose(): nothing is shown
  */
 /** What each of the windows tells it of the film (fluid-turn-gl.js, layers()): the pictures its two inks are read from, on two units from `unit` on, and how large a cell of the film is on them, of the whole (null: the window says so itself). */
@@ -520,7 +544,7 @@ export function createZoomFilm(gl, rt, fs, inkFmt = null) {
   let fbo = null, ok = false, own = null;
   const letOwn = () => { if (own) deleteFbo(gl, own); own = null; };
   return {
-    isMade: late.isMade,
+    isMade: late.isMade, isAwaited: late.isAwaited,
     warm() { late.get(); },
     show(ink, w, h, bind, finer = 0) {
       ok = false;

@@ -129,7 +129,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   splats.setRuntime(rt);
   const film = createZoomFilm(gl, rt, ZOOM_TURN_SHOW_FS);
 
-  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005, film });
+  const { st, stands, pollReady, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005, film });
   const cell = createFlatCell(gl);
   // (where the window lies on the plane: the corner of its square, and its side)
   let originX = 0;
@@ -280,7 +280,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     filmIntoInk(piece) { if (st.isOld) this.renewInk(piece); else film.intoInk(); },
     /** Its own ink is seen again, or read, after it has rested (st.unseen): it is what the last frame showed here, or where that lies elsewhere by now it begins from the piece's, as that of a window that opens; its flow is the piece's as ever. */
     renewInk({ parentVelTex, parentDyeTex, parentDyeRes, simTime = 0 }) {
-      if (!st.isOld || !stands() || !(span > 0)) return;
+      if (!st.isOld || !stands() || !rt.isReady() || !(span > 0)) return;
       const { vel, dye } = rt.getFbos(), isShown = !st.isMoved && film.intoInk();
       st.isOld = false;
       rt.setPassState();
@@ -330,7 +330,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     syncWindow(domain, { camX, camY, wantSpan, zoom = 1, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false }) {
       suppressedByMotion = false;
       if (!domain || domain.kind !== 'E') { baseMethods.invalidate(); return false; }
-      if (!rt.pollReady()) { st.active = false; st.blendAlpha = 0; st.targetBlend = 0; return false; }
+      if (!pollReady()) { st.active = false; st.blendAlpha = 0; st.targetBlend = 0; return false; }
       const sameDomain = st.valid && st.domainKey === domain.key;
       if (suppress && sameDomain && st.active && !forceFadeOut) {
         suppressedByMotion = true;

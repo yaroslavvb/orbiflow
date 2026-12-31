@@ -90,7 +90,7 @@ export function createFluidHypZoomGL(
   const rt = createZoomRuntime(gl, {
     ...making,
     label: 'fluid-hyp-zoom-gl',
-    coreFsList: zoomPasses(HYP_ZOOM_PASSES, multiscale),
+    coreFsList: zoomPasses(HYP_ZOOM_PASSES, multiscale), forFilm: 1,                     // (the first of them brings the film's two inks over to the window's frame: showFilm)
     simRes: SIM_RES, dyeRes: BASE_DYE_RES, velFmt, dyeFmt, scalarFmt, multiscale,
     splatBudget: 3, queueSplatEarly: true,
     onAssignCore: (made) => Object.assign(progs, made),
@@ -105,14 +105,14 @@ export function createFluidHypZoomGL(
   const film = createZoomFilm(gl, rt, HYP_ZOOM_TURN_SHOW_FS);
   coarse.setRuntime(rt);
 
-  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: HYP_ZOOM_MIN_DWELL_S, activeCutoff: 0.002, film });
+  const { st, stands, pollReady, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: BASE_DYE_RES, minDwellS: HYP_ZOOM_MIN_DWELL_S, activeCutoff: 0.002, film });
   const mat3Scratch = new Float32Array(9);
   const pack = createSplatPack();
   // (what the anchor's lever in step is handed, and its memory: hypAnchorCadence of src/plan-fluid-parts.js)
   const anchorS = { ...base, anchorDirty: true, iters: 0, anchorTick: 0, renewed: false, inkIn: false };
   const parentCrispNow = () => (st.multiscale ? PARENT_CRISP : ONE_SCALE.parentCrisp);
   const grain = createInkGrain();
-  const sync = createHypSync({ rt, st, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow, grain });
+  const sync = createHypSync({ rt, st, pollReady, dev, base, win, grid, walls, anchorS, maxTexSize, fill: fillWindow, grain });
 
   /** Where the window lies on its chart. */
   function bindWin(u) {
@@ -326,7 +326,7 @@ export function createFluidHypZoomGL(
     filmIntoInk(piece) { if (st.isOld) this.renewInk(piece); else film.intoInk(); },
     /** Its own ink after it has rested: as the flat window's (fluid-zoom-gl.js). */
     renewInk({ parentVelTex, parentDyeTex, parentDyeRes, simTime = 0 }) {
-      if (!st.isOld || !stands() || !(win.halfR > 0)) return;
+      if (!st.isOld || !stands() || !rt.isReady() || !(win.halfR > 0)) return;
       const { vel, dye } = rt.getFbos(), { dyeW, dyeH, simW, simH } = grid, isShown = !st.isMoved && film.intoInk();
       st.isOld = false; projectedSize = 0; anchorS.anchorDirty = true;
       rt.setPassState();

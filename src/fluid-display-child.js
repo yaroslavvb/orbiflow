@@ -14,10 +14,14 @@ function fadeOutChildWindow(ctx, child, domain, syncOpts) {
 /**
  * A step of the window's making, beside the frames of a running picture: one program begun or linked, or a picture or two made
  * (warmStep, fluid-zoom-runtime.js). `asked`: the picture wants the window now. (Without asyncCompile it is made at once.)
+ * Under a film that is all there is to be seen, or is to be in a moment (fluid-gl-film.js, filmComes), it wants what shows that alone. What the window's own ink is laid and carried by comes behind it as for one that nobody asks for yet, and at once where a hand is about to
+ * change the piece, by which the film goes. Until Thu 31 Dec 2026 the window waited for all of it: five programs for one, which on a phone held his view of ∗442 for half a second after each release that had changed them.
  */
 function makeOn(ctx, z, asked) {
-  if (z && !z.isReady()) {
-    if (ctx.asyncCompile) z.warmStep(1, asked); else z.pollReady();
+  if (z && !z.isWhole()) {
+    if (!ctx.asyncCompile) z.pollReady();
+    else if (!asked || !ctx.filmComes() || !z.takesFilm()) z.warmStep(1, asked);
+    else if (!z.warmForFilm()) z.warmStep(1, ctx.isPieceAtHand());
     // (a picture that it made was emptied through a viewport of its own size: the piece's next pass sets the viewport again)
     ctx.setVp(0, 0);
   }

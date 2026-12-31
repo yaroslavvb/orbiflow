@@ -203,7 +203,7 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
 
 /**
  * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides),
- * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled). `film`: what shows a film of its two inks here (createZoomFilm).
+ * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled); and pollReady, the runtime's own but where a film alone is seen. `film`: what shows a film of its two inks here (createZoomFilm).
  */
 export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, film }) {
   const st = {
@@ -227,15 +227,21 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, f
     unseen: false, isOld: false, isMoved: false,
   };
 
-  const stands = () => rt.isReady() && st.active && st.valid;
+  /** Whether it can be shown: all is there that it is made of, or while a film is all that is seen in it what shows that. */
+  const isReady = () => rt.isReady() || (st.unseen && rt.stands());
+  const pollReady = () => isReady() || rt.pollReady(), stands = () => isReady() && st.active && st.valid;
 
   function methods(onInvalidate) {
     return {
       simRes,
       dyeRes,
-      isReady: rt.isReady,
-      pollReady: rt.pollReady,
+      isReady, pollReady,
+      /** Whether its own ink can be laid and carried too. */
+      isWhole: rt.isReady,
       warmStep: rt.warmStep,
+      /** Whether a film can be shown here: the card has not refused its program. And a step towards what one is shown with alone, that one's first; false: all of it is there. */
+      takesFilm: () => film.isMade() || film.isAwaited(),
+      warmForFilm() { if (!film.isAwaited()) return rt.warmForFilm(); film.warm(); return true; },
       setTuning(t = null) {
         if (t == null) {
           st.curViscosity = 0.5;
@@ -256,8 +262,8 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, f
       matchesDomain: domain => st.domainKey === domain.key,
       isActive: () => stands() && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
       needsStep: () => st.needsStepAfterShift,
-      /** (Until the card has made the program by which the film is shown here the window's own ink is what is seen.) */
-      setUnseen(is) { st.unseen = !!is && film.isMade(); },
+      /** (Until the card has made the program by which the film is shown here the window's own ink is what is seen. And where what that is made with has not come yet the window is shut as a film goes, and opens again with it.) */
+      setUnseen(is) { st.unseen = !!is && film.isMade(); if (st.active && !isReady()) this.invalidate(); },
       isUnseen: () => st.unseen,
       blendWeight: () => (stands() ? st.blendAlpha : 0),
       detailWeight: () => (stands() ? detailWeightNow(st.detailTimer) : 0),
@@ -278,5 +284,5 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, f
       },
     };
   }
-  return { st, stands, methods };
+  return { st, stands, pollReady, methods };
 }

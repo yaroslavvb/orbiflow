@@ -117,9 +117,10 @@ export function createFluidSphereZoomGL(
     ...making,
     label: 'fluid-sphere-zoom-gl',
     coreFsList: [
-      { name: 'bakeP', into: 'dye', fs: SPHERE_ZOOM_BAKE_FOLD_FS }, ...zoomPasses(SPHERE_ZOOM_PASSES, multiscale),
-      { name: 'compositeP', into: 'over', fs: multiscale ? SPHERE_ZOOM_COMPOSITE_FS : atOneScale(SPHERE_ZOOM_COMPOSITE_FS) },
+      { name: 'bakeP', into: 'dye', fs: SPHERE_ZOOM_BAKE_FOLD_FS }, { name: 'compositeP', into: 'over', fs: multiscale ? SPHERE_ZOOM_COMPOSITE_FS : atOneScale(SPHERE_ZOOM_COMPOSITE_FS) },
+      ...zoomPasses(SPHERE_ZOOM_PASSES, multiscale),
     ],
+    forFilm: 2,                                          // (a film too needs the table by which a place of the window comes home, and what lays it over the ball)
     getSplatFsList: () => splats,
     simRes: SIM_RES, dyeRes: DYE_RES, velFmt, dyeFmt, scalarFmt, multiscale,
     // Pre-warm splat shaders alongside core shaders at rest on tablets/desktop so the first Play or drag
@@ -135,7 +136,7 @@ export function createFluidSphereZoomGL(
   });
 
   const film = createZoomFilm(gl, rt, SPHERE_ZOOM_TURN_SHOW_FS, dyeFmt);
-  const { st, stands, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005, film });
+  const { st, stands, pollReady, methods } = createZoomState(rt, { simRes: SIM_RES, dyeRes: DYE_RES, minDwellS: MIN_DWELL_S, activeCutoff: 0.005, film });
   // (where the window lies: half its side on the stereographic chart about the middle of the view, and the view's frame then)
   let curHalfR = 0, curB = I3.slice();
   // (how much of it is seen: its part of the last picture, and what a frame's shutter leaves of it)
@@ -305,7 +306,7 @@ export function createFluidSphereZoomGL(
     },
     /** Its own ink after it has rested: as the flat window's (fluid-zoom-gl.js). (What the last frame showed may have been a finer picture than its ink has.) */
     renewInk({ parentVelTex, parentDyeTex, simTime = 0 }) {
-      if (!st.isOld || !stands() || !(curHalfR > 0)) return;
+      if (!st.isOld || !stands() || !rt.isReady() || !(curHalfR > 0)) return;
       const { vel, dye } = rt.getFbos(), isShown = !st.isMoved && !film.side() && film.intoInk();
       st.isOld = oneScaleVelFresh = false;
       rt.setPassState();
@@ -356,7 +357,7 @@ export function createFluidSphereZoomGL(
       suppress = false, dyeOnly = false,
     } = {}) {
       if (!flag('fluid.sphereZoom') || !domain || domain.kind !== 'S') return shut(true);
-      if (!rt.pollReady()) return shut(false);
+      if (!pollReady()) return shut(false);
 
       const safeDt = Math.max(0, Math.min(0.1, Number.isFinite(dt) ? dt : 1 / 60));
       st.stateAge = Math.min(10, st.stateAge + safeDt);

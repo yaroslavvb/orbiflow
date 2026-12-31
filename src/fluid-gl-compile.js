@@ -842,7 +842,7 @@ export function installPrograms(ctx) {
     },
     ensureInkP, ensureFlowFluidHP: () => ensureFlowP('flowFluidHP'), ensureFlowPlaneFastP: () => ensureFlowP('flowPlaneFastP'),
     ensure2DResources, ensureKindProgramsAsync, beginBloom, beginSphereBloom, cuspFirstDraws, stageCorePending, stageOnePending, warmLazyProgramsStep, mayBegin,
-    isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms, dropScaled, mayComeAhead,
+    isCompilingNow, isKindShadersReady, clearPendingPrograms, forgetPrograms, dropScaled, mayComeAhead, isPieceAtHand,
   });
   // (how the step and the display ask for a program: by its name on the record. One that was put off is taken when it is
   // asked for, and `peek…` tells whether it is there without that)

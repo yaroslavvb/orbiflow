@@ -1094,6 +1094,8 @@ export function createTurnGL({ gl, program, free = program, createFbo, leaving =
     setJets(set) { jets = set?.jets ? set : NO_JETS; },
     setBand(o = {}) { for (const k of Object.keys(band)) if (Number.isFinite(o[k])) band[k] = o[k]; shownOk = false; return { ...band }; },
     made: () => made,
+    /** Whether there is a film that no solve has still to find: all of it is there, or its flow was given and the walks over that are on their way (give). */
+    isKnown: () => on && ring.begun() && !ring.isFinding(), hasBegun: () => ring.begun(),
     /** Whether the card is still making what the film is drawn with, all of which is asked for by this. (Not where it has refused one: there is nothing to wait for.) */
     isAwaited(ctx, turn, domain) {
       const ball = ballOf(ctx, domain);
