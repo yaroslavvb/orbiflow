@@ -21,7 +21,7 @@ import {
 } from './fluid-zoom-step.js';
 import { createHomeTable, createCubeSlots } from './fluid-sphere-zoom-parts.js';
 import {
-  SPHERE_ZOOM_BAKE_FOLD_FS, SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS,
+  SPHERE_ZOOM_BAKE_FOLD_FS, SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS, SPHERE_HOP,
 } from './fluid-sphere-zoom-shaders.js';
 export { MAX_SPHERE_ZOOM_GROUP, SPHERE_ZOOM_SHADERS, SPHERE_ZOOM_SPLAT_SHADERS } from './fluid-sphere-zoom-shaders.js';
 
@@ -363,7 +363,7 @@ export function createFluidSphereZoomGL(
       const coldInit = !sameDomain || !(curHalfR > 0);
       const octaveChanged = sameDomain && Math.abs(nextHalfR - curHalfR) > 1e-6;
       const poleDrift = Math.acos(Math.max(-1, Math.min(1, curB[2] * nextB[2] + curB[5] * nextB[5] + curB[8] * nextB[8])));
-      const moved = coldInit || octaveChanged || poleDrift > 0.15 * curHalfR;
+      const moved = coldInit || octaveChanged || poleDrift > SPHERE_HOP * curHalfR;
 
       if (!sameDomain) st.pendingTransition = { kind: 'init', prevSpan: st.valid ? 2 * curHalfR : 0, newSpan: 2 * nextHalfR, abrupt: false };
       else if (octaveChanged && !suppress) st.pendingTransition = { kind: 'octave', prevSpan: 2 * curHalfR, newSpan: 2 * nextHalfR, abrupt: false };

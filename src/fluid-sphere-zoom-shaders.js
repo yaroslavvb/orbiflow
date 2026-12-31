@@ -13,7 +13,7 @@ import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL } from './fluid-sphere-c
 import { ZOOM_SPLAT_INK_GLSL } from './stream-ink.js';
 import {
   ZOOM_NOISE_GLSL, buildSampleCrispGLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
-  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, OVER_CRISP,
+  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, OVER_CRISP, OWN_AT_BORDER_GLSL,
 } from './fluid-zoom-shaders.js';
 
 export const MAX_SPHERE_ZOOM_GROUP = 512;      // (as many as the whole sphere's own solver takes)
@@ -167,6 +167,8 @@ vec2 sSymCurlNoise(vec2 w, float freq, float t, float epsW, mat3 Bnow, sampler2D
 }
 `;
 
+/** The ball's window goes along by hops of so much of its half. */
+export const SPHERE_HOP = 0.15;
 // The window filled anew: from its own picture where it had the place, and elsewhere from the ball's cubes; its flow with fine
 // eddies of its own.
 const SPHERE_ZOOM_SHIFT_INIT_FS = GLSL_HDR + `
@@ -191,13 +193,15 @@ uniform float uParentCrisp;
 uniform float uVelBox;
 uniform float uTime;
 out vec4 o;
-` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SAMPLE_CRISP_S_GLSL + SAMPLE_CUBE_CRISP_S_GLSL + SPHERE_SYM_CURL_GLSL + `
+` + OCT_ENCODE_DECODE_GLSL + SPHERE_COMMON_GLSL + SAMPLE_CRISP_S_GLSL + OWN_AT_BORDER_GLSL + SAMPLE_CUBE_CRISP_S_GLSL + SPHERE_SYM_CURL_GLSL + `
 void main() {
   ivec2 dst = ivec2(gl_FragCoord.xy);
   vec2 uv = (vec2(dst) + 0.5) / float(uRes);
   vec2 w = uvToW(uv, uHalfR);
   vec3 pWorld = normalize(uBNow * stereoToS2(w));
 
+  float own = 0.0;
+  vec4 ownInk = vec4(0.0);
   if (uForceInit == 0 && uPrevHalfR > 0.005) {
     vec3 qPrev = transpose(uBPrev) * pWorld;
     if (qPrev.z > -0.5) {
@@ -206,14 +210,16 @@ void main() {
       float margin = 1.5 / float(max(1, uRes));
       if (prevUv.x > margin && prevUv.x < 1.0 - margin && prevUv.y > margin && prevUv.y < 1.0 - margin) {
         if (uIsVel == 0) {
-          o = sampleDyeCrispS(uSelf, prevUv, float(uRes));
+          ownInk = sampleDyeCrispS(uSelf, prevUv, float(uRes));
+          own = ownAtBorder(prevUv * float(uRes), vec2(uRes), ${(0.5 * SPHERE_HOP).toFixed(4)} * float(uRes), false);
+          if (own >= 1.0) { o = ownInk; return; }
+        } else {
+          vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
+          vec2 vel = pullBackSphereVel(uBNow, uBPrev, w, wPrev, vPrev);
+` + clampVelGLSL('vel') + `
+          o = vec4(vel, 0.0, 1.0);
           return;
         }
-        vec2 vPrev = textureLod(uSelf, prevUv, 0.0).xy;
-        vec2 vel = pullBackSphereVel(uBNow, uBPrev, w, wPrev, vPrev);
-` + clampVelGLSL('vel') + `
-        o = vec4(vel, 0.0, 1.0);
-        return;
       }
     }
   }
@@ -239,7 +245,7 @@ ${buildZoomVelBoxGLSL('vec3', 'v3', 'textureLod(uParentVel, normalize(pWorld + (
     return;
   }
 
-  o = uHasParentDye != 0 ? sampleCubeCrispInit(pWorld, uParentCrisp, float(textureSize(uParentDye, 0).x)) : vec4(0.0);
+  o = mix(uHasParentDye != 0 ? sampleCubeCrispInit(pWorld, uParentCrisp, float(textureSize(uParentDye, 0).x)) : vec4(0.0), ownInk, own);
 }`;
 
 const {

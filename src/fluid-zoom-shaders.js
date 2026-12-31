@@ -100,10 +100,10 @@ export const OVER_CRISP = '0.001';
 /**
  * How much of the ink of a window that goes along is its own still, at a place `at` of its picture as it lay, in texels: all of it but towards the border, where it gives way to the piece's by degrees. What comes in there is the piece's ink, whose streams
  * have softer and wider sides than those that the window lays (STREAM_INK, "Alike"). With a hard edge a strip of the one stood beside a strip of the other from picture to picture, and a stream whose nozzle passed the border had a tooth to each; until
- * Thu 31 Dec 2026 the blur of a tablet's ink in motion hid them. (`isRound`: the picture comes again to the side, and has no border there)
+ * Thu 31 Dec 2026 the blur of a tablet's ink in motion hid them. (`wide`: over so many texels, no fewer than the window goes in a picture. `isRound`: the picture comes again to the side, and has no border there)
  */
 export const OWN_AT_BORDER_GLSL = `
-float ownAtBorder(vec2 at, vec2 size, bool isRound) { vec2 in2 = min(at, size - at); return smoothstep(1.5, 17.5, isRound ? in2.y : min(in2.x, in2.y)); }
+float ownAtBorder(vec2 at, vec2 size, float wide, bool isRound) { vec2 in2 = min(at, size - at); return smoothstep(1.5, 1.5 + wide, isRound ? in2.y : min(in2.x, in2.y)); }
 `;
 
 /** Build the 5-tap Catmull-Rom + unsharp-clamped (or 4-tap C2 cubic B-spline when crisp==0) dye sampler GLSL function. */

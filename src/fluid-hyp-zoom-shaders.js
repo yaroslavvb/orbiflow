@@ -272,7 +272,7 @@ void main() {
         // window as in its middle. Ink taken along from there stays as coarse in the middle, and lay as streaks over what is black.
         float texel = max(2.0 * uPrevWinHalf.x / prevResF.x, 2.0 * uPrevWinHalf.y / prevResF.y);
         float took = texel * lamFree(wPrev, uPrevWinMode);
-        own = (1.0 - smoothstep(uOwnTo.x, uOwnTo.y, took)) * ownAtBorder(prevUv * prevResF, prevResF, uPrevRound > 0.0);
+        own = (1.0 - smoothstep(uOwnTo.x, uOwnTo.y, took)) * ownAtBorder(prevUv * prevResF, prevResF, 16.0, uPrevRound > 0.0);
         if (own > 0.0) {
           // (done at every picture while the camera moves: OVER_CRISP)
           bool sameScale = uWinMode == uPrevWinMode && abs(uWinHalf.x - uPrevWinHalf.x) < 1e-4 && abs(uWinHalf.y - uPrevWinHalf.y) < 1e-4;

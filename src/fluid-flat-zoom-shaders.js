@@ -148,7 +148,7 @@ void main() {
   vec4 ownInk = vec4(0.0);
   if (uForceInit == 0 && src.x >= 0 && src.x < uSize.x && src.y >= 0 && src.y < uSize.y) {
     o = ownInk = texelFetch(uSelf, src, 0);
-    own = uIsVel != 0 ? 1.0 : ownAtBorder(vec2(src) + 0.5, vec2(uSize), false);
+    own = uIsVel != 0 ? 1.0 : ownAtBorder(vec2(src) + 0.5, vec2(uSize), 16.0, false);
     if (own >= 1.0) return;
   }
   vec2 uv = (vec2(dst) + 0.5) / vec2(uSize);
