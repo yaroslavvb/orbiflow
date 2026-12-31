@@ -320,7 +320,8 @@ const ownEnds = (m) => { if (!owned.has(m.st)) owned.set(m.st, featuresOf(m).fil
 /** Contract E 3D piece descriptors across all four geometries (ball | plate | tube). A tube and a plate, which have no list of ends as a ball has, are told which of the surface's are their `own` (end-spots.js). */
 export function piecesOf(m) {
   if (m.kind === 'B') return piecesBad(m.st);
-  return piecesBy(m).map((p) => (p.shape === 'tube' || p.shape === 'plate' ? { ...p, own: ownEnds(m) } : p));
+  const own = ownEnds(m), pieces = piecesBy(m);
+  return own.length ? pieces.map((p) => (p.shape === 'tube' || p.shape === 'plate' ? { ...p, own } : p)) : pieces;
 }
 function piecesBy(m) {
   if (m.kind === 'S') return piecesSphere(m.st);

@@ -51,7 +51,8 @@ export function createSurfaceQuality({
       ? { ...stats, ...handleSample.sample } : stats || null;
   }
 
-  const torusMeter = createTorusMeter(), printMeter = createPrintMeter();
+  // (a print that stands is asked at a quarter of the places: it is asked in every picture of a turn, where a flow is drawn anew in each)
+  const torusMeter = createTorusMeter(), torusMeterStill = createTorusMeter(8), printMeter = createPrintMeter();
   /**
    * The ink that the picture of a flow is made of (fidelity-printed.js): the piece's own, or that of the window of finer ink where the engine has laid one over all that the figure reads. On a card alone that has finer ink for a figure
    * (plan-surface.js, coatInk): elsewhere the count goes by the picture, as it did. Its places are told anew for every picture of Play and of a slider there, and with the ink's that took twice to three times as long.
@@ -86,14 +87,15 @@ export function createSurfaceQuality({
     // (a step on the sheet is twice as long on the ball in the middle of the globe, and as long at its rim)
     return { piece, side, texels: flat ? () => side : (u, v) => (2 * side) / (1 + u * u + v * v) };
   }
-  /** So many of its pixels to one of what it wears, { ppt, worstPpt }: of a printed flow that is stretched over the torus, or of any picture over another printed figure. null: a texel is a pixel. */
+  /** So many of its pixels to one of what it wears, { ppt, worstPpt }: of a picture that is stretched over the torus, or over another printed figure. null: a texel is a pixel. */
   function wornPpt({ stage, m, print, fluid }) {
     const canvasW = c3El?.width || 0, canvasH = c3El?.height || 0;
-    const printedFluid = engineDraws(print.kind) && print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o';
-    const tile = printedFluid && !guests.active() && stage?.torusSampling?.();
+    // (any picture on the donut, and not a flow's alone: until Thu 31 Dec 2026 the top line called its stones sharp at a Length of 5, where one px of their picture lay over forty of his laptop's)
+    const onDonut = print.torusMode === 'paint' && m?.kind === 'E' && m.st?.key === 'o', printedFluid = onDonut && engineDraws(print.kind);
+    const tile = onDonut && (printedFluid || !runsOn(print.kind)) && !guests.active() && stage?.torusSampling?.();
     // (what lies open says so itself, `lies`, and the donut under a flow is asked nothing else here: until Fri 25 Dec 2026 its open tile was one pixel to a texel at any zoom, and sharp)
     const said = !tile && print.torusMode === 'paint' && !guests.active() && stage?.printSampling?.(), isInk = !!said && countsInk(stage, print, fluid), worn = isInk ? asDrawn(said, fluid) : said;
-    return (tile && torusMeter(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter({ ...worn, ink: isInk ? inkOf(worn, m, fluid) : null }, canvasW, canvasH)) || null;
+    return (tile && (printedFluid ? torusMeter : torusMeterStill)(tile, canvasW, canvasH)) || (worn && (worn.lies || !printedFluid) && printMeter({ ...worn, ink: isInk ? inkOf(worn, m, fluid) : null }, canvasW, canvasH)) || null;
   }
   /** Its resolution. */
   function sample(f) {

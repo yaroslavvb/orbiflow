@@ -89,8 +89,8 @@ const STRIPS = {
   },
   'corner-strip': (tb, put) => ({ end: [farEnd(tb, put, 0.85 * tb.halfH, -1, endAt(1.85 * tb.halfH, 4 * tb.waistR))] }),
 };
-/** Where a flat strip runs on, from x0 on along it to its end on that side: its rows go over the swell of its sheet. */
-const farEnd = (tb, put, x0, way, lit) => { const x = (s) => x0 + s * (way * tb.halfH - x0); return open((s) => steps(16, (t) => { const v = 2 * t - 1; return put([x(s), 0.16 * (1 - v * v), v * tb.waistR]); }), false, past(put([x(1), 0, 0]), [way, 0, 0]), lit); };
+/** Where a flat strip runs on, from x0 on along it to its end on that side: its rows go over the swell of its sheet, and its name stands beyond the middle of the last. (On the line below that it was behind the sheet in a window as high as his laptop's) */
+const farEnd = (tb, put, x0, way, lit) => { const at = (s, v) => put([x0 + s * (way * tb.halfH - x0), 0.16 * (1 - v * v), v * tb.waistR]); return open((s) => steps(16, (t) => at(s, 2 * t - 1)), false, past(at(1, 0), [way, 0, 0]), lit); };
 
 /** The edge of a plate that has no corner on it is one mirror: the rim of a dome, that one looks into from below (∗), or of a disc with a cone point (5∗), whose name stands under it. */
 function plateEnds({ c, plate: { contour, round } }) {
