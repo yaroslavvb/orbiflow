@@ -41,8 +41,8 @@ export function between(from, to, f = 0) {
 export function createPlaySwipe({ deps, meters, view }) {
   const { recordDirFlip, swipeDirDegFor } = meters;
   const follow = (q, sw) => { q.steered = true; q.swipeSeq = sw.seq; q.swipeDir = sw.dir.slice(); q.plan = null; };
-  /** Off the way from center to center that a dot had given it (play-onto.js). */
-  const leaveWay = (q) => { if (q.kin) Object.assign(q, { kin: null, about: q.kin }); q.over = null; };
+  /** Off the way from center to center that a dot had given it (play-onto.js), or off one that has a name, until it is seen where the swipe leads (play-carry.js, dirNow). */
+  const leaveWay = (q) => { if (q.kin) Object.assign(q, { kin: null, about: q.kin }); q.over = null; q.named = undefined; };
 
   // Steer Play smoothly into a deliberate trackpad swipe or flick (n-1214-155443) across Disc, Klein,
   // Globe/Stereo/Projdisc/Lambert/Peirce, and Flat/Frieze charts, while preserving Mon 7 Dec keeping for zooms,

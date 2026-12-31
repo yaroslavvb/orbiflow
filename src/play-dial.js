@@ -4,7 +4,7 @@
 import { isHalfPlane } from './plan-pattern.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { angOf } from './play-path.js';
-import { goingSlide } from './play-state.js';
+import { goingSlide, isLedOff } from './play-state.js';
 import { sheetOf } from './sphere-chart.js';
 import { liesLevel } from './chart-kinds.js';
 import { turnOf, turnedWay } from './play-view.js';
@@ -50,18 +50,17 @@ function lineStops(dirs, always) {
 export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter }) {
   const { playViewKey, playPoseSig } = view, { pathDirs, hypLineDirs } = weaves;
   let dialCache = { key: '', stops: null }, kept = { key: '', stops: null };
-  /** What Play goes along, or would if it set out now (play-start.js). */
-  const lineHere = () => { const q = goingSlide(state); return q && !q.resync ? q : view.lineStopped(deps.page.view.m) ?? lineOfPress() ?? lineNow(); };
+  /** What Play goes along, or would if it set out now (play-start.js). (A swipe that turns it off a way with a name goes the way that it goes: its line is still to be found, and by the path it would be the old one) */
+  const lineHere = () => { const q = goingSlide(state); return q && (!q.resync || isLedOff(state)) ? q : view.lineStopped(deps.page.view.m) ?? lineOfPress() ?? lineNow(); };
 
   function stopsOf(m) {
     const chartKind = deps.page.view.chartKind;
     if (m.kind === 'S') return ballStops(m);
     if (m.kind === 'H') {
-      if (liesLevel(chartKind)) return stripStops();
-      return isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : withOwn(linesHere(m));
+      return withOwn(liesLevel(chartKind) ? stripStops() : isHalfPlane(chartKind) ? plainStops(CANONICAL_4.slice()) : linesHere(m));
     }
     if (deps.isRosette(m)) return plainStops(view.onBall() ? CANONICAL_8.slice() : []);
-    return deps.isFrieze(m) ? stripStops() : withOwn(lineStops(pathDirs(), []));
+    return withOwn(deps.isFrieze(m) ? stripStops() : lineStops(pathDirs(), []));
   }
 
   /** The picture as it lies with the center in the middle that the dial is about, or as it does where there is none: the dots are the ways from there, whatever moment they are looked at (play-onto.js). */
@@ -75,7 +74,8 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lin
 
   /**
    * And the way that Play goes by the path's own angle, or would: one of these dots where that lies along the same line, and else a dot of its own, which is lit. After a swipe over a wallpaper it is no closed line's, and on the disc a hand may have carried its line so far aside, or
-   * a dot lead to a next center by a line that the weave does not know. (Until Wed 30 Dec 2026 the nearest of the others was lit then, up to half a right angle beside it.)
+   * a dot lead to a next center by a line that the weave does not know. (Until Wed 30 Dec 2026 the nearest of the others was lit then, up to half a right angle beside it. And in the half-plane, whose dial has four, until Thu 31 Dec; on the band and on a strip, which have two, straight down had the one to the
+   * right for the nearest, and Play goes to the left.)
    */
   function withOwn(stops) {
     const own = view.onBall() ? null : pathStop(), near = own && stops.tickPoints.filter(({ angle }) => apart(angle, own.angle) <= 0.5).sort((a, b) => apart(a.angle, own.angle) - apart(b.angle, own.angle))[0];
@@ -98,7 +98,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lin
 
   /** The path's own number as Play goes by it now, or would: a larger dot where it leads from center to center on a ball, or along a closed line. Null: the path has none. */
   function pathStop() {
-    const { dir, rate } = state.path, sense = Math.sign(rate), { kind } = deps.page.view.m;
+    const { dir, rate } = view.pathHere(), sense = Math.sign(rate), { kind } = deps.page.view.m;
     if (typeof dir !== 'number') return null;
     const line = lineHere(), angle = !line ? null : kind === 'S' ? headingOf(line) : onScreen(computePlayDirDeg({ kind: 'go', ...line, ...(line.over?.to && { F: line.over.to, Fi: inv(line.over.to) }) }, kind));
     return angle === null ? null : { deg: dir, angle: (angle + (sense < 0 ? 540 : 360)) % 360, line: kind !== 'S' ? line.len > 0 : line.legs ? !!line.legs.list : !!line.kin, axis: line.axis && scale3(line.axis, sense) };
@@ -116,7 +116,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lin
   function stopsNow() {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return plainStops([]);
-    const q = goingSlide(state), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}|${state.path.dir}|${state.path.rate < 0}|${!!q && !q.resync}|${state.isPressed}`;
+    const q = goingSlide(state), { dir, rate } = view.pathHere(), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}|${dir}|${rate < 0}|${!!q && !q.resync}|${state.isPressed}`;
     if (dialCache.key !== key) dialCache = { key, stops: stopsOf(m) };
     return dialCache.stops;
   }

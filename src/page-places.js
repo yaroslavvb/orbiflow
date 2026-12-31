@@ -192,11 +192,12 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
    * trajectory like orbit 4 or orbit 6, then just a single click on the reset should center on the generator, so I can
    * orbit it more clearly." A generator that is one place's own (the turn about Q3) is centred as that place of Reload's
    * list is: one move for both. Says whether it did: with no generator chosen, or one that has no place of its own (a
-   * slide of the plane, a spin), the caller goes home (wayHome).
+   * slide of the plane, a spin), the caller goes home (wayHome). It is the one that he chose, also where a swipe has led Play
+   * off it since: Play goes round it again from there (play-set-path.js, asChosen).
    */
   function centreOnWay() {
     if (!page.view.m || page.view.m.kind === 'B') return false;
-    const dir = parts.play.getPath().dir;
+    const dir = parts.play.chosenDir();
     if (dir === null || dir === undefined || typeof dir === 'number') return false;
     const id = parts.play.wayPlace(dir), pt = id === null ? null : specialPointsOf(page.view.m).find((x) => x.id === id) || null;
     if (pt) { centreOn(pt); return true; }

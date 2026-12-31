@@ -6,21 +6,22 @@ import { reversed } from './play-keep.js';
 import { inv } from './hyp.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { letGoSwipe, takeActiveSwipe } from './play-swipe.js';
-import { goingSlide, slideOf } from './play-state.js';
+import { goingSlide, isLedOff, slideOf } from './play-state.js';
 
 export function createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, lineBack, leadsPast, lapFrom, flushPendingStop, stillPicture, syncGo }) {
-  const getPath = () => ({ rate: state.path.rate, dir: state.path.dir });
+  const getPath = () => ({ ...view.pathHere() });
 
   /** A hyperbolic line turned round: the same line, gone along the other way. → { F, Fi } */
   const turnedRound = (line) => reversed(line.F, line.Fi || inv(line.F));
 
   /** Set Play's path. A slide that goes on takes it at once: its pace now, its line when the picture is at rest. */
   function setPath(p, quiet = false) {
-    const next = normPath(p);
+    const next = normPath(p); view.pathHere();
     state.told = p?.way ? { way: p.way, isItself: !!p.isItself } : null;
-    // (an address tells an angle too, and that means the line which lies there: a link goes where it went. A pace hands back the angle that is there)
-    if (next.dir !== state.path.dir) Object.assign(state, { chosen: { dir: next.dir, isPressed: !quiet }, isPressed: true });
-    if (quiet) state.isPressed = false;
+    // (an address tells an angle too, and that means the line which lies there: a link goes where it went. A pace hands back the angle that is there. But `quiet` it is an address in any case, and one that has the very angle to which a swipe has led Play off a way means that angle, and no way of the surface of before)
+    const { chosen } = state, isNew = next.dir !== state.path.dir || (quiet && isLedOff(state)), byName = typeof next.dir === 'string' || !!p?.byName || (!isNew && chosen.byName);
+    state.chosen = isNew ? { dir: next.dir, isPressed: !quiet, byName } : { ...chosen, byName };
+    state.isPressed = !quiet && (isNew || state.isPressed);
     if (next.rate === state.path.rate && next.dir === state.path.dir) return false;
     // (what of a path changes the line itself: its sense, where the picture can be turned round, and the selected
     // direction/trajectory. A pace alone is the same line gone along faster or slower.)
@@ -102,6 +103,8 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, l
    */
   function aimAgain() {
     const q = goingSlide(state), m = deps.page.view.m;
+    // (the dot that is lit since a swipe has led Play off a way with a name is one that he chooses now)
+    if (isLedOff(state)) state.chosen = { dir: state.path.dir, isPressed: true, byName: false };
     if (m?.kind === 'H' || m?.kind === 'E') {
       if (q && (q.resync || q.over || q.steered)) return;
       const was = q ?? view.lineStopped(m), back = was && lineBack(m, was);
@@ -117,7 +120,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, l
 
   /** The path's angle is a dot of the dial from now on, pressed as if for the first time: at rest for the slide that sets out next. */
   function pressAgain(q, m) {
-    Object.assign(state, { chosen: { dir: state.path.dir, isPressed: true }, isPressed: true });
+    Object.assign(state, { chosen: { dir: state.path.dir, isPressed: true, byName: false }, isPressed: true });
     if (!q) state.lastStoppedLine = null;
     else if (lineOfPress()) { goAlong(q, m, false, true); deps.request(); } else state.isPressed = false;
   }

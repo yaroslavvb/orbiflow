@@ -65,8 +65,8 @@ export function createPageTimeColor({ page, ask, parts, dom: { $ } }) {
     if (tcBaseMemo.shape !== shape) { let base = null; try { base = baseFluidDomain(m); } catch { /* it has none */ } tcBaseMemo = { of: m, shape, base }; }
     return tcBaseMemo.base;
   }
-  // (a rosette of more symmetries than the fluid has room for has a piece of its own for the Scrolls alone)
-  const tcCardBase = () => tcBase() || (keepsFrame(print.kind) ? scrollBase() : null);
+  // (a rosette of more symmetries than the fluid has room for has a piece of its own for the Scrolls, and what is lit is told on that under every print)
+  const tcCardBase = () => tcBase() || (keepsFrame(print.kind) || isRosette(page.view.m) ? scrollBase() : null);
   // (after a Cut the Scrolls, the Clocks, Draw and the Waves go on round the place where they stood, scroll-frame.js, and the offsets are said for the
   //  generators of that piece. Until Fri 25 Dec 2026 the card listed the surface's new piece there: on 3333 with a third on P3, the second
   //  and the third point cut round, its first row was Q3 with a third)

@@ -4,6 +4,7 @@ import { swapGlobals } from './_dom.js';
 import { createPathPop, paceText } from '../src/path-pop.js';
 import { installPathPop } from '../src/page-pops.js';
 import { installKeyboard } from '../src/page-keyboard.js';
+import { computePlayDirDeg } from '../src/play-meters.js';
 import { stepSphere } from '../src/sphere.js';
 import { bring, createPlayRig, kindsOf } from './support/play-rig.js';
 
@@ -567,5 +568,65 @@ test('the dial of a ball under a mouse, a finger and a pencil, a drag round it a
       hand('pointerdown', lit.at); hand('pointerup', lit.at); rig.run(200);
       assert.ok(Math.abs(ctrl.getPlay().axis[2]) < 1e-9 && !ctrl.getPlay().over, `${sig}: ${ctrl.getPlay().axis}`);
     } finally { g.restore(); }
+  }
+});
+
+// QUEUE.md, item 72: what the list lights is where Play goes. Which way of the surface that is, under every hand: test/play-hand-way.test.js. Here what the card shows of it, over the page's own Play.
+/** The card over a surface: the lines of its list and the dots of its dial that are lit, and a press on a line. */
+function cardOver(sig, opts) {
+  const dom = makeFakeDom(), g = swapGlobals({ document: dom.doc, window: { addEventListener() {}, removeEventListener() {}, getComputedStyle: () => ({ getPropertyValue: () => '0' }), innerWidth: 443, innerHeight: 771 }, Element: Object, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
+  const rig = createPlayRig(sig, opts), { ctrl } = rig, { pathPop } = installPathPop({ $: (id) => (id === 'go2' ? dom.key : id === 'path-pop' ? dom.pop : null), still: false, playCtrl: ctrl, fullAddress: () => `k=${sig}`, framed: false, FULL: '', onWayChosen: () => { if (!ctrl.isOn()) ctrl.toggleByHand(); } });
+  const line = (id) => dom.waysBox.children.find((b) => b.dataset.way === id), put = (el) => { const all = (e) => [e, ...(e.children ?? []).flatMap(all)]; return all(el).find((e) => e.getAttribute?.('d'))?.getAttribute('transform') ?? ''; };
+  pathPop.open();
+  return {
+    rig, ctrl, key: (key) => { dom.dial.dispatch('keydown', { key }); pathPop.sync(); }, press: (id) => { dom.waysBox.dispatch('click', { target: line(id) }); pathPop.sync(); }, arrow: (id) => put(line(id)), end: () => g.restore(),
+    lit: () => { pathPop.sync(); return dom.waysBox.children.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.way); },
+    /** Where the straight arrow points, in degrees; null: there is none. */
+    pointsAt: () => { pathPop.sync(); const el = dom.dial.children.find((x) => x.className.startsWith('path-arrow') && !x.className.includes('orbit')); if (!el || el.style.display === 'none') return null; const [x, y] = el.getAttribute('d').match(/L (\S+) (\S+)/).slice(1).map(Number); return (Math.atan2(-y, x) * 180) / Math.PI; },
+    dots: () => { pathPop.sync(); return dom.dial.children.find((c) => c.className === 'path-ticks-group').children.filter((c) => c.style.display !== 'none' && c.className.split(' ').includes('on')).map((c) => (Math.atan2(-c.getAttribute('cy'), +c.getAttribute('cx')) * 180) / Math.PI); },
+  };
+}
+
+test('a way of the list is lit as long as Play goes along it: a swipe off it puts its line out and lights the dot where Play goes since, and a press on the line takes Play back', () => {
+  for (const [sig, id, back] of [['*642', 'orbit.6', (q) => q.orbit], ['3333', 'orbit.3.0', (q) => q.orbit], ['oo', 'handle.0', (q) => q.F && !q.orbit], ['532', 'orbit.5', (q) => q.axis], ['*532', 'mirror.0', (q) => q.axis]]) {
+    const c = cardOver(sig);
+    try {
+      c.press(id); c.rig.run(70); assert.deepEqual([c.lit(), c.dots()], [[id], []], `${sig}, ${id}, as it is chosen`);
+      c.rig.drag({ far: 0.1, way: 1 }); c.rig.run(120); assert.deepEqual([c.lit(), c.dots()], [[id], []], `${sig}, ${id}, after a slow drag`);
+      c.rig.flick([-0.6, 0.8]); c.rig.run(120); const at = computePlayDirDeg({ ...c.ctrl.getPlay(), kind: 'go' }, c.rig.m.kind), dots = c.dots();
+      assert.ok(!c.lit().length && dots.length === 1 && Math.abs(((dots[0] - at + 540) % 360) - 180) < 0.8, `${sig}, ${id}, after a swipe: ${c.lit()} is lit and the dot at ${dots}, and Play goes at ${at}`);
+      c.press(id); c.rig.run(200); assert.deepEqual([c.lit(), c.dots()], [[id], []], `${sig}, ${id}, pressed again`); assert.ok(back(c.ctrl.getPlay()) && c.ctrl.isOn(), `${sig}, ${id}: and Play goes along it`);
+    } finally { c.end(); }
+  }
+});
+
+test('with no way chosen the dial\'s arrow points where Play goes: on the page\'s own way, after a swipe off it and after a turn of the picture, and at rest where it will go', () => {
+  // (until Thu 31 Dec 2026 it showed the page's own way whatever a hand had done)
+  for (const [sig, chart] of [['*642'], ['3333', 'klein'], ['oo'], ['532'], ['*532'], ['442', 'plane'], ['o', 'plane'], ['ii', 'plane'], ['*642', 'uhp']]) for (const rate of [1, -1]) {
+    const c = cardOver(sig, { chart }), what = (then) => `${sig} ${chart ?? ''} at ${rate}, ${then}`;
+    const is = (then) => { const { m, ctrl } = c.rig, at = computePlayDirDeg({ ...ctrl.getPlay() ?? went, kind: 'go' }, m.kind), arrow = c.pointsAt(); assert.ok(arrow !== null && Math.abs(((arrow - at + 540) % 360) - 180) < 0.8, `${what(then)}: Play goes at ${at}, and the arrow points at ${arrow}`); assert.deepEqual([c.lit(), c.dots()], [[], []], what(then)); };
+    let went = null;
+    try {
+      if (rate !== 1) c.ctrl.setPath({ rate, dir: null }); c.ctrl.goOn(true); c.rig.run(60); is('as it sets out'); c.rig.flick([-0.6, 0.8]); c.rig.run(150); is('after a swipe');
+      went = c.ctrl.getPlay(); c.ctrl.stopPlay(); is('stopped'); c.ctrl.goOn(true); c.rig.run(20); if (sig !== 'ii') c.rig.drag({ turn: 0.8 }); c.rig.run(120); is('after a turn');
+      // (and an arrow key takes the next dot from there: against the clock, and no farther than two dots lie apart)
+      const from = c.pointsAt(), dots = c.ctrl.pathTicks(), most = Math.max(...dots.map((deg, i) => (dots[(i + 1) % dots.length] - deg + 360) % 360)); c.key('ArrowRight'); const to = c.ctrl.getPath().dir + (rate < 0 ? 180 : 0), by = (to - from + 720) % 360;
+      assert.ok(by > 0 && by < 1.6 * most, `${what('an arrow key')}: from ${from} to ${to}, of ${dots}`);
+    } finally { c.end(); }
+  }
+});
+
+test('by a link with a pace below nought Play goes the other way, and the list lights that one: Left where the strip goes to the left, and a press on Right takes it to the right', () => {
+  const goesRight = ({ m, ctrl }) => { const q = ctrl.getPlay(); return m.st.frieze ? q.t[0] > 0 : q.sense < 0; };
+  for (const [sig, chart] of [['ii', 'plane'], ['2*i', 'plane'], ['*ii', 'ring'], ['6.', 'plane'], ['*7.', 'plane']]) for (const rate of [-1, 1]) {
+    const c = cardOver(sig, { chart }), what = `${sig} ${chart} at ${rate}`;
+    try {
+      c.ctrl.setPath({ rate, dir: 'cw' }, true); assert.equal(c.ctrl.goOn(true), true); c.rig.run(30);
+      assert.deepEqual(c.lit(), [rate < 0 ? 'ccw' : 'cw'], what); assert.equal(goesRight(c.rig), rate > 0, what);
+      for (const id of ['ccw', 'cw', 'ccw']) { if (c.lit()[0] !== id) c.press(id); c.rig.run(30); assert.deepEqual(c.lit(), [id], `${what}, pressed`); assert.equal(goesRight(c.rig), id === 'cw', `${what}, ${id} pressed`); assert.equal(c.ctrl.getPath().rate, rate); }
+      assert.deepEqual(['cw', 'ccw'].map(c.arrow), ['', 'scale(-1 1)'], `${what}: and their arrows go so`);
+      // (what is on is put down by its own line)
+      c.press('ccw'); assert.equal(c.ctrl.getPath().dir, null, what);
+    } finally { c.end(); }
   }
 });

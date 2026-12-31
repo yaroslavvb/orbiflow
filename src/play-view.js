@@ -4,6 +4,7 @@
 //   playPoseSig(m)              how the picture stands there; playViewSig(m) is the part of it that the surface's own state has
 //   playCacheKey(m, chart, …)   both, as a line that was worked out is kept by
 //   standsAt(m), lineStopped(m)  how it stands, for whoever has to know whether it has moved since; and the line that Play stopped on, where it has not, nor the path been given another way
+//   pathHere()                   the path, { rate, dir }, as the card and the address have it
 //   euclidChart()               which chart a flat surface is on
 //   onBall(), onMap()           a flat surface on Riemann's sphere, which Play turns; a round one on a map that covers the plane (a sheet)
 //   onInverted()                a flat surface on the inverted plane: Play goes on the plane itself there, round infinity, and that stays where a hand has put it
@@ -30,7 +31,7 @@ import { project, unproject } from './chart.js';
 import { motionOf } from './play-ride.js';
 import { encode } from './model.js';
 import { PLAY } from './play-numbers.js';
-import { goingSlide } from './play-state.js';
+import { goingSlide, pathMeant, slideOf } from './play-state.js';
 import { createPlayLegs } from './play-legs.js';
 import { UHP_ID, PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 import { isSheetChart, liesLevel } from './chart-kinds.js';
@@ -150,7 +151,13 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
 
   /** (On the hyperbolic plane it is the page's record of the picture's motion, which only a motion changes: the picture's own numbers are others for the same picture once a stop has settled it on another tile) */
   const standsAt = (m) => (m.kind === 'H' ? deps.page.view.gone.join() : playPoseSig(m));
-  const lineStopped = (m) => { const was = state.lastStoppedLine; return was && was.dir === state.path.dir && was.viewKey === playViewKey(m) && was.at === standsAt(m) ? was.line : null; };
+  const lineStopped = (m) => { const was = state.lastStoppedLine; return was && was.dir === pathMeant(state).dir && was.viewKey === playViewKey(m) && was.at === standsAt(m) ? was.line : null; };
+  /** At rest too it says where Play will go: the angle that a swipe off a way with a name has led to for as long as the picture stands as Play left it, and from then on the name again. And so it says the name as soon as a slide has set out along that way: the address is written before its first picture. */
+  function pathHere() {
+    const q = slideOf(state);
+    if (q ? q.named : !lineStopped(deps.page.view.m)) state.path = pathMeant(state);
+    return state.path;
+  }
 
   const inRing = () => {
     const m = deps.page.view.m;
@@ -214,14 +221,14 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
 
   /**
    * A way that the path names or aims at goes by the print's period (play-legs.js): at 1 from one place to the next one like it, whatever the zoom (his notes of 16, 17 and 27 Dec 2026). One that has no next place: a named one its generator
-   * in TC_PERIOD, an angle by the pixels, as the page's own line does, but on a ball no slower than the period has it (leastOf): zoomed in it goes as many pixels a second as it does at 1.
+   * in TC_PERIOD, an angle by the pixels, as the page's own line does, but on a ball no slower than the period has it (leastOf): zoomed in it goes as many pixels a second as it does at 1. A way that he chose by its name has such a pace also where a swipe has led Play off it.
    */
   const goSpeed = (line = null) => {
-    const m = deps.page.view.m, ref = line || goingSlide(state), { dir } = state.path;
+    const m = deps.page.view.m, ref = line || goingSlide(state), { path: { dir }, chosen: { byName } } = state;
     if (dir !== null && ref) {
       const own = legs.paceOf(ref, rateNow()), genLen = ref.genLen > 0 ? ref.genLen : ref.len;
       if (own > 0) return rateNow() * own * shareDeep(ref);
-      if (typeof dir === 'string' && genLen > 0 && Number.isFinite(genLen)) return ((rateNow() * genLen) / TC_PERIOD) * shareDeep(ref);
+      if (byName && genLen > 0 && Number.isFinite(genLen)) return ((rateNow() * genLen) / TC_PERIOD) * shareDeep(ref);
     }
     const pxPer = playPxPerUnit(m, ref), byPixels = pxPer > 0 ? (rateNow() * PLAY.PX_PER_SEC) / pxPer : rateNow() * PLAY.V * (inRing() ? ringKappaNow() * PLAY.RING : 1) * chartPace(m);
     const least = dir !== null && ref ? legs.leastOf(ref) : 0;
@@ -239,5 +246,5 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
     return m && m.kind === 'E' && deps.isFluidy() && !deps.isRosette(m) ? PLAY.INK_FLAT : 1;
   }
 
-  return { playViewKey, euclidChart, onBall, onInverted, onMap, isOwnView, riemannViewOf, playPoseSig, standsAt, lineStopped, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, sincePlace: legs.sincePlace, afterPlace: (line, secs, gone) => legs.afterPlace(line, secs, rateNow(), gone), forgetLegs: legs.forget, freeFar: legs.freeFar };
+  return { playViewKey, euclidChart, onBall, onInverted, onMap, isOwnView, riemannViewOf, playPoseSig, standsAt, lineStopped, pathHere, inRing, ringKappaNow, onTubeRing, playPxPerUnit, goSpeed, paceNow, sincePlace: legs.sincePlace, afterPlace: (line, secs, gone) => legs.afterPlace(line, secs, rateNow(), gone), forgetLegs: legs.forget, freeFar: legs.freeFar };
 }

@@ -7,13 +7,19 @@
 //   lengthOf(line)                 how long a line, or a ride, is until it is back; 0: it goes by the pixels
 //   lineTold(m, line, way, disc, byAngle)   the line of the path, on the copy of it that goes that way. byAngle: the path is an angle of the dial
 //   lineItself(m, line, way, tools)         the line that goes that way whatever the path means, `line`: along which a hand or a swipe has left Play. tools: { weaves, picks, orderAt }, by which it is looked for
+//   isAlong(m, line, own, pieceOf)          does the ride or the line go along a copy of the line `own`, either way round? pieceOf() → { base, grp }: a flat surface's own piece and its group (play-iso.js)
 //
-// After a flick a ride goes along no copy of its path any more (play-swipe.js), and the path has its name yet: the way is all that a link has to tell of that. Mini goes straight that way then.
+// After a flick a ride goes along no copy of its path any more (play-swipe.js), and the path says an angle: which line it is the way tells.
 //
 // The way [x, y, w] is the same all along the line. What a motion that begins so leaves where it is is [-y, x, w]: the axis of a ball's turn, w times the point of a turn of either plane, w times a cusp, or a line's normal.
 
-import { apply3, dot3, norm3, transpose3 } from './gl-math.js';
-import { apply, leftOf, mcross, mdot, rot, tx, unitLn, unitPt } from './hyp.js';
+import { I3, apply3, dot3, norm3, transpose3 } from './gl-math.js';
+import { apply, flipOf, inv, leftOf, mcross, mdot, mul, rot, tx, unitLn, unitPt } from './hyp.js';
+import { picToDomMatrix } from './fluid-domain.js';
+import { toPicIso } from './play-iso.js';
+import { locate } from './tile-locate.js';
+import { kitOf } from './weave.js';
+import { isAllFunnel } from './chart.js';
 import { horoStep, nearestOf, pointsIn, refineFrameToPatternLine, unitDir } from './play-way-near.js';
 import { flowAt, inSenseOf, lineAt, reversed } from './play-keep.js';
 import { frameOfLine } from './play-line.js';
@@ -25,10 +31,12 @@ const TURN = 2 * Math.PI, SAME = 1e-5, ALIKE = Math.cos(TURN / 600);            
 const stillOf = ([x, y, w]) => [-y, x, w], wayAbout = ([a, b, c]) => norm3([b, -a, c]);
 const times = (s, v) => v.map((x) => s * x);
 
+/** The normal of a frame's line, to the left of the way that it goes. (The line of a cut may be told by a mirrored tile, whose frame has it to the right: until Thu 31 Dec 2026 the address of a ride along one of ∗|∗|∗ said the way back) */
+const normalOf = (F) => times(flipOf(F), leftOf(F));
 /** What a ride leaves where it is, as above. */
 function stillUnder(q, m, disc) {
   const sense = q.sense || 1;
-  if (m.kind === 'H') return q.horo ? q.X && times(sense, q.X) : q.orbit ? q.p && times(sense, q.p) : q.blend ? leftOf(q.blend.F1) : q.F ? leftOf(q.F) : null;
+  if (m.kind === 'H') return q.horo ? q.X && times(sense, q.X) : q.orbit ? q.p && times(sense, q.p) : q.blend ? normalOf(q.blend.F1) : q.F ? normalOf(q.F) : null;
   if (q.pan || q.spin || m.st.rosette) return null;                                      // (a slide of a sheet of the ball, and a picture that only turns)
   if (m.kind === 'S') return q.axis;
   if (!q.orbit) return q.t && [-q.t[1], q.t[0], 0];
@@ -52,7 +60,7 @@ export const lengthOf = ({ len, horo, X }) => (len || 0) * (horo ? Math.hypot(..
 export function lineTold(m, line, way, disc, byAngle = false) {
   if (!line || line.pan || line.spin || m.st.frieze || m.st.rosette) return line;
   const still = stillOf(way), sense = still[2] < 0 ? -1 : 1;
-  if (m.kind === 'S') return line.axis && isLike(m, line, still) ? { ...line, axis: still } : line;
+  if (m.kind === 'S') return line.axis && isLike(m, line, still) ? { ...line, axis: still, named: undefined } : line;
   if (m.kind === 'E') return line.orbit ? aboutPoint(line, still, sense, disc) : line.t ? alongFlat(m, line, unitDir(way), disc, byAngle) : line;
   // (of a motion of the hyperbolic plane: a turn about a point, round a cusp, or along a line)
   const kind = mdot(still, still);
@@ -83,7 +91,7 @@ function alongFlat(m, line, t, disc, byAngle) {
   if (byAngle && line.t[0] * t[0] + line.t[1] * t[1] > ALIKE) return line;
   const lies = (g) => g.t && Math.abs(g.t[0] * t[1] - g.t[1] * t[0]) < 1e-4 * Math.hypot(...g.t);
   const near = line.p && nearestOf(scene(m, 4, { cache: false }).glides, (g) => (lies(g) ? Math.hypot(g.p[0], g.p[1]) : Infinity));
-  return { ...line, t, ...(byAngle ? { len: 0, genLen: 0 } : null), ...(near ? { p: near.p } : null), ...(line.axis ? { axis: apply3(disc.euclidGeom().riemannView, [-t[1], t[0], 0]) } : null) };
+  return { ...line, t, named: undefined, ...(byAngle ? { len: 0, genLen: 0 } : null), ...(near ? { p: near.p } : null), ...(line.axis ? { axis: apply3(disc.euclidGeom().riemannView, [-t[1], t[0], 0]) } : null) };
 }
 
 /**
@@ -97,7 +105,7 @@ function roundCusp(m, X, sense) {
 }
 
 function alongLine(m, line, n, way) {
-  return { ...line, ...refineFrameToPatternLine(m, frameAlong(n, way), line.lockKind === 'cut' ? 'cut' : 'mirror', 1e-4) };
+  return { ...line, named: undefined, ...refineFrameToPatternLine(m, frameAlong(n, way), line.lockKind === 'cut' ? 'cut' : 'mirror', 1e-4) };
 }
 
 /** The frame on the line of that normal which goes that way. */
@@ -125,11 +133,57 @@ function closedLineAt(m, own, { weaves, picks, orderAt }) {
   return weaves.lineThere(own.F, weaves.widerWeave(3.5)) || weaves.lineThere(own.F, weaves.widerWeave(4.5)) || { ...own, len: 0 };
 }
 
-/** A ball goes about that very axis, from center to center where that leads over some, and a plane straight on; and a strip has the way of the path, to the one side or to the other. */
+/** A ball goes about that very axis, from center to center where that leads over some, also under a sheet of it, where an angle by itself is a slide of the sheet; and a plane straight on; and a strip has the way of the path, to the one side or to the other. */
 export function lineItself(m, line, way, tools) {
   const still = stillOf(way);
-  if (!line || line.pan || line.spin || m.st.rosette) return line;
   if (m.kind === 'S') return { axis: norm3(still), len: TURN, kin: kinOn(m, norm3(still)) };
+  if (!line || line.pan || line.spin || m.st.rosette) return line;
   if (m.kind === 'E') return m.st.frieze ? { ...line, t: [Math.sign(way[0]), 0] } : { t: unitDir(way), len: 0, ...(line.axis ? { axis: line.axis } : null) };
   return mdot(still, still) > SAME ? closedLineAt(m, frameAlong(unitLn(still), way), tools) : lineTold(m, line, way, null);
+}
+
+/** As near as this a heading or an axis has to lie to that of a way for a ride to go along it: three quarters of a degree, as for the number of a path (play-carry.js, pathNow). */
+const HEADS = Math.sin((0.75 * Math.PI) / 180);
+/** Is that an axis about which the middle of the picture stands, as under Spin? */
+export const isMiddles = (axis) => !!axis && Math.hypot(axis[0], axis[1]) < HEADS;
+
+/**
+ * Does a ride go along the way `own` of the list? The pattern has a way over and over, and it is the same one wherever a hand has put the picture and whichever copy a swipe has come upon, forth or back: so the headings of a plane and the axes of a ball are held to each other under the turns of the
+ * group, and lines of the hyperbolic plane by the pieces of the surface that they go over.
+ */
+export function isAlong(m, line, own, pieceOf) {
+  if (line.orbit || line.horo || line.spin || own.orbit || own.horo || own.spin) return !!line.orbit === !!own.orbit && !!line.horo === !!own.horo && !!line.spin === !!own.spin;
+  if (m.kind === 'H') return !!line.F && !!own.F && (own.glides ? isGlidesOwn(m, line, own.glides) : isCopyOf(m, line, own));
+  // (by an angle a sheet of the ball slides, and turns about nothing)
+  if (m.kind === 'S') { if (!line.axis) return false; const V = transpose3(m.st.view), to = apply3(V, line.axis), on = apply3(V, own.axis); return m.st.group.some(({ M }) => 1 - dot3(apply3(M, on), to) ** 2 < HEADS ** 2); }
+  const { base, grp } = pieceOf(), P = base && picToDomMatrix(m, base), [x, y] = line.t;
+  return (grp ? grp.els.map((M) => toPicIso(m, P, M)) : [I3]).some(([a, b, , c, d]) => { const [u, v] = own.t; return Math.abs((a * u + b * v) * y - (c * u + d * v) * x) < HEADS; });
+}
+
+/** So far beside a line it is asked which tile lies there, for a cut and a mirror run between two; so far apart along it, and so far each way where nobody knows how long it is; and so near two are one, as the frame of a tile has them. */
+const BY = 0.012, STEP = 0.1, FAR = 4, ONE = 1e-3;
+/** The tile of the pattern beside the line of F, so far along it and so far to its left: { t, kind, ns, ps }, and in that tile's own frame the line's normal, ns, and the place, ps: one of each, or two, where the group turns the tile over on itself (weave.js, kitOf). null: none lies there, as in a funnel. */
+function tileBy({ geo }, F, s, left, from = null) {
+  const x = apply(F, [Math.sinh(s) * Math.cosh(left), Math.sinh(left), Math.cosh(s) * Math.cosh(left)]), t = locate(geo, x, from); if (!t) return null;
+  const { typeOf, flip } = kitOf(geo), own = inv(t.Mc || mul(t.M, geo.C[t.y])), both = (v) => (flip[t.y] ? [v, apply(flip[t.y], v)] : [v]);
+  return { t, kind: typeOf(t.y, t.par), ns: both(apply(own, leftOf(F))), ps: both(apply(own, x)) };
+}
+const isNear = (a, b, k = 1) => Math.hypot(...a.map((v, i) => v - k * b[i])) < ONE * (1 + Math.abs(a[2]));
+/** Does the surface glide along a ride's line, half of its length or as far as one of its shorter `glides` goes? Then a place beside the line is the same one as that which lies across from it so far on. (One name stands for all the glides of a surface whose group has none among its generators: play-way-list.js, glidesOf) */
+function isGlidesOwn(m, { F, len }, glides) {
+  const here = [0, 0.3, 0.6].map((s) => [s, tileBy(m, F, s, 0.1)]).filter(([, a]) => a);
+  return here.length > 0 && [(len || 0) / 2, ...glides].some((far) => far > 0 && here.every(([s, a]) => { const b = tileBy(m, F, s + far, -0.1); return b?.kind === a.kind && a.ps.some((p) => isNear(p, b.ps[0])); }));
+}
+/**
+ * Is the line of one ride a copy of the other's? Where the one goes over a tile the other goes over one of that kind, somewhere on its way round, in the same place of it. (A length is a hint alone: a mirror that runs up a cusp or into a funnel has none, a glide or a mirror brings the pattern back halfway, and of a
+ * long line eleven rounds were found for one)
+ */
+function isCopyOf(m, line, own) {
+  if (isAllFunnel(m)) return line.len > 0;                                   // (it has but one that closes)
+  const [least, most] = [line.len || own.len || 2 * FAR, own.len || line.len || 2 * FAR].sort((a, b) => a - b), halves = (2 * most) / least;
+  if (Math.abs(halves - Math.round(halves)) > 1e-3) return false;
+  const its = [-0.5, -0.2, 0.1, 0.4].flatMap((s) => [BY, -BY].map((left) => tileBy(m, line.F, s, left))).filter(Boolean), half = Math.min(most, 2 * least) / 2 + STEP;
+  const isOne = (a) => (b) => a.kind === b.kind && a.ns.some((n) => isNear(n, b.ns[0]) || isNear(n, b.ns[0], -1));
+  for (const side of [BY, -BY]) for (const sense of [1, -1]) for (let s = 0, last = null; s < half; s += STEP) { const at = tileBy(m, own.F, sense * s, side, last?.t); if (at && its.some(isOne(at))) return true; last = at ?? last; }
+  return false;
 }

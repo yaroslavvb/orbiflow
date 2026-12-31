@@ -96,3 +96,23 @@ test('a page that opens on the Surface keeps the word of the way in its bar unti
   const [on, then] = await walk(`${made.address}&tab=surface`, BAR, run("o.setMain('pattern')"), rest(20), says);
   assert.equal(word(on, 'way'), way, `on the Surface: ${on.address}`); const a = normal(made), b = normal(then); assert.ok(then.on && a.every((v, i) => Math.abs(v - b[i]) < 2e-4 * (1 + Math.abs(v))), `then along ${b}, and it went along ${a}`);
 });
+
+/** What the card shows of the path, looked at two pictures after it is opened: the lines of its list and the dots of its dial that are lit, by their angles; where Play goes, and how fast. */
+const LIT = [{ act: 'run', js: `o.path.open(); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const all = (sel) => [...document.querySelectorAll(sel)], lit = all('#path-ways .path-way').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.way), q = o.play();
+  const dots = all('#path-dial .path-tick').filter((c) => c.style.display !== 'none' && / on\\b/.test(c.getAttribute('class'))).map((c) => (Math.atan2(-c.getAttribute('cy'), +c.getAttribute('cx')) * 180) / Math.PI);
+  o.path.close(); done(JSON.stringify({ lit, dots, address: decodeURIComponent(location.hash.replace(/^#/, '')), deg: q?.dirDeg ?? null, orbit: !!q?.orbit, v: q?.v ?? null })); })));` }, ...rest(4)];
+
+test('a finger swipes over the picture while Play goes along a way of the list: the card puts its name out and lights the dot where Play goes, the bar of the browser says that angle, and loaded again Play goes that very way, as fast; Reload takes it back', async () => {
+  // (QUEUE.md, item 72, until Thu 31 Dec 2026: ∗642 round ∗6, 532 round P5 and oo along o₁ went on at −56 degrees, and the card and the bar said orbit.6, orbit.5 and handle.0)
+  const off = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+  for (const [k, dir] of [['*642', 'orbit.6'], ['532', 'orbit.5']]) {
+    const [first, made, home] = await walk(`k=${k}&print=chain&dir=${dir}&play=1`, LIT, flick(-0.1, -0.13), rest(260), LIT, { act: 'click', on: '#reset2' }, rest(120), LIT), [again] = await walk(made.address, rest(20), LIT), what = `${k}, ${dir}, ${JSON.stringify(made)}`;
+    assert.deepEqual([first.lit, first.dots], [[dir], []], what);
+    // (how fast it is goes by where between two centers it is just then: play-tempo.js)
+    assert.ok(!made.lit.length && made.dots.length === 1 && off(made.dots[0], made.deg) < 0.8 && !made.orbit, `${what}: the card`); assert.ok(off(Number(word(made, 'dir')), made.deg) <= 0.6 && /_2$/.test(word(made, 'way')), `${what}: the bar`);
+    assert.ok(off(again.deg, made.deg) < 0.1 && Math.abs(Math.log(again.v / made.v)) < 0.25 && !again.lit.length && off(again.dots[0], made.dots[0]) < 0.1, `${what}: loaded again, ${JSON.stringify(again)}`);
+    // (the point that he chose is in the middle again: the picture turns about it, and goes no way)
+    assert.deepEqual([home.lit, word(home, 'dir'), word(home, 'way'), home.deg], [[dir], dir, null, null], `${what}: after Reload`);
+  }
+});
