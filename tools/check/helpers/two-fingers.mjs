@@ -12,6 +12,13 @@ export async function handsOn(page) {
       for (let i = 1; i <= rest; i++) { await next(); await at(steps + i); }
       await touch('touchEnd', []); await next(4);
     },
+    /** A flick of them, by put(k) as above in so many pictures: the second lifts first, and the other goes on for `late` pictures more, at the same pace, and lifts as it goes. (touchEnd lifts the points that it is given) */
+    async flick(put, steps, late) {
+      const lifts = ([x, y], id) => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x, y, id }] });
+      await touch('touchStart', put(0)); await next(2); for (let i = 1; i <= steps; i++) { await touch('touchMove', put(i / steps)); await next(); }
+      await lifts(put(1)[1], 1); for (let i = 1; i <= late; i++) { await touch('touchMove', [put(1 + i / steps)[0]]); await next(); }
+      await lifts(put(1 + late / steps)[0], 0); await next(90);
+    },
     /** Two fingers on a trackpad pinch there: a wheel with ctrl, as Chrome tells of it, a step of dy in each picture. */
     async trackpad([x, y], dys, { rest = 24, at = async () => {} } = {}) {
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
