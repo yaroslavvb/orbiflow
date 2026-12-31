@@ -1393,6 +1393,11 @@ The layer of five differential equations (`REQUESTS.md`, p-6d07219c-1230-2130).
   of the Pool together, single drops whose rings pass through one another; a superfluid with vortices, which can keep no reversal; and a second wave of the Crystal at the octave. And a forced Ginzburg–Landau whose phase locks to as many
   values as there are colors, melting into one another: lovely where the colors go round, and a line on every mirror that swaps them.
 
+- **A hand on the size or on a Length on a slow machine.** Each step makes the whole set anew, and the Quantum its states: 40 to 70 ms of an old Intel Mac's processor on two handles. The M5 and the mini's M4 keep up. If it is taken up: the look that is wanted is noted, and the
+  latest one built once a picture; and the Quantum's next one waits by what the last took, but no more than that, for the M4 would follow a third as often by the full wait of the fluid (`sliderWait`).
+- **A step program that a card refuses blocks every equation that has not got its programs yet,** and the page says nothing (`src/pixel-print.js`, `log.failed`). No device of his is known to refuse one.
+- **`∗238c` has a color symmetry of its own, and the Waves leave it out.** The law of its walls would do: three colors, the six permutations of its swaps, no time. The copy that the view stands on has to be told as well, or the colors leap under a drag.
+
 **Done when** each has its line taken out: measured, taught, or built.
 
 ## Waits on his word
