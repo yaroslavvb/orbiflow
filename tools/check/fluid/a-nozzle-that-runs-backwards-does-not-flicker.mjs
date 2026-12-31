@@ -65,7 +65,7 @@ section('his word of Tue 22 Dec 2026 ("yes, bring the fix into the main app"): t
 const HIS_432 = 'k=432&print=jets&tc=c2.1.0_t2.r0.0';
 section('his word of Tue 22 Dec 2026 ("yes, bring the fix into the main app"), on the ball of his note of that evening, 20:23, and on a strip: the nozzles of 432, ∗532 and ∗∞∞ that run backwards do not flicker in the rhythm of their film', () => beatOn([
   ['his 432 on the globe', 'laptop', HIS_432],
-  ['432 on the stereographic view, in its window', 'laptop', HIS_432 + '&chart=stereo&z=2'],
+  ['432 on the stereographic view, in its window', 'laptop', HIS_432 + '&chart=stereo&z=3.1'],
   ['his 432', 'pixel-10', HIS_432],
   ['∗532', 'laptop', 'k=*532&print=jets&tc=t2.r0.r0.r0'],
   ['a strip, ∗∞∞', 'laptop', 'k=*∞∞&print=jets&chart=plane&tc=t2.r0'],

@@ -13,7 +13,7 @@
 //   opposite   only for surfaces with a symmetry to the opposite point
 // The lens, camera.js and camera/travel.js:
 //   round      it stands beside the toolbar and not under it, as what ends at a circle does
-//   start      its zoom at the start, if that is not the size of the full app
+//   start      its zoom at the start, if that is not the one that a link of the full app has for z=1
 //   fits       it shows a few cells, where others show a whole ball
 //   middle     a place to tell its scale by, where that is not its center
 //   sheet      of a map that repeats, how many units a view radius has in the numbers that tell its slide, see full.js

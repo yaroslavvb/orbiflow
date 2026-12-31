@@ -293,7 +293,7 @@ test('a hand turns the ball under Play, and then he presses Reload, or chooses a
   // (the page's own way home, page-places.js; whatever else of the page it speaks to does nothing)
   const nobody = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : nobody), apply: () => nobody });
   const homeOf = ({ m, ctrl }) => createPagePlaces({
-    page: { view: { m, chartKind: 'disc' }, pane: {}, hand: {}, choice: { centreAt: null }, layout: {} }, dom: { $: () => null }, ask: { hasPattern: () => true, onBand: () => false, activeEuclidChart: () => 'plane' },
+    page: { view: { m, chartKind: 'disc' }, pane: {}, hand: {}, choice: { centreAt: null }, layout: {} }, dom: { $: () => null }, ask: { hasPattern: () => true, onBand: () => false, activeEuclidChart: () => 'plane', zoomTold: () => 1 },
     parts: { disc: nobody, fluid: nobody, meters: nobody, loop: nobody, charts: nobody, cuts: nobody, words: nobody, url: { address() {}, touch() {} }, pane: { pane: null, paneBuild() {}, panePush() {}, settleAll() {} }, aim: { uhpAngleFor: () => 0, aim: {}, aimNow() {}, aimedDisc: () => false }, camera: { standAnew() {} }, timeColor: { tcCardBase: () => null }, play: ctrl },
   });
   let ways = 0, changed = 0;

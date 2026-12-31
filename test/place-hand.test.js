@@ -11,6 +11,7 @@ import { createProxyMockGl } from './_gl-mock.js';
 import { FRAME, turned } from './_figure-hand.js';
 import { fakeClock } from './_clock.js';
 import { IN_SIGHT, asksForPlace, createPlaceHand, keptInSight, placePx } from '../src/place-hand.js';
+import { openingZ } from '../src/sphere-chart.js';
 import { SLIDE_AS_ZOOM, zoomOrSlide } from '../src/exposure.js';
 import { stepOnBall } from '../src/print-canvas.js';
 import { createStage3 } from '../src/gl3.js';
@@ -95,10 +96,11 @@ test('and past 16 times, whose camera knows zooms alone, all of the picture goes
 /** How far the picture's middle stands beside the pane, px. */
 const beside = ({ disc, size }) => { const at = [disc.cx(), disc.cy()]; return apart(at, at.map((v, i) => Math.min(size[i], Math.max(0, v)))); };
 test('it cannot be lost: 48 px of a disc or a ball stay in the pane, however far the hand goes, and the middle of what has no rim there, a frieze\'s ring and a rosette; and it comes back with the hand', () => {
+  // (the stereographic map has no rim and fills the pane wherever it stands. It goes as far as the disc took it that it had until Wed 30 Dec 2026, for a link may have it there: sphere-chart.js, openingZ)
   // (what is printed in a ring and on a rosette's plane does not reach the rim of the disc that they are fitted into, and with 48 px of that in the pane there was nothing to be seen)
   for (const [sig, chart] of ROUND) for (const [dx, dy] of [[5000, 0], [-5000, 300], [900, -4000], [2600, 2600]]) for (const zoom of [0.6, 1]) {
     const S = patternUnder(sig, { chart }), { disc } = S; disc.setZoomAbout(zoom); S.page.view.patZoom = zoom;
-    const more = { pointerType: 'mouse', altKey: true }, most = /plane|ring/.test(chart) ? 0 : disc.Rpx() - IN_SIGHT;
+    const more = { pointerType: 'mouse', altKey: true }, most = /plane|ring/.test(chart) ? 0 : disc.Rpx() * openingZ(chart) - IN_SIGHT;
     S.say('pointerdown', 1, [600, 400], more); S.frames();
     for (let i = 1; i <= 10; i++) { S.say('pointermove', 1, [600 + (dx * i) / 10, 400 + (dy * i) / 10], more); S.frames(); } S.frames(60);
     assert.ok(Math.abs(beside(S) - most) < 1e-6, `${sig} on ${chart} at ${zoom} by ${dx},${dy}: its middle stands ${beside(S).toFixed(1)} px beside the pane, of ${most.toFixed(1)}`);

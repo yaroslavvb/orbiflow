@@ -133,7 +133,7 @@ function pageAtTheEnd(t, sig = '*642') {
   const torusPrint = { tiled: false, lined: false, goes: false, openingMade() {}, reset: (mode) => { did.push(`${mode} is laid`); } };
   const parts = {
     disc: { setChart() {}, stop() {}, letGo() {}, takeBack() { did.push('the disc is the Pattern\'s'); } }, fluid: {}, guests: { unfNow: () => ({ busy: () => false }), guestKinds: { sync() {} } }, cuts: { ensureGeoFresh() {} },
-    meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} }, timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {}, afterSheet() {} },
+    meters: { fidelity: { suppress() {} }, getSkipLog: () => null, viewChanged() {} }, url: { address() {} }, timeColor: { tcDialog: { close() {}, sync() {} } }, copies: { clocksSync() {} }, charts: { syncRingCopies() {}, afterSheet() {}, keepZoomWithin() {} },
     play: { syncAnimPause() {} }, surfaceViews: { front: () => printedShape(page.view.m), coming: () => false }, body: { take: () => false, toCome: () => null, makeAhead() {} }, loop: { torusPrint },
     layout: { both: () => false, roomy: () => false, invalidateLayouts() {}, redrawAll() {} }, pane: { paneBuild() {} }, printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: () => true },
   };

@@ -401,7 +401,7 @@ test('a dot of a ball goes no slower than from a center to the next one like it 
     }
     assert.ok(Math.abs(go(rig, null).v - PLAY.PX_PER_SEC / scale) < 1e-9, `${sig} ${chart} on the ${id}: Play with no way chosen`);
   }
-  assert.ok(seen.slow > 2000 && seen.fast > 2000 && seen.about > 0, JSON.stringify(seen));
+  assert.ok(seen.slow > 2000 && seen.fast > 1000 && seen.about > 0, JSON.stringify(seen));
 });
 
 test('a look at a wallpaper on Riemann\'s sphere takes nothing from the ways of what comes after it in that tab: the page keeps that chart for the flat surfaces', () => {

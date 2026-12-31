@@ -25,7 +25,7 @@ const SIZES = { laptop: [1230, 908], iPad: [1376, 894], phone: [443, 771] }, PLA
 const ROUND = [['*642', 'disc'], ['3333', 'klein'], ['3333', 'soft'], ['*642', 'equi'], ['*642', 'area'], ['3333', 'log'], ['442', 'proj'], ['2222', 'riemann'], ['5•', 'riemann'], ['*532', 'globe'], ['*532', 'projdisc'], ['332', 'lambert']];
 
 test('a picture in its usual place measures what it did, to the last digit', () => {
-  assert.equal(word({ math, card, glsl }), '4062a4fb95dc8223d9f2');
+  assert.equal(word({ math, card, glsl }), 'bc1b5f7bfe758bffced7');
 });
 
 /** The page's own steps of a frame that say where its picture stands (page-fidelity.js), on the disc S. → frame(more): the frame's record */

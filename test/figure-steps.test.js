@@ -73,7 +73,7 @@ function pageOf(sig, fluid = {}) {
     layout: { both: () => false, roomy: () => false, invalidateLayouts() {}, redrawAll() { page.pane.dirty3 = true; } },
     printMenu: { syncPrintUI() {}, closePrintMenu() {}, applyPrint: (kind) => { page.print.kind = kind; return true; } },
   };
-  const ask = { paintingTorus: () => page.print.torusMode === 'paint', activeChart: () => 'disc', radialRefused: () => false }, workEl = { dataset: {} };
+  const ask = { isKind: (kind) => page.view.m.kind === kind, paintingTorus: () => page.print.torusMode === 'paint', activeChart: () => 'disc', radialRefused: () => false }, workEl = { dataset: {} };
   const print = createPagePrint({ page, ask, parts, dom: { stage2: {}, stage3El: {}, workEl, slotMain: {}, slotSmall: {} } });
   const stage = { asked: false, loopState: () => ({ wantTick: stage.asked }), tick() { did.push('the figure before is drawn'); } };
   const surface = createPageDraw3({

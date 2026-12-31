@@ -502,7 +502,8 @@ test('and so it does where the chart is taken on its way home', () => {
 test('a chart that has the ball stand by its own axes has there what the hand did too, and stands by them again when the picture has come home; and the globe has what was done meanwhile', () => {
   // (the strip leaned once the picture had come home, and at the end the globe had nothing of a slide that was made while the Pattern had the strip. A walk by lot found it, Fri 25 Dec 2026)
   const off = (M, N) => Math.max(...M.map((v, i) => Math.abs(v - N[i])));
-  for (const chart of ['mercator', 'lee']) {
+  // (one of all the charts: Mercator's strip had such a stand too, until Wed 30 Dec 2026)
+  for (const chart of ['lee']) {
     const S = openSheet('532', { tile: 0.4 }), { setChart } = S.parts.charts, stands = () => S.stands().view, one = () => off(mul(S.print.hand.by, S.print.hand.view), stands()), globe = stands();
     setChart(chart); const own = stands(); setChart('globe');
     assert.ok(off(stands(), globe) < 1e-12 && off(own, globe) > 0.1, chart);
@@ -515,8 +516,7 @@ test('a chart that has the ball stand by its own axes has there what the hand di
     setChart('globe'); S.frames(3);
     assert.ok(one() < 1e-9 && off(S.print.hand.view, globe) < 1e-9, `${chart}, and the globe: ${one()}`);
     // (a chart that stands as the globe does changes nothing)
-    const before = S.print.hand; setChart('stereo'); S.frames(3);
-    assert.ok(off(S.print.hand.by, before.by) < 1e-12 && one() < 1e-9);
+    for (const alike of ['stereo', 'mercator', 'peirce']) { const before = S.print.hand; setChart(alike); S.frames(3); assert.ok(off(S.print.hand.by, before.by) < 1e-12 && off(S.print.hand.view, before.view) < 1e-12 && one() < 1e-9, alike); }
     setChart(chart); S.parts.openHand.comeBack(); home(S);
     assert.ok(S.print.hand === null && off(stands(), own) < 1e-9, `${chart}, home: ${off(stands(), own)}`);
     setChart('globe'); assert.ok(off(stands(), globe) < 1e-9);

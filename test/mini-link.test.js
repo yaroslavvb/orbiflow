@@ -32,7 +32,8 @@ test('his view: 2*2 in the Jets, stereographic, turned', () => {
 test('what the address leaves out is said: every chart of every geometry, the place, the marks, and a print that Mini has', () => {
   for (const [sig, charts] of chartsOffered) for (const chart of charts) {
     const m = readModel('k=' + sig), said = read(miniLink(`k=${sig}&print=waves`, { chart, v: viewToken(m) }));
-    assert.deepEqual([said.chart, said.print, said.marks, said.zoom], [chart, 'jets', false, 1]);
+    // (with no word for the zoom both apps open a view alike, since Wed 30 Dec 2026. The page's own M says it all the same: mini-view.js)
+    assert.deepEqual([said.chart, said.print, said.marks, said.zoom], [chart, 'jets', false, undefined]);
     assert.ok(said.v.numbers.every(Number.isFinite), sig);
     const shown = update({}, said).chart.id;                                    // (Mini has those of the menu. Any other opens there in the first)
     // (Mini has no inverted plane: that view came to the full app on Mon 28 Dec 2026, and what comes over to Mini is his to choose (AGENTS.md, "Orbiflow Mini"). A link to it opens the flat plane there)
@@ -58,7 +59,7 @@ test('Riemann’s ball stands in Mini as it does here, however near it is, and a
   const over = [1, 0, 0, 0, -1, 0, 0, 0, -1], inverted = at.replace('riemann', 'inverted');
   for (const lens of [['ball=0.7_0.7_0.1_0.1', 'z=3', 'pan=0.4_-1.2'], ballWords(m, { zoom: 40, off: [12, -8], ball: over, chart: 'inverted' })]) {
     const { zoom, pan, ball: turned } = read(miniLink([inverted, ...lens].join('&'), { chart: 'inverted' }));
-    assert.deepEqual([zoom, pan, turned], [1, undefined, undefined], lens.join('&'));
+    assert.deepEqual([zoom, pan, turned], [undefined, undefined, undefined], lens.join('&'));
   }
 });
 

@@ -24,7 +24,7 @@ const WEDGE_KEEP = 0.8;
 const rot2 = (q, a) => { const c = Math.cos(a), s = Math.sin(a); return [c * q[0] - s * q[1], s * q[0] + c * q[1]]; };
 const flipY = (q) => [q[0], -q[1]];
 const same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-12;
-const area2 = (poly) => { let a = 0; for (let i = 0, n = poly.length; i < n; i++) { const p = poly[i], q = poly[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return a; };
+export const area2 = (poly) => { let a = 0; for (let i = 0, n = poly.length; i < n; i++) { const p = poly[i], q = poly[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return a; };
 
 /**
  * The outline a distance e outside a polygon: every corner moved out along the bisector of its two sides, by e over

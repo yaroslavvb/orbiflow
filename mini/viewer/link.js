@@ -53,13 +53,13 @@ export function decode(hash) {
     marks: link.marks === '1',
     rate,
     nozzle,
-    // Where the camera is to stand, in our own words or in those of the full app, which leaves out a zoom of one.
+    // Where the camera is to stand, in our own words or in those of the full app. With no zoom it is that of the start.
     camera: {
       pose,
       v: readView(link.v),
       // By how much the inks and the clock are shifted on the tile that this is told from, and an r where time runs back.
       copy: link.copy?.match(/^(\d)[\d.]*_(\d+)(r?)$/),
-      zoom: seen && within(z, zoomRange) ? +z : link.v ? 1 : undefined,
+      zoom: seen && within(z, zoomRange) ? +z : undefined,
       pan: seen && pan.length === 2 && pan.every((x) => within(x, [-256, 256])) ? pan : undefined,
       ball: turnOf(numbers(link.ball)),
       way: way.length === 3 && Math.abs(Math.hypot(...way) - 1) < 1e-3 ? way : undefined,
@@ -108,7 +108,7 @@ export function fullLink(state, pose, here) {
   link.set('dec', 0);
   if (v) {
     link.set('v', words([...v.numbers, ...(pose.slide ?? [])]) + (v.turned ? '_f' : ''));
-    if (Math.abs(pose.zoom - 1) > 1e-6) link.set('z', +pose.zoom.toFixed(6));
+    link.set('z', +pose.zoom.toFixed(6));
     if (pose.pan.some((x) => Math.abs(x) > 5e-4)) link.set('pan', words(pose.pan, 4));
     if (state.chart.ball) link.set('ball', ballOf(state, pose));
   }

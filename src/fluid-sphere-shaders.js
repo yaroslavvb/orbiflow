@@ -29,6 +29,8 @@ export const MAX_SPHERE_GROUP = 512;
  * Default-view screen-area advection pace relative to the 3D globe (1.0):
  * compensates for smaller CSS-px-per-radian scale on projdisc, lambert, stereo, and peirce
  * without altering wall-clock dye/velocity decay or blowing up high-order spheres.
+ * (stereo and peirce stayed as they were when they came to open 1.54 and 1.21 times as large, on Wed 30 Dec 2026: in a link of before the
+ * ink goes as fast as it did, and in the middle of the opening view 0.93 and 0.71 of the globe's px a second, projdisc's 0.73)
  */
 export const SPHERE_CHART_PACE = Object.freeze({
   globe: 1.0,
