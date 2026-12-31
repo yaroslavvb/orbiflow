@@ -11,8 +11,8 @@
 //   join(st, c)        -> st                        the cut c is hidden again (it stays a coordinate)
 //
 // Two ways. Between two ends that lie across from each other on a surface that is alike in front and behind there are two shortest arcs, and two cuts: one over either side of the shape. One of them is taken (firstOf), or with
-// `other` the other. way: 1 where it is the first of two, -1 where it is the other, 0 where there is one alone. Each new cut has it too, beside the Twist `tw0` that it is made with: what a slider then turns the print about it by is
-// tw - tw0, and an address may have to say so (body-chain.js, windsItself).
+// `other` the other; and on a shape that a hand has slid, where one of them is longer, the longer (otherOf). way: 1 where it is the first of two that are as long, -1 where it is the other, -2 where the other is longer, 0 where there is one alone. Each new cut has it too, beside the Twist and the Length that it is made with, `tw0` and `len0`: what a slider then turns the print
+// about it by is tw - tw0, and an address may have to say so (body-chain.js, windsItself; model.js, wentWord).
 //
 // How a cut is made. The piece is tiled by the hexagons of its hidden pants; the shortest arc is found by walking
 // those tiles outward from one copy of x until no nearer copy of y can be left. If the cut is one of the hidden
@@ -213,6 +213,14 @@ function firstOf(geo, start, even, near, other = false) {
   const here = told.filter(({ h }) => h.tile.par === side), over = told.filter(({ h }) => h.tile.par !== side && !here.some(({ h: z }) => dist(z.a, h.a) < ONE && dist(z.b, h.b) < ONE));
   return over.length ? { ...(other ? first(over) : one), way: other ? -1 : 1 } : one;
 }
+/** On a shape that a hand has slid the two are no more as long: a hidden cut between them leans. So much longer the other arc may be. (Half a turn makes it .9 longer on 2223, and 1.55 on 22222.) */
+const FURTHER = 1.6;
+/** The shortest of `all` that goes over the other side of the shape than the arc `one`; null where none does. */
+function otherOf(geo, start, one, all, near) {
+  const own = all.filter((h) => comesIn(geo, h)), here = own.filter((h) => h.tile.par === one.tile.par);
+  const over = own.filter((h) => h.tile.par !== one.tile.par && !here.some((z) => dist(z.a, h.a) < ONE && dist(z.b, h.b) < ONE)), least = Math.min(...over.map((h) => h.d));
+  return over.length ? { ...firstOf(geo, start, over.filter((h) => h.d <= least + EVEN), near), way: -2 } : null;
+}
 
 /**
  * The nearest copy of any of the `targets` (ends of the piece), walking the tiles outward from `from`; of several that are equally near the one that firstOf takes.
@@ -223,17 +231,18 @@ function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max =
   const seen = new TileSet(), heap = new Heap();
   const add = (t) => { if (!isNew(seen, t)) return; t.lb = gapTo(start, geo.hex[t.y], t.M); if (t.lb <= limit) heap.push(t); };
   add({ y: from.y, par: from.par, M: from.M, Mc: mul(from.M, geo.C[from.y]) });
+  const more = other ? FURTHER : EVEN;
   let least = Infinity, count = 0, even = [];
   while (heap.size) {
     const t = heap.pop();
-    if (t.lb > least + EVEN) break;
+    if (t.lb > least + more) break;
     if (++count > max) throw new Error('these two are too far apart: no shortest arc between them was found');
     const H = geo.hex[t.y], ends = st.pants[t.y];
     for (let i = 0; i < 3; i++) {
       const tg = targets.find((q) => same(q, ends[i]));
       if (!tg) continue;
       const r = reach(start, targetOf(H.end[i], t.M));
-      if (r && r.d > 1e-9 && r.d <= least + EVEN) { even.push({ ...r, tile: t, i, end: tg }); least = Math.min(least, r.d); }
+      if (r && r.d > 1e-9 && r.d <= least + more) { even.push({ ...r, tile: t, i, end: tg }); least = Math.min(least, r.d); }
     }
     for (const r of geo.nb[t.y][t.par]) {
       if (shut(r.via, allowed)) continue;
@@ -241,7 +250,8 @@ function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max =
       add({ y: r.y, par: r.par, M: mul(Mc, geo.Ci[r.y]), Mc });
     }
   }
-  return firstOf(geo, start, even.filter((h) => h.d <= least + EVEN), near, other) ?? null;
+  const one = firstOf(geo, start, even.filter((h) => h.d <= least + EVEN), near, other);
+  return (other && one && !(one.way < 0) ? otherOf(geo, start, one, even, near) : one) ?? null;
 }
 
 /** The tiles that touch a segment (walking from the tile that holds its first point). */
@@ -685,7 +695,7 @@ function cutRaw(st, x, y, walkMax, lookMax, shortest, other) {
     const Tout = mul(evenAt(geo, lf0.tile, lf0.i), geo.glueOf[lf0.tile.y + ':' + lf0.i]), N1 = mul(Tout, mul(inv(evenAt(geo, lf1.tile, lf1.i)), lf1.N || m1.N)), N0 = lf0.N || m.N;
     retell(e.c, twistOf(mul(N0, m.H.end[i].K), mul(N1, m1.H.end[i1].K), st.cuts[e.c].len, altFrame(N0, m.H, i), altFrame(N1, m1.H, i1)));
   }
-  for (const c of fresh) out.cuts[c].tw0 = out.cuts[c].tw;
+  for (const c of fresh) { const x = out.cuts[c]; x.tw0 = x.tw; x.len0 = x.len; }
   out.root = base; out.view = view; out.born = born;
   const bad = checkState(out);
   if (bad) throw new Error('carve: ' + bad);

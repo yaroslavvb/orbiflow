@@ -5,7 +5,7 @@
 //     choose(a, b)           two ends chosen, one after the other, each as an address names it: '0' the first cone point, 'a' the first of the cuts that are shown (model.js, chosenWords)
 //     offered()              the loop that lies on the shape then, in the shape's own frame: { x, n } (body-cut.js, loopOn), or null
 //     tap(end)               one more is chosen: → what takes that back
-//     cut(), slide({ tw, len }, c)   the cut about them, and one that is shown slid (c: the one made last)
+//     cut(), slide({ tw, len }, c), join(c)   the cut about them; one that is shown slid, or healed (c: the one made last)
 //     words()                the page's address
 //     lips()                 the points of the rims of the cuts that are shown, where the shape is closed: [[x, y, z], …]
 //     prints(at)             the place of the picture's pattern that the shape shows at each of the points `at` of it: [[x, y, z], …]
@@ -51,6 +51,7 @@ export function scissorsOn(words, eye = HOME) {
     offered() { S.draw(); return S.figure.loopAbout(m, page.choice.sel, page.choice.over); },
     cut() { cuts.cutNow(); body.take(); return S.draw(); },
     slide({ tw, len }, c = page.choice.openCut) { cuts.slide((at) => { if (tw !== undefined) setTw(m, c, tw, true, at); if (len !== undefined) setLen(m, c, len, true, at); }, c); clearTimeout(page.hand.slideRestTimer); cuts.flushSlide(false); body.take(); return S.draw(); },
+    join(c = page.choice.openCut) { cuts.joinNow(c); body.take(); return S.draw(); },
     words: () => fullAddress({ m, viewOf, fresh: { key: '', v: '', g: '' }, L: page.figure.L, chartKind: 'disc', sphereChart: 'globe', activeEuclidChart: 'plane', opensIn: () => 'plane', print: { kind: 'chain', theta: [] }, patZoom: 1, viewOffset: [0, 0], stageView: EYE, eye0: EYE, sel: page.choice.sel, over: page.choice.over, mainTab: 'surface', defaultTabOf: () => 'pattern', decomposing: true, playPath: null }),
     lips() { const { cut } = S.figure; return cut.sides.flatMap((q) => Array.from(q.rim, (i) => at3(cut.X, i))); },
     prints(at) {

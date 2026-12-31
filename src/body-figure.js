@@ -30,7 +30,7 @@
 import { apply, I3, inv, mul } from './hyp.js';
 import { asItStands, bodyAfter, bodyNext, bodyOf, fits, foundOn, isJoint, nearAlike, placeOn, placesOf, standOn, tieFor, tieTo, worthBy } from './body-map.js';
 import { arcsOn, cutBody, cutting, endAt, facing, hitOn, loopOn, namesOn, numbersOn, shownCuts, spreading, spreadOf } from './body-cut.js';
-import { windBy } from './body-chain.js';
+import { windAnew } from './body-chain.js';
 import { dressed } from './body-print.js';
 import { openedAs } from './body-open.js';
 import { coarse, dashed } from './body-draw.js';
@@ -54,6 +54,8 @@ const OPENS = 900;
 const NEAR_END = 1.15;
 /** A loop is in sight where so much of it faces the eye (body-cut.js, facing). One round a tube that is looked at from the side has twice as much. */
 const SEEN = 0.15;
+/** And it is over the other side of the shape, and does not wind about it, where it is no longer there than so many times the first. (Two such are as long on the shape, whatever has been slid. The next way about P and S of 2223, which stand beside each other, is 2.7 times as long, and comes round between the two.) */
+const WINDS = 1.4;
 
 export const printedNow = (model, cell, hand = null) => figureOf(model)?.record(model, cell) ?? printedUnfold(model, cell, hand);
 /**
@@ -317,11 +319,10 @@ function* making(model, pause) {
    * long, was the one about P and R on the back, and with Cut nothing opened that he could see.
    */
   function isOver(now, ends, eye) {
-    const first = loopAbout(now, ends), seen = first ? facing(first, eye) : 0;
-    // (where one sees it, or where there is no other, the page goes on as it did)
-    if (!first?.way || seen >= SEEN) return false;
-    const other = loopAbout(now, ends, true);
-    return !!other && facing(other, eye) > Math.max(SEEN, 2 * seen);
+    const first = loopAbout(now, ends), one = first && facing(first, eye);
+    if (!first || one.seen >= SEEN) return false;
+    const other = loopAbout(now, ends, true), two = other && facing(other, eye);
+    return !!other && two.seen > Math.max(SEEN, 2 * one.seen) && two.long < WINDS * one.long;
   }
   /** Those dashes where the pieces stand now. */
   function dashes() {
@@ -379,7 +380,7 @@ function* making(model, pause) {
     if (had || !fits(body, now)) {
       const next = had ? had.body : bodyAfter(body, before, now);
       if (!next) return false;
-      if (next !== body) { body = next; bodies++; if (body.afresh) windBy(now.st, body.wound); }
+      if (next !== body) { body = next; bodies++; if (body.afresh) windAnew(now.st, body.wound); }
       cut = ahead = null;
       if (had) use(had.made, had.spreads);
     }

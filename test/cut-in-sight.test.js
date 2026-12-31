@@ -21,6 +21,16 @@ test('two ends that lie across from each other are ringed on the side of the sha
   }
 });
 
+test('and on a shape that a hand has slid, where the one way is longer than the other', () => {
+  // (2223 slid by a twentieth of a turn along its cut about P and Q, and joined: the shortest loop about P and R was on the back every second time)
+  let far = 0;
+  for (const [sig, pairs] of [['2223', ['02', '13']], ['222i', ['02', '13']], ['22222', ['02', '13', '14']]]) for (const tw of [-0.2, -0.05, 0.05, 0.2]) {
+    const S = open(sig, HOME).choose('0', '1').cut().slide({ tw }).join();
+    for (const [a, b] of pairs) { const seen = seenOf(S.choose(a, b).offered(), S); assert.ok(seen > 0.15, `${sig} slid by ${tw}, ${a} and ${b}: ${seen.toFixed(2)} of the loop faces the eye`); if (S.page.choice.over) far++; S.choose(a, b); }
+  }
+  assert.ok(far > 8, `${far} of them are the longer`);
+});
+
 test('and along the loop that is offered they are cut', () => {
   for (const [sig, a, b, eye] of [['2223', '0', '2', HOME], ['2223', '1', '3', HOME], ['2223', '0', '2', BACK], ['222i', '1', '3', HOME], ['222f', '1', 'a', HOME], ['22222', '2', '4', BACK], ['222222', '1', '4', BACK], ['3333', '1', '3', BACK]]) {
     const S = open(sig, eye).choose(a, b), loop = S.offered(), far = off(at3(loop.x), S.cut().lips()) / S.figure.size;

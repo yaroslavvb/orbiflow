@@ -12,7 +12,7 @@
 
 import { I3, FLIP_Y, mul, inv, flipOf, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN, tidyHigh } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
-import { keyOf, defaultState, geometry, reposition, pieces, partOf, partKeys, hold, isGeoStale, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
+import { keyOf, cloneState, defaultState, geometry, reposition, pieces, partOf, partKeys, hold, isGeoStale, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
 import { goTo, hasGone, toldFrom, turnHold } from './slider-hold.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
@@ -385,6 +385,8 @@ export function doCut(m, x, y, other = false) {
     throw new Error('doCut: ' + canCutM(m, x, y).why);
   }
   const r = m.kind === 'E' ? cutFlat(m.st, x, y) : cut(m.st, x, y, { other });
+  const its = m.kind === 'H' && r.fresh && r.st.cuts[r.id], from = its && wayTo(m, x, y, other, its.way);
+  if (from) its.from = from;
   takeState(m, r.st, r.fresh);
   return { id: r.id, fresh: r.fresh };
 }
@@ -755,26 +757,52 @@ export function chosenOf(m, words) {
   return (String(words).match(/\.?[^.]/g) ?? []).map((w) => (w[0] === '.' ? row[parseInt(w[1], 36)]?.end : tok.end(w))).filter(Boolean).slice(-2);
 }
 
-/** The cuts that a surface opens with, for the last few that were asked for. */
+/** The state that a surface opens with, for the last few that were asked for. */
 const opened = new Map();
-function cutsAsOpened(m, k) {
-  if (!opened.has(k)) { opened.set(k, makeModel(sigOf(m)).st.cuts); if (opened.size > 6) opened.delete(opened.keys().next().value); }
+function asOpened(m, k = sigToken(m)) {
+  if (!opened.has(k)) { opened.set(k, makeModel(sigOf(m)).st); if (opened.size > 6) opened.delete(opened.keys().next().value); }
   return opened.get(k);
 }
 /**
  * How the print is wound about the cuts of the shape, as an address says it (`wound=`) where its Lengths and Twists alone would have it otherwise: cut by cut the Twist that each was made with, and ~ behind it where the cut goes over the other of two
  * sides (body-chain.js). '' for every other surface, and for one that nobody has cut.
  */
-export function woundWord(m) {
-  if (m.kind !== 'H' || m.st.elementary || windsItself(m.st)) return '';
-  const { cuts } = m.st, said = (x) => (x.tw0 === undefined ? '' : r3(x.tw0) + (x.way < 0 ? '~' : ''));
-  return Object.keys(cuts).map(Number).sort((a, b) => a - b).map((c) => said(cuts[c])).join('_').replace(/_+$/, '');
-}
+export const woundWord = (m) => (m.kind !== 'H' || m.st.elementary || wentWord(m) || windsItself(m.st) ? '' : windingWord(m.st));
+const windingWord = ({ cuts }) => Object.values(cuts).map((x) => (x.tw0 === undefined ? '' : r3(x.tw0) + (x.way < 0 ? '~' : ''))).join('_').replace(/_+$/, '');
 /** And as it is read: the cuts of an address are numbered as it lists them. */
 function windAs(st, word) {
   String(word || '').split('_').forEach((said, i) => { const [, tw, over] = /^(-?\d{0,2}(?:\.\d+)?)(~?)$/.exec(said) ?? []; if (tw && st.cuts[i + 1]) Object.assign(st.cuts[i + 1], { tw0: Number(tw), way: over ? -1 : 0 }); });
 }
 const r3 = (x) => String(Math.round(x * 1e3) / 1e3);
+/**
+ * A cut that is made on a shape that a hand has slid lies where it was the shortest on the shape as that stood, and no numbers tell where that is: 2223, slid by a twentieth of a turn along one cut, joined, and cut across it, had the new cut on its other side in
+ * the page of its link half the time, until Thu 31 Dec 2026. So such a cut remembers the way to it, and the address says that (`from=`): the pairs of pants, the cuts and the winding of the shape before it, and the two ends that it was made about; and behind these the
+ * same of the shape before that one, where that was cut so too. The page that it opens goes this way once more (body-map.js, wentOn). '' where the shape has no such cut; the last of them has the whole way.
+ */
+export const wentWord = ({ st }) => Object.values(st.cuts ?? {}).reduce((word, x) => x.from || word, '');
+const isSlid = (x) => x.tw0 !== undefined && (Math.abs(x.tw - x.tw0) > 1e-4 || Math.abs(x.len - x.len0) > 1e-4);
+/** That word for a cut about x and y of the shape m, over that side of it; '' where nothing has been slid in the piece that the two are ends of. (Nor may the shape have been cut before, where there are two ways: which of them is the first goes by the hexagons that it has then) */
+function wayTo(m, x, y, other, way) {
+  const had = wentWord(m), { piece, P } = canCut(m.st, x, y), ends = P.list[piece].pants.flatMap((p) => m.st.pants[p]);
+  if (!had && !(way && !samePants(m.st.pants, asOpened(m).pants)) && !ends.some((e) => e.c !== undefined && isSlid(m.st.cuts[e.c]))) return '';
+  const [, p, c] = /&p=([^&]*)&c=([^&]*)/.exec(encode(m));
+  return [p, c, windingWord(m.st), chosenWords(m, [x, y]) + (other ? '~' : ''), ...(had ? [had] : [])].join();
+}
+/** The shape before that cut of m, and cut(): what the cut makes of it, in the words of m, whose cuts are numbered in the same order. Null where there is no such cut, or the word does not lead to m. */
+export function beforeCut(m) {
+  const word = wentWord(m), [p, c, wound, s, ...older] = word.split(','), before = word ? decode(`k=${sigToken(m)}&p=${p}&c=${c}&wound=${wound}&from=${older.join()}`) : null, ends = before?.kind === 'H' && s ? chosenOf(before, s) : [];
+  if (ends.length !== 2) return null;
+  return { before, cut() {
+    const after = { ...before };
+    try { doCut(after, ...ends, s.endsWith('~')); } catch { return null; }
+    const st = cloneState(after.st), ids = Object.keys(m.st.cuts).map(Number), to = new Map(Object.keys(st.cuts).map((id, i) => [Number(id), ids[i]]));
+    if (to.size !== ids.length) return null;
+    for (const e of st.pants.flat()) if (e.c !== undefined) e.c = to.get(e.c);
+    for (const crown of st.crowns) if (crown?.neck) crown.neck = to.get(crown.neck);
+    st.cuts = Object.fromEntries(Object.entries(st.cuts).map(([id, x]) => [to.get(Number(id)), x]));
+    return { ...after, st, geo: geometry(st) };
+  } };
+}
 /**
  * exact: each Length and Twist to its last digit, as an address has them beside a hand's part and with "Time + Color" (page-address.js). With five places a tile eight units away lay a px beside its place in the page that the address opened, and
  * one twelve away twenty-eight. And which of the copies that are equally near comes first on Unfold's way is told by those digits: with five, and with ten, 3333 had every ninth of them elsewhere there.
@@ -799,7 +827,7 @@ export function encode(m, exact = false) {
       : q.arc !== undefined ? '_a' + q.arc
       : ''
   );
-  const first = exact ? cutsAsOpened(m, k) : {}, c = ids.map((id, i) => `${size(st.cuts[id].len, first[i + 1]?.len)}_${size(st.cuts[id].tw, first[i + 1]?.tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
+  const first = exact ? asOpened(m, k).cuts : {}, c = ids.map((id, i) => `${size(st.cuts[id].len, first[i + 1]?.len)}_${size(st.cuts[id].tw, first[i + 1]?.tw)}_${st.cuts[id].vis | 0}` + mark(st.cuts[id])).join('/');
   const useExtendedP = !!st.mirrorDouble || st.orders.length > 10 || ids.length + (st.corners || []).length > 26;
   let p;
   if (useExtendedP) {
@@ -897,6 +925,8 @@ function decodeHyp(m, sig, q) {
     const st = decodeState(m.st, sig, p, c);
     if (!st) return m;
     windAs(st, q.get('wound'));
+    // (the last of the cuts has the way to them)
+    if (/^[\w.~/,-]+$/.test(q.get('from') || '')) Object.assign(Object.values(st.cuts).at(-1) ?? {}, { from: q.get('from') });
     m = { kind: 'H', st, geo: geometry(st), _rev: 0 };
   }
   if (!v) return m;

@@ -22,7 +22,7 @@
 //        geo    its geometry, standing in its own home frame (st.view the identity)
 //        from   carries a place of the home model's home frame into this one's
 //        ends   which end of the home each end of the model is, by their keys (tree.js, keyOf)
-//        (st's cuts have the Twists that the home's pattern has along them, and their ways over the shape: windingOf(st) has these two, by the cuts' names, and windBy(st, winding) gives them to a state)
+//        (st's cuts have the Twists that the home's pattern has along them, and their ways over the shape: windingOf(st) has these, by the cuts' names, and windBy(st, winding) gives them to a state; woundAs(st): what a state has been given)
 //   windsItself(st)      is the shape of this state wound as the search would have it by its Lengths and Twists alone?
 
 import { apply, det, dist, I3, inv, mul, mulAll, tx } from './hyp.js';
@@ -81,17 +81,22 @@ const TRIES = 60, WALK = 2000;
 /** What is worked out for a home but once: its ends, the ways it is like itself, and the states made by cutting it, by the curves cut. */
 const known = new WeakMap();
 
-export const windingOf = (st) => Object.fromEntries(Object.entries(st.cuts).filter(([, x]) => hasTwist(x)).map(([c, { tw, way = 0 }]) => [c, { tw0: tw, way }]));
+export const windingOf = (st) => Object.fromEntries(Object.entries(st.cuts).filter(([, x]) => hasTwist(x)).map(([c, { tw, len, way = 0 }]) => [c, { tw0: tw, len0: len, way }]));
+export const woundAs = (st) => Object.fromEntries(Object.entries(st.cuts).filter(([, x]) => x.tw0 !== undefined).map(([c, { tw0, len0, way = 0 }]) => [c, { tw0, len0, way }]));
 /** Is it known of this state how its shape is wound? */
 export const isWound = (st) => Object.values(st.cuts).some((x) => x.tw0 !== undefined);
 export function windBy(st, winding) { for (const [c, x] of Object.entries(winding)) if (st.cuts[c]) Object.assign(st.cuts[c], x); }
+/** The same for a shape whose body has been made afresh, by its numbers: which way it came to its cuts says nothing of that one (model.js, wentWord). */
+export function windAnew(st, winding) { for (const x of Object.values(st.cuts)) delete x.from; windBy(st, winding); }
 /** So much nearer the search has to find the one than the other, to be sure of it in every browser and after five decimals of an address. */
 const SURE = 1e-3;
-/** The search meets two ways of cutting that may be this one: all the curves over the first of their sides, and all of them over the other (`mirror`). It takes the nearer, and turns that by less than half a turn. */
+/** On a shape of more pairs of pants than this it has not the tries for every way (TRIES), and begins with the curves that are as long: a Length that he has slid by more leads it to others. */
+const FEW = 3, AS_LONG = 0.05;
+/** The search meets two ways of cutting that may be this one: all the curves over the first of their sides, and all of them over the other (`mirror`). It takes the nearer, and turns that by less than half a turn. A longer way than the shortest (-2) it does not look for. */
 export function windsItself(st) {
   const its = Object.values(st.cuts).filter((x) => hasTwist(x) && x.tw0 !== undefined), ways = new Set(its.map((x) => x.way).filter(Boolean)), over = ways.has(-1);
   const far = (sign) => its.reduce((sum, x) => { const d = x.tw - sign * x.tw0; return sum + farTwist(d - Math.round(d)); }, 0), own = far(1) + (over ? REFLECTED : 0), other = far(-1) + (over ? 0 : REFLECTED);
-  return ways.size < 2 && own < Math.min(other, RENAMED) - SURE && its.every((x) => Math.abs(x.tw - x.tw0) < 0.5 - SURE);
+  return ways.size < 2 && !ways.has(-2) && own < Math.min(other, RENAMED) - SURE && its.every((x) => Math.abs(x.tw - x.tw0) < 0.5 - SURE && !(st.pants.length > FEW && Math.abs(Math.log(x.len / x.len0)) > AS_LONG));
 }
 
 /** The ends of the surface that a state's pants have, each { e, key, sort }: a crown is one of them, by its neck. Of a surface that is all mirrors with corners, every end there is, once. */

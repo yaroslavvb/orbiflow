@@ -1,29 +1,36 @@
 // A cut lies where he sees it in his link and after a reload too. He cuts 2223 about P and R and draws the Twist to the left: the shape's own body winds the print on with it, and the cut runs across the front. The page of his address had the Length and the
 // Twist alone. By these the print may be wound about the cut the one way or the other, and it took the nearer: from about .45 of Twist on that was a body with the cut on its back (src/body-chain.js; DESIGN_PRINCIPLES.md, 5).
-// Found in the pass over the live page of Wed 30 Dec 2026. Now the address says how the shape is wound where its numbers do not (`wound=`: src/model.js, woundWord).
+// Found in the pass over the live page of Wed 30 Dec 2026. Now the address says how the shape is wound where its numbers do not (`wound=`: src/model.js, woundWord), and of a cut
+// that was made on a shape which he had slid the way to it (`from=`: wentWord).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eyeOf, HOME, scissorsOn } from './_cut-page.js';
 import { apartOn } from './_skin-helpers.js';
 import { apply, inv } from '../src/hyp.js';
 
-const BACK = eyeOf(Math.PI - 0.32, 0.2), cut = (...ends) => (S) => S.choose(...ends).cut(), slide = (tw, len, c) => (S) => S.slide({ tw, len }, c), behind = (S) => { S.eye = BACK; };
-/** What hands do, and does the address have to say how the shape is wound? */
+const BACK = eyeOf(Math.PI - 0.32, 0.2), cut = (...ends) => (S) => S.choose(...ends).cut(), slide = (tw, len, c) => (S) => S.slide({ tw, len }, c), join = (S) => S.join(), behind = (S) => { S.eye = BACK; };
+/** What hands do, and what the address has to say of it: how the shape is wound, or by which way he came to it (a cut that is made on a shape that he had slid) */
 const HANDS = [
-  ['2223', [cut('0', '2'), slide(-0.25)], true],
-  ['2223', [cut('0', '2'), slide(0.1)], false],
-  ['2223', [behind, cut('0', '2'), slide(0.25)], true],
-  ['3333', [cut('0', '2'), slide(0.2)], true],
-  ['3333', [cut('0', '2'), slide(0.4, 4.44)], true],
-  ['22222', [cut('0', '2'), slide(-0.25)], true],
-  ['22222', [cut('0', '2'), cut('b', '3'), slide(0.45)], true],
-  ['222222', [cut('1', '4'), slide(0.45)], true],
-  ['222i', [cut('1', '3'), slide(0.3)], true],
+  ['2223', [cut('0', '2'), slide(-0.25)], 'wound'],
+  ['2223', [cut('0', '2'), slide(0.1)], ''],
+  ['2223', [behind, cut('0', '2'), slide(0.25)], 'wound'],
+  ['3333', [cut('0', '2'), slide(0.2)], 'wound'],
+  ['3333', [cut('0', '2'), slide(0.4, 4.44)], 'wound'],
+  ['22222', [cut('0', '2'), slide(-0.25)], 'wound'],
+  ['22222', [cut('0', '2'), cut('b', '3'), slide(0.45)], 'wound'],
+  ['222222', [cut('1', '4'), slide(0.45)], 'wound'],
+  ['222i', [cut('1', '3'), slide(0.3)], 'wound'],
   // (a cut that a surface has of its own, drawn to the slider's right end: half a turn is as far the one way as the other)
-  ['222i', [cut('2', '3'), slide(0.5, 1.9)], true],
-  ['o22', [cut('0', '1'), slide(0.5)], true],
-  ['3333', [cut('0', '1'), slide(0.45)], false],
-  ['oo', [cut('a', 'b'), slide(0.3)], false],
+  ['222i', [cut('2', '3'), slide(0.5, 1.9)], 'wound'],
+  ['o22', [cut('0', '1'), slide(0.5)], 'wound'],
+  ['3333', [cut('0', '1'), slide(0.45)], ''],
+  ['oo', [cut('a', 'b'), slide(0.3)], ''],
+  // (joined again, and cut across: until Thu 31 Dec 2026 the new cut was on the other side in the page of the link every second time, however little the first had been slid)
+  ['2223', [cut('0', '1'), slide(0.05), join, cut('0', '2')], 'from'],
+  ['2223', [cut('0', '1'), slide(-0.05), join, cut('0', '2'), slide(-0.3)], 'from'],
+  ['3333', [cut('0', '2'), slide(-0.4, 2.5), join, cut('0', '1'), slide(0.2)], 'from'],
+  ['222i', [cut('0', '1'), slide(0.2), join, cut('1', '3'), slide(-0.1), join, cut('2', '3')], 'from'],
+  ['22222', [cut('0', '1'), slide(0.3, 3), cut('a', '3'), slide(0.1)], 'from'],
 ];
 const away = (a, b) => Math.max(...a.map((p) => Math.min(...b.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))));
 /** How far the cuts of the one page lie from those of the other on the shape, in its sizes, and at how many of a hundred places of it the two show other places of the surface. */
@@ -34,15 +41,15 @@ function between(A, B) {
 }
 
 test('in the page of its address a cut lies where he saw it, and so does the print, however far its Twist was drawn; and the address says how the shape is wound only where it has to', () => {
-  for (const [sig, hand, isSaid] of HANDS) {
+  for (const [sig, hand, said] of HANDS) {
     const A = scissorsOn(`k=${sig}&tab=surface&dec=1`, HOME);
     for (const does of hand) does(A);
     const words = A.words(), B = scissorsOn(words, HOME), { lips, print } = between(A, B), name = `${sig}, ${words.slice(words.indexOf('&p='))}`;
     assert.ok(lips < 0.04, `${name}: the cut is ${lips.toFixed(2)} of the shape's size away`);
     assert.ok(print <= 4, `${name}: ${print} of 100 places show another part of the surface`);
-    assert.equal(/&wound=/.test(words), isSaid, name);
+    assert.equal(/&(wound|from)=/.exec(words)?.[1] ?? '', said, name);
     // (and that page writes the same address)
-    for (const word of [/&c=[^&]*/, /&wound=[^&]*/]) assert.equal(B.words().match(word)?.[0], words.match(word)?.[0], name);
+    for (const word of [/&c=[^&]*/, /&(wound|from)=[^&]*/]) assert.equal(B.words().match(word)?.[0], words.match(word)?.[0], name);
   }
 });
 
