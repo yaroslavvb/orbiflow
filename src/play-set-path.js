@@ -105,7 +105,7 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, l
     if (m?.kind === 'H' || m?.kind === 'E') {
       if (q && (q.resync || q.over || q.steered)) return;
       const was = q ?? view.lineStopped(m), back = was && lineBack(m, was);
-      if (back && q) { Object.assign(q, { over: back.over, plan: null, anchor: null }); view.forgetLegs(q); deps.request(); } else if (back) state.lastStoppedLine.line = back;
+      if (back && q) { Object.assign(q, { over: back.over, legs: null, plan: null, anchor: null }); deps.request(); } else if (back) state.lastStoppedLine.line = back;
       else if (!was || leadsPast(m, was)) pressAgain(q, m);
       return;
     }

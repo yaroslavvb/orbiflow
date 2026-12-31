@@ -139,7 +139,7 @@ export function createWayAngle({ deps, state, view, weaves, picks }) {
 
   function lineBack(m, line) {
     const c = line.len > 0 ? dialCenter(m) : null, over = !c ? null : m.kind === 'H' ? line.F && ontoMiddle(line.F) : line.t && inTime(ontoRow(line, c)).over;
-    return over ? { ...line, over } : null;
+    return over ? { ...line, over, legs: null } : null;                      // (its legs are told of where it comes to lie)
   }
 
   function leadsPast(m, { Fi }) {

@@ -81,8 +81,8 @@ export function createPlayStop({ deps, state, view, meters, carryPlay, syncGo })
     // (the line is one of the screen's: it holds for as long as the picture has not moved. His note of Tue 8 Dec 2026, 13:35: "Every time I press play and stop, it starts scrolling in a different direction". Until Wed 30 Dec 2026 it was kept on the hyperbolic plane alone, and only
     // where no hand had moved the picture under Play: after a drag a stop and a start took the nearest line, and after a swipe over a wallpaper the picture went back to the way of before)
     // (on a plane it is still turning into the way of a swipe, and goes straight that way then)
-    const line = { ...rideLine(q), ...(q.steered ? { t: q.swipeDir.slice(), len: 0 } : null) }, F = q.lead?.prev || q.F;
-    return { dir: state.path.dir, viewKey: playViewKey(m), at: standsAt(m), line: { ...line, ...(F ? { F: F.slice(), Fi: inv(F) } : null), legs: null } };
+    const F = q.lead?.prev || q.F, line = { ...rideLine(q), ...(q.steered ? { t: q.swipeDir.slice(), len: 0 } : null), ...(F ? { F: F.slice(), Fi: inv(F) } : null), legs: null };
+    return { dir: state.path.dir, viewKey: playViewKey(m), at: standsAt(m), line: q.legs && !q.legs.list ? view.freeFar(line) : line };
   }
 
   /**

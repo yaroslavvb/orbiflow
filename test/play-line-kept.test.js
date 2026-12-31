@@ -11,6 +11,7 @@ import { createPlayRig, kindsOf, bring, pointsOf } from './support/play-rig.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { applyView, decode as readModel, parseSignature, makeModel, refreshView, viewToken } from '../src/model.js';
 import { ORIGIN, apply, dist } from '../src/hyp.js';
+import { lineAt } from '../src/play-keep.js';
 import { computePlayDirDeg } from '../src/play-meters.js';
 import { pathOf, pathTokens } from '../src/play-path.js';
 import { wayOf } from '../src/play-told.js';
@@ -176,6 +177,18 @@ test('near a cusp or a funnel Play keeps clear of that, along another line than 
     const at = goes(rig), now = ctrl.getPath().dir; assert.ok(apart(at, now) < 1.6, `${sig} from ${v}, ${dir} ${how}: it goes at ${at}, and the path has ${now}`); seen.rides++; if (apart(at, dir) > 5) { seen.other++; if (bent) seen.bent++; }
   }
   assert.ok(seen.rides > 34 && seen.other > 28 && seen.bent > 3, JSON.stringify(seen));
+});
+
+test('a line that lies farther aside than a hand may carry it, as where Play keeps clear of a cusp, has no beat: Play goes along it as fast once it is stopped and set going, in another chart, and by its own address', () => {
+  // (it went by its legs then, and the middle of the picture as many times faster as the line lies aside: 3.5 times on o∞∞)
+  const paceOf = (rig) => { rig.run(40); const q = rig.ctrl.getPlay(); return { px: dist(ORIGIN, apply(q.lastS, ORIGIN)) * rig.paintView().originScale, aside: lineAt(q.F, q.Fi).d }; };
+  for (const [sig, dir, frames, ...hands] of [['oii', 180, 134, { turn: 0.29, far: 0.73, way: 5.31 }, { turn: -0.31, far: 0.41, way: 2.83 }], ['oi', 270, 109, { turn: 0.16, far: 0.18, way: 5.83 }, { turn: 0.05, far: 0.25, way: 0.48 }], ['*23i', 180, 186, { turn: -0.29, far: 0.03, way: 5.55 }, { turn: 0.37, far: 1.02, way: 1.03 }]]) {
+    const make = () => { const rig = createPlayRig(sig); press(rig, dir); rig.run(frames); for (const hand of hands) { rig.drag(hand); rig.run(130); } return rig; }, rig = make(), { px, aside } = paceOf(rig); assert.ok(aside >= 1, `${sig}: ${aside} aside`);
+    const again = make(), chart = make(), words = new URLSearchParams(pathTokens(rig.ctrl.pathTold()).join('&')), link = createPlayRig(sig); again.ctrl.stopPlay(); again.ctrl.toggleByHand(); chart.take('klein'); applyView(link.m, viewToken(rig.m)); link.ctrl.setPath(pathOf((w) => words.get(w)), true); link.ctrl.goOn(true);
+    for (const [what, other] of [['stopped and set going', again], ['in the Klein disc', chart], ['by its address', link]]) { const is = paceOf(other); assert.ok(Math.abs(is.px / px - 1) < 0.1, `${sig}, ${what}: ${is.px.toFixed(1)} px in a picture, and it went by ${px.toFixed(1)}`); }
+    // (the dot that is lit leads it back to the middle, at rest as well, and there it is in step)
+    if (sig === '*23i') for (const isOn of [true, false]) { const back = make(), { ctrl } = back; if (!isOn) ctrl.stopPlay(); ctrl.aimAgain(); if (!isOn) ctrl.toggleByHand(); back.run(250); const q = ctrl.getPlay(); assert.ok(!q.over && lineAt(q.F, q.Fi).d < 1e-3 && legsOf(back), `${sig}, the lit dot pressed ${isOn ? 'as it goes' : 'at rest'}: ${lineAt(q.F, q.Fi).d} aside, ${legsOf(back) || 'out of step'}`); }
+  }
 });
 
 test('a line that closes nowhere, and comes ever nearer to one that does, is itself in an address: Play goes on straight', () => {

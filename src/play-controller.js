@@ -83,7 +83,7 @@ export function createPlayController(deps) {
    * hyperbolic plane. There an angle means a line that lies near the middle, and between two centers often none does: a dot of Mini's dial leads from the one to the other, and until Wed 30 Dec 2026 every second view that it sent here in the middle of such a way went straight on, out of step)
    */
   function lineAsTold(m, line, { way, isItself }) {
-    const { dir } = state.path, disc = deps.getDisc(), itself = () => lineItself(m, line, way, { weaves, picks, orderAt: deps.orderAt });
+    const { dir } = state.path, disc = deps.getDisc(), itself = () => view.freeFar(lineItself(m, line, way, { weaves, picks, orderAt: deps.orderAt }));
     if (isItself) return itself();
     if (m.kind === 'H' && typeof dir === 'number') { const its = line.len > 0 && isSameWay(wayOf(rideLine(line), m, disc), way) ? line : itself(); return its.len > 0 ? its : line; }
     return typeof dir === 'string' || m.kind === 'E' || (dir === null && m.kind === 'S') ? lineTold(m, line, way, disc, typeof dir === 'number') : line;

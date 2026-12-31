@@ -5,7 +5,7 @@
 // time to get to it at speed one should be exactly one period … when I have the flower blooming, I want every time I switch, it
 // switches from one to another, and they both bloom in the center of the screen".
 //
-//   createPlayLegs(…) → { paceOf, leastOf, sincePlace, afterPlace, keepStep, forget }
+//   createPlayLegs(…) → { paceOf, leastOf, sincePlace, afterPlace, keepStep, forget, freeFar }
 //     paceOf(line, rate)   the pace at which the way is gone along here, at so many times speed 1, and that a part of it; 0 where it has no next place. The legs are kept with the line, `legs`:
 //                        list       those of one round, in their order: { way, time }, the way in the slide's own units, the time in seconds at speed 1; null: it has none
 //                        k, left    which of them the picture is on, and how much of its way is left
@@ -17,6 +17,7 @@
 //     afterPlace(line, secs, rate, gone)   where a slide along the line is so long after it left its place: { far, rest }, how far on from there (less than 0: before it), and how long until the next one comes; null: the line leads to none. gone: how far on the picture stands
 //     keepStep(q, …)   the pace of a slide that goes, frame by frame: so that it is at each place as the print is in bloom there
 //     forget(q)        its legs are looked for anew: a hand has moved the picture, it goes along another way, the print is another one
+//     freeFar(line)    the same line with no legs, to be gone along by the pixels, where it lies far beside the middle
 //   alongLine(m, line)   a picture of its own that goes along a hyperbolic way
 //
 // The places are the points of one kind that the way leads over, all of them in the whole of its length: those of the point in the
@@ -51,6 +52,7 @@ import { PLAY_RISE_MS } from './play.js';
 import { motionOf } from './play-ride.js';
 import { pointsIn, stepsAlong } from './play-way-near.js';
 import { placeOver } from './play-ball.js';
+import { lineAt, tooFar } from './play-keep.js';
 import { tempoAt, tempoOf, wayLeft } from './play-tempo.js';
 
 const TURN = 2 * Math.PI;
@@ -253,7 +255,12 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     return Math.min(TURN / (isBackAlike ? 2 : about), ...apart);
   }
 
-  const forget = (q) => { if (q) q.legs = null; };
+  const forget = (q) => { if (q && !q.legs?.isFree) q.legs = null; };
+  /**
+   * The line of a ride that has gone along it by the pixels, or of an address, for one that sets out on it now: by the pixels too where it lies farther aside than a hand may carry it. Play is bent into such a one where it keeps clear of a cusp or a funnel. No place comes near the middle there, and in step
+   * the picture goes faster the farther aside it lies, by the hyperbolic cosine: on o∞∞ after two drags 3.5 times as fast as it had gone.
+   */
+  const freeFar = (line) => ({ ...line, legs: line.F && tooFar(lineAt(line.F, line.Fi).d) ? { list: null, least: 0, isFree: true } : null });
   /** The legs of a line or of a slide, kept with it, and what the print was by which they were told (tactMark); where it has none, the least pace (leastOf's). */
   const kept = (line) => (line.legs ??= Object.assign(legsOf(line) ?? { list: null, least: leastWay(line) / TC_PERIOD }, { mark: deps.tactMark?.() ?? null }));
   /** Where the line is on its leg, with so much of the way of that left: how fast it goes there, and how long it takes for the rest, both at speed 1 (play-tempo.js). The tempo of its legs is worked out once for each speed. */
@@ -360,5 +367,5 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     return own * L.times;
   }
 
-  return { paceOf, leastOf: (line) => kept(line).least ?? 0, sincePlace, afterPlace, keepStep, forget };
+  return { paceOf, leastOf: (line) => kept(line).least ?? 0, sincePlace, afterPlace, keepStep, forget, freeFar };
 }
