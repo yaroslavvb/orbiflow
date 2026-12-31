@@ -10,6 +10,7 @@
 //                                           tubeLines: takes the line of each half of a handle
 //   fig.again(deco, th, { printed })        the same figure, but for the Twist under the hand: where what is laid anew begins, { pn, pi }, or null where nothing of it has changed
 //   fig.pverts, fig.pn                      the points, 12 numbers each (place, normal, colour, t, kind), and how many there are
+//   fig.aside(line)                         the points that the rail of a mirror was laid along, whose line this is (end-spots.js): it goes aside for a strand of the weave
 //   fig.pidx, fig.pi, fig.piSolid           the corners of the triangles, how many, and how many of them are the figure's own: the rest fade, and are drawn after it
 //   fig.faintEnds                           for each end that fades: where it is ({ at }), and which corners of the rest are its ({ from, n })
 //   fig.onRims                              the beads of the Twists of a figure that is cut, which are part of the mesh: { at, r }
@@ -122,7 +123,9 @@ export function createFigureMesh() {
   let pverts = null, pidx = null, pn = 0, pi = 0, piSolid = 0, linesFrom = -1, faintOn = false;
   const faint = [], faintEnds = [], grids = [], balls = [], beads = [], cutBands = [], ballDrawPool = [];
   /** Where the last of the mesh begins, a Twist's line and beads (layTwists), and what of it is laid. */
-  let twistAt = null, onRims = [];
+  // aside: where a mirror's rail runs, as it was laid last: beside a strand that runs along it (strand-rails.js), or as its line is told
+  const asTold = (l) => l.points;
+  let twistAt = null, onRims = [], aside = asTold;
   const triPush = (a, b, c) => { if (faintOn) faint.push(a, b, c); else { pidx[pi++] = a; pidx[pi++] = b; pidx[pi++] = c; } };
   const room = (nv, ni) => {
     if ((pn + nv) * 12 > pverts.length) { const a = new Float32Array(Math.max(pverts.length * 2, (pn + nv) * 12)); a.set(pverts); pverts = a; }
@@ -348,7 +351,7 @@ export function createFigureMesh() {
     return true;
   }
   /** The ends that are chosen, lit where they run on the shape (end-spots.js). (A ball that is drawn bare is lit as it is drawn: emitBall; and a shape that is cut has its own light: body-lit.js) far: what of a painted figure runs on for ever, and fades */
-  function layLights({ named = null, pieces }, deco, th, far, aside) {
+  function layLights({ named = null, pieces }, deco, th, far) {
     for (const p of named?.pieces ?? pieces) {
       if (!named && p.shape !== 'tube' && p.shape !== 'plate') continue;
       for (const { on, lines } of chosenAny(deco) ? litLines(p) : []) if (chosen(deco, on)) for (const l of lines) extrudeCurve(G, l.rail ? aside(l) : l.points, l.closed, l.rail ? ROUND_RAIL * RAIL : LIT, th.hi || th.ink, 8, l.rail && far?.length ? l.points.map((q) => leftAt(far, q)) : null);
@@ -370,14 +373,15 @@ export function createFigureMesh() {
 
   function clear() {
     pverts ??= new Float32Array(12 * 4096); pidx ??= new Uint32Array(6 * 4096);
-    pn = 0; pi = 0; linesFrom = -1; faintOn = false; twistAt = null; onRims = [];
+    pn = 0; pi = 0; linesFrom = -1; faintOn = false; twistAt = null; onRims = []; aside = asTold;
     faint.length = faintEnds.length = grids.length = balls.length = beads.length = cutBands.length = 0;
   }
 
   function lay(pose, deco, th, { cuff, coarse, printed, beside = null, bare = false, tubeLines }) {
     const { r, u, e } = printed ? standing(printed) : {}, worldOf = (x, y, z) => [r[0] * x + u[0] * y + e[0] * z, r[1] * x + u[1] * y + e[1] * z, r[2] * x + u[2] * y + e[2] * z], inWorld = (l) => l.map((p) => worldOf(...p));
     // (a mirror's rail beside a strand that runs along it: strand-rails.js)
-    const sheet = beside && sheetIn(printed.mesh.at(1), worldOf), aside = (l) => (beside ? besideStrands(l, sheet, beside) : l.points);
+    const sheet = beside && sheetIn(printed.mesh.at(1), worldOf);
+    aside = beside ? (l) => besideStrands(l, sheet, beside) : asTold;
     for (const p of pose.pieces) {
       if (p.shape === 'plate') emitPlate(G, p, deco, th, beads);
       else if (p.shape === 'tube') emitTube(G, p, deco, th, beads);
@@ -403,13 +407,13 @@ export function createFigureMesh() {
     }
     const tubes = pose.tubes || [];
     for (const t of tubes) tube(t, deco, th, { cuff, coarse, many: tubes.length > 3, tubeLines });
-    layLights(pose, deco, th, printed?.ends, aside);
+    layLights(pose, deco, th, printed?.ends);
     piSolid = pi;
     if (faint.length) { room(0, faint.length); pidx.set(faint, pi); pi += faint.length; }
   }
 
   return {
     clear, lay, again, faintEnds, grids, balls, beads, cutBands,
-    get pverts() { return pverts; }, get pidx() { return pidx; }, get pn() { return pn; }, get pi() { return pi; }, get piSolid() { return piSolid; }, get linesFrom() { return linesFrom; }, get onRims() { return onRims; },
+    get pverts() { return pverts; }, get pidx() { return pidx; }, get pn() { return pn; }, get pi() { return pi; }, get piSolid() { return piSolid; }, get linesFrom() { return linesFrom; }, get onRims() { return onRims; }, get aside() { return aside; },
   };
 }
