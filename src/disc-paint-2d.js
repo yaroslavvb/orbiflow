@@ -1077,7 +1077,7 @@ export function createDiscPaint2D() {
   // ---- the cone points themselves
   // (a cut is shown by the cone points it parts, not by a line: those on its carved side are drawn large, in their colour)
   function paintCones(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, chart, uhpAngle, isUhp, isBand, isDisc, dark, ground, ink, isFluid, over, usedGL, isDomainGL, selC, conesShown, glDrewCones, hasRingOrder, markStats } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, chart, uhpAngle, isUhp, isBand, isDisc, dark, ground, ink, isFluid, over, usedGL, isDomainGL, selC, conesShown, glDrewCones, hasRingOrder, markStats, pen = 1 } = p;
     const big = o.mark || null;
     // Each is marked as crystallographers mark a point of its order: a lens for 2, a triangle for 3, a square ...
     // (marks.js; his note of Thu 3 Dec 2026: "use crystallographic symbols like in [Classification of Surfaces] to
@@ -1086,7 +1086,7 @@ export function createDiscPaint2D() {
     const ords = o.orders || null, markFrames = (o.commas && o.commas.frames) || null, hypK = o.kind === 'H';
     // (how large a point's mark may be on the surface: less than a tenth of a unit where it has little room, marks.js)
     const mu = o.markUnit || null, unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
-    const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE), most = markMost(W, H), reach = MARK_REACH * most;
+    const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE), most = markMost(W, H), reach = MARK_REACH * most * pen;
     const putMark = (target, c, r, x, y) => {
       const n = ords ? ords[c.f] : 0;
       if (!marked(n) || r < MARK_SHAPE_MIN || !c.T) { markStats.dots++; target.moveTo(x + r, y); target.arc(x, y, r, 0, TAU); return; }
@@ -1114,7 +1114,7 @@ export function createDiscPaint2D() {
           if (ring) ports.push({ c, ...ring, x: px, y: py, alpha: 1 });
           continue;
         }
-        const rRes = markLocalRadius(k, kRef, unitOf(c), { most });
+        const rRes = markLocalRadius(k, kRef, unitOf(c), { most, pen });
         if (rRes.rawR >= CHOSEN_FROM * most) { const r = Math.max(CHOSEN_LEAST * most, rRes.r); cones.push({ c, r, x: px, y: py, alpha: 1, glow: markGlow(r, most) }); }
       }
       strokeGlows(ctx, smearRings(ctx, ports, { core: hiCol }), hiCol, ringsPath);
@@ -1136,7 +1136,7 @@ export function createDiscPaint2D() {
     const paintBigCone = (c, showHi) => {
       if (!projC(c.p)) return;
       const px = _proj[0], py = _proj[1];
-      const rRes = largeMarkSize(_proj[2], kRef, unitOf(c), most);
+      const rRes = largeMarkSize(_proj[2], kRef, unitOf(c), most, pen);
       if (!(rRes.alpha > 0)) return;
       const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
       const lit = showHi && selC.has(c.f), one = [{ c, n: ord, r: R2, x: px, y: py, alpha: rRes.alpha, glow: markGlow(R2, most) }];
@@ -1151,7 +1151,7 @@ export function createDiscPaint2D() {
       ctx.globalAlpha = 1;
     };
     if (!glDrewCones) {
-      const bigCones = [], ringBadges = [], plain = marksByLook(most);
+      const bigCones = [], ringBadges = [], plain = marksByLook(most * pen);
       // (over a print of this canvas too: it draws the first picture of a visit, until the card has its programs. Until Mon 28 Dec 2026 a chosen mark had its glow from the card alone, and came by it a moment later)
       const glows = !over || isFluid || usedGL;
       if (glows && selC.size) paintSelectedCones(false);
@@ -1160,7 +1160,7 @@ export function createDiscPaint2D() {
         if (big && big.has(c.f)) { bigCones.push(c); continue; }
         if (!projC(c.p)) continue;
         const px = _proj[0], py = _proj[1];
-        const rRes = plainMarkSize(_proj[2], kRef, unitOf(c), big, most);
+        const rRes = plainMarkSize(_proj[2], kRef, unitOf(c), big, most, pen);
         if (!(rRes.alpha > 0)) continue;
         const rr = rRes.r, ord = ords ? ords[c.f] : 0;
         if (isRingOrder(ord) && rr >= MARK_BADGE_MIN * most) {
@@ -1322,7 +1322,7 @@ export function createDiscPaint2D() {
 
   /** Arrowheads for the picture p of the flat plane: (path, l, seg) lays those of the line l along the stretch `seg` of it, px. */
   function flatHeads(p) {
-    const { o, G, W, H, cx, cy, scaleE } = p, opts = markArrowOpts(o.kind, G, scaleE, markMost(W, H)), spec = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85), view = o.model?.st?.view || null, at = { cx, cy, scaleE };
+    const { o, G, W, H, cx, cy, scaleE } = p, opts = markArrowOpts(o.kind, G, scaleE, markMost(W, H), p.pen), spec = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85), view = o.model?.st?.view || null, at = { cx, cy, scaleE };
     return (path, l, seg) => arrowHeadsPath(path, euclidLineArrowPlacements(at, view, l, seg, spec, opts));
   }
 
@@ -1381,12 +1381,12 @@ export function createDiscPaint2D() {
 
   // Euclidean mirror lines, vertical frieze mirror segments, translation axes, and dashed glide axes
   function paintPlaneLines(ctx, p, sample) {
-    const { o, G, W, H, cx, cy, scaleE, dark, isFluid, selK, linesShown, segsShown, glidesShown } = p;
+    const { o, G, W, H, cx, cy, scaleE, dark, isFluid, selK, linesShown, segsShown, glidesShown, pen = 1 } = p;
     const mInkE = o.mirrorInk || mirrorInk(dark);
     const tInkE = transInk(dark, isFluid);
     const cInkE = planeGlideInk(dark);
     const big = Math.hypot(W, H) / scaleE + 2;
-    const most = markMost(W, H), dashes = () => steppedPath(G, { pen: dashPen(false, most) });
+    const most = markMost(W, H), dashes = () => steppedPath(G, { pen: pen * dashPen(false, most) });
     const mirP = new Path2D(), crossP = dashes(), crossSolidE = dashes(), crossHeads = new Path2D();
     const transP = new Path2D(), transHeads = new Path2D();
     const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false, most);
@@ -1443,10 +1443,10 @@ export function createDiscPaint2D() {
         hasMir = true;
       }
     }
-    if (hasMir) { ctx.lineWidth = mirrorPen(false, most); ctx.strokeStyle = mInkE; ctx.stroke(mirP); p.generatorStroke = true; }
+    if (hasMir) { ctx.lineWidth = pen * mirrorPen(false, most); ctx.strokeStyle = mInkE; ctx.stroke(mirP); p.generatorStroke = true; }
     if (hasTr) {
       p.generatorStroke = true;
-      ctx.lineWidth = mirrorPen(isFluid, most); ctx.strokeStyle = tInkE; ctx.stroke(transP);
+      ctx.lineWidth = pen * mirrorPen(isFluid, most); ctx.strokeStyle = tInkE; ctx.stroke(transP);
       ctx.fillStyle = tInkE; ctx.fill(transHeads);
     }
     if (hasCr || (glidesShown && glidesShown.length)) {

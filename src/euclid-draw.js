@@ -479,6 +479,9 @@ function pictureOf(o, G) {
     segsShown: o.segsShown !== undefined ? o.segsShown : (marksOff ? NONE : sc.segs || NONE),
     glidesShown: o.glidesShown !== undefined ? o.glidesShown : (marksOff ? NONE : sc.glides || NONE),
     least: 0,                             // (a copy where the plane's unit is smaller is left out: thinned)
+    // (how many times as large as at zoom 1 the folding painter is to have the group's marks and its mirrors, for whom a wallpaper's zoom is a magnifying glass: domain-cell.js, packMarks. 0: this canvas keeps the picture, or another has the print. Until Thu 31 Dec
+    // 2026 they were as large at every zoom, and at twice the size all of them doubled as the card's first picture came)
+    mag: pieceScale(o, G) > 0 && !o.isFluid && !o.overlayOnly && !o.over && (!(o.weave && o.weave.length) || atlasWoven({ kind: 'E', chart: G.chart, model: o.model, print: o.print, woven: o.woven })) ? Math.max(1, o.zoom || G.zoom || 1) : 0,
     arrows: null, genStroked: false, genConeDrawn: false, generatorLine: null,
   };
 }
@@ -1088,12 +1091,13 @@ export function createEuclidDrawer(labelTracker) {
     const tInkE = transInk(dark, isFluid);
     const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
     // (unitPx: how many px the plane's unit has on the flat plane at zoom 1)
-    const most = markMost(W, H), mW = mirrorPen(isFluid, most), unitPx = G.scaleE / Math.max(1e-6, o.zoom || G.zoom || 1);
-    p.arrows = { spec: euclidArrowSpec(unitPx, 85), opts: markArrowOpts('E', G, G.scaleE, most), view: o.model?.st?.view || null };
+    // (what is chosen lies over the card's picture too, and is as wide there at every zoom: mW. The others have `pen` of it)
+    const most = markMost(W, H), mW = mirrorPen(isFluid, most), pen = p.mag || 1, unitPx = G.scaleE / Math.max(1e-6, o.zoom || G.zoom || 1);
+    p.arrows = { spec: euclidArrowSpec(unitPx, 85), opts: markArrowOpts('E', G, G.scaleE, most, pen), view: o.model?.st?.view || null };
     // (apart: how far apart the lines of a kind stand on the whole. They go out as they crowd, and by the step of each family alone the mirrors of ∗632 were a gray ring round infinity, with a hole in it)
     const round = p.chartId === RIEMANN_ID || p.chartId === PROJ_ID, [all, glides] = [linesShown, glidesShown].map((l) => (l || NONE).filter((l) => l && l.p && l.t)), apart = (of) => (round ? 0.6 * apartOf(of) : Infinity);
     // (they narrow with the copies, as the card has them there: domain-cell.js, packMarks. Not the dashed ones, whose dashes would begin anew at every step)
-    const by = round ? { pen: mW, room: flatLineRoom(mW, unitPx, isFluid) } : null;
+    const by = round ? { pen: pen * mW, room: flatLineRoom(mW, unitPx, isFluid) } : null;
     const mirrors = { paths: fourPaths(G, by), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
     const crosses = { paths: fourPaths(G), heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
     const slides = { paths: fourPaths(G, by), heads: new Path2D(), mask: 0, apart: apart(all.filter((l) => !l.mirror && !l.cross && l.trans)) };
@@ -1164,8 +1168,8 @@ export function createEuclidDrawer(labelTracker) {
       for (const g of glides) if (isChosenLine(selK, g, 'cross')) chooseLine(g, p.glDrewLines ? null : crosses.heads); else crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
       if (crosses.mask) {
         ctx.save();
-        ctx.setLineDash([(7 / 12) * DASH_LAP * most, (5 / 12) * DASH_LAP * most]);
-        ctx.lineWidth = dashPen(isFluid, most);
+        ctx.setLineDash([(7 / 12) * DASH_LAP * most * pen, (5 / 12) * DASH_LAP * most * pen]);
+        ctx.lineWidth = pen * dashPen(isFluid, most);
         ctx.strokeStyle = cInkE;
         strokeLineFades(ctx, crosses.paths, crosses.mask);
         ctx.restore();
@@ -1193,7 +1197,10 @@ export function createEuclidDrawer(labelTracker) {
     const markFrames = o.frames || (o.commas && o.commas.frames) || null;
     const mu = o.markUnit || null;
     const unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
-    const kRef = markRefScale('E', G, G.scaleE), most = markMost(W, H), out = MARK_REACH * most;
+    const kRef = markRefScale('E', G, G.scaleE), most = markMost(W, H), { mag } = p;
+    // (the folding painter lays a mark on the plane itself, by the plane's own measure, and the chart makes it larger and smaller: by the corners of the inverted plane it has two to four times as many px as anywhere on the plane)
+    const share = mag ? (most * mag) / markRefScale('E', G, G.scaleE, true) : 0, inv = share && isInverted(G) ? invertedAt(G) : null, out = MARK_REACH * Math.max(most * (mag || 1), inv ? (share * inv.past * inv.past) / inv.k : 0);
+    const sizeOf = (k, c) => (share && !big ? markLocalRadius(k, 0, Math.min(unitOf(c), share), { most, maxR: Infinity }) : plainMarkSize(k, kRef, unitOf(c), big, most));
     const hiCol = markGlowInk(dark);
 
     // Iterate over projected visible instances of each cone `c`
@@ -1301,7 +1308,7 @@ export function createEuclidDrawer(labelTracker) {
       if (big && big.has(c.f)) { bigCones.push(c); continue; }
       const ord = ords ? ords[c.f] : (c.order || 0);
       eachConeScreen(c, (px, py, k, fade, down) => {
-        const rRes = plainMarkSize(k, kRef, unitOf(c), big, most);
+        const rRes = sizeOf(k, c);
         const coneFade = rRes.alpha * fade;
         if (!(coneFade > 0.01)) return;
         const rr = rRes.r;

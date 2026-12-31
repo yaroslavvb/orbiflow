@@ -13,9 +13,11 @@ import { readFileSync } from 'node:fs';
 import { apply, dist } from '../src/hyp.js';
 import { chartGeom, project, projectInto, scalesAt, unproject } from '../src/chart.js';
 import { BAND_ID, UHP_ID } from '../src/chart-ids.js';
-import { euclidChartGeom, invertedAt, projectEuclidInto, riemannConeRadius } from '../src/euclid-chart.js';
+import { euclidChartGeom, euclidScaleAt, invertedAt, projectEuclidInto, riemannConeRadius } from '../src/euclid-chart.js';
 import { figureOutline } from '../src/chain-gl-geom.js';
 import { figuresFor, sizesFor } from '../src/commas.js';
+import { packMarks } from '../src/domain-cell.js';
+import { flatMarksOf } from '../src/flat-marks.js';
 import { foldPoint, picToDomMatrix, buildFluidDomain } from '../src/fluid-domain.js';
 import { resolveHypTargetRpx } from '../src/domain-bake.js';
 import { foldedBands, foldsAs } from '../src/canvas-bands.js';
@@ -23,6 +25,7 @@ import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
 import { GROUND_FS } from '../src/chain-gl-shaders.js';
 import { listEnd } from '../src/euclid-far.js';
 import { collars, rims, scene } from '../src/pattern.js';
+import { markMost, mirrorInk } from '../src/marks.js';
 import { conesByFeature, collarPlaces } from '../src/paint-2d.js';
 import { printOf, voronoiOutlineOf } from '../src/prints.js';
 import { mirrorCorners } from '../src/scene-by-feature.js';
@@ -32,7 +35,7 @@ import { WEAVE } from '../src/flat-weave.js';
 import { looseWeave } from '../src/page-weave.js';
 import * as rim from '../src/chain-gl-rim.js';
 import { linChanToSrgb, parseHexRgb, rgbToLin } from '../src/gl-math.js';
-import { Path, draw, pane, surface } from './support/pane-2d.js';
+import { Path, draw, pane, strands, surface } from './support/pane-2d.js';
 import { shader } from './_glsl-card.js';
 import { glsl } from './_glsl-lines.js';
 
@@ -58,7 +61,7 @@ function first(t, sig, chart, print, { zoom = 1, folds = false, far = 5, marks =
   const got = draw(P, S, chart, { collar: strandsOf(S, print), print, marks, colors: Array.from({ length: S.n }, (_, i) => INKS[i % INKS.length]), sceneR: far, ...(folds && { folds: 'stands' }), ...more }, zoom);
   const laid = { fills: [...got.fills], strokes: [...got.strokes] };
   P.end();
-  return { S, G: S.m.kind === 'H' ? chartGeom(chart, W, H, 0, zoom) : null, ...laid, made: got.made };
+  return { S, D: P.D, G: S.m.kind === 'H' ? chartGeom(chart, W, H, 0, zoom) : null, ...laid, made: got.made };
 }
 const NEAR = 4, boxOf = (row) => row.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)], [Infinity, -Infinity, Infinity, -Infinity]);
 /** The way from a place to the nearest of the outlines [{ row, box }…], px, where that is no more than NEAR; else Infinity, or more than that. */
@@ -276,6 +279,29 @@ test('the dark edge of the Weave grows with a ball and with the projective disc 
     const kept = beyond(chart, 8, { woven: true, gap: 0.5, print: 'kagome' }) - beyond(chart, 1, { woven: true, gap: 0.5, print: 'kagome' });
     assert.ok(kept < eight - one - 2, `${chart}: the Kagome of 442, which the canvas keeps, has its half px`);
   }
+});
+
+test('a wallpaper\'s marks and mirrors are as large in the first picture as the card has them: a zoom is a magnifying glass for them, and toward the corners of the inverted plane a mark grows with the chart', (t) => {
+  // (the page opens with the marks shown. Until Thu 31 Dec 2026 a mark had 7.5 px here at every zoom, and at twice the size 15 on the card, at eight times 60)
+  let asked = 0;
+  for (const sig of ['2*22', '*632']) for (const chart of ['plane', 'riemann', 'proj', 'inverted']) for (const [zoom, W, H] of [[1, SIDE, SIDE], [2, SIDE, SIDE], [chart === 'plane' ? 0.7 : 8, SIDE, SIDE], [1, 443, 771]]) {
+    const G = euclidChartGeom(chart, W, H, { zoom, subtype: 'wallpaper' }), far = chart === 'inverted' ? riemannConeRadius(G) : 5, { D, strokes, S } = first(t, sig, chart, 'chain', { zoom, W, H, far, marks: true, collar: [] }), most = markMost(W, H), largest = Object.values(D.marks().big).sort((a, b) => b.r - a.r)[0];
+    let mark, line;
+    if (chart === 'plane') { const card = strands(S, G, W, H, { cones: S.sc.cones, zoom }); mark = Math.max(...card.marks.map((row) => row[2])); line = 2 * Math.max(...card.lines.map((row) => row[3])); }
+    else {
+      const marks = packMarks(flatMarksOf(S.m, buildFluidDomain(S.m)), G, { cssScale: G.scaleE / zoom, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }), share = Array.from({ length: marks.points }, (_, i) => marks.pt[4 * i + 3]), at = [0, 0, 0];
+      // (how many px the plane's unit has where the canvas's largest mark lies)
+      mark = largest ? Math.max(...share) * Math.max(...S.sc.cones.map(({ p }) => { projectEuclidInto(G, p, at); return Math.hypot(at[0] - largest.x, at[1] - largest.y) < 0.5 ? at[2] : 0; })) : 0; line = Math.min(marks.pen[1], marks.pen[0] * (chart === 'inverted' ? invertedAt(G).past ** 2 / invertedAt(G).k : euclidScaleAt(G, [0, 0, 1])));
+    }
+    const got = largest?.r || 0, wide = Math.max(...strokes.filter(({ ink }) => ink === mirrorInk(true)).map(({ width }) => width)), said = `${sig}, ${chart} at ${zoom} on ${W} by ${H}`;
+    if (mark > 0) { asked++; assert.ok(Math.abs(got / mark - 1) < 0.12, `${said}: the largest mark has ${got.toFixed(1)} px, and the card's ${mark.toFixed(1)}`); }
+    assert.ok(Math.abs(wide / line - 1) < 0.2, `${said}: a mirror is ${wide.toFixed(1)} px wide, and the card's ${line.toFixed(1)}`);
+    assert.ok(!(mark > 0) || zoom <= 1 || chart === 'inverted' || got > 1.5 * most, `${said}: larger than at zoom 1`);
+  }
+  assert.ok(asked > 22, `${asked} pictures with a point in them`);
+  // (the Kagome on the round charts this canvas keeps, and its marks are as they were)
+  const [one, two] = [1, 2].map((zoom) => Math.max(...Object.values(first(t, '442', 'riemann', 'chain', { zoom, marks: true, collar: [], woven: true, gap: 0.5, print: 'kagome', weave: [{ color: INKS[0], over: [], lines: [{ p: [0, 0], t: [1, 0], half: 0.05 }] }] }).D.marks().big).map(({ r }) => r)));
+  assert.ok(Math.abs(two / one - 1) < 0.01, `the Kagome of 442: ${one.toFixed(1)} px, and ${two.toFixed(1)} at twice the size`);
 });
 
 test('the first picture has the card\'s ground: the tiles\' own mean where a print is laid by tiles, and by the disc\'s rim the light of the copies that the list leaves out', (t) => {
