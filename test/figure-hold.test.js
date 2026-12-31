@@ -7,6 +7,7 @@ import { NOT_ASIDE, asZoomed, asideAt, createFigureHold, heldAt, offMiddle, plac
 import { EYE0 } from '../src/gl3.js';
 import { makeModel } from '../src/model.js';
 import { fullAddress, lookOf, patchToken } from '../src/page-address.js';
+import { viewOf as viewAt } from '../src/turn.js';
 import { ALONG, NEARER, TURNED, apart, fingers, patch, placesOn, rests, surface, two } from './_held-figure.js';
 import { turned } from './_figure-hand.js';
 import { openSheet } from './_open-hand-helpers.js';
@@ -217,6 +218,31 @@ test('and a walk of hands by lot: each that brings it nearer, or turns its pictu
     if (F.S) F.S.resetView(); else F.say('keydown', 0, [0, 0], { key: '0' }); F.frame(); stops(F); if (F.zoom() !== 1 || far(F.aside())) said.push(`${w}:${story}: not home, ${F.zoom()} times, ${F.aside()}`);
   });
   assert.ok(held > 30, `${held} held`); assert.deepEqual(said.slice(0, 12), []);
+});
+
+test('while the eye goes home by itself, round to the side that another print has its ink on, a wheel brings the figure nearer about its middle, as before; and has hold of a place once it is there', () => {
+  withA(surface, ['ooo'], (F) => {
+    const at = placesOn(F, 5).on[1], wheel = () => { F.say('wheel', 0, at, { deltaX: 0, deltaY: -1, deltaMode: 0, ctrlKey: true }); F.frame(); }; F.S.homeAt({ az: -2.4, el: -0.4 }, true); for (let i = 0; i < 6; i++) F.frame();
+    for (let i = 0; i < 30; i++) { wheel(); assert.equal(far(F.aside()), 0); } for (let i = 0; i < 30; i++) wheel(); const p = F.under(at), z = F.zoom(); for (let i = 0; i < 25; i++) wheel(); rests(F);
+    assert.ok(turned(F.S.camera().q, viewAt(-2.4, -0.4)) < 0.2 && F.zoom() > 1.2 * z && far(F.aside()) > 0.05 && apart(F.shows(p), at) < 0.5, `${F.S.view.az}, ${z.toFixed(2)} to ${F.zoom().toFixed(2)} times, ${apart(F.shows(p), at).toFixed(2)} px`);
+  });
+});
+
+test('a figure that is framed anew under a hand, for a step of Zip it up, or for another drawing that has been made meanwhile, keeps the place there, and finds home all the same', () => {
+  // (until the evening that this was built the frame was taken for a way that the hand had gone with it: Boy's surface, made as he pinched, stood 74 px aside for good)
+  const framed = (atOnce) => (F) => { const { target: [x, y, z], radius } = F.S.camera(); F.S.frame([x + 0.25 * radius, y, z + 0.2 * radius], 1.3 * radius, atOnce); };
+  const anew = { 'by and by': [surface, framed(false)], 'at once': [surface, framed(true)], 'another drawing': [surface, (F) => F.stands('pretzel', false), true], 'a step of Zip it up': [(sig, o) => patch(o), (F) => F.R.setFrame({ center: [0.2, 0.15, 0.1], radius: 1.7 })] };
+  // (a place where the other drawing has something, too)
+  const there = withA(surface, ['ooo', { model: 'pretzel' }], (F) => placesOn(F).on);
+  for (const [name, [make, act, isOther]] of Object.entries(anew)) for (const hand of ['two fingers', 'two that turn it too', 'a trackpad']) withA(make, ['ooo', {}], (F) => {
+    const at = isOther ? placesOn(F).on.filter((xy) => there.some((q) => apart(q, xy) < 1))[4] : placesOn(F, 5).on[1]; let n = 0, p = null, most = 0;
+    // (of another drawing the place is that which is under the hand as it stands there: a picture or two later)
+    const each = () => { n++; if (n === 8) { if (!isOther) p = F.under(at); act(F); } if (isOther && n === 11) p = F.under(at); if (p) most = Math.max(most, apart(F.shows(p), at)); };
+    if (hand === 'a trackpad') for (let i = 0; i < 40; i++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: -Math.log(2.2) / 40 / 0.012, deltaMode: 0, ctrlKey: true }); F.frame(); each(); } else fingers(F, (k) => two(at, 70 * 2.2 ** k, hand === 'two fingers' ? 0 : 0.8 * k), 40, each);
+    stops(F); const s = `${name}, ${hand}`, turns = hand === 'two that turn it too' && F.S; assert.ok(p && F.zoom() > 1.9 && most < (turns && isOther ? 2 : 0.5), `${s}: ${most.toFixed(2)} px at ${F.zoom().toFixed(2)} times`);
+    // (what a twist has carried it along by is gone at half the size, and nothing else is left)
+    pads(F, at, turns ? 0.17 : 0.35); assert.ok(F.zoom() < 1 && far(F.aside()) * F.unit < 0.5, `${s}: made smaller, ${F.zoom().toFixed(2)} times, it stands ${(far(F.aside()) * F.unit).toFixed(1)} px aside`);
+  });
 });
 
 test('a finger that turns the figure, and a second that comes to pinch it: the place that is between them then stays there, and the rest of the turn is made about it', () => {

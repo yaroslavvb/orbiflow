@@ -139,7 +139,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   // ---- a hand holds the place of the picture that is under it (figure-hold.js)
   const hold = createFigureHold({
     placeOn, off: offOf, pane: () => [pane.cssW, pane.cssH, placeUnit(...clear())],
-    stands: () => ({ zoom: Math.exp(cam.zl), aside, kind: '', by: [...cam.q, ...cam.put, ...cam.center, cam.radius, pane.cssW, pane.cssH, pane.openW, pane.content] }),
+    stands: () => ({ zoom: Math.exp(cam.zl), aside, kind: '', frame: frameNow(), by: [...cam.q, ...cam.put, ...cam.center, cam.radius, pane.cssW, pane.cssH, pane.openW, pane.content] }),
     isAtWork: () => input.pinching || isZooming() || isComing(),
   });
   /** The place (x, y) of the window, in the pane. */
@@ -149,11 +149,17 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   const gripAt = (x, y) => holds(hold.grip, x, y), looksAt = (x, y) => hold.looks(...inPane(x, y));
   /** Two fingers, whose middle is at `now` of the window, have hold of what is at (x, y): that comes between them. */
   function gripBetween([x, y], now) { gripAt(x, y); comes = [now.x - x, now.y - y]; }
-  /** How far from the picture's middle a place of it is seen at any zoom, as it is turned now, in the measure of its own place. */
-  function offOf(p) {
+  /** The frame that the picture is seen in: its middle, how far the eye is from that at a zoom of 1, and how large a length of 1 is seen from 1 away. */
+  function frameNow() {
     matricesOf(cam, eyeNow);
-    const { rot, dist } = eyeNow, v = p.map((x, i) => x - cam.center[i]), along = (row) => v[0] * rot[3 * row] + v[1] * rot[3 * row + 1] + v[2] * rot[3 * row + 2], high = pane.cssH / (2 * Math.tan(FOV_Y / 2) * placeUnit(...clear()));
-    return offMiddle({ right: along(0), up: along(1), near: along(2), far: dist * Math.exp(cam.zl), wide: high, high });
+    const high = pane.cssH / (2 * Math.tan(FOV_Y / 2) * placeUnit(...clear()));
+    return { middle: cam.center.slice(), far: eyeNow.dist * Math.exp(cam.zl), wide: high, high };
+  }
+  /** How far from the picture's middle a place of it is seen at any zoom, as it is turned now, in the measure of its own place. */
+  function offOf(p, { middle, ...eye } = frameNow()) {
+    matricesOf(cam, eyeNow);
+    const { rot } = eyeNow, along = (row) => p.reduce((sum, x, i) => sum + (x - middle[i]) * rot[3 * row + i], 0);
+    return offMiddle({ right: along(0), up: along(1), near: along(2), ...eye });
   }
   /** The picture's middle goes aside by as much as keeps the place where the hand has it. */
   function keepHold() {

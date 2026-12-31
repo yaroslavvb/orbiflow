@@ -3,6 +3,7 @@
 //   surface(sig, { size, calm, model })   patch({ size, calm, view })   →      (model: one of its other drawings, by its name: surface-shapes.js)
 //     say(type, id, [x, y], more)   an event, px of the window;   frame(), wait(ms), moves()   the next picture, so long within one, is anything of it still to come;   end()
 //     under([x, y])   the place of the figure that is seen there, told by its triangles as they stand on the screen, and not by a line of sight as the page does it;   shows(p)   where it stands in the window
+//     stands(model, atOnce)    another drawing comes in the figure's place, framed at once or by and by (the closed figure alone)
 //     zoom(), aside(), own()   how near, and how far aside for a place that is held, and where a hand has put it, in the measure of a figure's place
 import { createStage3 } from '../src/gl3.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
@@ -47,11 +48,11 @@ export function surface(sig, { size = [800, 600], calm = false, model = '' } = {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: calm, addEventListener() {} }) } });
   const heard = {}, gl = createProxyMockGl(), rect = { left: CORNER[0], top: CORNER[1], width: size[0], height: size[1] };
   const canvas = gl.canvas = { width: 0, height: 0, style: {}, clientWidth: size[0], clientHeight: size[1], getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener(type, fn) { (heard[type] ??= []).push(fn); }, setAttribute() {}, setPointerCapture() {}, getBoundingClientRect: () => rect };
-  const S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), onTap: () => null }), m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = model ? modelPose(model, madeOf(SHAPES[model])) : pose(build(v), v), mesh = createFigureMesh();
-  S.setPose(P, DECO); S.setCuff(false, true); S.frame(P.centre, P.radius, true); mesh.clear(); mesh.lay(P, { ...DECO, openCusps: true }, S.theme, { cuff: 0, coarse: false, printed: null, bare: null, tubeLines: [] });
-  let beat = clock.now();
+  const S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), onTap: () => null }), m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, mesh = createFigureMesh(); let P, beat = clock.now();
+  const stands = (drawing, atOnce) => { P = drawing ? modelPose(drawing, madeOf(SHAPES[drawing])) : pose(build(v), v); S.setPose(P, DECO); S.frame(P.centre, P.radius, atOnce); mesh.clear(); mesh.lay(P, { ...DECO, openCusps: true }, S.theme, { cuff: 0, coarse: false, printed: null, bare: null, tubeLines: [] }); };
+  S.setCuff(false, true); stands(model, true);
   const F = {
-    S, size, corner: CORNER, unit: 0.47 * Math.min(...size), end() { page.restore(); clock.uninstall(); }, wait(ms) { clock.tick(ms); },
+    S, stands, size, corner: CORNER, unit: 0.47 * Math.min(...size), end() { page.restore(); clock.uninstall(); }, wait(ms) { clock.tick(ms); },
     say(type, pointerId, [clientX, clientY], more = {}) { for (const fn of heard[type] || []) fn({ type, target: canvas, pointerId, pointerType: 'touch', isPrimary: pointerId === 1, clientX, clientY, button: 0, buttons: /up|cancel/.test(type) ? 0 : 1, timeStamp: clock.now(), preventDefault() {}, stopPropagation() {}, ...more }); },
     frame() { const to = Math.max(beat + FRAME, clock.now()); clock.tick(to - clock.now()); beat = to; S.tick(clock.now(), { draw: true, stepSec: 1 / 60 }); },
     moves: () => S.wheeling() || !!S.loopState(clock.now()).wantTick,

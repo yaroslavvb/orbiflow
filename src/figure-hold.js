@@ -55,6 +55,12 @@ export function heldAt(hold, zoom, off, went = [0, 0], always = false) {
   return { stood, lean: both((i) => left * (rest[i] + part * by[i]) + at[i] - near[i]), carried: both((i) => hold.carried[i] + (1 - part) * by[i]) };
 }
 
+/** The same hold in another frame, where the figure has been given one meanwhile (a step of Zip it up, another drawing that came in its place): `was` and `is` are `off` of its place in the two, as it is turned now. No hand has done that: it goes with the way back */
+export function reframed(hold, was, is) {
+  const a = was(hold.stood), b = is(hold.stood);
+  return { ...hold, first: both((i) => hold.first[i] + b[i] - a[i]), rest: both((i) => hold.rest[i] + a[i] - b[i]) };
+}
+
 /**
  * How far from the middle of its figure a place is seen, for `off` above: `right`, `up` and `near` (toward the eye) are how far it is from that middle along the eye's own axes, `far` is how far the eye is from it at a zoom of 1, and wide, high:
  * how large a length of 1 is seen from 1 away, along and up the picture.
@@ -73,13 +79,13 @@ export function placeOfPinch(was, now, turned = 0) {
 /**
  * The hold that hands have of one figure. Its places are px of the pane.
  *   placeOn(x, y)   the place of the figure that is seen there, in the figure's own space, for `off`;   null: a hand holds none there, and the figure comes nearer about its middle
- *   off(p)          offMiddle of such a place, as the figure is turned now
+ *   off(p, frame)   offMiddle of such a place, as the figure is turned now, in that frame, or in the one that it has now
  *   pane()          [wide, high, the measure of a figure's own place in it, px]
- *   stands()        { zoom, aside, kind, by }: how near the figure is, how far aside, what kind of body it is seen as, and all else that it stands by, each to be told from another by ===
+ *   stands()        { zoom, aside, kind, frame, by }: how near the figure is, how far aside, what body is seen, to be told from another by ===, how it is framed, and all else that it stands by, each to be told from another by ===
  *   isAtWork()      is a hand on it that holds a place, or something of the way of one still to come?
  */
 export function createFigureHold({ placeOn, off, pane, stands, isAtWork }) {
-  // (spot: the place that is held, { p, at, where it was as it was taken, went, how far the hand has gone from there, seen, seenAt then, hold, always: as above, kind: the body's;  on: a hand has it now, and does not only remember it;  left: how all stood as that let go;
+  // (spot: the place that is held, { p, at, where it was as it was taken, went, how far the hand has gone from there, seen, seenAt then, hold, always: as above, kind: the body's, frame: the last picture's;  on: a hand has it now, and does not only remember it;  left: how all stood as that let go;
   //  tapped: it was a finger's or a pencil's two taps, and nothing has pointed at a place of the figure since })
   // (bare: where a cursor has found nothing to hold;  looked: what two fingers have found between them as they came down, { at, p, left, as above })
   let spot = null, bare = null, looked = null;
@@ -100,9 +106,9 @@ export function createFigureHold({ placeOn, off, pane, stands, isAtWork }) {
     looks(x, y) { H.points(); bare = null; looked = { at: [x, y], p: placeOn(x, y), left: asLeft() }; },
     /** A hand takes hold of what is seen there. → does it hold anything? */
     take(x, y, { always = false, tapped = false } = {}) {
-      const { zoom, aside, kind } = stands(), p = looked?.at[0] === x && looked.at[1] === y && isLeftSo(looked.left) ? looked.p : placeOn(x, y);
+      const { zoom, aside, kind, frame } = stands(), p = looked?.at[0] === x && looked.at[1] === y && isLeftSo(looked.left) ? looked.p : placeOn(x, y);
       // (a pointer that goes on while its wheel turns takes one place after another, and the way back is that of the first)
-      spot = p && { p, at: [x, y], went: [0, 0], seen: seenAt(p), hold: takesHold(aside, zoom, off(p), spot?.on ? spot.hold.from : undefined), always, kind, tapped, on: true, left: null };
+      spot = p && { p, at: [x, y], went: [0, 0], seen: seenAt(p), hold: takesHold(aside, zoom, off(p), spot?.on ? spot.hold.from : undefined), always, kind, frame, tapped, on: true, left: null };
       return !!spot;
     },
     /**
@@ -121,13 +127,13 @@ export function createFigureHold({ placeOn, off, pane, stands, isAtWork }) {
     /** How far aside the figure would stand for it at that zoom, as all else stands now. */
     asideFor: (zoom) => heldAt(spot.hold, zoom, off(spot.p), at().map((v, i) => (v - spot.at[i]) / pane()[2]), spot.always),
     /**
-     * A picture: tell(aside) is told how far aside the figure stands for it now. (As the figure begins to open under the hand, or has shut, what is
-     * seen there is another place of it, and that one goes on)
+     * A picture: tell(aside) is told how far aside the figure stands for it now. (As the figure begins to open under the hand, or has shut, or another drawing has come in its place, what is seen there is another place, and that one goes on)
      */
     keep(tell) {
-      const { always, tapped } = spot;
-      tell(H.asideFor(stands().zoom));
-      if (spot.kind !== stands().kind && !H.take(...at(), { always, tapped })) return;
+      const { always, tapped } = spot, { zoom, kind, frame } = stands();
+      Object.assign(spot, { hold: reframed(spot.hold, off(spot.p, spot.frame), off(spot.p, frame)), frame });
+      tell(H.asideFor(zoom));
+      if (spot.kind !== kind && !H.take(...at(), { always, tapped })) return;
       H.lifts();
     },
   };

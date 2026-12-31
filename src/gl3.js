@@ -452,7 +452,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // ---- camera, cached bounds, cached mesh, and 120 Hz wheel smoother
   let target = [0, 0, 0], radius = 2, goal = { c: [0, 0, 0], r: 2 }, dirty = true;
   let rectLeft = 0, rectTop = 0, rectW = 2, rectH = 2, openW = 2, shiftX = 0, sizeDirty = true, rectDirty = true;
-  let meshDirty = true, meshLaid = 0;                                      // (and how often it has been laid)
+  let meshDirty = true, meshLaid = 0, laidPose = null;                     // (and how often it has been laid, and for whom)
   let tileDirty = false, torusUnfold = null, printMotion = null;
   // (the last picture of Unfold goes in so many ms over the Pattern itself: torus-print.js, edgesOver)
   const LEAVES_MS = 340;
@@ -883,18 +883,22 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
 
   // ---- a hand holds the place of the figure that is under it (figure-hold.js)
+  /** The frame that the figure is seen in: its middle, how far the eye is from that at a zoom of 1, and how large a length of 1 is seen from 1 away, along and up the picture. */
+  function frameNow() {
+    const shape = canvas.width / Math.max(1, canvas.height), open = openW > 2 && rectH > 2 ? openW / rectH : shape, high = rectH / (2 * Math.tan(FOV / 2) * placeUnit(...paneEnds()));
+    return { middle: target.slice(), far: ((radius * Math.max(1, 1 / Math.min(1, open))) / Math.sin(FOV / 2)) * 1.02 / sizeLeft(), wide: (high * rectW) / rectH / shape, high };
+  }
   /** How far from the figure's middle a place of it is seen at any zoom, as it is turned now, in the measure of its own place. (By the eye itself, and not by the last picture: nothing adds up so, however long a hold is) */
-  function offOf(p) {
-    const { r, u, e } = axesOf(turner.q), v = p.map((x, i) => x - target[i]), along = (axis) => v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2], shape = canvas.width / Math.max(1, canvas.height), open = openW > 2 && rectH > 2 ? openW / rectH : shape;
-    const high = rectH / (2 * Math.tan(FOV / 2) * placeUnit(...paneEnds())), far = ((radius * Math.max(1, 1 / Math.min(1, open))) / Math.sin(FOV / 2)) * 1.02 / sizeLeft();
-    return offMiddle({ right: along(r), up: along(u), near: along(e), far, wide: (high * rectW) / rectH / shape, high });
+  function offOf(p, { middle, ...eye } = frameNow()) {
+    const { r, u, e } = axesOf(turner.q), along = (axis) => axis.reduce((sum, v, i) => sum + v * (p[i] - middle[i]), 0);
+    return offMiddle({ right: along(r), up: along(u), near: along(e), ...eye });
   }
   const hold = createFigureHold({
     // (by the eye as it stands now, which may be ahead of the picture that is up: a mouse turns it at once)
     placeOn: (x, y) => (cam && !screenFixed() ? placeOn(x, y, matrices(turner.q, 0, target, null, _camHand)) : null), off: offOf,
     pane: () => { const { width, height } = getRect(); return [width, height, placeUnit(...paneEnds())]; },
-    // (kind: is it on its way to lie open? It is bent on the card alone then, and there is no mesh of it)
-    stands: () => ({ zoom, aside, kind: placeShare() < 1, by: [turner.q, place, meshLaid, radius, rectW, rectH, openW, keyRoom, placeShare()] }),
+    // (kind: whose mesh is there? Of one on its way to lie open there is none: it is bent on the card alone)
+    stands: () => ({ zoom, aside, kind: placeShare() < 1 ? 'opens' : laidPose, frame: frameNow(), by: [turner.q, place, meshLaid, radius, rectW, rectH, openW, keyRoom, placeShare()] }),
     isAtWork: () => wheeling || nearer.isOn() || !!run?.turn || pts.size > 1,
   });
   /** The figure's middle goes aside by as much as keeps the place where the hand has it. (One that Unfold holds half open goes aside there as it would closed, and shows a part of that: or it would stand far out of the pane once it is) */
@@ -966,7 +970,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     gl.bindVertexArray(null);
   }
   function rebuildMesh(coarseMesh = false) {
-    meshDirty = false; meshLaid++;
+    meshDirty = false; meshLaid++; laidPose = S.pose;
     meshBuiltCoarse = !!coarseMesh;
     const printed = closedPrint(torusUnfold), body = (printed && printed.id === S.pose?.model && printed.mesh.at(1).body) || null;
     const lit = S.pose?.named?.lit?.() ?? '';                                 // (the lines of what he has chosen on a shape that is cut: page-body.js)
@@ -2395,7 +2399,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!run?.goes || !/^(zoom|none)$/.test(does)) run = null;
     if (does === 'none' || screenFixed()) return;
     if (does === 'zoom') {
-      hold.grip(...inPane(ev.clientX, ev.clientY));
+      // (round a place of it that a hand holds an eye on its way home would swing the figure aside)
+      if (run) hold.drop(); else hold.grip(...inPane(ev.clientX, ev.clientY));
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
     } else {
       hold.drop();                                                           // (two fingers that slide on a trackpad turn it, as one on the glass does)
