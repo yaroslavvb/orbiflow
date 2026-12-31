@@ -92,6 +92,8 @@ const standsAt = ({ zoom }, D) => 0.94 * zoom * Math.tanh(D / 2);
 test('the stage comes as near as the places read let it, and the figure is told how it stands', () => {
   for (const [hash, name] of [[HIS_OO, 'oo'], [HIS_OOO, 'ooo'], ['k=3333', '3333'], ['k=237', '237']]) for (const kind of ['jets', 'chain', 'weave', 'clocks']) {
     const { told, frame, print } = stand(hash, kind), f = frame(), far = f.near ? f.near.reach : reachOf(f.shape.mesh.at(1), mul(f.view ?? decode(hash).st.view, f.shape.home));
+    // (a flow's lies over what is read of it, as long and as high, and no square about the middle: test/coat-place.test.js)
+    if (kind === 'jets') { const { sides, lens } = f.cell; assert.ok(sides && Math.abs(told.zoom * Math.min(...sides) - lens) < 1e-9 && lens > 0.95 / Math.tanh(far / 2), `${name}: ${lens.toFixed(2)} times nearer, ${sides}`); continue; }
     const at = standsAt(told, far);
     assert.ok(at > 0.72 && at < 0.94, `${name} ${kind}: the farthest place read stands at ${at.toFixed(2)} of half the stage (zoom ${told.zoom.toFixed(2)})`);
     assert.deepEqual([told.chart, print.chart(), f.cell.reach, f.cell.lens], ['disc', 'disc', 0, told.zoom], `${name} ${kind}`);
@@ -103,7 +105,7 @@ test('oo is read off its nearest copies, and a unit of its worst place has 120 p
   assert.ok(f.near && f.near.parts.length > 4 && f.view);
   // px to a unit, D from the middle, on a stage of so many px: in the equidistant disc, across the radius, as it was; in Poincaré's
   const across = (px, D) => (0.47 * px * (D / radialParam('equi'))) / Math.sinh(D), there = (px, zoom, D) => (0.47 * px * zoom) / (2 * Math.cosh(D / 2) ** 2);
-  const laid = reachOf(f.shape.mesh.at(1), mul(f.view, f.shape.home)), was = across(1160, laid), now = there(2048, told.zoom, f.near.reach);
+  const laid = reachOf(f.shape.mesh.at(1), mul(f.view, f.shape.home)), was = across(1160, laid), now = there(2048, f.cell.lens, f.near.reach);
   assert.ok(was < 30 && now > 120, `${was.toFixed(0)} → ${now.toFixed(0)}`);
 });
 

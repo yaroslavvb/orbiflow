@@ -192,7 +192,8 @@ section('his notes of Tue 22 Dec 2026, 12:23, 12:28 and 12:55: every surface tha
 
 // Until Wed 23 Dec 2026 the sheets of `of` and o2223 were laid out in the disc whose radii are true, and the fluid was drawn in Poincaré's: 61 of 242 places on a seam of `of` had other ink than the other side. Since Tue 29 Dec 2026 a figure on
 // a card of the first class reads a flow off several copies of the surface, about another place than its own sheet's middle (src/coat-place.js); on other cards it is read as it was. So both are asked, and every edge between two copies
-// with the seams, once the streams have come to them: 8 s of the page's own clock.
+// with the seams, once the streams have come to them: 8 s of the page's own clock. And a round and a flat one, whose picture is laid over their sheet since Wed 30 Dec 2026: for some hours of that day the ball's window of finer ink ended too near to what is
+// read, so that one side of a seam had the ball's own ink, and 432 a step of the light across it, by 5.6 of 255 on the mean of its seams.
 section('the Jets on the figure go on over the seams of its sheet, and from one copy of the surface to the next', async () => {
   const err0 = errors.length;
   for (const [id, card, sigs] of [['laptop', 'Apple M5 Max', ['of', 'o2223', 'oo', '22f', '23i']], ['pixel-10', 'PowerVR D-Series DXT-48-1536', ['of', 'o2223', 'oo']]]) {
@@ -206,5 +207,14 @@ section('the Jets on the figure go on over the seams of its sheet, and from one 
     }
     ok(!torn.length, `${id}: at all the places of the picture where one point of the figure is read there is one ink, on ${sigs.join(', ')}`, `(${torn.length ? `not on ${torn.join(', ')}; ` : ''}${said.join('; ')})`);
   }
+  const said = [], torn = [];
+  for (const sig of ['432', '532', '632']) {
+    const { ctx, page } = await steppedAt(pick('laptop')[0], `k=${sig}&print=jets&tab=surface&dec=0`, '', true, 'Apple M5 Max');
+    await page.evaluate(() => window.__step.frames(200));
+    const { n, lit, off, how } = await seamsOf(page);
+    said.push(`${sig}: ${off.toFixed(2)} over ${n} pairs of places, ${lit} with ink, ${how}`); if (!(n > 60 && lit > 10 && off < 3.5)) torn.push(sig);
+    await ctx.close();
+  }
+  ok(!torn.length, 'laptop: and the light goes on over the seams of a round and a flat one, on 432, 532 and 632: the two sides differ by less than 3.5 of 255', `(${torn.length ? `not on ${torn.join(', ')}; ` : ''}${said.join('; ')})`);
   ok(errors.length === err0, 'no console errors on the way', errors.slice(err0, err0 + 3).join(' | '));
-}, 12);
+}, 14);

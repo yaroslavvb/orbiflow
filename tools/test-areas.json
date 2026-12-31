@@ -296,6 +296,7 @@
     "src/fluid-paint-points.js": "fluid",
     "src/fluid-paint.js": "fluid",
     "src/fluid-pass-gl.js": "fluid",
+    "src/fluid-piece-rows.js": "fluid",
     "src/fluid-ppt.js": "fluid",
     "src/fluid-quality.js": "fluid",
     "src/fluid-riemann-sheet-gl.js": "fluid",

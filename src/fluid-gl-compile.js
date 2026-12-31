@@ -28,6 +28,7 @@ import { euclidChartsFor, normEuclidChart } from './euclid-chart.js';
 import { INK_H_VS, INK_H_FS, INK_H_RIBBON_VS, INK_H_RIBBON_FS, INK_E_VS, INK_E_FS, createFluidInk, bindInkBlock, inkTilesOn } from './fluid-gl-ink.js';
 import { firstDrawsOf, isMetWith } from './fluid-gl-warm.js';
 import { holdOf } from './fluid-gl-film.js';
+import { ROWS_VS } from './fluid-piece-rows.js';
 import { BLOOM_PROGRAMS } from './fluid-bloom-gl.js';
 import { shaderCompile } from './shader-compile.js';
 
@@ -51,8 +52,8 @@ const SPECS = {
   inkEP: [INK_E_VS, INK_E_FS, { into: 'ink', label: 'fluid-gl ink E' }],
   // (the same with the streams as ribbons, for a figure that wears the ink, and the two that carry such an ink: made when one first does. fluid-gl-splats.js, wornPrograms)
   'ink.ribbon': [INK_H_RIBBON_VS, INK_H_RIBBON_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H, ribbons' }],
-  'ink.carry': [QUAD_VS, ADVECT_DYE_MIDWAY_FS, { into: 'dye' }],
-  'ink.mend': [QUAD_VS, MACCORMACK_DYE_MIDWAY_FS, { into: 'dye' }],
+  'ink.carry': [ROWS_VS, ADVECT_DYE_MIDWAY_FS, { into: 'dye' }],
+  'ink.mend': [ROWS_VS, MACCORMACK_DYE_MIDWAY_FS, { into: 'dye' }],
   splatVelP: [QUAD_VS, SPLAT_VEL_FS, { into: 'vel' }],
   splatDyeP: [QUAD_VS, SPLAT_DYE_FS, { into: 'dye' }],
   syncVelP: [QUAD_VS, SYNC_VEL_FS, { into: 'vel' }],

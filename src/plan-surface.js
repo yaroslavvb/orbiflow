@@ -52,22 +52,25 @@ export const coatPixels = (gpuClass, webkit = false) => (webkit ? 0 : COAT[gpuCl
 /**
  * The ink of the Jets and the Fluid lies on a grid over one piece of the surface, and the Pattern has a window of finer ink over what it shows. No figure can read that: it is read off several copies of the piece, and the window
  * lies over one (fluid-display-hyp-child.js). On 23∞ a cell of the ink was 7 px of the laptop's screen wide, on 22f 13, and on oo 4, where the picture that is made of it has 2 to a pixel. So on a card of the first class
- * the piece itself is all that there is, and has the more of them where the fewer would leave more than SOFT px to one on half of the figure. With 1408 a picture of oo and ooo takes the M4's
- * card 1 to 2 ms more than it took with the window, one of 22f as much and one of 3333 three less; with 1536 it is 2 to 3 ms for oo and ooo, and with 2048 four to five. (Not in WebKit, whose picture has 1160 px: COAT)
- * On a lower level of the quality it has the fewer. The ink goes to the coarser grid, and is laid and read as before, so nobody sees the step.
+ * the piece itself is all that there is, and has the least number of these that leaves no more than SOFT px to one, by and large, on what is seen of the figure (coat-place.js, inkAsks). (Not in WebKit, whose picture has 1160 px: COAT)
+ * The passes over it are drawn where the piece is and not beside it (fluid-piece-rows.js), which makes room for the most of them: with 2048 a picture of oo, ooo and 22f took a T4 a twentieth to a tenth more than with 1408 on all of the
+ * grid, and with 1792 one of 3333 a tenth (Wed 30 Dec 2026. Until then nearly every shape had 1408, and oo 2.9 px of the laptop's screen to one. None has fewer now)
+ * On a lower level of the quality it has fewer, of those that every level may have. The ink goes to the coarser grid, and is laid and read as before, so nobody sees the step.
  */
-const INK = Object.freeze({ desktop_high: Object.freeze([1024, 1408]) }), SOFT = 1.2;
+const INK = Object.freeze({ desktop_high: Object.freeze([1408, 1792, 2048]) }), LEVELS = Object.freeze([2048, 1408, 1024]), SOFT = 1.4;
 export function coatInk(gpuClass, webkit, tier, asks) {
-  const [few, more] = (!webkit && INK[gpuClass]) || [0, 0];
-  return !(asks > 0) ? 0 : tier > 0 || asks <= SOFT * few ? few : more;
+  const all = (!webkit && INK[gpuClass]) || null;
+  return !all || !(asks > 0) ? 0 : Math.min(LEVELS[Math.min(tier, LEVELS.length - 1)], all.find((n) => asks <= SOFT * n) ?? all.at(-1));
 }
+/** Is that the most that a shape can have? Then a window of finer ink may be worth more to it (fluid-display-hyp-child.js). */
+export const isMostInk = (cells) => cells >= INK.desktop_high.at(-1);
 
 /**
- * The Pattern has its window again where it is brought nearer, and that takes the ink that it begins with from the piece: so the piece has its finer ink until the window is as good as whole (`shown`: how much of it is there, 0 to 1). Where
- * there is none it stays: on the coarser grid the streams are laid as round soft spots, and every nozzle had a glow about it from one picture to the next.
+ * The Pattern has its window again where it is brought nearer, and that takes the ink that it begins with from the piece: so the piece has its finer ink until the window is as good as whole (`shown`: how much of it is there, 0 to 1), but no
+ * more than KEPT of them, with which the Pattern is sharp in any window. Where there is none it stays: on the coarser grid the streams are laid as round soft spots, and every nozzle had a glow about it from one picture to the next.
  */
-const WINDOW_WHOLE = 0.97;
-export const inkAfterWorn = (want, has, shown, tier) => (shown >= WINDOW_WHOLE || tier > 0 ? want : has);
+const WINDOW_WHOLE = 0.97, KEPT = 1408;
+export const inkAfterWorn = (want, has, shown, tier) => (shown >= WINDOW_WHOLE || tier > 0 ? want : Math.max(want, Math.min(has, KEPT)));
 
 /**
  * [from so many CSS px a picture on, and until it is no more than so many]. The coarser picture costs less: on an M4, at the laptop's size, 1.1 to 1.8 ms over the sharp edges, where the finer one is 1.8 to 2.2 (442, Sun 27 Dec 2026). Beside

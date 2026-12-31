@@ -43,14 +43,14 @@
     "solver": {
       "src/fluid-shaders-sim.js": "f5c7d2871d",
       "src/fluid-shaders-common.js": "a8f377923b",
-      "src/fluid-shaders-fold.js": "22d2c9d53b",
+      "src/fluid-shaders-fold.js": "521315cff9",
       "src/fluid-shaders-parts-h.js": "87db5eef3c",
       "src/fluid-shaders-flow-h.js": "ffce37e6ae",
       "src/fluid-shaders-splat.js": "b7e8a2cbb6",
       "src/fluid-far-gl.js": "b8d949bbdd",
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
-      "src/fluid-gl-step.js": "1eb917d8b3",
+      "src/fluid-gl-step.js": "1f7f445333",
       "src/fluid-substeps.js": "5bbf50d2cb",
       "src/fluid-quality.js": "7a9e86e845",
       "src/fluid-cusp-gl.js": "692c564fda",
@@ -580,6 +580,6 @@
         "change": 0.0177
       }
     },
-    "same": "the ink alone has changed (Wed 30 Dec 2026, Hub #646 and #655): under a slider it has another way to the next shape, and a narrow nozzle lays it elsewhere, longer, and wider where it is black. The flow of sixteen views with a time reversal, solved and then run for 150 steps on one graphics card, is main's to the last bit"
+    "same": "the ink alone has changed (Wed 30 Dec 2026, QUEUE.md, item 75): that of a flow which a closed figure wears is carried over the rows that have any of the piece, and goes over to a piece about another place by nine places to a cell. Sixteen views with a time reversal, solved by the page itself and run for 650 pictures on one graphics card, twelve on the grids of a laptop and four on a phone's, are the page's of before to the last bit"
   }
 }

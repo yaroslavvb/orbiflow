@@ -16,6 +16,8 @@
 //        the eye moved
 //        ink: { piece, side, toPiece(view) }, of a flow, whose picture is made of ink on a grid of its own over one piece of the surface (fluid-domain.js), `side` texels a side: toPiece is the motion from the picture that is seen
 //        by that view to the piece. Each place is as sharp as the coarser of the two is there. Until Tue 29 Dec 2026 the Jets on 23∞ had the picture's 7.6 px to a texel by this count whatever their ink was
+//        and of a flat figure and a round one, that read their picture as their sheet lies: { piece, side, texels(u, v) }, so many of the ink's to a unit of the sheet's flat picture there (surface-quality.js, inkOf); and where a window of finer
+//        ink lies over all that is read, { piece, side, covers }: one of its texels covers so many of the picture's
 //        or, of one that lies open: { lies, frame, size, high }, how it lies in the pane (printed-unfold.js, printFrame), and the picture's two sides, texels. (Until Fri 25 Dec 2026 only where a hand was on it. What came back soft
 //        from the end of Unfold, with no hand on it any more, had one pixel to a texel by the page's count, and twelve in sight)
 //
@@ -68,13 +70,14 @@ const SEEN = 700;
  */
 function reader({ shape, near, view, cell }, size, uv, fine) {
   const V = shape.view;
-  if (!isDiscShape(shape.id)) return (out, o, i) => { const u = uv[2 * i], v = uv[2 * i + 1]; out[o] = size * (V[0] * u + V[1] * v + V[2]); out[o + 1] = size * (V[3] * u + V[4] * v + V[5]); };
-  const { reach = 0, lens = 1 } = cell || {}, wide = 0.47 * lens;
+  // (a picture that is no square has as many texels as one of `size` a side: torus-print.js, laid by its `sides`)
+  const { reach = 0, lens = 1, sides: [across, down] = [1, 1], aside: [ax, ay] = [0, 0] } = cell || {}, wide = 0.47 * lens;
+  if (!isDiscShape(shape.id)) return (out, o, i) => { const u = uv[2 * i], v = uv[2 * i + 1]; out[o] = size * across * (V[0] * u + V[1] * v + V[2]); out[o + 1] = size * down * (V[3] * u + V[4] * v + V[5]); };
   const laid = (out, o, X, Y, w) => {
     let x = X / w, y = Y / w;
     const r = reach > 0 ? Math.hypot(x, y) : 0;
     if (r > 1e-6) { const k = Math.min(1, (2 * Math.atanh(Math.min(0.99999, r))) / reach) / r; x *= k; y *= k; }
-    out[o] = size * (0.5 + wide * x); out[o + 1] = size * (0.5 - wide * y);
+    out[o] = size * (across * (0.5 + ax) + wide * x); out[o + 1] = size * (down * (0.5 + ay) - wide * y);
   };
   if (fine) {
     const { places } = fine;
@@ -100,14 +103,16 @@ function take({ frame, size, fine, ink }, list) {
   const { shape, near, view } = frame, { uv, tri } = shape.mesh.at(1), at = reader(frame, size, uv, fine), step = 3 * Math.max(1, Math.round(tri.length / 3 / SEEN)), parts = fine ? fine.parts : near ? near.parts : [{ first: 0, count: tri.length }];
   const need = EACH * parts.reduce((n, p) => n + Math.ceil(p.count / step), 0), out = need > list.length ? new Float64Array(need) : list;
   let much = 0;
+  /** Where a triangle of a flat or a round sheet has its ink, in texels as wide as they are in the middle of it. */
+  const inkOn = (of, i) => { const at = [0, 1, 2].flatMap((c) => [uv[2 * of[i + c]], uv[2 * of[i + c] + 1]]), k = ink.texels((at[0] + at[2] + at[4]) / 3, (at[1] + at[3] + at[5]) / 3); return at.map((v) => k * v); };
   const add = (of, i, base, M, lens, places = null, toPiece = null) => {
     for (let c = 0; c < 3; c++) { const j = of[i + c]; out[much + c] = j; at(out, much + 3 + 2 * c, j, base + 3 * j, M, lens); }
-    if (toPiece) out.set(inkUnder(ink, [0, 1, 2].map((c) => { const o = base + 3 * of[i + c]; return apply(toPiece, apply(M, [places[o], places[o + 1], places[o + 2]])); })), much + 9); else out.fill(0, much + 9, much + EACH);
+    if (toPiece) out.set(inkUnder(ink, [0, 1, 2].map((c) => { const o = base + 3 * of[i + c]; return apply(toPiece, apply(M, [places[o], places[o + 1], places[o + 2]])); })), much + 9); else if (ink?.texels) out.set(inkOn(of, i), much + 9); else if (ink?.covers) for (let k = 3; k < 9; k++) out[much + 6 + k] = out[much + k] / ink.covers; else out.fill(0, much + 9, much + EACH);
     much += EACH;
   };
   // (until Sun 27 Dec 2026 a figure at rest was judged by the one picture that it has while it moves: oo in the Chain was blurry by the page's count, at 2.7 px to a texel, where the four that it wears are laid for 1.15, fine-coat.js)
-  if (fine) { const to = ink && fine.pictures.map(({ from }) => ink.toPiece(from)); for (const p of parts) for (let i = p.first; i < p.first + p.count; i += step) add(fine.tri, i, 3 * p.from, p.read, fine.pictures[p.picture].lens, fine.places, to?.[p.picture]); }
-  else if (near) { const to = ink?.toPiece(view); for (const p of parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M, 1, near.places, to); } }
+  if (fine) { const to = ink?.toPiece && fine.pictures.map(({ from }) => ink.toPiece(from)); for (const p of parts) for (let i = p.first; i < p.first + p.count; i += step) add(fine.tri, i, 3 * p.from, p.read, fine.pictures[p.picture].lens, fine.places, to?.[p.picture]); }
+  else if (near) { const to = ink?.toPiece?.(view); for (const p of parts) { const M = mul(view, p.at); for (let i = p.first; i < p.first + p.count; i += step) add(near.tri, i, 3 * p.from, M, 1, near.places, to); } }
   else for (let i = 0; i < tri.length; i += step) add(tri, i, 0, null, 1);
   return { list: out, much };
 }
