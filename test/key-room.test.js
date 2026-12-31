@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL_ROOM, roomUnderKey } from '../src/key-room.js';
 import { createStage3 } from '../src/gl3.js';
+import { createKeyOver } from '../src/page-stage.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';
@@ -82,6 +83,21 @@ test('figures at random: none is under the key afterwards that has the room, non
   assert.ok(moved > 60 && smaller > 0, `${moved} moved, ${smaller} of them smaller`);
 });
 
+test('where the key stands is read off the page; while Unfold is open it is where it was, and in a pane of another size, for the screen has been turned meanwhile, where it has it there', () => {
+  // (his phone upright, his iPad upright and on its side: the pane, and the key as the page lays it there. Until Thu 31 Dec 2026 a shape that was folded up after a turn stood 6 px beside its place, or at the key's place on the other screen)
+  const PHONE = { pane: [11, 104, 421, 421], key: [160, 112, 123, 42] }, UPRIGHT = { pane: [187, 111, 660, 660], key: [454.5, 119, 124, 42] }, SIDE = { pane: [0, 0, 1376, 894], key: [440, 8, 136, 48], clear: 1016 };
+  let on = PHONE, isOpen = false, hidden = false, away = false;
+  const box = ([left, top, width, height]) => ({ left, top, width, height, right: left + width, bottom: top + height });
+  const at = createKeyOver({ key: () => ({ hidden, getClientRects: () => (away || isOpen ? [] : [1]), getBoundingClientRect: () => box(on.key) }), pane: () => ({ getBoundingClientRect: () => box(on.pane) }), isOpen: () => isOpen, middle: () => (on.clear ?? on.pane[2]) / 2 });
+  const near = (a, b, what) => assert.ok(a && a.every((v, i) => Math.abs(v - b[i]) <= 1.5), `${what}: ${a} for ${b}`);
+  near(at(), [149, 8, 272, 50], 'read off the page');
+  isOpen = true; near(at(), [149, 8, 272, 50], 'where it was');
+  on = SIDE; near(at(), [440, 8, 576, 56], 'the screen turned'); on = UPRIGHT; near(at(), [268, 8, 392, 50], 'and turned again'); on = PHONE; near(at(), [149, 8, 272, 50], 'and back');
+  isOpen = false; on = UPRIGHT; near(at(), [268, 8, 392, 50], 'shut there'); isOpen = true; near(at(), [268, 8, 392, 50], 'open again');
+  isOpen = false; away = true; assert.equal(at(), null, 'the scissors have none'); away = false; hidden = true; assert.equal(at(), null);
+  isOpen = true; near(at(), [268, 8, 392, 50], 'one that nobody has seen yet, as an address opens Unfold');
+});
+
 // ---------------------------------------------------------------------------------------------- the stage
 
 const DECO = { color: () => [0.9, 0.6, 0], name: () => '', order: () => 0, port: () => null, twisting: null, selected: new Set(), loop: null, cutNo: () => '', cutSide: () => -1, guest: false };
@@ -90,15 +106,19 @@ function stage({ calm = false } = {}) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: calm, addEventListener() {} }) } });
   const heard = {}, gl = createProxyMockGl(), rect = { left: 11, top: 104, width: 421, height: 421 };
   const canvas = gl.canvas = { width: 0, height: 0, style: {}, clientWidth: 421, clientHeight: 421, getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener(type, fn) { (heard[type] ??= []).push(fn); }, setAttribute() {}, setPointerCapture() {}, getBoundingClientRect: () => rect };
-  const T = { key: PANE.key, mesh: null }, S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), keyOver: () => T.key });
+  const T = { key: PANE.key, mesh: null, rect }, S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), keyOver: () => T.key });
   let beat = clock.now();
   return Object.assign(T, {
     S, end() { page.restore(); clock.uninstall(); }, tell() { S.invalidateRect(); S.request(); },
-    put(sig) {
+    /** anew: it is framed at once, as another surface or another drawing is */
+    put(sig, anew = true) {
       const m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, P = pose(build(v), v); T.mesh = createFigureMesh();
-      S.setPose(P, DECO); S.setCuff(false, true); S.frame(P.centre, P.radius, true); T.mesh.clear(); T.mesh.lay(P, { ...DECO, openCusps: true }, S.theme, { cuff: 0, coarse: false, printed: null, bare: null, tubeLines: [] }); S.request();
+      S.setPose(P, DECO); S.setCuff(false, true); S.frame(P.centre, P.radius, anew); T.mesh.clear(); T.mesh.lay(P, { ...DECO, openCusps: true }, S.theme, { cuff: 0, coarse: false, printed: null, bare: null, tubeLines: [] }); S.request();
     },
+    /** The page does something else for `ms`, and no picture comes. */
+    late(ms) { beat += ms; clock.tick(beat - clock.now()); },
     frame() { const to = beat + 1000 / 60; clock.tick(to - clock.now()); beat = to; return S.tick(clock.now(), { draw: true, stepSec: 1 / 60 }); },
+    middle: () => S.project(S.camera().target).y,
     say(type, [clientX, clientY]) { for (const fn of heard[type] || []) fn({ type, target: canvas, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: clientX + 11, clientY: clientY + 104, button: 0, buttons: type === 'pointerup' ? 0 : 1, timeStamp: clock.now(), preventDefault() {}, stopPropagation() {} }); },
     top() { let y = Infinity; for (let i = 0; i < T.mesh.pn; i++) { const o = 12 * i, q = S.project([T.mesh.pverts[o], T.mesh.pverts[o + 1], T.mesh.pverts[o + 2]]); if (q && Math.abs(q.x - 210.5) < 61.5 && q.y < y) y = q.y; } return y; },
   });
@@ -133,6 +153,41 @@ test('a figure in sight goes to its new room by and by as its key comes, or goes
       assert.equal(steps.at(-1), 0, 'and it is there');
     }
     assert.ok(Math.abs(T.top() - at) < 0.01, 'the key back, it stands where it stood');
+  });
+});
+
+test('and so where its pane becomes another one with that, as on a phone, whose page is laid out anew for the scissors: the pane is there at once, and the room goes by and by', () => {
+  // (for a day the shape leapt by 22 to 38 px there, both ways: only in a pane that had stayed as it was did it go by and by. Found by a second reader, Thu 31 Dec 2026)
+  on({}, (T) => {
+    T.put('oooo'); for (let i = 0; i < 40; i++) T.frame();
+    for (const [high, key] of [[361, null], [421, PANE.key]]) {
+      const was = T.middle(), pane = (high - T.rect.height) / 2;
+      T.rect.height = high; T.key = key; T.tell(); T.frame(); T.frame();
+      const at = [T.middle()]; for (let i = 0; i < 40; i++) { T.frame(); at.push(T.middle()); }
+      const all = Math.abs(at.at(-1) - was - pane), most = Math.max(...at.slice(1).map((y, i) => Math.abs(y - at[i])));
+      assert.ok(Math.abs(at[0] - was - pane) < 2, `the pane's own ${pane} px, and not ${(at[0] - was).toFixed(1)}`);
+      assert.ok(all > 15 && most < 0.12 * all, `then ${most.toFixed(1)} px in one picture of ${all.toFixed(1)}`);
+    }
+  });
+});
+
+test('a picture that comes late takes no more of that way with it than a tenth of a second has: with many cuts the scissors stand the page still for longer than all of it', () => {
+  on({}, (T) => {
+    T.put('oooo'); T.frame(); T.frame(); T.key = null; T.tell(); T.frame();
+    const from = T.top(); T.late(600); T.frame(); const then = T.top(); for (let i = 0; i < 40; i++) T.frame();
+    const all = Math.abs(T.top() - from); assert.ok(all > 15 && Math.abs(then - from) < 0.25 * all, `${Math.abs(then - from).toFixed(1)} px in the picture after 0.6 s, of ${all.toFixed(1)}`);
+  });
+});
+
+test('the same surface in another figure, as Plain has one, goes to the room of that by and by; another surface stands in its own at once', () => {
+  // (Plain has the bare figure, whose outline is not that of the shape that wears a print. On his phone ∗2225 leapt by 14 px as Plain was chosen, and back again with the next print: found by a second reader, Thu 31 Dec 2026)
+  for (const isSame of [true, false]) on({}, (T) => {
+    T.put('oooo'); for (let i = 0; i < 40; i++) T.frame();
+    const was = T.middle(); T.put('3333', !isSame);
+    const at = [was]; for (let i = 0; i < 40; i++) { T.frame(); at.push(T.middle()); }
+    const all = Math.abs(at.at(-1) - was), most = Math.max(...at.slice(1).map((y, i) => Math.abs(y - at[i])));
+    assert.equal(T.S.keyRoom().down, 0); assert.ok(all > 15, `the middle goes ${all.toFixed(1)} px`);
+    assert.ok(isSame ? most < 0.12 * all : most > 0.9 * all, `${isSame ? 'the same surface' : 'another one'}: ${most.toFixed(1)} px in one picture of ${all.toFixed(1)}`);
   });
 });
 

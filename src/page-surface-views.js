@@ -40,6 +40,7 @@ import { runsOn } from './print-kinds.js';
 import { skinPrint } from './skin-print.js';
 import { createSurfacePics } from './surface-view-pics.js';
 import { boxOf, dismissOutside, footOf } from './float-place.js';
+import { openCanvasBounds } from './open-space.js';
 import { focusQuiet, walkList } from './pop-card.js';
 import { chosenIn } from './view-list.js';
 import { registerApi } from './api.js';
@@ -457,8 +458,10 @@ export function createPageSurfaceViews({ page, parts, dom: { $ } }) {
     if (!beaded.has(p)) beaded.set(p, { ...p, named: { ...p.named, marks: (cam) => p.named.marks(cam).map(clear) } });
     return beaded.get(p);
   }
+  /** How much of the picture is clear, wide and high, px. (Asked of the page and not of the stage, which knows of another pane with its next picture: a phone that was turned upright had the board over the drawing, for its own pane still was the wide one) */
+  function clearOf() { const { width, height } = parts.layout.frontPane() ?? {}; return width > 2 && height > 2 ? [openCanvasBounds($('c3'), width, height).openW, height] : null; }
   return createSurfaceViews({
-    key: $('sv-key'), board: $('sv-board'), bar: $('print-pick')?.closest('.win-bar'), room: () => { const { openAspect } = parts.stage.camera?.() ?? {}, { height } = parts.layout.frontPane() ?? {}; return openAspect > 0 ? [openAspect * height, height] : null; }, star: $('sv-star'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
+    key: $('sv-key'), board: $('sv-board'), bar: $('print-pick')?.closest('.win-bar'), room: clearOf, star: $('sv-star'), stage: parts.stage, inSight: () => parts.layout.shown3(), getModel: () => page.view.m, asCut: (p) => besideBeads(parts.body.pose(p)),
     figureOnly,
     scissors: () => page.layout.decomposing, putAway: () => parts.layout.setDecompose(false),
     aside: () => !!page.figure.guestFrame || !!page.figure.guestFigure || !!guests.zipNow()?.shows() || !!guests.unfNow(),

@@ -8,29 +8,33 @@ import { createStage3 } from './gl3.js';
 // (a cross-cap's own k is a length of its shape, figure.js, and no mirror corner: two of them tapped on ×××× were one corner to the page until Wed 23 Dec 2026, and no cut came of it)
 const endOf = (e) => (e.f !== undefined ? { f: e.f } : e.k !== undefined && e.kind !== 'cross' ? { k: e.k } : e.s !== undefined ? { c: e.c, s: e.s } : { c: e.c });
 
+/** The key to Unfold and Zip it up over the figure as it has it where nobody has seen it yet, in a wide pane and in any other, [wide, high, from the top], px (page.css, .guest-keys). */
+const USUAL = { wide: [136, 48, 8], other: [124, 42, 8] };
+/**
+ * Where that key stands in the figure's pane, [left, top, right, bottom], px: the figure keeps clear of it (key-room.js). While one of the two is open (`isOpen()`) the key is on its strip, and what is told is where it stood, and will stand
+ * again: in a pane of another size, for the screen has been turned meanwhile, where it has it there. null: there is none: under the scissors, with the picture alone on the screen, and on a surface that has neither.
+ * key(), pane(): the two elements;  middle(high): the middle of what is clear of a pane so high
+ */
+export function createKeyOver({ key, pane, isOpen, middle }) {
+  let was = null, of = '';                               // (where it stood, and in a pane of which size)
+  return () => {
+    const k = key(), p = pane().getBoundingClientRect(), size = `${Math.round(p.width)} ${Math.round(p.height)}`;
+    if (isOpen()) {
+      if (!was || of !== size) { const [w, h, top] = USUAL[p.width > 900 ? 'wide' : 'other'], mid = middle(p.height) || p.width / 2; was = [mid - w / 2, top, mid + w / 2, top + h]; of = size; }
+      return was;
+    }
+    if (!k || k.hidden || !k.getClientRects().length) return (was = null);
+    const at = k.getBoundingClientRect(); of = size;
+    return (was = [at.left - p.left, at.top - p.top, at.right - p.left, at.bottom - p.top].map((v) => Math.round(v)));
+  };
+}
+
 export function createPageStage({ page, parts, dom: { $ } }) {
   let placeSeen = null;                                  // (where a hand had put the figure in its pane by the last picture)
-  /** The key to Unfold and Zip it up over the figure as it has it where nobody has seen it yet, in a wide pane and in any other, [wide, high, from the top], px (page.css, .guest-keys). */
-  const USUAL = { wide: [136, 48, 8], other: [124, 42, 8] };
-  let keyAt = null;
-  /**
-   * Where that key stands in the figure's pane, [left, top, right, bottom], px: the figure keeps clear of it (key-room.js). While one of the two is open the key is on its strip, and what is told is where it stood, and will stand again. null:
-   * there is none: under the scissors, with the picture alone on the screen, and on a surface that has neither.
-   */
-  function keyOver() {
-    const key = $('unf-open'), pane = $('c3').getBoundingClientRect();
-    if (parts.guests?.unfNow() || parts.guests?.zipNow()) {
-      if (!keyAt) { const [w, h, top] = USUAL[pane.width > 900 ? 'wide' : 'other'], mid = ((parts.stage.camera().openAspect * pane.height) || pane.width) / 2; keyAt = [mid - w / 2, top, mid + w / 2, top + h]; }
-      return keyAt;
-    }
-    if (!key || key.hidden || !key.getClientRects().length) return (keyAt = null);
-    const at = key.getBoundingClientRect();
-    return (keyAt = [at.left - pane.left, at.top - pane.top, at.right - pane.left, at.bottom - pane.top].map((v) => Math.round(v)));
-  }
   return createStage3($('c3'), $('labels3'), {
     onShadersReady: () => { page.pane.dirty3 = true; request(); },
     isUsed: () => !!parts.layout?.shown3(),
-    keyOver,
+    keyOver: createKeyOver({ key: () => $('unf-open'), pane: () => $('c3'), isOpen: () => !!(parts.guests?.unfNow() || parts.guests?.zipNow()), middle: (high) => (parts.stage.camera().openAspect * high) / 2 }),
     sideKeysShift: () => !!parts.catalog,
     onTap: (end) => (page.layout.decomposing ? parts.cuts.choose(end ? parts.cuts.promote(endOf(end)) : null) : null),   // (→ what takes the choice back, as over the Pattern: page-disc.js)
     onChange: () => {

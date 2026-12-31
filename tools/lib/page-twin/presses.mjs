@@ -25,8 +25,8 @@ export function focusFrom(el) {
   moveFocus(holder && canFocus(holder) ? holder : null);
 }
 
-/** A click, with what follows from it when nobody prevents it. `at`: where in the window (its middle where not said). */
-export function press(el, { byScript = false, at = null, detail = 1 } = {}) {
+/** A click, with what follows from it when nobody prevents it. `at`: where in the window (its middle where not said); `detail`: which click of a hand's it is, none for a script's. */
+export function press(el, { byScript = false, at = null, detail = byScript ? 0 : 1 } = {}) {
   if (!el || el.attrs_.has('disabled')) return;
   const [left, top, w, h] = boxOf(el), [clientX, clientY] = at || [left + w / 2, top + h / 2];
   const isBox = el.localName === 'input' && /^(checkbox|radio)$/.test(el.attrs_.get('type') || ''), was = isBox && el.checked;

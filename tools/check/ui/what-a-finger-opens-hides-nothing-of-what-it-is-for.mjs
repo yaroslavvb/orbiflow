@@ -91,6 +91,16 @@ section('a drawing chosen on the board of drawings is seen as it is chosen: on t
   };
   const [laptop, ipad, ten, frame] = ['laptop', 'ipad-chrome', 'pixel-10', 'pixel-10-frame'].map((id) => pick(id)[0]);
   await Promise.all([(async () => { await look(ten, true); await look(frame, true); })(), (async () => { await look(ON_SIDE, true); await look(laptop, false); })(), (async () => { await look(UPRIGHT, true); await look(ipad, false); })()]);
+  // the screen turned with the board open: it stands where it stands when it is opened there
+  const turned = [];
+  await Promise.all([[ON_SIDE, ten], [ten, ON_SIDE], [UPRIGHT, ipad], [ipad, UPRIGHT]].map(async ([from, to]) => {
+    const { ctx, page } = await openBare({ ...contextOf(from), deviceScaleFactor: 1 }, 'k=ooo&print=quotient&tab=surface&dec=0'), board = () => page.evaluate(() => { const b = document.getElementById('sv-board'); return b.hidden ? 'shut' : `${b.parentElement.id || b.parentElement.className}: ${[b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight].join(' ')}`; });     // (as it is laid out: it comes in a little smaller and grows)
+    const open = async () => { await page.evaluate(() => { window.orbiflow.surfaceViews.close(); window.orbiflow.surfaceViews.open(); }); await page.waitForTimeout(400); };
+    await rest(page); await open(); await page.setViewportSize(to.viewport); await page.waitForTimeout(600); const was = await board(); await open(); const is = await board();
+    if (was !== is || was === 'shut') turned.push(`${from.id} turned to ${to.id}: ${was}, and opened there ${is}`);
+    await ctx.close();
+  }));
+  ok(turned.length === 0, 'and where the screen is turned under it, the phone and the iPad, each way, the board stands as one that is opened there', turned.join(' | '));
   ok(bad.length === 0, 'a drawing of o, ooo, 237 and 532 on six screens: the board stays, so that two can be compared, and the drawing is in sight; a board that goes on ends in the middle of a row, so that this is seen', bad.length ? `${bad.length}: ${bad.slice(0, 4).join(' || ')}` : `(under it: ${share.join(', ')})`);
   ok(errors.length === err0, 'no page errors under it', errors.slice(err0, err0 + 4).join(' | '));
-}, 22);
+}, 26);

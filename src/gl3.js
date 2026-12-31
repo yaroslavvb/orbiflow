@@ -527,14 +527,15 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // ---- what stands there takes another look, and another place
   // (kept: the last picture of before, the box it was drawn for, where the figure stood in it, how the open tile lay there if it was one, the eye it was seen by, and since when it goes. moves: from where the figure goes to its place, and since when.
   // stands: where it was in the last picture, on the page)
-  const GOES_OVER_MS = 320, MOVES_MS = 420, MOVES_WITHIN_MS = 1200;
+  // (seen: of one that goes for the key over it, when the last picture was. The scissors stand the page still for half a second on a surface with many cuts, and one that is so late takes no more than LATE_MS of the way with it)
+  const GOES_OVER_MS = 320, MOVES_MS = 420, MOVES_WITHIN_MS = 1200, LATE_MS = 100;
   let kept = null, moves = null, stands = null;
   /** So much higher than the pane's middle, of half its height, an opened figure stands, clear of the strip of keys. */
   const lift = () => (printed() ? clearOf(torusUnfold, rectW, rectH, openW).up : 0) - (2 * keyRoom.down * placeShare()) / Math.max(1, rectH);
   /** How much of its own place a figure has: a printed one that opens goes from there to the middle, for what lies open there is the Pattern, which has a place of its own. */
   const placeShare = () => { const t = printed() ? torusUnfold.t : 1; return t * t * (3 - 2 * t); };
-  /** The room that a closed figure has under the key over it (key-room.js), and what that went by; and how much of its size is left for that. It goes with the figure's own place as that opens. */
-  let keyRoom = ALL_ROOM, keyRoomBy = '', keyRoomOf = null, overKey = null;
+  /** The room that a closed figure has under the key over it (key-room.js), and what that went by; and how much of its size is left for that. It goes with the figure's own place as that opens. (isAnew: what is framed is another thing than the last picture had, or has been out of sight since) */
+  let keyRoom = ALL_ROOM, keyRoomBy = '', overKey = null, isAnew = true;
   const sizeLeft = () => 1 - (1 - keyRoom.size) * placeShare();
   const figureR = () => (S.figurePx() * rectH) / Math.max(1, canvas.height);
   /** Where its middle would stand with none, and how far a hand has taken it from there, px of the pane. */
@@ -548,6 +549,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const to = placeInPane(), far = moves && Math.max(Math.abs(moves.from.x - to.x), Math.abs(moves.from.y - to.y), Math.abs(moves.from.r - to.r));
     const soft = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); }, share = (since, ms) => soft((at - since) / ms);
     if (moves && moves.since < 0 && far > 0.5) moves.since = at;
+    if (moves?.seen !== undefined) { if (moves.since >= 0) moves.since += Math.max(0, at - moves.seen - LATE_MS); moves.seen = at; }
     const s = moves ? (moves.since < 0 ? +(at - moves.asked > MOVES_WITHIN_MS) : share(moves.since, MOVES_MS)) : 1;
     if (s >= 1) moves = null;
     stands = moves?.since >= 0 ? onItsWay(moves.from, to, s) : to;
@@ -1540,17 +1542,21 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }
   /**
    * The room under the key is found once for a figure in a pane, as its mesh is laid: true where it is another one now. (Not while the figure has no closed mesh: the donut and the strip have none as they open; nor under Unfold's sheet of
-   * paper, which has a frame of its own. What it stood in before is kept then.) A figure that is in sight, in the same pane, goes there by and by: its key goes as the scissors come, and is back as its cuffs have closed.
+   * paper, which has a frame of its own. What it stood in before is kept then.) What is framed at once, another surface or another drawing, stands in its room at once. Everything else goes there by and by, from where it stands: its key goes
+   * as the scissors come, or with the whole screen, and is back with the page; the pane may be another one then, as on a phone, whose page is laid out anew; and Plain has the bare figure, whose outline is not that of the shape that wears a
+   * print (∗2225 has 14 px less room so). At a stroke each of these was a leap of up to 45 px on his phone, for a day: Thu 31 Dec 2026.
    */
   function findKeyRoom(at) {
+    const isIt = !isAnew, isThere = fig.pn > 0 || cachedBallDraws.length > 0;
+    if (isThere) isAnew = false;
     if (S.deco?.guest || (printed() && !closedPrint(torusUnfold))) return false;
-    const by = overKey && S.pose && (fig.pn > 0 || cachedBallDraws.length) && !cuffTo ? [meshLaid, rectW, rectH, openW, goal.r, goal.c, overKey, homeEye().az, homeEye().el].join() : '';
+    const by = overKey && S.pose && isThere && !cuffTo ? [meshLaid, rectW, rectH, openW, goal.r, goal.c, overKey, homeEye().az, homeEye().el].join() : '';
     if (by === keyRoomBy) return false;
     keyRoomBy = by;
-    const was = keyRoom, before = keyRoomOf, there = [rectLeft, rectTop, rectH, openW].join();
-    keyRoom = by ? roomNow() : ALL_ROOM; keyRoomOf = { pose: S.pose, there };
+    const was = keyRoom;
+    keyRoom = by ? roomNow() : ALL_ROOM;
     if (keyRoom.size === was.size && keyRoom.down === was.down) return false;
-    if (draws && before?.pose === S.pose && before.there === there && stands && !calmMotion()) { moves = { from: stands, since: -1, asked: at }; standAt(at); request(); }
+    if (draws && isIt && stands && !calmMotion()) { moves = { from: stands, since: -1, asked: at, seen: at }; standAt(at); request(); }
     return true;
   }
   function roomNow() {
@@ -2026,6 +2032,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // from the frame held: the next frame is drawn sharp, with no smear from where the eye was)
   S.frame = (c, r, immediate = false, opts = null) => {
     goal = { c: c.slice(), r };
+    if (immediate && !opts?.cut) isAnew = true;
     if (immediate) {
       if (opts && opts.cut && (radius !== r || target[0] !== c[0] || target[1] !== c[1] || target[2] !== c[2])) viewSet = true;
       target = c.slice();
@@ -2068,6 +2075,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     kick();
   };
   S.stop = () => {
+    isAnew = true;
     if (meshSnapTimer) { clearTimeout(meshSnapTimer); meshSnapTimer = 0; }
     if (meshBuiltCoarse) meshDirty = true;
     wantTick = false;

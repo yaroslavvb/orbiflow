@@ -267,6 +267,7 @@ export function createPrintMenuUI(deps) {
     syncPrintUI,
     openPrintMenu,
     closePrintMenu,
+    placePrintMenu,
     applyPrint,
     isPrintMenuOpen: () => printMenuOpen,
     /** Is it, in its long form? */

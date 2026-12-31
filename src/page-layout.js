@@ -228,7 +228,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
       invalidateLayouts();
       redrawAll();
       fitMain();
-      parts.views.placeViewsNote();                                // (a views' note that is up: a drawer no more, or one again)
+      parts.views.placeViewsNote();                                // (a list that is up: a drawer no more, or one again)
+      parts.printMenu.placePrintMenu?.();
     }
     if (!quiet) { try { if (toyOf(location.search) !== null) history.replaceState(null, '', location.pathname + withoutToy(location.search) + location.hash); } catch { /* ignore */ } }
     if (!quiet && page.view.m) parts.url.address();
