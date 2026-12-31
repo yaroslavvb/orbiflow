@@ -68,9 +68,11 @@ export function createSurfaceQuality({
    */
   function inkOnSheet({ frame, size }, m, fluid) {
     const { cell } = frame ?? {}, fm = cell?.sides && fluid.getFidelityMetrics?.(), piece = fm && fluid.getDomain?.(); if (!piece || piece.kind !== m?.kind) return null;
-    if (m.kind === 'E') { const side = (size * cell.k) / fm.ppt; return side > 0 && side < Infinity ? { piece, side, texels: () => side } : null; }
+    // (in steps of a fiftieth: while a window comes it is another number in every picture, and for another one the places of two thousand corners are read anew)
+    const flat = m.kind === 'E', many = flat ? (size * cell.k) / fm.ppt : (0.47 * cell.lens * size) / 2 / fm.centerPpt; if (!(many > 0 && many < Infinity)) return null;
+    const side = 2 ** (Math.round(32 * Math.log2(many)) / 32);
     // (a step on the sheet is twice as long on the ball in the middle of the globe, and as long at its rim)
-    const side = (0.47 * cell.lens * size) / 2 / fm.centerPpt; return side > 0 && side < Infinity ? { piece, side, texels: (u, v) => (2 * side) / (1 + u * u + v * v) } : null;
+    return { piece, side, texels: flat ? () => side : (u, v) => (2 * side) / (1 + u * u + v * v) };
   }
   /** So many of its pixels to one of what it wears, { ppt, worstPpt }: of a printed flow that is stretched over the torus, or of any picture over another printed figure. null: a texel is a pixel. */
   function wornPpt({ stage, m, print, fluid }) {

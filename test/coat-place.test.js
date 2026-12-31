@@ -352,11 +352,13 @@ test('the top line goes by the ink of a flat and of a round figure too, where th
   for (const [sig, on] of [['632', flatOn], ['ix', flatOn], ['442', flatOn], ['226', roundOn], ['532', roundOn], ['22', roundOn]]) {
     const { s, piece, says } = on(sig), { cell, shape } = s.frame(), { pos } = shape.mesh.at(1), corners = new Float32Array(4 * pos.length), told = []; for (let i = 0; i < pos.length / 3; i++) corners.set(pos.subarray(3 * i, 3 * i + 3), 12 * i);
     const quality = createSurfaceQuality({ page: { view: { m: s.m } }, meter: { fidelity: { sampleMetrics: (m) => told.push(m) } }, guests: { active: () => false }, c3El: { width: W, height: H }, getStage: () => null, getSkipLog: () => null, isShown3: () => true, isDark: () => true, isPageHiddenNow: () => false });
-    const sampling = { vp: seenFrom(shape, 500, 0.35).vp, corners, stride: 12, size: SIDE, frame: { t: 1, tile: 0, shape: { ...shape, view: pictureOf(cell, true) }, cell } }, fluid = { isActive: () => true, hasDomain: () => true, getDomain: () => piece, getFidelityMetrics: () => says };
-    const count = (card, fluid) => { quality.sample({ stage: { card: () => card, printSampling: () => sampling }, m: s.m, print: { kind: 'jets', torusMode: 'paint' }, fluid }); return told.at(-1).ppt; }, picture = count('desktop_high', null), both = count('desktop_high', fluid), times = cell.plane ? says.ppt : says.centerPpt;
+    let asked = 0; const sampling = { vp: seenFrom(shape, 500, 0.35).vp, corners, stride: 12, size: SIDE, frame: { t: 1, tile: 0, shape: { ...shape, view: pictureOf(cell, true), mesh: { at: (k) => { asked++; return shape.mesh.at(k); } } }, cell } }, fluid = { isActive: () => true, hasDomain: () => true, getDomain: () => piece, getFidelityMetrics: () => says };
+    const count = (card, fluid) => { quality.sample({ stage: { card: () => card, printSampling: () => sampling }, m: s.m, print: { kind: 'jets', torusMode: 'paint' }, fluid }); return told.at(-1).ppt; }, picture = count('desktop_high', null), both = count('desktop_high', fluid), times = cell.plane ? says.ppt : says.centerPpt, before = asked;
+    // (nor are the figure's places read anew in every picture of a window that is still coming: until it is whole each has another number)
+    for (const k of [1.0002, 1.0004, 0.9997]) count('desktop_high', { ...fluid, getFidelityMetrics: () => ({ ...says, ppt: k * says.ppt, centerPpt: k * says.centerPpt }) }); assert.ok(asked - before <= 2, `${sig}: ${asked - before} times in three pictures`); asked = 0;
     assert.ok(picture > 0.3 && Math.abs(count('tablet_high', fluid) - picture) < 1e-9, `${sig}: ${picture}`);
     // (on the ball a texel is as wide on the globe's rim as two in the middle of it)
-    if (times > 1) assert.ok(both > 0.98 * times * picture && both < (cell.plane ? 1.02 : 2) * times * picture, `${sig}: ${both} for ${picture}, and ${times} px of the picture to a texel`); else assert.ok(both >= picture && both < 1.4 * picture, `${sig}: ${both} for ${picture}`);
+    if (times > 1) assert.ok(both > 0.97 * times * picture && both < (cell.plane ? 1.03 : 2) * times * picture, `${sig}: ${both} for ${picture}, and ${times} px of the picture to a texel`); else assert.ok(both >= picture && both < 1.4 * picture, `${sig}: ${both} for ${picture}`);
   }
 });
 
