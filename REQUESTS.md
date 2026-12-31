@@ -38236,6 +38236,8 @@ And beside the tiles: the Pool on `oo` went dim as a whole with every beat, from
 
 **Found on the way.** On main itself two browser checks fail on his laptop's card that pass on the mini's: a slide by Alt far in on Riemann's sphere leaves the picture 2 to 14 levels of 255 beside where it was, in every print (`tools/check/pane/riemanns-sphere-ten-thousand-times-in-and-more.mjs`); and the Waves on the disc have 2.9 % less light in a blurred picture than in the sharp ones (`a-moving-picture-has-the-light-and-the-lines-of-the-one-at-rest.mjs`). `tools/check.mjs` took any option that it did not know for a setting and ran the whole suite, hundreds of browsers' worth, last on the Mac that is to have none of ours; it refuses such a call now.
 
+**Live** since Thu 31 Dec 2026, 14:23, in build 6c1972d, on both addresses.
+
 **Not tried.** His own hand on it, the iPads, the phones, Safari on them.
 
 **Waiting for his look** · the laptop: [the Pool on two handles, two colors](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fields&tc=g0.1_c2); [on `23∞`, four](https://yaroslavvb.github.io/orbiflow/#k=23i&print=fields&tc=g0.1_c4); [the Spirals on `333`, a ring of each color after the other](https://yaroslavvb.github.io/orbiflow/#k=333&print=fields&eq=spirals&tc=g0.1_c3); [the Crystal on `632`, six colors by two](https://yaroslavvb.github.io/orbiflow/#k=632&print=fields&eq=crystal&tc=g0.2_c6.1.2).
