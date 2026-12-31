@@ -104,9 +104,10 @@ export function stepOnto(q, by, ms, rate) {
   const o = q.over;
   if (!o.ms) { const { h, a } = between(q.F, o.to); begin(o, Math.hypot(h, o.along), a, rate, o.coast && [o.coast[2], o.coast[5]], headingAt(q.F, q.Fi).map((v) => (v * by) / ms)); }
   const { part, share, more } = frameOf(o, ms), C = more ? expmSO21(o.coast.map((v) => v * more)) : I3, G = mul(C, q.F), { F, Fi, d } = refoot(G), { from, h, a } = between(F, o.to);
-  // (the way before has moved the line too, and slid the picture along it. And the farther the middle is from the line, the faster it goes with a slide along that: so the slide is held back by as much. What the picture lacks for all that it has on the rest of the way)
-  const slid = -lineAt(G).s, own = (by * share) / Math.cosh(d), rest = o.along + by - own - slid, on = own + rest * part, end = part < 1 ? footOf(from.h + part * h, from.a + part * a) : o.to;
-  o.along = rest * (1 - part); o.gone += slid + on;
+  // (the way before has moved the line too, and slid the picture along it. And the farther the middle is from the line, the faster it goes with a slide along that: so its own slide is held back by as much, and so is what there is to go along the line besides: on 3333 a dot pressed half way
+  // between two centers at speed 4 took the picture by 121 px from one frame to the next, and takes it by 76 so. What the picture lacks for all that it has on the rest of the way)
+  const far = Math.cosh(d), slid = -lineAt(G).s, own = (by * share) / far, rest = o.along + by - own - slid, gain = part < 1 ? (rest * part) / far : rest, on = own + gain, end = part < 1 ? footOf(from.h + part * h, from.a + part * a) : o.to;
+  o.along = rest - gain; o.gone += slid + on;
   return { S: mul(end, mul(tx(on), mul(Fi, C))), F: end, isThere: !(part < 1) };
 }
 

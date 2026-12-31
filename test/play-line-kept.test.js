@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { createPlayRig, kindsOf, bring, pointsOf } from './support/play-rig.js';
 import { precoded } from '../tools/jets-list.mjs';
 import { applyView, decode as readModel, parseSignature, makeModel, refreshView, viewToken } from '../src/model.js';
+import { ORIGIN, apply, dist } from '../src/hyp.js';
 import { computePlayDirDeg } from '../src/play-meters.js';
 import { pathOf, pathTokens } from '../src/play-path.js';
 import { wayOf } from '../src/play-told.js';
@@ -64,6 +65,16 @@ test('a way of some periods has as many beats, and the picture is led to the one
     const seen = beside(rig, 2); assert.ok(seen[1] < 1e-3, `${what}: ${told(seen)}`); rides++;
   }
   assert.ok(rides > 8, `${rides} rides`);
+});
+
+test('where the centers lie far apart the picture goes over no faster than it need, and comes there as smoothly: pressed half way between two of them, on 3333 and 2345 at speeds 2 and 4', () => {
+  // (the farthest that it goes from one picture to the next, px. The way along the new line went on as fast while that lay two units aside, where the middle goes by nearly four times as much: 72, 121, 115 and 114. Play itself goes by 8 and 16 to 19)
+  for (const [sig, first, frames, dir, rate, most] of [['3333', 15, 120, 317, 2, 54], ['3333', 15, 155, 317, 4, 82], ['3333', 75, 64, 131, 4, 82], ['2345', 285, 224, 25, 4, 92]]) {
+    const rig = createPlayRig(sig), { ctrl } = rig; press(rig, first); ctrl.setPath({ rate, dir: first }); rig.run(frames); press(rig, dir); const what = `${sig}, ${dir} after ${first} at speed ${rate}`, goes = []; rig.run(1); assert.ok(ctrl.getPlay().over, `${what}: it is on its way over`);
+    for (let f = 0; f < 190 && ctrl.getPlay().over; f++) { rig.run(1); const y = apply(ctrl.getPlay().lastS, ORIGIN), far = dist(ORIGIN, y) * rig.paintView().originScale, a = Math.atan2(y[1], y[0]); goes.push([far * Math.cos(a), far * Math.sin(a)]); }
+    const fastest = Math.max(...goes.map((v) => Math.hypot(...v))), jolt = Math.max(...goes.slice(1).map((v, i) => Math.hypot(v[0] - goes[i][0], v[1] - goes[i][1]))); assert.ok(!ctrl.getPlay().over && fastest < most && jolt < 6, `${what}: ${fastest.toFixed(1)} px in a picture, and ${jolt.toFixed(1)} from the one before`);
+    const far = beside(rig); assert.ok(far.every((d) => d < 1e-3), `${what}: ${told(far)}`);
+  }
 });
 
 test('nor after a hand: Play goes on the way of a swipe over a plane, along a line that a hand has carried aside and round the very point that it went round, at any other pace', () => {
