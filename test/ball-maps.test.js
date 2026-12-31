@@ -120,6 +120,11 @@ test('a link that says how near a hand has brought what Unfold has laid open has
     opens(S, `k=532&chart=${chart}${z}&tab=surface&unf=0.5&hand=0.1_0.2_0.3_0.9_${near}_0_0`, { unfoldUp: () => true });
     close(told.zoom / S.page.view.patZoom, times, `${chart}${z} in ${pane}`);
   }
+  // (and up to the globe's own end, where the map beside it comes 5.2 times near)
+  for (const chart of ['globe', ...MAPS]) {
+    const S = openSheet('532', { tile: 0.6, chart }), { r } = S.picture(); S.parts.openHand.put({ by: [1, 0, 0, 0, 1, 0, 0, 0, 1], zoom: 7.5, off: [0, 0] }); S.frames(4);
+    close(S.picture().r / r, 7.5, `${chart}, 7.5 times as near`, 1e-6);
+  }
 });
 
 test('a window that is turned round leaves the strip where it stands, at an end of its zoom too', () => {
