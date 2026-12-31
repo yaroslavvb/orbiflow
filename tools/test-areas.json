@@ -232,6 +232,7 @@
     "src/fluid-display-hyp.js": "fluid",
     "src/fluid-display-metrics.js": "fluid",
     "src/fluid-display-mip.js": "fluid",
+    "src/fluid-display-plain.js": "fluid",
     "src/fluid-display-scene.js": "fluid",
     "src/fluid-display-sphere.js": "fluid",
     "src/fluid-display-uniforms.js": "fluid",

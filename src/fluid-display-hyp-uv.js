@@ -14,6 +14,7 @@ import { sheetsOf } from './tc-inks.js';
 import { countPasses } from './fluid-display-metrics.js';
 import { UHP_ID, RADIAL_ID } from './chart-ids.js';
 import { bindRingStep, ownScale, pieceRound } from './fluid-ring-round.js';
+import { bakeOf } from './fluid-display-plain.js';
 
 // A horizontal screen shift is a symmetry only if UHP infinity is this
 // cusp's tip. In its frame the map is then (x,y) -> (±k*x+b,k*y):
@@ -110,7 +111,7 @@ function bakeDisplayUv(ctx, frame, F, cusps, wide) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, uvCache.fbo.fbo);
   gl.clear(gl.COLOR_BUFFER_BIT);   // (as drawFullscreen, gl-utils.js, which has why: 26 MB on his iPad)
   ctx.syncViewport(wPx, hPx);
-  const bakeDisplayUvP = ctx.bakeDisplayUvP, u = bakeDisplayUvP.u;
+  const bakeDisplayUvP = bakeOf(ctx), u = bakeDisplayUvP.u;
   gl.useProgram(bakeDisplayUvP.prog);
   bindHypScreenUniforms(ctx, frame, F, u, wPx, hPx);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));

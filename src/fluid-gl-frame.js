@@ -126,9 +126,10 @@ export function installFrame(ctx) {
     const { W, H, chart = 'disc', uhpAngle = 0, picToDom = null } = args, { currentDomain } = ctx;
     const zoom = Number.isFinite(args.zoom) && args.zoom > 0 ? args.zoom : 1;
     ctx.lastRenderChart = chart;
-    ctx.lastRenderZoom = zoom;
+    ctx.lastRenderZoom = ctx.zoomToCome = zoom;
     const G = chartGeom(chart, W, H, uhpAngle, zoom, args.fitW || W, 0, 0, currentDomain.kind === 'H' ? args.deep || null : null);
     placeAsAsked(G, args);
+    ctx.isDeepView = !!G.deep;
     const scaleE = args.scaleE ?? (G.Rpx / 2.35);
     let subtypeE = null, Ge = null;
     if (currentDomain.kind === 'E') {

@@ -20,6 +20,7 @@ import { RANK, putTask, runFrames, runIdle, runTasks, runTimers, settle } from '
 import { tellBoxes, tellTimes } from './observers.mjs';
 import { watchers } from './nodes.mjs';
 import { EXTENSION_CONSTANTS, GL_CONSTANTS as GL } from '../gl-constants.mjs';
+import { PLAIN_PROGRAMS } from '../../../src/fluid-display-plain.js';
 
 const BEAT = 1000 / 60, OPENED = 1000, WAITED = 1;       // (a wait shorter than that, ms, is none)
 const COMPLETION = Object.assign({}, ...Object.values(EXTENSION_CONSTANTS)).COMPLETION_STATUS_KHR, COLOURS = /^(?:(?:S?RGB|R|RG)A?\d+(?:_ALPHA8|F)?|RGBA?)$/;
@@ -31,6 +32,10 @@ let card = null;
 const whoNow = () => String(new Error().stack).split('\n').filter((l) => l.includes(SCRIPT)).map((l) => (/at (?:async )?(?:(.+?) \()?/.exec(l) || [])[1] || '·').filter((x) => !/^(?:g\.<computed>|Array\.|gl\.|state\.|originals|Object\.<anonymous>|WebGL2|Object\.draw$)/.test(x));
 const textsOf = (program) => program.shaders_.map((s) => s.source_);
 const sizeOf = (program) => textsOf(program).reduce((n, text) => n + text.replace(/\/\/[^\n]*/g, '').length, 0);
+/** A first draw of a text that is told what there is not (src/gl-utils.js, withFacts) takes a card as long as what is left: as much of the display's short ones as an M4 needed (src/fluid-display-plain.js, `left`), by the names of what they are told. A link takes as long as before. */
+const factsIn = (text) => [...text.matchAll(/\bconst \w+ (u[A-Z]\w*) = /g)].map(([, name]) => name).filter((name) => !/Cascade/.test(name)).sort().join();
+const SHORT = new Map(Object.values(PLAIN_PROGRAMS).map(([, fs, { left }]) => [factsIn(fs), left]));
+const leftOf = (program) => (program.left_ ??= textsOf(program).reduce((left, text) => SHORT.get(factsIn(text)) ?? left, 1));
 const canvasOf = (context) => String(context.canvas.className ?? '').split(' ')[0] || context.canvas.id || 'a canvas of its own';
 /** So much more for the card, behind all it has. */
 const give = (ms) => (card.until = Math.max(card.until, world.now) + ms);
@@ -104,7 +109,7 @@ for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawEl
     let ms = card.passMs + 5e-7 * w * h;
     if (!s.seen.has(key)) {
       s.seen.add(key);
-      const first = costOf((card.drawMs * sizeOf(program)) / 1000, `draw ${textsOf(program).join('\n')} ${way}`), from = Math.max(card.until, world.now);
+      const first = costOf((card.drawMs * leftOf(program) * sizeOf(program)) / 1000, `draw ${textsOf(program).join('\n')} ${way}`), from = Math.max(card.until, world.now);
       // (waited: so long for a hand that was at the links given before)
       const waited = first > 0 && card.links !== 'line' ? giveHand(first) - first - from : 0;
       card.told.push({ what: 'draw', at: world.now, ms: first, waited, size: sizeOf(program), picture: card.picture, on: canvasOf(this), texts: textsOf(program), into, isAhead, by });
@@ -123,7 +128,7 @@ const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
 
 /**
  * One visit: the page `html` opened on a device at an address, on such a card, and played for so many `seconds` after its first picture. `acts`: { after, act, … }, what a hand
- * does so many ms after that picture (hand.mjs, ACTS). `before`: what a visit before it gave back as `left`: what the browser kept for the page, and what the card met.
+ * does so many ms after that picture (hand.mjs, ACTS). `before`: what a visit before it gave back as `left`: what the browser kept for the page, and what the card met. `facts`: the card refuses a draw that is told another value than its program's text has (card.mjs, holdsFacts).
  *   -> { firstAt      ms from the opening to the first picture; NaN: none came
  *        seenAt       … and until the card was through with it
  *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, waited (a first draw's, for a hand), size, picture, on, texts, into, isAhead, by }
@@ -134,13 +139,13 @@ const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
  *        episodes     what it wrote of the visit for the telemetry, where it hears when its pictures were seen (`seenAfter`): { reason, frames, skips, slowNotes }
  *        errors, left }
  */
-export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200, each = null, beside = null, seenAfter = 0, person = false, passMs = 0.02, fenceMs = 0 } = {}) {
+export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200, each = null, beside = null, seenAfter = 0, person = false, passMs = 0.02, fenceMs = 0, facts = true } = {}) {
   card = { links, linkMs, drawMs, passMs, fenceMs, until: 0, beside: Array(4).fill(0), known: before?.known ?? new Set(), told: [], waits: [], picture: -1, first: '' };
   const place = placeOf({ device, address, theme, person }), shown = [], marks = [], painted = [], errors = new Set(), due = [...acts].sort((a, b) => a.after - b.after), { stackTraceLimit } = Error;
   Error.stackTraceLimit = 40;
   Object.assign(log, { lines: [], looked: [], where: null });
   try {
-    const { kept } = await openPage(withoutName(html), { ...place, beside, screen: { ...place.screen, beats: 1 } }, before?.kept ?? {});
+    const { kept } = await openPage(withoutName(html), { ...place, beside, screen: { ...place.screen, beats: 1 }, card: { ...place.card, holdsFacts: facts } }, before?.kept ?? {});
     emptyHand();
     // (the marks by which the page asks when a picture was seen: vsync.js, createPresentationProbe)
     if (seenAfter) watchers.add(({ type, attributeName, target }) => { if (type === 'attributes' && attributeName === 'elementtiming') marks.push({ identifier: target.getAttribute(attributeName), until: 0 }); });

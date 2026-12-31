@@ -273,8 +273,10 @@ export function installDomain(ctx) {
   }
 
   // (burst: false opens on a clean ground, with no starter ink: the Jets print brings its own)
-  function setDomain(domain, { preserve = false, remapM = null, remapWays = null, over = null, burst = true, chart: domainChart, jetGrid = null } = {}) {
+  // (zoom: how near its first picture stands, if that is known: fluid-gl-compile.js, shortFor)
+  function setDomain(domain, { preserve = false, remapM = null, remapWays = null, over = null, burst = true, chart: domainChart, jetGrid = null, zoom = 1 } = {}) {
     if (!domain) return;
+    ctx.zoomToCome = zoom;
     // A sphere or an already compiled geometry can be accepted while a
     // previous batch is still linking. Only the newest request may replay.
     ctx.pendingDomain = null;
@@ -282,7 +284,7 @@ export function installDomain(ctx) {
     ctx.jetRadius = 0;
     if (domainChart) ctx.lastRenderChart = domainChart;
     const wait = (keep) => {
-      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapWays, over, burst, chart: domainChart, jetGrid } };
+      ctx.pendingDomain = { domain, opts: { preserve: keep, remapM, remapWays, over, burst, chart: domainChart, jetGrid, zoom } };
       take(domain);
     };
     if (!ctx.ready || ctx.lost) { wait(preserve); return; }

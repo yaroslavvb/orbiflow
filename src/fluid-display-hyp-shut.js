@@ -29,6 +29,7 @@ import { bindPeriod, uhpPeriodPx } from './fluid-display-hyp-uv.js';
 import { frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
 import { countPasses } from './fluid-display-metrics.js';
 import { sourceAt, strayLight, wayBack } from './fluid-hyp-source.js';
+import { choosePlain, displayOf } from './fluid-display-plain.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
 
@@ -39,8 +40,6 @@ const invO21Scratch = new Float64Array(9);
 
 // ---- the display's own pass
 
-/** From this zoom on the ink's relief goes by the ink beside each pixel (inkSlope, fluid-shaders-parts-h.js). */
-const RELIEF_FROM = 1.25;
 /** What the display's programs are told of the picture, its ink and its cusps (F: fluid-display-hyp.js), at outW x outH. */
 export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterVal, cusps, box = null) {
   const { gl, currentDomain } = ctx, side = ctx.shownSide?.() ?? ctx.texSide(ctx.DYE_RES);
@@ -56,9 +55,7 @@ export function bindCommonDisplayHUniforms(ctx, frame, F, u, outW, outH, filterV
   if (u.uMsCascade != null) gl.uniform1f(u.uMsCascade, ctx.multiscale ? 1.0 : 0.0);
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
-  // (five looks more at every pixel: in a picture that stands and is zoomed into, where one sees an edge of the ink so near, or that shows a film, whose edges are so short. A moving one is averaged)
-  // (nor in one that a figure wears, which stands nearer only to have more pixels where that reads it)
-  if (u.uReliefRead != null) gl.uniform1f(u.uReliefRead, filterVal === 0 && !ctx.dyeOnly && !frame.shut && ((frame.zoom > RELIEF_FROM && !ctx.worn) || ctx.filmShown?.()) ? 1.0 : 0.0);
+  if (u.uReliefRead != null) gl.uniform1f(u.uReliefRead, F.readsRelief ? 1.0 : 0.0);
   bindCuspDisplay(ctx, u, cusps);
 }
 
@@ -75,7 +72,7 @@ function drawDisplayHPass(ctx, frame, F, dispH, p) {
   gl.useProgram(dispH.prog);
   bindCommonDisplayHUniforms(ctx, frame, F, u, p.outW, p.outH, frame.shutFilter, F.showCusps, source);
   // (past 16 times the fine window is the picture, and the whole grid under it has a texel of many px: there no smear fades it out)
-  bindHypChildDisplay(ctx, frame, u, F.hypChildOn, G.deep ? 0 : nTaps, G.deep ? 0 : p.mAlphaR, p.activePlay, source?.back ? source.E : null);
+  bindHypChildDisplay(ctx, frame, F, u, G.deep ? 0 : nTaps, G.deep ? 0 : p.mAlphaR, p.activePlay, source?.back ? source.E : null);
   gl.uniformMatrix3fv(u.uPicToDom, false, toColMajor3(M, ctx.mat3Scratch));
   frame.uhpPeriod = bindPeriod(gl, u, currentDomain, M, G, nTaps > 1 ? prevM : null);
   // (what is asked of the fold once the picture is painted is asked at this frame's own pose)
@@ -426,7 +423,7 @@ function exposeHypFlow(ctx, frame, seen, F, f) {
   const sharp = displayPass;
   sharp.outW = f.shutW; sharp.outH = f.shutH; sharp.nTaps = 0; sharp.open = 0.0; sharp.turn = 0.0; sharp.mAlphaR = 0; sharp.activePlay = false;
   sharp.opaqueRim = 1.0; sharp.dstLinear = ctx.shutTmpSrgb ? 1.0 : 0.0; sharp.prevM = null; sharp.flowX = null; sharp.source = source;
-  drawDisplayHPass(ctx, frame, F, ctx.displayHFastP, sharp);
+  drawDisplayHPass(ctx, frame, F, displayOf(ctx, 'displayHFastP', F), sharp);
 
   // 2. Follow the exact Lie-group flow (PSU(1,1) Disc/Klein, PSL(2,R) UHP): the even average of the
   //    sharp frame along the step, from where the picture stood a frame ago to where it stands now (stepOpen, in
@@ -473,7 +470,7 @@ function exposeHypOnce(ctx, frame, F, f, moments) {
   const once = displayPass;
   once.outW = wPx; once.outH = hPx; once.nTaps = nTaps; once.open = nTaps ? stepOpen : 0; once.turn = frame.turnVal; once.mAlphaR = nTaps ? frame.mAlphaR : 0; once.activePlay = !!frame.playing;   // (drawn sharp, it has nothing to hide its window by)
   once.opaqueRim = 0.0; once.dstLinear = 0.0; once.prevM = nTaps ? frame.before.M : null; once.flowX = frame.G.deep || !nTaps ? null : f.flowX; once.source = null;
-  drawDisplayHPass(ctx, frame, F, moments || (frame.useFastShutter ? ctx.displayHFastP : ctx.ensureDisplayHP()), once);
+  drawDisplayHPass(ctx, frame, F, moments || (frame.useFastShutter ? displayOf(ctx, 'displayHFastP', F) : ctx.ensureDisplayHP()), once);
   tellSharp(ctx, frame, F, nTaps);
 }
 
@@ -506,6 +503,7 @@ export function planHypPicture(ctx, frame, F) {
   how.moments = !isMade || F.isSmeared ? null : useFastShutter ? ctx.momentsProgram('H', 'flowFluidHP') : ctx.ensureDisplayHP();
   F.isSharp = !F.isSmeared && !how.moments;
   F.filter = goes ? frame.useBilinear : frame.shutFilter;
+  choosePlain(ctx, frame, F);
 }
 
 /** The picture as that has it, into F.mainOutFbo (F: fluid-display-hyp.js). (A sharp one that has its places is drawn from those there.) */

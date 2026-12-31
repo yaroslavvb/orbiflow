@@ -275,6 +275,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     isAwake: ctx.isAwake,
     canDress: ctx.canDress,
     slidesAwaited: ctx.slidesAwaited,
+    /** Does the picture that stands wait for the display's whole text (fluid-display-plain.js)? */
+    isWholeAsked: () => ctx.isWholeAsked,
 
     invalidateSize() {
       ctx.lastCanvasW = 0;

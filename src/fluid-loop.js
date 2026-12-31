@@ -631,7 +631,7 @@ export function createFluidLoop(deps) {
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (isWaves() ? (!wavesGL.isProgramReady || !loop.fluidDomain || wavesGL.isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || solve.isDue() || loop.brushPending ||
-       paint.isDown() || domain.isRebuilding() || (!isWaves() && (domain.isComing() || !!fluidGL.slidesAwaited?.())) ||
+       paint.isDown() || domain.isRebuilding() || (!isWaves() && (domain.isComing() || !!fluidGL.slidesAwaited?.() || !!fluidGL.isWholeAsked?.())) ||
        // (and until the light of a stroke is out, half a second after the hand. Until Fri 25 Dec 2026 a print that was stopped rested before that, and what it showed last had the light in it for good. The Ripples have no pencil, and the
        // ink over the Clocks gives off none)
        (isFluidPrint() && !isWaves() && paint.isShining())),

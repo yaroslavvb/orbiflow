@@ -12,6 +12,7 @@ import { setMeshUniforms, bindEuclidChartUniforms, bindFlatChild } from './fluid
 import { bindLinMipUniforms } from './fluid-display-mip.js';
 import { shutterStepOf, frameShutStep, softEndOf, bindTapLight } from './fluid-display-exposure.js';
 import { countPasses } from './fluid-display-metrics.js';
+import { displayOf } from './fluid-display-plain.js';
 import { PLANE_ID, RING_ID } from './chart-ids.js';
 
 // ---- the way of the picture over the exposure
@@ -182,7 +183,7 @@ export function drawFlatDisplay(ctx, frame, F, by, tapsVal, openVal, turnArg, ds
   if (u.uDstLinear != null) gl.uniform1f(u.uDstLinear, dstLin ? 1.0 : 0.0);
   if (u.uSimTime != null) gl.uniform1f(u.uSimTime, ctx.simTime);
   if (u.uDyeOnly != null) gl.uniform1i(u.uDyeOnly, ctx.dyeOnly ? 1 : 0);
-  if (u.uReliefRead != null) gl.uniform1f(u.uReliefRead, tapsVal <= 1 && !ctx.dyeOnly && ctx.filmShown?.() ? 1.0 : 0.0);
+  if (u.uReliefRead != null) gl.uniform1f(u.uReliefRead, tapsVal <= 1 && F.readsRelief ? 1.0 : 0.0);
   gl.uniform1f(u.uScaleE, scaleE);
   gl.uniform4f(u.uVi0, pose[0], pose[1], pose[2], 0);
   gl.uniform4f(u.uVi1, pose[3], pose[4], pose[5], 0);
@@ -300,7 +301,7 @@ export function exposeFlatFlow(ctx, frame, F, f) {
   ctx.syncViewport(wPx, hPx);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
-  drawFlatDisplay(ctx, frame, F, ctx.displayEP, 0, 0, 0, shutTmpSrgb);
+  drawFlatDisplay(ctx, frame, F, displayOf(ctx, 'displayEP', F), 0, 0, 0, shutTmpSrgb);
   countPasses(ctx, 1);
 
   const fp = ctx.flowPlaneFastP;

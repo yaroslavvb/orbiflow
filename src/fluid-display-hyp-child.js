@@ -15,6 +15,8 @@ import * as plan from './plan-fluid-render.js';
 import { hypZoomDyeRes } from './plan-fluid-parts.js';
 import { stepChildLifecycle, applyChildStep, gridOfWhole } from './fluid-display-child.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
+import { mayAskMore } from './fluid-display-plain.js';
+import { I3 } from './gl-math.js';
 
 // (what the levers read, filled before each call)
 const uhpCentreS = { zoom: 1, vBot: 0, vTop: 0 };
@@ -172,6 +174,20 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   return wantHalfR;
 }
 
+/**
+ * Will the piece `domain` ask for its window as it opens, unzoomed, in a picture so large ({ W, H, dpr, tier })? By the plan's rules, before there is a frame and before the piece is up (fluid-gl-compile.js, shortFor). (A large piece does in the half-plane, and on a strong desk in others.)
+ * How the piece will lie is not known yet, and by that its ink may stand an eighth coarser than it is found here: so what comes near counts as well; and the window's ink is taken to be as fine as could be. Where it says yes and none opens nothing is lost but what a short text would have saved.
+ */
+export function opensWithWindow(ctx, domain, { W, H, dpr, tier }) {
+  const chart = ctx.lastRenderChart, DYE_RES = ctx.DYE_RES / ctx.inkPart, G = chartGeom(chart, W, H);
+  const { worstPpt } = computeViewportPptGrid(domain, chart, { W, H, zoom: 1, uhpAngle: 0, G, dpr, dyeRes: DYE_RES, M: I3, maxFoldSteps: ctx.MAX_FOLD_STEPS });
+  Object.assign(hypChildEnterPptS, { chart, args: null, cuspCount: 0, zoom: 1, wallCountH: domain.walls?.length ?? 0, DYE_RES, tierR: tier });
+  Object.assign(hypChildEnterS, plan.hypChildEnterPpt(ctx.dev, hypChildEnterPptS, hypChildEnterPptOut), {
+    hypWasActive: false, shut: false, activePlayOrPaintH: false, zoom: 1, lowTierH: false, hypFlagOn: !!flag('fluid.hypZoom'), winGain: Infinity, parentGridH: { worstPpt: 1.25 * worstPpt },
+  });
+  return plan.hypChildEnter(ctx.dev, hypChildEnterS, hypChildEnterOut).wantHypEnter;
+}
+
 const hypSyncOut = { hypPlan: null, parentGridH: null, hypChildOn: false };
 const middle = [0, 0, 0];
 
@@ -207,7 +223,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
   let hypChildOn = false;
   const hStep = stepChildLifecycle(
     ctx, frame, 'lastViewH', existingHypZoom, ctx.ensureHypZoomGL,
-    visible && (wantHypEnter || (hypFlagOn && !lowTierH && hypWasActive && wantHypStay)), hypFlagOn,
+    visible && ((wantHypEnter && (hypWasActive || mayAskMore(ctx, 'H'))) || (hypFlagOn && !lowTierH && hypWasActive && wantHypStay)), hypFlagOn,
     lowTierH, tierR, activePlayOrPaintH, shut, zooming, activeMovingTouch || !!frame.movingTouch, visible,
   );
   if (hStep === 'deferred') {

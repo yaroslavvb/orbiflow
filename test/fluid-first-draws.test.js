@@ -103,7 +103,8 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, 
   const far = [], use = gl.useProgram;
   let prog = null, gain = 0;
   gl.useProgram = (p) => { prog = p; use(p); };
-  gl.uniform1f = (at_, x) => { if (at_?.name === 'uFarGain') gain = x; };
+  const setFloat = gl.uniform1f;
+  gl.uniform1f = (at_, x) => { if (at_?.name === 'uFarGain') gain = x; setFloat(at_, x); };
   const draw = gl.drawArrays;
   gl.drawArrays = (...a) => { if (!onto) painted++; if (/GRAD_SUB/.test(prog?.tag)) far.push(gain); draw(...a); };
   // (whether a sheet of the ball is read by its table, or worked out at each pixel)
@@ -135,8 +136,9 @@ function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, 
   return {
     at, loop, events, gl, far, stage: stage2.dataset,
     /** The surface, in its chart, with a law of colours where `tc` names one; and the pictures that are drawn before it, until the page says that it is ready. */
-    async open(sig, chart, { tc = '', load = false } = {}) {
+    async open(sig, chart, { tc = '', load = false, zoom = 1 } = {}) {
       stand(sig, chart);
+      at.zoom = zoom;
       tcClear();
       if (tc) tcSet({ ...tcParse(tc), sig: tcSigOf(at.model) });
       if (load) loop.applyOnLoad(); else loop.ensureDomain(false);
@@ -265,6 +267,111 @@ test('the first picture waits for nothing that it is not drawn with: what is dra
     } finally { v.restore(); }
   }
   assert.deepEqual(said, said.map(([name]) => [name, [], true]));
+});
+
+/**
+ * Which of the display's programs the pictures are drawn with from here on, and which are drawn with ahead of them, in a corner of one pixel: `short`, whose text is told what there is not in a plain picture (src/fluid-display-plain.js), or `whole`.
+ */
+function watchDisplay(gl) {
+  const NAMES = { BAKE_DISPLAY_UV_FS: 'places', DISPLAY_CACHED_H_FS: 'at rest', DISPLAY_H_FAST_FS: 'for the shutter', DISPLAY_E_FS: 'flat' }, used = new Set(), ahead = [];
+  const over = (name, tell) => { const was = gl[name]; gl[name] = (...a) => { tell(...a); return was(...a); }; };
+  let prog = null, clipped = false, isOne = false;
+  over('useProgram', (p) => { prog = p; }); over('scissor', (_x, _y, w, h) => { isOne = w === 1 && h === 1; });
+  over('enable', (what) => { if (what === gl.SCISSOR_TEST) clipped = true; }); over('disable', (what) => { if (what === gl.SCISSOR_TEST) clipped = false; });
+  over('drawArrays', () => {
+    if (!NAMES[prog.tag] || !(prog.facts?.has('uTaps') || !/FAST|_E_/.test(prog.tag))) return;                              // (not the one that takes several moments)
+    const what = `${NAMES[prog.tag]}, ${prog.facts?.has('uCuspCount') || prog.facts?.has('uEuclidChart') ? 'short' : 'whole'}`;
+    if (clipped && isOne) ahead.push(what); else used.add(what);
+  });
+  return { take() { const now = { used: [...used].sort(), ahead: ahead.splice(0) }; used.clear(); return now; } };
+}
+const isWhole = (what) => what.endsWith('whole');
+
+// (until Wed 30 Dec 2026 the first picture of every surface waited for the whole texts: 0.21 s of first draws on an M4 for the opening's, and 0.17 s more in the picture after a second)
+test('a visitor\'s first pictures of a surface without cusps, funnels and inks that go over its walls, not zoomed into, are drawn by the display\'s short texts, at rest, under a hand and under Play; the whole ones are linked, and nobody draws with them. A surface or a view that asks for more has the whole ones, and no short one is made for it', async () => {
+  const PLAIN = [['*642', 'disc'], ['3333', 'disc'], ['732', 'klein'], ['*832', 'uhp'], ['*642', 'equi'], ['*642', 'disc', { tc: 'c2.0.0.1' }], ['*642', 'disc', { tc: 't2.0.0.1' }], ['3333', 'disc', { tc: 'c3.1.1.1' }], ['632', 'plane'], ['*442', 'plane'], ['442', 'plane', { tc: 'c4.1.2.3' }], ['22∞', 'plane'], ['5•', 'plane']];
+  // (3333 has a window of finer ink there as it opens: opensWithWindow, src/fluid-display-hyp-child.js)
+  const MORE = [['23∞', 'disc'], ['*23∞', 'uhp'], ['222f', 'disc'], ['ff', 'ring'], ['*238c', 'disc'], ['ooo', 'disc', { tc: 'c2.1.0.0.0.0' }], ['*642', 'disc', { tc: 't2.r0.r0.r0' }], ['*642', 'disc', { zoom: 1.5 }], ['3333', 'uhp'], ['3333', 'band'], ['*442', 'riemann'], ['2222', 'proj'], ['∞×', 'ring'], ['632', 'plane', { zoom: 1.5 }]];
+  for (const [views, isShort] of [[PLAIN, true], [MORE, false]]) for (const print of ['jets', 'fluid']) for (const [sig, chart, opts = {}] of views) {
+    if (print === 'fluid' && /r0/.test(opts.tc)) continue;                                                                 // (the Jets alone run backwards)
+    const v = visit(), seen = watchDisplay(v.gl), name = `${sig} in ${chart} ${opts.tc || ''} ${opts.zoom || ''}, ${print}`;
+    try {
+      v.at.print = print;
+      await v.open(sig, chart, { ...opts, load: true });
+      v.frames(90); v.frames(8, { move: true }); v.frames(4); v.frames(8, { move: true, playing: true }); v.frames(40);
+      const { used, ahead } = seen.take(), odd = (what) => isWhole(what) === isShort;
+      assert.deepEqual([used.filter(odd), ahead.filter(odd), used.length > 0, v.events.refused], [[], [], true, []], `${name}: ${used.join('; ')} | ahead: ${ahead.join('; ')}`);
+    } finally { v.restore(); }
+  }
+});
+
+test('who zooms into a plain picture has the whole texts drawn with once the hand is off it, one in a picture, and the window and the slope of the ink with them; until then the picture goes on by the short ones', async () => {
+  for (const [sig, chart, kinds] of [['*642', 'disc', ['at rest, whole', 'for the shutter, whole']], ['732', 'klein', ['at rest, whole', 'for the shutter, whole']], ['632', 'plane', ['flat, whole', 'flat, whole']]]) {
+    const v = visit(), seen = watchDisplay(v.gl), name = `${sig} in ${chart}`;
+    try {
+      await v.open(sig, chart, { load: true });
+      v.frames(90); seen.take();
+      for (let i = 1; i <= 30; i++) holds(`${name}, picture ${i} of a zoom`, v.frames(1, { move: true, zoom: 1.12 ** i }), { window: true });
+      const under = seen.take();
+      assert.deepEqual([under.used.filter(isWhole), under.ahead.filter(isWhole)], [[], []], `${name}: nothing of it comes under the hand`);
+      // (for a moment after its last picture the loop goes on calling it a zoom, by the clock)
+      await new Promise((ok) => setTimeout(ok, 500));
+      const then = v.frames(80);
+      holds(`${name}, the hand off it`, then, { still: true, window: true });
+      const after = seen.take();
+      assert.deepEqual(after.ahead.filter(isWhole).sort(), kinds, `${name}: each is drawn with ahead of its picture, once in each of its ways`);
+      const { hypZoomActive, zoomActive } = v.loop.stats();
+      assert.ok(hypZoomActive || zoomActive, `${name}: the window is open`);
+      v.frames(6, { move: true });
+      const { used } = seen.take();
+      assert.ok(used.some((what) => /^(for the shutter|flat), whole$/.test(what)) && !used.some((what) => /^(for the shutter|flat), short$/.test(what)), `${name}, zoomed in under a hand: ${used.join('; ')}`);
+      v.frames(4, { zoom: 1 }); await new Promise((ok) => setTimeout(ok, 500)); v.frames(80); seen.take();
+      v.frames(6, { move: true }); v.frames(4);
+      assert.deepEqual([seen.take().used.filter(isWhole), v.events.refused], [[], []], `${name}, zoomed out again: a plain picture once more`);
+    } finally { v.restore(); }
+  }
+});
+
+test('a print that is stopped, and zoomed into, goes on drawing until the display\'s whole text is there, and rests on a picture that is drawn by that', async () => {
+  const v = visit(), seen = watchDisplay(v.gl);
+  try {
+    await v.open('*642', 'disc', { load: true });
+    v.frames(90);
+    v.at.stopped = true; v.frames(4);
+    await new Promise((ok) => setTimeout(ok, 700));
+    assert.ok(!v.loop.isRunning(), 'it rests');
+    for (let i = 1; i <= 12; i++) v.frames(1, { move: true, zoom: 1.05 ** i });
+    await new Promise((ok) => setTimeout(ok, 500));
+    v.frames(1); seen.take();
+    let n = 0;
+    for (; n < 200 && v.loop.isRunning(); n++) v.frames(1);
+    const last = seen.take();
+    assert.ok(n > 0 && n < 200, `it is drawn for ${n} pictures more`);
+    assert.ok(last.used.includes('at rest, whole'), last.used.join('; '));
+    v.frames(1);
+    assert.deepEqual([seen.take().used, v.loop.isRunning()], [['at rest, whole'], false], 'and rests');
+  } finally { v.restore(); }
+});
+
+// (a fact that does not hold paints a wrong picture, and nothing else tells of it: a uniform that is written into a text is told to nobody. This card lists it all the same, and refuses the draw: _gl-mock.js)
+test('no program of the display is ever told another value than its text has: over the surfaces, the charts, the assignments and both prints, zoomed in and out, from one surface to the next, and as a figure wears the ink', async () => {
+  const walks = [
+    [['*642', 'disc'], ['23∞', 'disc'], ['3333', 'klein'], ['222f', 'disc'], ['*238c', 'disc'], ['732', 'disc']], [['3333', 'uhp'], ['ff', 'ring'], ['*642', 'band'], ['*23∞', 'uhp'], ['o2', 'disc']],
+    [['632', 'plane'], ['*442', 'riemann'], ['3333', 'disc'], ['442', 'plane'], ['2222', 'proj']], [['*442', 'plane'], ['5•', 'plane'], ['∞×', 'ring'], ['22∞', 'plane'], ['23∞', 'disc'], ['632', 'plane']], [['*532', 'globe'], ['*642', 'disc'], ['*442', 'plane']],
+  ];
+  for (const print of ['jets', 'fluid']) for (const [i, walk] of walks.entries()) for (const isWorn of [false, true]) {
+    const v = visit(), name = `${print}, walk ${i}${isWorn ? ', worn' : ''}`;
+    try {
+      v.at.print = print;
+      let isFirst = true;
+      for (const [sig, chart] of walk) {
+        await v.open(sig, chart, { load: isFirst }); isFirst = false;
+        v.at.figure = isWorn;
+        for (const zoom of [1, 1.3, 2.2, 7, 1]) { v.frames(3, { move: true, zoom }); v.frames(14); await shaderCompile.whenIdle(); v.frames(3, { move: true, playing: true }); }
+        assert.deepEqual(v.events.refused, [], `${name}, ${sig} in ${chart}`);
+      }
+    } finally { v.restore(); }
+  }
 });
 
 test('the hand on the flow has its programs behind the first picture, keeps the flow from the first step on all the same, and pulls when the part of the period has gone by, no later', async () => {
@@ -720,6 +827,8 @@ test('another chart of the same piece has what it draws with made beside the fra
         v.frames(4);
         for (const [i, chart] of charts.slice(1).entries()) {
           v.turnTo(chart);
+          // (the first other chart of the plane asks for the display's whole text, which has them: pressed in a visit's first moments, before a hand at the list has had that made, it waits as another surface does)
+          if (khr && sig === '632' && !i) { assert.deepEqual(v.frames(1).map(({ painted, begun }) => [painted, begun]), [[0, 1]], 'the picture before stands meanwhile, for that one program'); await shaderCompile.whenIdle(); }
           const name = `${sig} from ${charts[i]} to ${chart}${khr ? '' : ', where the card does not say when a program is linked'}`, how = { window: true, links: 2 };
           holds(name + ' at rest', v.frames(12), { ...how, still: true });
           // (Riemann's sphere is still at them. The sheets of a turn, two, are made then, and asked after in the frame after that)

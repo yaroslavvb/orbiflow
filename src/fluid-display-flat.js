@@ -19,6 +19,7 @@ import { measureFlatFlow, exposeFlatFlow, drawFlatDisplay, flatSmear } from './f
 import { chartShut, euclidChartTravelPx, bindChartShut, finishScaledOut } from './fluid-display-chart-shut.js';
 import { ensureRiemannSheetP, releaseRiemannSheet, refitRiemannSheets, drawRiemannSheet } from './fluid-riemann-sheet-gl.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
+import { chooseFlatPlain, displayOf } from './fluid-display-plain.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 /**
@@ -29,10 +30,11 @@ import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
  *   mainOutFbo    where the frame is painted (null: the canvas)
  *   shownDyeObjE  the ink that is shown                           linMipObjE    the small picture of its light, or null
  *   didMipE       coarser copies are read                         mipTargetE    and of which of the two
+ *   isPlain, readsRelief   which of the display's texts it takes, and whether its ink's slope is read beside each pixel (fluid-display-plain.js, chooseFlatPlain)
  */
 const flatFrame = {
   Vi: I3, pose: I3, poseWas: I3, lowTierE: false, zoomChildOn: false, skipSymFold: false, mainOutFbo: null,
-  shownDyeObjE: null, linMipObjE: null, mipTargetE: null, didMipE: false,
+  shownDyeObjE: null, linMipObjE: null, mipTargetE: null, didMipE: false, isPlain: false, readsRelief: false,
 };
 
 // The flow of the ink under this picture, for the shock filter: painted once the picture is (finishTwoDRender).
@@ -176,7 +178,7 @@ function exposeFlatOnce(ctx, frame, F, isGoing) {
   const isPlane = euclidChartId === PLANE_ID, isFast = frame.useFastShutter;
   const moments = shut && nTaps > 1 && (isPlane ? isGoing : !isFast || chartTravelPx >= CHART_PX) ? ctx.momentsProgram('E', isFast && (isPlane ? 'flowPlaneFastP' : 'chart.shut')) : null, taps = moments ? nTaps : 1;
   ctx.lastFlowTaps = shut ? { n1: taps, n2: 0, total: taps, effective: taps, passes: 1, jitter: taps > 1, coveredSteps: fbOpenE, ...(chartTravelPx > 0 ? { tentTravel: chartTravelPx } : null) } : null;
-  drawFlatDisplay(ctx, frame, F, moments || ctx.displayEP, moments ? taps : 0, moments ? fbOpenE : 0, frame.turnVal, false);
+  drawFlatDisplay(ctx, frame, F, moments || displayOf(ctx, 'displayEP', F), moments ? taps : 0, moments ? fbOpenE : 0, frame.turnVal, false);
 }
 
 const flatLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
@@ -236,6 +238,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   F.mainOutFbo = sceneFboOf(out);
   if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, F.pose);
   const flow = measureFlatFlow(ctx, frame, Vi);
+  chooseFlatPlain(ctx, frame, F);
   try {
     if (flow.canFlowBlurE) exposeFlatFlow(ctx, frame, F, flow);
     else exposeFlatOnce(ctx, frame, F, flow.isGoing);

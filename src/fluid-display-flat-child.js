@@ -5,6 +5,7 @@ import { unprojectEuclid, euclidScaleAt } from './euclid-chart.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep, gridOfWhole } from './fluid-display-child.js';
+import { mayAskMore } from './fluid-display-plain.js';
 import { PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 // (where the window should stand, in the piece's own measure: its middle and its side. Written again at each frame)
@@ -114,7 +115,7 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE, neve
   const toMake = wantChildE && ctx.asyncCompile ? existingZoomGL || ctx.ensureZoomGL() : null;
   // (nor is it asked for because the ink under it is coarser on a softer picture: plan-late.js, SOFTER)
   const own = ctx.DYE_RES / ctx.inkPart, inkRes = toMake && !ctx.hasParallelCompile ? Math.max(own, ctx.wholeDyeRes(currentDomain, frame.chart, zoom, frame.tierR)) : own;
-  const asked = wantChildE && (!toMake || toMake.isReady() || toMake.wouldOpen(currentDomain, wantSpan, inkRes));
+  const asked = wantChildE && (!toMake || toMake.isReady() || toMake.wouldOpen(currentDomain, wantSpan, inkRes)) && (zoomWasActive || mayAskMore(ctx, 'E'));
   let zoomChildOn = false;
   const eStep = stepChildLifecycle(
     ctx, frame, 'lastViewE', existingZoomGL, ctx.ensureZoomGL,

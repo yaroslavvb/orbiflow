@@ -46,7 +46,7 @@ const WAYS = {
 /**
  * The first draws of a batch of programs, for compileBatchAsync (its `firstDraws`). specs: what the batch was begun with. piece:
  * the piece of surface they are for. running: a picture moves meanwhile (first-draw.js, turnsOf). ways: 'into', or a part of it, or 'moved' (fluid-gl-compile.js, SPECS).
- * Those that were made stand on the program (`drawn`), and with `ways` of 'rare' only what is left of them is given.
+ * Those that were made stand on the program (`drawn`), and with `ways` of 'rare' only what is left of them is given. (`left`: of a text with facts in it the card builds a part alone: fluid-display-plain.js.)
  */
 export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways = 'into' } = {}) => (idx, made) => {
   const [vs, fs, opts] = specs[idx], out = [];
@@ -54,7 +54,7 @@ export const firstDrawsOf = (ctx, specs, { piece = null, running = false, ways =
     const way = WAYS[name](ctx, piece, made);
     if (way.into === undefined || (ways === 'rare' && made.drawn?.has(name))) continue;
     out.push({
-      weight: vs.length + fs.length, running, key: nameOfTexts(vs, fs) + name + (way.into ? '' : ' bare'),
+      weight: vs.length + Math.round((opts.left ?? 1) * fs.length), running, key: nameOfTexts(vs, fs) + name + (way.into ? '' : ' bare'),
       draw() { way.before?.(); drawFirst(ctx.gl, ctx.emptyVao, made, way); (made.drawn ??= new Set()).add(name); },
     });
   }

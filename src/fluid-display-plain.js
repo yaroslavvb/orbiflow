@@ -1,0 +1,69 @@
+// fluid-display-plain.js — the display's programs for a plain picture: of a surface without cusps, funnels and inks that go over its walls, in the plane where it is flat, and not zoomed into. Their texts are told so, and which text a picture takes is found out here alone.
+//
+// The display draws every picture of a surface with one text: the inks of the cusps, the turns of a colour symmetry, the charts of a flat surface, the window of a zoom with its stars, the slope of the ink under one. A first visit's pictures have none of it on 49 of the catalogue's 81
+// hyperbolic surfaces and on every flat one, and a card that is new to the page built all of that before it drew the first: on an M4 0.21 s of the opening's first picture, and 0.17 s once that moved (Wed 30 Dec 2026). Told of what there is not (gl-utils.js, withFacts) it takes 0.09 and 0.07.
+// So a card that has not met them is given these first. The whole ones are linked behind the first picture, and are drawn with for the first time when somebody asks for more than a plain picture shows (fluid-gl-compile.js, hasWhole): who looks and drags never does.
+//
+// A fact that does not hold paints a wrong picture. So what the facts are about is found out once for a picture (choosePlain, chooseFlatPlain), and what the programs are told of it goes by that. The tests' cards refuse a draw that is told another value than its text has (test/_gl-mock.js, tools/lib/page-twin/card.mjs).
+
+import { withFacts } from './gl-utils.js';
+import { DISPLAY_VS, DISPLAY_H_FAST_FS, BAKE_DISPLAY_UV_FS, DISPLAY_CACHED_H_FS, DISPLAY_E_FS } from './fluid-shaders-display.js';
+import { PLANE_ID } from './chart-ids.js';
+
+/** One place to a pixel: a picture that stands, and the sharp one that the passes of a moving frame's shutter average (fluid-display-hyp-shut.js, fluid-display-flat-shut.js). */
+export const SHARP = { uTaps: '0', uOpen: '0.0' };
+
+/** Of a hyperbolic surface; and of a view of it that is not zoomed into. (Not which chart: all of them in one text cost an M4 4 to 7 ms, and so nothing is made at a change of chart. Nor that no stars are laid over the ink: that comes and goes as a figure wears it.) */
+const PIECE = { uCuspCount: '0', uColorSym: '0', uSheets: '0', uHasFunnel: '0' };
+const FAR = { uDeepAxis: 'vec4(0.0, 1.0, 0.0, 0.0)', uHypChildParams: 'vec2(0.0)', uReliefRead: '0.0' };
+/** Of a picture of a flat one, a wallpaper, a strip or a rosette. */
+const PLANE = { uEuclidChart: '0', uChildRect: 'vec4(0.0)', uChildDyeRes: '0.0', uChildStarGain: '0.0', uReliefRead: '0.0' };
+
+/**
+ * Each under the name of the whole one that it stands in for. `left`: how much of its text a card builds, by what the first draws of the two take on an M4: how long a program will take is told by its length (first-draw.js). (The one that finds the pixels' places knows nothing of the view: it does for a zoom as well.)
+ */
+export const PLAIN_PROGRAMS = {
+  bakeDisplayUvP: [DISPLAY_VS, withFacts(BAKE_DISPLAY_UV_FS, PIECE), { wall: true, into: 'uv', left: 0.7 }],
+  displayCachedHP: [DISPLAY_VS, withFacts(DISPLAY_CACHED_H_FS, { ...PIECE, ...FAR }), { into: 'shown', left: 0.3 }],
+  displayHFastP: [DISPLAY_VS, withFacts(DISPLAY_H_FAST_FS, { ...SHARP, ...PIECE, ...FAR }), { wall: true, into: 'shutter', left: 0.4 }],
+  displayEP: [DISPLAY_VS, withFacts(DISPLAY_E_FS, { ...SHARP, ...PLANE }), { into: 'shutter shown', atRest: 'shown', moving: 'shutter', left: 0.3 }],
+};
+/** They, by the kind of surface. */
+export const PLAIN = { H: ['bakeDisplayUvP', 'displayCachedHP', 'displayHFastP'], E: ['displayEP'] };
+
+/** Is it a surface of which its programs have no more to know than those say? (By what they are told: two inks whose copies lie on the fluid's grid are none of the display's business, and a copied piece with cusps or funnels has a veil: fluid-veil.js.) */
+export const isPlainPiece = (d) => !!d && (d.kind === 'E' || !(d.cusps?.length || d.colorSym || d.hasFunnel || d.tips?.length || d.cuffs?.length));
+
+/** From this zoom on the ink's relief goes by the ink beside each pixel (inkSlope, fluid-shaders-parts-h.js). */
+export const RELIEF_FROM = 1.25;
+
+/**
+ * May a picture show what the short text of its display has not? Not until the whole one is there, which is asked for here; and so long the window of a zoom does not open. Yes, where there is no short one.
+ */
+export const mayAskMore = (ctx, kind) => !ctx.isShort?.(kind) || ctx.hasWhole(kind);
+
+/**
+ * Which text this picture of the hyperbolic plane takes (F: fluid-display-hyp.js), and what is laid over its ink:
+ *   F.isPlain       it is drawn by the short one
+ *   F.readsRelief   five looks more at every pixel: in a picture that stands and is zoomed into, where one sees an edge of the ink so near, or that shows a film, whose edges are so short. (A moving one is averaged. Nor in one that a figure wears, which stands nearer only to have more pixels where that reads it)
+ *   F.laysStars     the sparks and the specks are laid over the piece's own ink, which has none of them where they have a grid of their own (fluid-sparks-gl.js, apart). A film's picture has them
+ * The slope is not read while the whole text is on its way. What there is no picture without (another surface, a view past 16 times, a window that is open) waits for it (fluid-gl-compile.js, needsWhole).
+ */
+export function choosePlain(ctx, frame, F) {
+  ctx.isWholeAsked = false;
+  const film = !!ctx.filmShown?.(), relief = F.filter === 0 && !ctx.dyeOnly && !frame.shut && ((frame.zoom > RELIEF_FROM && !ctx.worn) || film);
+  F.isPlain = !!ctx.isShort?.('H') && isPlainPiece(ctx.currentDomain) && !frame.G.deep && !F.hypChildOn && !(relief && ctx.hasWhole('H'));
+  F.readsRelief = relief && !F.isPlain;
+  F.laysStars = !!ctx.sparks?.apart && !film;
+}
+/** The same for a flat surface (F: fluid-display-flat.js). Its relief is read in a film's picture alone, and its stars belong to the window. */
+export function chooseFlatPlain(ctx, frame, F) {
+  ctx.isWholeAsked = false;
+  const relief = !ctx.dyeOnly && !!ctx.filmShown?.();
+  F.isPlain = !!ctx.isShort?.('E') && frame.euclidChartId === PLANE_ID && !F.zoomChildOn && !(relief && ctx.hasWhole('E'));
+  F.readsRelief = relief && !F.isPlain;
+}
+
+/** The display's program `key` for that picture; and the one that finds the places of its pixels. */
+export const displayOf = (ctx, key, F) => (F.isPlain && ctx.shortProgram(key)) || ctx[key];
+export const bakeOf = (ctx) => (isPlainPiece(ctx.currentDomain) && ctx.shortProgram?.('bakeDisplayUvP')) || ctx.bakeDisplayUvP;

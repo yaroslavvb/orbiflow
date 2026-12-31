@@ -124,7 +124,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     inkPart: 1,                                             // (what the ink's grid has of its side by that: it is given to it while the picture rests)
     wornAsks: 0, wornWithin: 1, windowHasAll: false,        // (what a figure that wears the picture asks for, and within how much of the disc's radius it reads that; and whether a window of finer ink has all of it: fluid-display-hyp-child.js)
     worn: 0, wornRes: 0,                                    // (how many cells a side a closed figure of the hyperbolic plane that wears the picture asks of the piece's ink: plan-surface.js, coatInk. 0: none does. And how many the grid was given for that: fluid-gl-frame.js, fitGrids)
-    lastRenderArgs: null, lastRenderChart: 'disc', lastRenderZoom: 1, lastRenderTier: 0,
+    lastRenderArgs: null, lastRenderChart: 'disc', lastRenderZoom: 1, zoomToCome: 1, isDeepView: false, isWholeAsked: false, lastRenderTier: 0,
     renderCount: 0, shutCount: 0,
     curShutScale: 1.0, leastShutScale: 1.0,              // (the moving picture's size, and the least it may have)
     lastShut: null, lastFlowTaps: null,

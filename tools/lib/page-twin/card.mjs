@@ -42,10 +42,12 @@ const NUMBERS = /#define\s+(\w+)\s+(\d+)\b|\bint\s+(\w+)\s*=\s*(\d+)\s*;/g, BLOC
 const UNIFORMS = new RegExp(`\\buniform\\s+${PRECISION}(\\w+)\\s+([^;{}]+);`, 'g');
 const AT_PLACE = String.raw`(?:layout\s*\(\s*location\s*=\s*(\d+)\s*\)\s*)?`;
 const INPUTS = new RegExp(`${AT_PLACE}\\b(?:in|attribute)\\s+${PRECISION}(\\w+)\\s+(\\w+)\\s*;`, 'g');
+/** A uniform that the page has written into the text (src/gl-utils.js, withFacts): its type, its name, its numbers. */
+const FACTS = /\bconst\s+(\w+)\s+(u[A-Z]\w*)\s*=\s*(?:vec\d\()?([^;\n)]*)\)?\s*;/g;
 /** What a program's two shaders declare, read from their text: its uniforms (each once), its blocks, its vertex shader's inputs. */
 function declaredBy(program) {
   if (program.declared_) return program.declared_;
-  const uniforms = new Map(), blocks = new Set(), inputs = [];
+  const uniforms = new Map(), blocks = new Set(), inputs = [], facts = new Map();
   for (const { type_, source_ } of program.shaders_) {
     const source = source_.replace(/\/\*[^]*?\*\/|\/\/[^\n]*/g, ' ');
     const numbers = new Map([...source.matchAll(NUMBERS)].map(([, a, x, b, y]) => [a ?? b, Number(x ?? y)]));
@@ -57,10 +59,25 @@ function declaredBy(program) {
         if (!uniforms.has(name)) uniforms.set(name, { name: many === undefined ? name : `${name}[0]`, size, type: typeOf(type) });
       }
     }
+    if (world.card.holdsFacts) {
+      for (const [, type, name, value] of source.matchAll(FACTS)) {
+        const own = value.split(',').map(Number), many = Number(/^vec(\d)$/.exec(type)?.[1] ?? 1);
+        uniforms.set(name, { name, size: 1, type: typeOf(type) }); facts.set(name, own.length < many ? Array(many).fill(own[0]) : own);
+      }
+    }
     if (type_ !== GL.VERTEX_SHADER) continue;
     for (const [, at, type, name] of source.matchAll(INPUTS)) inputs.push({ name, type, location: at === undefined ? inputs.length : Number(at) });
   }
-  return (program.declared_ = { uniforms, blocks: [...blocks], inputs });
+  return (program.declared_ = { uniforms, blocks: [...blocks], inputs, facts });
+}
+/**
+ * With `holdsFacts` (openOnCard's `facts`) the card lists a uniform that is written into a program's text among the others, as no card does. So the page tells the program of it, and a draw that was told another value than the text has is refused: a picture is drawn by a text that does not hold there.
+ */
+function refuseUntrue(program) {
+  for (const [name, value] of program?.told_ ?? []) {
+    const fact = declaredBy(program).facts.get(name);
+    if (fact && value.some((x, i) => Number(x) !== fact[i])) refuse(`a program is told ${name} = ${value.map(Number).join(', ')}, and its text has ${fact.join(', ')}`);
+  }
 }
 
 /** The limits of the card, by the constant that asks for them. An Apple chip's; the phones' are as large where the page looks. */
@@ -166,7 +183,10 @@ const QUESTIONS = {
   getQueryParameter: (query, name) => (name === GL.QUERY_RESULT_AVAILABLE ? world.now >= query.endedAt_ + TIMED_MS : FRAME_NS),
   getBufferSubData() {},
 };
+const tells = (at, ...value) => { if (at && world.card.holdsFacts && declaredBy(at.program_).facts.has(at.uniform_)) (at.program_.told_ ??= new Map()).set(at.uniform_, value); };
 const ANSWERS = {
+  uniform1i: tells, uniform1f: tells, uniform2f: tells, uniform3f: tells, uniform4f: tells,
+  drawArrays() { refuseUntrue(this.program_); },
   createShader(type) { return this.make_('shader', { type_: type, source_: '' }); },
   createProgram() { return this.make_('program', { shaders_: [], locations_: new Map(), linkedAt_: 0, declared_: null }); },
   shaderSource(shader, source) { shader.source_ = String(source); },

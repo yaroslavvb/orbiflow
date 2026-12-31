@@ -18,6 +18,7 @@ import { bindCommonDisplayHUniforms, drawHypPicture, planHypPicture, prepareDeep
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 import { isStripGeom } from './strip-chart.js';
+import { displayOf } from './fluid-display-plain.js';
 import { pieceRound } from './fluid-ring-round.js';
 import { sheetsOf } from './tc-inks.js';
 
@@ -29,13 +30,14 @@ import { sheetsOf } from './tc-inks.js';
  *   hypChildOn    the fine window is shown                         mainOutFbo    where the frame is painted (null: the canvas)
  *   hasCusps, showCusps         the piece has inks of its cusps' own, and this frame shows them
  *   isSmeared, isSharp, filter  it is exposed by the shutter's passes; it is drawn sharp, and with which filter then (planHypPicture)
+ *   isPlain, readsRelief, laysStars   which of the display's texts it takes, and what of a whole one it asks for (fluid-display-plain.js, choosePlain)
  *   canCacheUv, needCuspUv      the places of a sharp picture can be kept, and with the cusps' beside them
  *   shownDyeFbo, linMipObjH     the ink that is shown, and the small picture of its light, or null
  *   didMip        coarser copies of the one or the other are read
  */
 const hypFrame = {
   M: I3, wallCount: 0, isUhp: false, meshMode: 0, meshR: 0, meshYMax: 0, drawVerts: 0,
-  hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, isSmeared: false, isSharp: true, filter: 0, canCacheUv: false, needCuspUv: false,
+  hypChildOn: false, mainOutFbo: null, hasCusps: false, showCusps: false, isSmeared: false, isSharp: true, filter: 0, isPlain: false, readsRelief: false, laysStars: false, canCacheUv: false, needCuspUv: false,
   shownDyeFbo: null, linMipObjH: null, didMip: false,
 };
 
@@ -104,10 +106,10 @@ function paintHypPicture(ctx, frame, F) {
   try {
     if (F.isSharp && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.cusps === F.needCuspUv) {
       frame.uhpPeriod = uvCache.uhpPeriod;
-      const displayCachedHP = ctx.displayCachedHP, u = displayCachedHP.u;
+      const displayCachedHP = displayOf(ctx, 'displayCachedHP', F), u = displayCachedHP.u;
       gl.useProgram(displayCachedHP.prog);
       bindCommonDisplayHUniforms(ctx, frame, F, u, wPx, hPx, F.filter, F.needCuspUv);
-      bindHypChildDisplay(ctx, frame, u, F.hypChildOn, 0, 0, false);
+      bindHypChildDisplay(ctx, frame, F, u, 0, 0, false);
       bindInks(gl, u, ctx.currentDomain.colorSym || null, null);
       gl.uniform1i(u.uDisplayUv, uvCache.fbo.attach(5));
       gl.bindVertexArray(ctx.emptyVao);

@@ -60,6 +60,11 @@ export const uniformNamesOf = (src) => uniformDeclsOf(src).map(({ name }) => nam
 export const wholeText = (src) => src.replace(/\bconst (\w+) (u[A-Z]\w*) = [^;\n]*;/g, 'uniform $1 $2;');
 /** ... and what those are, by name. */
 export const factsOf = (src) => Object.fromEntries([...src.matchAll(/\bconst \w+ (u[A-Z]\w*) = ([^;\n]*);/g)].map(([, name, value]) => [name, Number(value)]));
+/** ... and the same as a uniform is told it, number by number (`vec4(0.0)`: four of them). */
+export const factNumbersOf = (src) => new Map([...src.matchAll(/\bconst (\w+) (u[A-Z]\w*) = (?:vec\d\()?([^;\n)]*)\)?;/g)].map(([, type, name, value]) => {
+  const own = value.split(',').map(Number), many = Number(/^vec(\d)$/.exec(type)?.[1] ?? 1);
+  return [name, own.length < many ? Array(many).fill(own[0]) : own];
+}));
 
 /** Assert balanced (), {}, and [] in GLSL source text. */
 export function checkBalanced(src, label, assert) {
@@ -93,6 +98,7 @@ export function createMockGl({
     texSubImageCalls: 0,
     uboBindings: 0,
     lastDisplayUvUnit: -1,
+    refused: [],
   };
   const uniformNames = new Map();
   const uniformTypes = new Map();
@@ -118,6 +124,10 @@ export function createMockGl({
     if (!rec) { rec = {}; events.uniformsByTag.set(tag, rec); }
     rec[loc.name] = val;
   };
+  // A uniform that is written into a program's text (src/gl-utils.js, withFacts) is listed with the others here, which no card does: what the page tells the program of it is held against the text, and a draw that was told another value is refused. (The page may
+  // catch that: `events.refused` has them all.)
+  const refusal = (p) => { for (const [name, value] of p?.toldFacts || []) if (value.some((x, i) => Number(x) !== p.facts.get(name)[i])) return `${p.tag || 'a program'} is told ${name} = ${value.map(Number).join(', ')}, and its text has ${p.facts.get(name).join(', ')}`; return ''; };
+  const hold = (loc, ...value) => { if (loc?.p?.facts?.has(loc.name)) (loc.p.toldFacts ||= new Map()).set(loc.name, value); };
   const kept = uniforms === 'program';
   const scalar = kept ? keep : uniforms === 'tag' ? byTag : () => {};
   const vector = kept ? keep : () => {};
@@ -131,11 +141,12 @@ export function createMockGl({
     createShader: (type) => ({ id: nextId++, type, src: '' }),
     deleteShader: () => {},
     shaderSource: (s, src) => { s.src = src; },
-    compileShader: (s) => { s.uniforms = uniformDeclsOf(s.src); },
+    compileShader: (s) => { s.uniforms = uniformDeclsOf(wholeText(s.src)); s.facts = factNumbersOf(s.src); },
     getShaderParameter: () => true,
     getShaderInfoLog: () => '',
     attachShader: (p, s) => {
       if (s.uniforms) p.uniforms.push(...s.uniforms);
+      if (s.facts?.size) p.facts = new Map([...(p.facts || []), ...s.facts]);
       if (shaders && s.type === GL_ENUMS.FRAGMENT_SHADER) p.tag = tagShader(s.src);
     },
     linkProgram: (p) => {
@@ -192,6 +203,8 @@ export function createMockGl({
     blendFunc: () => {},
     blendColor: () => {},
     drawArrays: () => {
+      const said = refusal(curProg);
+      if (said) { events.refused.push(said); throw new Error(said); }
       events.drawArraysCalls++;
       const tag = curProg ? curProg.tag : 'unknown';
       events.drawsByTag.set(tag, (events.drawsByTag.get(tag) || 0) + 1);
@@ -200,15 +213,15 @@ export function createMockGl({
     drawArraysInstanced: () => gl.drawArrays(),
     drawElementsInstanced: () => {},
     blitFramebuffer: () => {},
-    uniform1i: (l, x) => { if (l && l.name === 'uDisplayUv') events.lastDisplayUvUnit = x; scalar(l, x); },
+    uniform1i: (l, x) => { if (l && l.name === 'uDisplayUv') events.lastDisplayUvUnit = x; hold(l, x); scalar(l, x); },
     uniform1iv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform2i: (l, x, y) => vector(l, [x, y]),
     uniform2iv: (l, v) => vector(l, kept ? Array.from(v) : v),
-    uniform1f: (l, x) => scalar(l, x),
+    uniform1f: (l, x) => { hold(l, x); scalar(l, x); },
     uniform1fv: (l, v) => vector(l, kept ? Array.from(v) : v),
-    uniform2f: (l, x, y) => vector(l, [x, y]),
-    uniform3f: (l, x, y, z) => vector(l, [x, y, z]),
-    uniform4f: (l, x, y, z, w) => vector(l, [x, y, z, w]),
+    uniform2f: (l, x, y) => { hold(l, x, y); vector(l, [x, y]); },
+    uniform3f: (l, x, y, z) => { hold(l, x, y, z); vector(l, [x, y, z]); },
+    uniform4f: (l, x, y, z, w) => { hold(l, x, y, z, w); vector(l, [x, y, z, w]); },
     uniform2fv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform3fv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform4fv: (l, v) => vector(l, kept ? Array.from(v) : v),

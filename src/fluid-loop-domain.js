@@ -137,7 +137,7 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
         remapWays: remap?.ways ?? null,
         over: remap,
         burst: pieceBurst(devLoop, burstIn),
-        chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined,
+        chart: typeof deps.getChartKind === 'function' ? deps.getChartKind() : undefined, zoom: deps.getDisc?.()?.zoom,
       });
       if (!preserve) { loop.needsSeed = true; loop.seedRemaining = 0; }
     }

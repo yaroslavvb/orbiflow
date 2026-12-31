@@ -15,7 +15,7 @@ export const world = {
                         // worked out once for each value of it
   screen: { width: 1470, height: 760, dpr: 2, touch: false, dark: true, still: false, beats: 1 },     // still: he asks for little
                         // motion; beats: how often it is drawn in a 60th of a second
-  card: { renderer: '', vendor: '', compilesBeside: false, timesItself: false },            // (card.mjs)
+  card: { renderer: '', vendor: '', compilesBeside: false, timesItself: false, holdsFacts: false },            // (card.mjs)
   isAnswered: false,    // what the page fetches is taken, by an answer made up here (network.mjs)
   beside: null,         // (address) => the bytes of a file that stands beside the page, or null (network.mjs)
 };
