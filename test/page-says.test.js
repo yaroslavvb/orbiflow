@@ -193,13 +193,13 @@ test('a rigid surface with a cone point or a cusp inside its mirror is no polygo
 test('the page has one spelling for its own words, that of its "Color": on its keys, in its lists and lines, and for a reader of the screen; and what the Time tab calls an offset is one in all that is said there', async () => {
   // (the stories in the (i) card and in the book have a spelling of their own; a worker and a shader say nothing)
   const { transformSync } = await import('esbuild'), STORIES = /^(?:about-html|cards|cards-data|describe|famous-data|\w+-worker-data)\.js$/, SHADER = /\b(?:vec[234]|uniform|float|gl_\w+)\b/;
-  const OTHER = /(?<![-\w#."=])(?:re|un)?(?:colou|neighbou|favou)r\w*(?![-="(])|(?<![-\w#."=])centr(?:e|ing)\w*(?![-="(])|\bcross-cap/gi, found = [], src = path.join(REPO, 'src');
+  const OTHER = /(?<![-\w#."=])(?:re|un)?(?:colou|neighbou|favou)r\w*(?![-="(])|(?<![-\w#."=])centr(?:e|ing)\w*(?![-="(])|\bcross-cap/gi, found = [];
   const look = (file, words) => { for (const w of words) for (const [is] of w.matchAll(/^tc-/.test(file) ? new RegExp(`${OTHER.source}|\\bdelay(?:s|ed)?\\b`, 'gi') : OTHER)) found.push(`${file}: "${is}" in ${w.slice(0, 120)}`); };
-  for (const file of fs.readdirSync(src).filter((f) => f.endsWith('.js') && !STORIES.test(f))) {
-    const { code } = transformSync(fs.readFileSync(path.join(src, file), 'utf8'), { charset: 'utf8', minifyWhitespace: true, legalComments: 'none' });      // (its comments go)
+  for (const file of fs.readdirSync(path.join(REPO, 'src')).filter((f) => f.endsWith('.js') && !STORIES.test(f))) {
+    const { code } = transformSync(fs.readFileSync(path.join(REPO, 'src', file), 'utf8'), { charset: 'utf8', minifyWhitespace: true, legalComments: 'none' });      // (its comments go)
     look(file, (code.match(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) ?? []).filter((w) => / /.test(w) && !SHADER.test(w)));
   }
-  const html = fs.readFileSync(path.join(src, 'page.template.html'), 'utf8').replace(/<!--[^]*?-->/g, '');
+  const html = fs.readFileSync(path.join(REPO, 'src', 'page.template.html'), 'utf8').replace(/<!--[^]*?-->/g, '');
   look('page.template.html', [...html.matchAll(/(?:aria-label|title|placeholder)="([^"]*)"|>([^<>]+)</g)].map(([, said, text]) => said ?? text));
   assert.deepEqual(found, []);
 });

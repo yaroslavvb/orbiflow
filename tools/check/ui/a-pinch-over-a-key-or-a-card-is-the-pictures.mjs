@@ -3,17 +3,17 @@ import { section, errors, ok, openBare, rest, waitFrames } from '../harness.mjs'
 
 // Two fingers that part on a trackpad magnify the picture. Until Wed 30 Dec 2026 they magnified the whole page where the pointer stood on the bar or on a card: the bar ran out of the window, and nothing over the picture brought it back, for the
 // picture takes every pinch for itself. A pass over the live page found it (Hub #664). Here with Chrome's own pinch, which magnifies a page as a hand's does; that every key and every card is in it: test/keys-after-a-press.test.js, in Node.
-const P = 'k=632&print=clocks&dec=0', SURFACE = 'k=oo&print=clocks&tab=surface&dec=0';
+const SWIRLS = 'k=632&print=clocks&dec=0', SURFACE = 'k=oo&print=clocks&tab=surface&dec=0';
 /** Over what, how it comes up, and what grows: 'zoom' the pattern, 'eye' the figure, 'zip' the patch; '' nothing, where one thing lies over all of the page. (Unfold plays as it opens, and past its middle the pattern has the hand.) */
 const OVER = {
-  'the picture itself': [P, null, '#c2', 'zoom'],
-  'a key of the bar': [P, null, '#print-pick', 'zoom'],
-  'the frame meter': [P, null, '#fps-meter', 'zoom'],
-  'the list of the prints': [P, () => document.getElementById('print-pick').click(), '#print-menu', 'zoom'],
-  'Time + Color': [P, (o) => o.tcCard('color'), '#tc-pop', 'zoom'],
-  'Play\'s card': [P, (o) => o.path.open(), '#path-pop', 'zoom'],
-  'the book': [P, () => document.getElementById('famous-key').click(), '#famous', ''],
-  'the (i) card': [P, () => document.getElementById('info-btn').click(), '#about', ''],
+  'the picture itself': [SWIRLS, null, '#c2', 'zoom'],
+  'a key of the bar': [SWIRLS, null, '#print-pick', 'zoom'],
+  'the frame meter': [SWIRLS, null, '#fps-meter', 'zoom'],
+  'the list of the prints': [SWIRLS, () => document.getElementById('print-pick').click(), '#print-menu', 'zoom'],
+  'Time + Color': [SWIRLS, (o) => o.tcCard('color'), '#tc-pop', 'zoom'],
+  'Play\'s card': [SWIRLS, (o) => o.path.open(), '#path-pop', 'zoom'],
+  'the book': [SWIRLS, () => document.getElementById('famous-key').click(), '#famous', ''],
+  'the (i) card': [SWIRLS, () => document.getElementById('info-btn').click(), '#about', ''],
   'the bar, with the Surface in front': [SURFACE, null, '#tab-surface', 'eye'],
   'the board of the drawings': [SURFACE, (o) => o.surfaceViews.open(), '#sv-board', 'eye'],
   'the slider of Unfold': [SURFACE, (o) => o.unfold.open(), '#unf-range', 'eye|zoom'],
@@ -53,7 +53,7 @@ section('a pinch on a trackpad magnifies the picture in front, also where the po
     await at?.ctx.close();
   };
   const fingers = async () => {
-    const { ctx, page } = await openBare(phone, P), [, picture] = await pinchOver(page, '#c2', true);
+    const { ctx, page } = await openBare(phone, SWIRLS), [, picture] = await pinchOver(page, '#c2', true);
     await page.evaluate(() => window.orbiflow.tcCard('color')); await waitFrames(page, 30);
     const [, card] = await pinchOver(page, '#tc-pop', true);
     await ctx.close();

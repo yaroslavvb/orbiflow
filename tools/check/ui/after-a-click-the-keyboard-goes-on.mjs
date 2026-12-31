@@ -4,25 +4,25 @@ import { section, errors, ok, openBare, rest, waitFrames } from '../harness.mjs'
 // A browser leaves the keyboard on the key that a hand has pressed. Until Wed 30 Dec 2026 Space pressed that key once more (the list opened again, the whole screen went), after a slider was drawn no key did anything until the picture was
 // clicked, Escape did not reach the board of the drawings after a drag on the model, and the first key after any drag put a frame round the whole window that stayed. A pass over the live page found them (Hub #664). Here they are with a real
 // mouse, a finger and the Tab key; over all that can be pressed in every state of the page: test/keys-after-a-press.test.js, in Node.
-const P = 'k=632&print=clocks&dec=0', DRAW = 'k=632&print=draw&dec=0', SURFACE = 'k=oo&print=clocks&tab=surface&dec=0', CUT = 'k=oo&print=clocks&dec=1';
+const SWIRLS = 'k=632&print=clocks&dec=0', DRAW = 'k=632&print=draw&dec=0', SURFACE = 'k=oo&print=clocks&tab=surface&dec=0', CUT = 'k=oo&print=clocks&dec=1';
 /** What is pressed, one thing after another: of each kind of key one, on the bar, in the lists and the cards, on the picture and in the strips. */
 const PRESSES = {
-  'the key of the prints, its list up': [P, ['#print-pick']],
-  'a print of that list': [P, ['#print-pick', '#print-menu [data-print="jets"]']],
-  'a view of its list': [P, ['#views-key', '#views-rows [data-view="riemann"]']],
-  'the middle key': [P, ['#reset2']],
-  'the frame meter': [P, ['#fps-meter']],
-  'the whole screen': [P, ['#full-btn']],
-  'a color of Time + Color': [P, ['#print-tc', '#tc-pop [data-act="col"][data-val="1"]']],
+  'the key of the prints, its list up': [SWIRLS, ['#print-pick']],
+  'a print of that list': [SWIRLS, ['#print-pick', '#print-menu [data-print="jets"]']],
+  'a view of its list': [SWIRLS, ['#views-key', '#views-rows [data-view="riemann"]']],
+  'the middle key': [SWIRLS, ['#reset2']],
+  'the frame meter': [SWIRLS, ['#fps-meter']],
+  'the whole screen': [SWIRLS, ['#full-btn']],
+  'a color of Time + Color': [SWIRLS, ['#print-tc', '#tc-pop [data-act="col"][data-val="1"]']],
   'the pencil': ['k=632&print=jets&dec=0', ['#draw-btn']],
-  'the tab of the pattern': [P, ['#tab-pattern']],
+  'the tab of the pattern': [SWIRLS, ['#tab-pattern']],
   'an ink of the drawing bar': [DRAW, ['#draw-bar [data-tool="pen"]', '#draw-bar [data-ink="c1"]']],
   'the key of Unfold\'s strip': [SURFACE, ['#unf-open', '#unf-next']],
 };
 /** What is drawn along, and what brings it up. */
 const SLIDERS = {
   'the Length of a cut': [CUT, null, '#cards .card[data-open="1"] input[id^="len"]'],
-  'the pace in Play\'s card': [P, () => window.orbiflow.path.open(), '#path-rate'],
+  'the pace in Play\'s card': [SWIRLS, () => window.orbiflow.path.open(), '#path-rate'],
   'Unfold\'s own': [SURFACE, () => window.orbiflow.unfold.open(), '#unf-range'],
 };
 
@@ -65,7 +65,7 @@ const tabTo = async (page, id) => { for (let i = 0; i < 60; i++) { await page.ke
 section('his note of Sat 12 Dec 2026, 17:24 ("basically, space is there to pause things"): after a click or a tap on a key Space pauses what is in front, and presses nothing', async () => {
   const err0 = errors.length;
   const tour = async (id) => {
-    const { ctx, page } = await openBare(screenOf(id), P), hand = await handOn(page, pick(id)[0].touch), bad = [];
+    const { ctx, page } = await openBare(screenOf(id), SWIRLS), hand = await handOn(page, pick(id)[0].touch), bad = [];
     for (const [name, [hash, presses]] of Object.entries(PRESSES)) {
       await fresh(page, hash);
       for (const q of presses) await hand.press(q);
@@ -77,10 +77,10 @@ section('his note of Sat 12 Dec 2026, 17:24 ("basically, space is there to pause
   };
   /** By the Tab key a key has Space, as whoever goes about by the keyboard expects; and once a hand has pressed anything it is the page's again. */
   const byTab = async () => {
-    const { ctx, page } = await openBare(screenOf('laptop'), P);
+    const { ctx, page } = await openBare(screenOf('laptop'), SWIRLS);
     const there = await tabTo(page, 'print-pick'); await key(page, 'Space', 8); const a = await read(page);
     await key(page, 'Escape', 8); await key(page, 'ArrowDown', 8); await key(page, 'ArrowDown'); await key(page, 'Enter', 12); const b = await read(page);
-    await fresh(page, P); await page.click('#print-pick'); await key(page, 'ArrowDown'); await key(page, 'ArrowDown'); const c = await read(page); await key(page, 'Space', 12); const d = await read(page);
+    await fresh(page, SWIRLS); await page.click('#print-pick'); await key(page, 'ArrowDown'); await key(page, 'ArrowDown'); const c = await read(page); await key(page, 'Space', 12); const d = await read(page);
     await ctx.close();
     return { there, up: a.up, chosen: b.print, along: c.on, line: d.print };
   };
@@ -95,7 +95,7 @@ section('his note of Sat 12 Dec 2026, 17:24 ("basically, space is there to pause
 section('after a slider was drawn G, + and 0 do what they say, and the slider keeps the arrows', async () => {
   const err0 = errors.length;
   const tour = async (id) => {
-    const { ctx, page } = await openBare(screenOf(id), P), { touch } = pick(id)[0], hand = await handOn(page, touch), all = [];
+    const { ctx, page } = await openBare(screenOf(id), SWIRLS), { touch } = pick(id)[0], hand = await handOn(page, touch), all = [];
     for (const [name, [hash, open, slider]] of Object.entries(SLIDERS)) {
       await fresh(page, hash); if (open) { await page.evaluate(open); await waitFrames(page, 30); }
       const at = () => page.evaluate((q) => document.querySelector(q).value, slider), first = await at(), bad = [];
