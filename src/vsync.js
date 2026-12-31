@@ -672,11 +672,11 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     } else if (!has(a) || !(tPres[a % ring] > 0)) {
       return;
     }
-    // (drawn before the page went out of sight and shown when it came back: the one before it was looked at until the page
-    // went, and no longer. His phone had a freeze of some seconds at every return to the tab, 53 of the 55 that its browser
-    // told of from 12 to 23 Dec 2026)
-    const gone = tRaf[ib] <= goneT && tPres[ib] > goneT, dP = (gone ? goneT : tPres[ib]) - tPres[a % ring], over = dP - want;
-    if (gone && !(over > SHOWN_LATE_MS + coarsePresMs)) return;
+    // (drawn before the page went out of sight, and shown when it came back: how long the one before it was looked at nobody can say. His phone had
+    // a freeze of some seconds at every return to the tab, 53 of the 55 that its browser told of from 12 to 23 Dec 2026. Then it was taken to have stood until
+    // the page went; but Chrome on Android gives no frame for 60 to 250 ms before it says so, and slows the page down: 20 of 38 returns still began with a loss)
+    if (tRaf[ib] <= goneT && tPres[ib] > goneT) return;
+    const dP = tPres[ib] - tPres[a % ring], over = dP - want;
     judged[ib] = 1;
     shown++;
     if (shownGap && pos[ib] > GRACE_FRAMES) tell(onShownGap, { at: tRaf[ib], frame: b, missedFrames: b - a - 1, dP, over });

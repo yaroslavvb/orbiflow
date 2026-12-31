@@ -804,7 +804,8 @@ const UNCOUNTED = ['onsetPictures', 'freezePictures', 'coveredPictures'];
  * in it as the worst of them and one by one: a week's freezes were 5,500 pictures, and no total had them.)
  *   onsetPictures     lost among the first pictures of its motions (`onsetSkips` is how many of those came late)
  *   freezePictures    lost in its stops of more than a second
- *   coveredPictures   not drawn for a window that another one covered: nobody lost those (covered-clock.js)
+ *   coveredPictures   not drawn for a window that another one covered: nobody lost those (covered-clock.js). Until Thu 31 Dec 2026 they stood in
+ *                     `lostPictures` where the window came free again within a second, so a build of before is set beside a newer one by the two added up
  *   pictureMs         the time that a picture has: a sixtieth of a second, or what the screen can do (clock-rate.js)
  * `before` is what this gave as `counts` for the report before (null: from nothing), and `note` the same in one line, where
  * there is something to say: a collector that knows none of these fields keeps its notes.

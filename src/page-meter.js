@@ -195,7 +195,7 @@ export function createPageMeter(deps) {
         source: printKind(),
       });
     },
-  }), { onTold: () => syncChanged() });
+  }), { onTold: () => syncChanged(), onFree: () => latencyMeter.breakStreak() });
   const faceChanged = () => { metaDirty = true; schedulePaintLatency(true); };
   const popsChanged = () => { faceChanged(); deps.getSkipLog()?.onPopsChanged(); };
   const fidelity = createFidelityTracker({
@@ -287,7 +287,7 @@ export function createPageMeter(deps) {
     if (!gm || typeof gm !== 'object') return false;
     // A fallback snapshot can have the same name without a monitor.
     if (!Number.isFinite(gm.gpuSampleSeq) && !Number.isFinite(gm.gpuFenceSeq)) return false;
-    if (syncMon.holding()) { const then = { ...gm }; return syncMon.inTurn(() => noteGpuMetrics(then, now)); }
+    if (syncMon.holding()) { const then = { ...gm }; return syncMon.inTurn(() => noteGpuMetrics(then, now), gm.gpuInFlight > 0 ? gm.gpuQueueMs : 0); }
     const src = String(gm.source || '');
     let cur = gpuCursors.get(src);
     if (!cur) {

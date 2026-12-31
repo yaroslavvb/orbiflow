@@ -6,7 +6,7 @@
 // an episode of 0 skips (37049).
 //
 // Swept here: every place among a motion's first pictures, the script, the handover, the clock and the browser's own times as
-// the witness, screens of 60, 120 and 100 Hz, and stops from 40 ms to ten seconds.
+// the witness, screens of 60, 120 and 100 Hz, stops from 40 ms to ten seconds, and the last picture before he leaves the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyncMonitor } from '../src/vsync.js';
@@ -105,15 +105,33 @@ test('a page that comes back has not been frozen while it was away, by the brows
   near(sums(mon).frozen, 2000 / T, 1, 'a card that was stuck for 2 s');
 });
 
-test('and what stood still until the page went out of sight was seen to: its last picture took 600 ms to draw', () => {
-  // (its browser shows that one when the page comes back: until Wed 23 Dec 2026 the time away was counted with it, or, of more than a second, nothing)
-  for (const slept of [250, 5000]) for (const [ms, script, went] of [[T, 600, 610], [4 * T, 2, 5], [T, 2, 5]]) {
-    const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false }), page = monitorOnBeats(mon).play([...steady(39), { ms, script }]), last = page.t(), left = last + went;
-    mon.away(left); mon.away(left + slept);
-    for (const [s, at] of mon.trace()) mon.presented(s, at === last ? left + slept + 20 : at + 30);
-    near(sums(mon).counted, Math.max(0, (left - (last - ms + 30)) / T - 1), 0.26, `${ms.toFixed(0)} ms after the one before, a script of ${script} ms, away for ${slept} ms`);
-    assert.deepEqual([sums(mon).first, sums(mon).frozen], [0, 0]);
+test('the last picture before he leaves is not judged: his browser shows it when the page comes back', () => {
+  // (Until Wed 23 Dec 2026 the time away was counted with it, and until Thu 31 Dec what the one before it had stood until the page went. But Chrome on Android gives the page no frame for 60 to 250 ms before it says "hidden", and slows it
+  // down: of 38 returns of a week 20 began so with a loss, at 0 ms. Those are the times of nine of the reports: from the sight of the picture before to "hidden", how long the last one took, and how late its script began. 71.5 pictures were lost in them.)
+  const HIS = [[259, 107.2, 56.4], [163, 68, 43.9], [196, 52.9, 20], [135, 46.8, 2.1], [94, 44.3, 28.3], [146, 37.8, 12.6], [109, 35, 14.3], [104, 31.5, 11.7], [134, 3, 0.5]];
+  for (const slept of [250, 5000, 60000]) for (const [k, [went, took, late]] of HIS.entries()) {
+    const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false }), page = monitorOnBeats(mon);
+    let told = -1;
+    const tell = (upTo) => { for (const [s, at] of mon.trace(told)) if (at <= upTo) { mon.presented(s, at + 46); told = s; } };      // (his browser says so three pictures later)
+    for (let i = 0; i < 100; i++) { page.play(steady(2)); tell(page.t() - 46); }
+    page.play([{ ms: T, waited: late, script: took - late - 1 }]);
+    const last = page.t(), left = last - T + 46 + went;
+    tell(last - 1);
+    mon.away(left); mon.rest(); mon.away(left + slept);
+    mon.presented(200, left + slept + 90);
+    page.play([left + slept - last + 16, ...steady(40)]);
+    assert.deepEqual([mon.skips(), sums(mon), mon.stats().events.length], [0, { counted: 0, first: 0, frozen: 0 }, 0], `report ${k + 1}, away for ${slept} ms`);
   }
+  // (nor is one that he waited for, 600 ms: how long the one before it was looked at nobody can say. That the page was busy for so long the episode has as its longest work)
+  const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false }), page = monitorOnBeats(mon).play([...steady(39), { ms: T, script: 600 }]), last = page.t();
+  mon.away(last + 610); mon.away(last + 5000);
+  for (const [s, at] of mon.trace()) mon.presented(s, at === last ? last + 5020 : at + 30);
+  assert.deepEqual([mon.skips(), Math.round(mon.stats().worstMs)], [0, 601]);
+  // and what he saw before he left is counted, with its picture's own word
+  const seen = createSyncMonitor({ targetHz: 60, trust: true, late: false }), then = monitorOnBeats(seen).play([...steady(30), { ms: T, script: 60 }, 60, T]), end = then.t();
+  for (const [s, at] of seen.trace()) if (at < end) seen.presented(s, at + 30 + (s === 30 ? 60 - T : 0));
+  seen.away(end + 90); seen.away(end + 5000); seen.presented(32, end + 5020);
+  near(sums(seen).counted, 60 / T - 1, 0.26, 'the picture before took 60 ms');
 });
 
 test('what a motion\'s last picture lost is counted too where its browser tells of it when the next one has begun', () => {
