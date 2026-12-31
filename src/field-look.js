@@ -10,7 +10,7 @@
 //   1   Gems: the Crystal's colors, each a gem lit from the eye, in a gold setting (four colors and more: silver, for amber is an ink then). Where two are alike they are one gem, whose color goes over
 //   2   Storm: gold where it is up and blue where it is down, a dark vein between, a pearl at every core; under a law of colors the crests of each
 //   3   States: the Quantum's, a wheel of five hues that goes round once a period, or so many inks
-//   4   Nets: the light that the Pool's water gathers on its floor, one net for each color
+//   4   Nets: the light that the Pool's water gathers on its floor, one net for each color. Its lines get as thin as the picture lets them, and a pixel has the mean of the light over itself
 //
 // Where a wave is finer than the pixels the Rings and the Gems go over into their mean, and all of them where the copies are (uEven), so that a rim, a cusp and the point at infinity are one even tone.
 
@@ -135,6 +135,14 @@ vec3 statesAt(vec2 p, int kind, vec4 k) {
   return fromLight(light / float(uWays));
 }
 
+// (the light where the water spreads it by D: one over the root of D^2 and FINEST^2. Over a pixel D changes evenly, and so the mean of it there has a form of its own: that, over a little more than a pixel, for a line that lies aslant. Told at the
+// pixel's middle, and made dimmer the quicker D changes, a line about as thin as a pixel was a row of dots with a fifth of its light)
+const float FINEST = 0.14, OVER = 0.6;
+float arsh(float x) { return sign(x) * log(abs(x) + sqrt(x * x + 1.0)); }
+float gathered(float D) {
+  float a = abs(D) / FINEST, w = max(0.02, OVER * length(vec2(dFdx(D), dFdy(D)))) / FINEST;
+  return (arsh(a + w) - arsh(a - w)) / (2.0 * FINEST * w);
+}
 vec3 netsAt(vec2 p, int kind, vec4 k) {
   // (how much the water spreads the light that falls on it, or gathers it: a line where it is nothing. In the inks' own order, so that it goes on over a wall that changes them, and a pixel beside one is told how quickly it changes)
   // (of two sides each has a net of its own, and which is which goes over at every wall that turns the surface over)
@@ -150,8 +158,7 @@ vec3 netsAt(vec2 p, int kind, vec4 k) {
   }
   for (int j = 0; j < 16; j++) {
     if (j >= uInks * uWays) break;
-    float w = 0.8 * min(1.0, length(vec2(dFdx(D[j]), dFdy(D[j])))), I = inversesqrt(D[j] * D[j] + 0.0196 + w * w);
-    f[j % uInks] += 0.2 * pow(max(0.0, I - 0.7), 1.2);
+    f[j % uInks] += 0.2 * pow(max(0.0, gathered(D[j]) - 0.7), 1.2);
   }
   return mixed(f);
 }

@@ -13,6 +13,7 @@ import { STEPS_FS } from '../src/field-equations.js';
 import { FIELD_FS } from '../src/field-shaders.js';
 import { EQUATIONS, buildFields, carryFields } from '../src/fields.js';
 import { shader } from './_glsl-card.js';
+import { beside, glsl } from './_glsl-lines.js';
 
 afterEach(() => tcClear());
 
@@ -111,5 +112,22 @@ test('the Quantum as it comes out: its picture goes on over every wall at every 
       }
     }
     assert.ok(cut / seenAt < 0.05 + 2.5 * (within / seenAt), `${sig} ${law}: ${(cut / seenAt).toFixed(3)} over the walls, ${(within / seenAt).toFixed(3)} beside them`);
+  }
+});
+
+test('a line of the Pool\'s light has all of its light on the pixels about it, however thin it is and wherever it lies between two of them', () => {
+  // (made dimmer the quicker the water's lens changes, a line as thin as a pixel had a fifth of its light, and was a row of dots where it ran aslant: seen on the rims of the rings, Thu 31 Dec 2026)
+  let D = 0;
+  const [FINEST, OVER] = /const float FINEST = ([\d.]+), OVER = ([\d.]+);/.exec(FIELD_FS.E).slice(1).map(Number), light = glsl(FIELD_FS.E, { FINEST, OVER }), of = 12;
+  for (const quick of [0.05, 0.3, 1, 3]) {
+    // (the lens goes through nothing at a place between two pixels, and changes by `quick` from each to the next)
+    const whole = (2 * Math.asinh((40.5 * quick) / FINEST)) / quick, sums = Array.from({ length: of }, (_, k) => {
+      let sum = 0;
+      for (let i = -40; i <= 40; i++) sum += beside((way) => { D = quick * (i + k / of - 0.5 + (way === 1 ? 1 : 0)); }, () => light('gathered', D));
+      return sum;
+    });
+    const mean = sums.reduce((a, b) => a + b) / of;
+    assert.ok(Math.abs(mean / whole - 1) < 0.02, `${quick} a pixel: ${(mean / whole).toFixed(3)} of the light`);
+    for (const s of sums) assert.ok(Math.abs(s / whole - 1) < 0.2, `${quick} a pixel: ${(s / whole).toFixed(2)} of the light where the line lies ${sums.indexOf(s)} twelfths over`);
   }
 });
