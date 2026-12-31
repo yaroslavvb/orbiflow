@@ -22,15 +22,15 @@ function pictureOf(k, chart, size) {
   };
   return Object.assign(S, { steps, step, own, seen, up, hand: {}, tells: (type, id) => S.say(type, id, S.hand[id].at, { pointerType: S.hand[id].type }) });
 }
-/** A hand goes `by` in each of nine pictures, and in the tenth another comes to it (`joins`: what it is, and what the two do then), or one of two goes, or a third comes: ten pictures of that, and all stand. */
-function comesOrGoes(S, by, { hand = 'touch', joins, two, lifts, third, both, stays = true, parts }) {
+/** A hand goes `by` in each of nine pictures, and in the tenth another comes to it (`joins`: what it is, and what the two do then), or one of two goes (`stands`: it has not moved in that picture), or a third comes: ten pictures of that, and all stand. */
+function comesOrGoes(S, by, { hand = 'touch', joins, two, lifts, stands, third, both, stays = true, parts }) {
   const { steps, step, hand: H, tells } = S, [w, h] = S.size, start = [w / 2 - 10 * by[0] - (two ? 40 : 0), (S.up ? h / 2 - S.up : 0.45 * h) - 10 * by[1]];
   const down = (id, type, at) => { H[id] = { type, at }; tells('pointerdown', id); }, goes = (id, share = 1) => { const q = H[id]; q.at = q.at.map((v, i) => v + share * by[i]); tells('pointermove', id); }, up = (id) => { tells('pointerup', id); delete H[id]; };
-  const beside = (dx, dy) => H[1].at.map((v, i) => v + [dx, dy][i]), all = () => { for (const id of Object.keys(H)) goes(+id); };
+  const beside = (dx, dy) => H[1].at.map((v, i) => v + [dx, dy][i]), all = (but) => { for (const id of Object.keys(H)) if (+id !== but) goes(+id); };
   step(() => { down(1, hand, start); if (two) down(2, hand, beside(80, 60)); });
-  for (let i = 0; i < 9; i++) step(all);
+  for (let i = 0; i < 9; i++) step(() => all());
   const from = steps.length;
-  step(() => { all(); if (joins) down(2, joins, beside(-70, 110)); if (lifts) up(lifts); if (third) down(3, hand, beside(20, 160)); });
+  step(() => { all(stands && lifts); if (joins) down(2, joins, beside(-70, 110)); if (lifts) up(lifts); if (third) down(3, hand, beside(20, 160)); });
   for (let i = 1; i <= 10; i++) step(() => { if (both === i) { up(1); up(2); } if (parts) { goes(1, 0.5); goes(2, -0.5); } else if (joins && stays) { if (H[1]) goes(1); } else all(); });
   for (let i = 0; i < 24; i++) step();
   return from;
@@ -55,7 +55,7 @@ test('a second pointer comes to one that moves the picture, a finger, a pencil o
 
 test('one of two that slide the picture lifts, whichever, or a third comes to them: it goes on at the pace that it had, and does not set off anew', () => {
   const bad = [];
-  for (const size of [PHONE, IPAD]) for (const [k, chart] of VIEWS) for (const hand of ['touch', 'pen']) for (const act of [{ lifts: 1 }, { lifts: 2 }, { third: true }]) for (const by of [[12, 0], [0, -9]]) {
+  for (const size of [PHONE, IPAD]) for (const [k, chart] of VIEWS) for (const hand of ['touch', 'pen']) for (const act of [{ lifts: 1 }, { lifts: 2 }, { lifts: 2, stands: true }, { third: true }]) for (const by of [[12, 0], [0, -9]]) {
     if (hand === 'pen' && act.third) continue;                                 // (a third pencil is no hand of this kind)
     const S = pictureOf(k, chart, size), from = comesOrGoes(S, by, { hand, two: true, ...act }), { steps } = S, pace = steps[from - 1], said = `${k} on ${chart}, ${size[0]} wide, two of ${hand}, ${JSON.stringify(act)}, by ${by}: ${told(steps, from)}`;
     const most = Math.max(...steps.slice(from, from + 11).map((v, i) => v / Math.max(9, steps[from + i - 1], steps[from + i - 2])));

@@ -325,7 +325,7 @@ export function attachPatternGestures(
   // (two taps on one place: takesBack undoes what the first of them has done, and tapFrom is how near the picture was as the second came)
   const taps = createTaps();
   let takesBack = null, tapFrom = 0;
-  const TWIN_SYNC_MS = 22, TWIN_PARTNER_MS = 50;
+  const TWIN_SYNC_MS = 22, TWIN_PARTNER_MS = 50, LATE = 0.7;
   const twinPend = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x0: 0, y0: 0, mx: 0, my: 0, has: false };
   const twinCarry = { dx: 0, dy: 0, turn: 0, dLogZ: 0, x: 0, y: 0, left: 0 };
   let twinPairAt = -1e9, twinGapMs = 0, twinBurstGap = 0, twinStepPrev = 0;
@@ -476,8 +476,8 @@ export function attachPatternGestures(
     if (!place.held()) {
       if (!asksForPlace(ev) && !(ev.pointerType === 'touch' && theirs.filter(([, q]) => q.touch).length === 2)) return false;
       invalidateRect();
-      // (a strip went with them along its line, and what goes round a middle of its own did not go their way at all)
-      const goes = pairWent() && !onRing() && !goesRound() ? [1, D.lockY ? 0 : 1] : [0, 0];
+      // (as far as the two slid it, it goes on with the three. A strip went along its line alone, and a ring did not go their way at all)
+      const slid = twin && !onRing() ? (wentAlong(twin.ids[0]) + wentAlong(twin.ids[1])) / 2 : 0, goes = [slid, D.lockY ? 0 : slid];
       if (twin) stepTwin(performance.now(), NaN, true);
       flush(); flushSoftDrag();
       run = null; twin = null; twinGo = null; round.drop(); last = null; trail = [];
@@ -939,10 +939,10 @@ export function attachPatternGestures(
   };
   /** Is it a rosette that is kept by its point, on its own plane, where a slide turns it round that (page-camera.js, slideFlat)? */
   const goesRound = () => D.kept && D.euclidChart === 'plane';
-  /** What the two did last (queueTwinPair), if they are on the move. */
+  /** What the two have done of late (queueTwinPair), if they are on the move. */
   const pairWent = () => (twin && performance.now() - Math.max(...twin.moveAt) < TWIN_PARTNER_MS ? twin.went : null);
   /**
-   * How much of the last step of the finger that is left as the other one lifts, 0 to 1, the picture had slid along with, under both: all of it where they went side by side, and none of it where they parted or turned, for that is no slide and ends with them. (Of a ring: by the turn that came nearest to what both did,
+   * How much of the last steps of the finger that is left as the other one lifts, 0 to 1, the picture had slid along with, under both: all of it where they went side by side, and none of it where they parted or turned, for that is no slide and ends with them. (Of a ring: by the turn that came nearest to what both did,
    * beside the finger's own. A rosette that is kept by its point goes round that as a hand far from it has it go, and the two between them had it go otherwise)
    */
   const wentAlong = (lifts) => {
@@ -1693,7 +1693,7 @@ export function attachPatternGestures(
     twin.mask = 0;
     twin.solo = 0;
     if (!a || !b) return;
-    const was = twin.was, now = [[a.x, a.y], [b.x, b.y]];
+    const was = twin.was, now = [[a.x, a.y], [b.x, b.y]], isOn = t - twinPairAt < TWIN_PARTNER_MS;
     twin.was = now;
     if (twinPairAt > -1e8) {
       const gap = t - twinPairAt;
@@ -1714,7 +1714,9 @@ export function attachPatternGestures(
     const turn = (!D.lockY && apart) ? -Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) : 0;
     const rawLogZ = apart ? Math.log(d1 / d0) : 0;
     const dLogZ = Math.abs(rawLogZ) > 1e-6 ? Math.max(-0.5, Math.min(0.5, rawLogZ)) : 0;
-    twin.went = { dx, dy, turn, steps: now.map((at, i) => [at[0] - was[i][0], D.lockY ? 0 : at[1] - was[i][1]]) };
+    // (what they have done of late, for the one that is left as the other lifts: wentAlong. That one has often stood for the last of their steps)
+    const before = isOn ? twin.went : null, late = (v, o) => v + LATE * (o ?? 0);
+    twin.went = { dx: late(dx, before?.dx), dy: late(dy, before?.dy), turn: late(turn, before?.turn), steps: now.map((at, i) => [late(at[0] - was[i][0], before?.steps[i][0]), D.lockY ? 0 : late(at[1] - was[i][1], before?.steps[i][1])]) };
     if (!dx && !dy && !turn && !dLogZ) return;
     const r = getRect();
     const x0 = (was[0][0] + was[1][0]) / 2 - r.left, y0 = D.lockY ? getCy() : (was[0][1] + was[1][1]) / 2 - r.top;
