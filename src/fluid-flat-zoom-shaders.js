@@ -8,7 +8,7 @@ import { INK_TILE_VS_GLSL, INK_FS_HEAD, E_NEAR_GLSL, inkLoopGLSL, INK_TILE } fro
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
   ZOOM_NOISE_GLSL, buildSampleCrispGLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
-  buildDyeAnchorBlock,
+  buildDyeAnchorBlock, OWN_AT_BORDER_GLSL,
 } from './fluid-zoom-shaders.js';
 
 // Where a place of the plane lies in the cell (domainType: 0 a wallpaper's, 1 a strip's, 2 a rosette's), whether it is in it at
@@ -140,13 +140,16 @@ uniform float uParentCrisp;
 uniform float uVelBox;
 ${E_SYM_UNIFORMS}uniform float uTime;
 out vec4 o;
-` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + ZOOM_SYM_CURL_GLSL + `
+` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + OWN_AT_BORDER_GLSL + ZOOM_SYM_CURL_GLSL + `
 void main() {
   ivec2 dst = ivec2(gl_FragCoord.xy);
   ivec2 src = dst + uShiftTexels;
+  float own = 0.0;
+  vec4 ownInk = vec4(0.0);
   if (uForceInit == 0 && src.x >= 0 && src.x < uSize.x && src.y >= 0 && src.y < uSize.y) {
-    o = texelFetch(uSelf, src, 0);
-    return;
+    o = ownInk = texelFetch(uSelf, src, 0);
+    own = uIsVel != 0 ? 1.0 : ownAtBorder(vec2(src) + 0.5, vec2(uSize), false);
+    if (own >= 1.0) return;
   }
   vec2 uv = (vec2(dst) + 0.5) / vec2(uSize);
   vec2 xm = uOrigin + uv * uSpan;
@@ -180,7 +183,7 @@ ${FINE_EDDIES_GLSL}
     o = vec4(v * zDomainMask(rawUv, uDomainType, uRosette, 1), 0.0, 1.0);
     return;
   }
-  o = sampleParentDyeCrisp(uParent, pUv, uParentRes, uDomainType, uParentCrisp) * zDomainMask(rawUv, uDomainType, uRosette, 0);
+  o = mix(sampleParentDyeCrisp(uParent, pUv, uParentRes, uDomainType, uParentCrisp) * zDomainMask(rawUv, uDomainType, uRosette, 0), ownInk, own);
 }`;
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window shows the film's two inks, mixed as the piece shows them (WINDOW_FILM_GLSL). Their layers

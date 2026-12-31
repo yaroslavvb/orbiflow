@@ -13,7 +13,7 @@ import { CUBE_FACE_DIR_GLSL, DOMINANT_CUBE_FACE_UV_GLSL } from './fluid-sphere-c
 import { ZOOM_SPLAT_INK_GLSL } from './stream-ink.js';
 import {
   ZOOM_NOISE_GLSL, buildSampleCrispGLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
-  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock,
+  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, OVER_CRISP,
 } from './fluid-zoom-shaders.js';
 
 export const MAX_SPHERE_ZOOM_GROUP = 512;      // (as many as the whole sphere's own solver takes)
@@ -74,7 +74,7 @@ vec2 pullBackSphereVel(mat3 Bnow, mat3 Bprev, vec2 wNow, vec2 wPrev, vec2 vPrev)
 }
 `;
 
-const SAMPLE_CRISP_S_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrispS', fixedCrisp: '0.45' });
+const SAMPLE_CRISP_S_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeCrispS', fixedCrisp: `uHalfR == uPrevHalfR ? ${OVER_CRISP} : 0.45` });
 const SAMPLE_SOFT_S_GLSL = buildSampleCrispGLSL({ fnName: 'sampleDyeSoftS' });
 
 // For each place of the sphere, the element that brings it home to the base cell: where that is (xy), which element it is

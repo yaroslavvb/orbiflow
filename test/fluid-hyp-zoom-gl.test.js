@@ -1060,14 +1060,14 @@ function edgesLeft(sharpen, readings, N = 64) {
   return edges(a) / edges(lay(X, Y));
 }
 
-test('ink that a scroll reads out of the window again and again keeps its edges: they do not fade, and they do not tear', () => {
-  // (a scroll fills the window anew at nearly every picture. With 0.04 the edges faded to three quarters; with 0.55, from 16 Dec
-  // 2026 on, they were 1.7 times as strong after 40 pictures and 2.9 times after 240: saw teeth, seen beside Orbiflow Mini)
+test('ink that a scroll reads out of the window again and again keeps its edges: they do not fade away, and they do not tear', () => {
+  // (a scroll fills the window anew at nearly every picture. With 0.55, from 16 Dec 2026 on, the edges were 1.7 times as strong after 40 pictures and 2.9 times after 240: saw teeth, seen beside Orbiflow Mini. With the 0.15 after that they were 1.1 and 1.4
+  // times; but what was soft became steps, test/ink-carried.test.js. Now, with next to none, the shapes keep theirs, and the waves of six texels that lie all over them here fade in the first second: a third of all that is counted, and a twentieth more in the three after it)
   const m = HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS.match(/sampleDyeCrisp2\(\s*uSelf\s*,\s*prevUv\s*,\s*prevResF\s*,\s*[^?]+\?\s*([0-9.]+)\s*:\s*([0-9.]+)\s*\)/);
   assert.ok(m, 'the window reads its own ink with a sharpening for a scroll, and one for a new size');
-  for (const [readings, most] of [[40, 1.25], [240, 1.5]]) {
+  for (const readings of [40, 240]) {
     const left = edgesLeft(Number(m[1]), readings);
-    assert.ok(left > 0.8 && left < most, `after ${readings} readings with ${m[1]} the edges are ${left.toFixed(2)} times what they were`);
+    assert.ok(left > 0.55 && left < 1.1, `after ${readings} readings with ${m[1]} the edges are ${left.toFixed(2)} times what they were`);
   }
 });
 

@@ -96,6 +96,42 @@ test('ink that comes round a cusp is as sharp where the picture of it ends and b
   for (const d of PACES) { const a = carried('a cusp', rolled(half, N / 2), d, 60, false), seam = wide(rolled(a, N / 2)), other = wide(rolled(a, 0).map((v) => 1 - v)); assert.ok(seam <= 5 && Math.abs(seam - other) < 0.05, `${d} cells a step: ${seam.toFixed(2)} on the seam, ${other.toFixed(2)} across it`); }
 });
 
+/** The windows that go along with the camera, by the text that reads their ink over into its new place, `d` cells to the side (a flat window goes by whole cells, and reads nothing). */
+const OVER = {
+  'the hyperbolic window': { text: HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS, set: (d) => { const l = (4 * h * d) / N; return { uRes2: [N, N], uPrevRes2: [N, N], uForceInit: 0, uIsVel: 0, uWinMode: 0, uWinCenter: [0, 0], uWinHalf: [h, h], uPrevWinMode: 0, uPrevWinCenter: [0, 0], uPrevWinHalf: [h, h], uPrevRound: 0, uJoin: [0, 0], uOwnTo: [1, 2], uShiftM: [[Math.cosh(l), 0, Math.sinh(l)], [0, 1, 0], [Math.sinh(l), 0, Math.cosh(l)]] }; } },
+  'the ball\'s window': { text: SPHERE_ZOOM_SHADERS.SPHERE_ZOOM_SHIFT_INIT_FS, set: (d) => { const a = (4 * h * d) / N; return { uRes: N, uForceInit: 0, uIsVel: 0, uHalfR: h, uPrevHalfR: h, uBNow: [[Math.cos(a), 0, -Math.sin(a)], [0, 1, 0], [Math.sin(a), 0, Math.cos(a)]], uBPrev: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] }; } },
+};
+/** The row read over into its new place. (Towards its ends it gives way to the piece's ink, and that is none of this) */
+function readOver(name, a, d) { const { text, set } = OVER[name], sh = program(text); sh.set({ uSelf: picture(a), ...set(d) }); return a.map((v, i) => (i < 20 || i >= N - 20 ? v : sh.run({ gl_FragCoord: [i + 0.5, N / 2 + 0.5, 0, 1] }).o[0])); }
+/** How steep a side is at its steepest, of the ink from cell to cell. (In the middle of the row: what is beyond it has come in from the ends) */
+const steepest = (a) => { let most = 0; for (let i = 40; i < N - 40; i++) most = Math.max(most, a[i] - a[i + 1]); return most; };
+
+test('in a window that goes along with the camera, whose ink is read over into its new place in every picture and carried on with the flow besides, an edge stays an edge, and a soft side stays as soft as it was', () => {
+  // (seen in 3333 under Play at the Pixel 10's size, on the day on which the pass that carries the ink began to read sharp: the reading over sharpened it by 0.15, for a pass that blurs, and a soft side became steps with ripples beside them. In a row, as here, it was
+  // 1.8 times as steep after two seconds, and in a picture 6 times)
+  const soft = Float64Array.from({ length: N }, (_, i) => 1 / (1 + Math.exp((i + 0.5 - N / 2) / 3.2)));
+  for (const [name, pan] of [['the hyperbolic window', 0.61], ['the hyperbolic window', 2.37], ['the ball\'s window', 2.37]]) {
+    // (the camera goes to and fro, so that the ink stays about the middle)
+    const run = (a, each = () => {}) => { for (let k = 0; k < 120; k++) { const to = Math.floor(k / 10) % 2 ? -1 : 1; a = step(name, readOver(name, a, to * pan), to * PACES[1], false); each(a, k + 1); } return a; };
+    const w = {}; run(EDGE, (a, k) => { if (k % 60 === 0) w[k] = wide(a); }); assert.ok(w[60] > 1.5 && w[60] <= 5 && w[120] <= 6, `${name}, ${pan} cells a picture: an edge of ${w[60].toFixed(2)} cells and ${w[120].toFixed(2)}`);
+    const by = steepest(run(soft)) / steepest(soft); assert.ok(by > 0.8 && by < 1.25, `${name}, ${pan} cells a picture: a soft side is ${by.toFixed(2)} times as steep after two seconds`);
+  }
+});
+
+test('the ink that comes in over the border of a window that goes along, the piece\'s, is joined to the window\'s own by degrees, on a flat surface and on a hyperbolic one', () => {
+  // (with a hard edge a stream whose nozzle passed the border had a tooth to every picture, for the piece's streams have wider sides than the window's: 3333 at 3.5 times under Play at an iPad's size, Thu 31 Dec 2026)
+  const own = still([1, 1, 1, 1]), piece = still([0, 0, 0, 0]), one = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const FILLS = {
+    'a flat window': [ZOOM_SHADERS.ZOOM_SHIFT_INIT_FS, { uSelf: own, uParent: piece, uPrevTex: piece, uSize: [N, N], uShiftTexels: [5, 0], uForceInit: 0, uIsVel: 0, uParentRes: N, uOrigin: [0, 0], uSpan: N, uHasPrevChild: 0, uInv: [0.1 / N, 0, 0, 0.1 / N], uDomainType: 0, uRosette: [0, 0], uParentCrisp: 0 }],
+    'a hyperbolic window': [OVER['the hyperbolic window'].text, { ...OVER['the hyperbolic window'].set(5), uSelf: own, uParent: piece, uMNow: one, uWallTex: piece, uWallCount: 0, uMaxFoldSteps: 0, uInradiusCosh: 9, uDomCenter: [0, 0], uDomHalf: [1, 1], uParentRes: N, uParentCrisp: 0 }],
+  };
+  for (const [name, [text, set]] of Object.entries(FILLS)) {
+    const sh = program(text); sh.set(set); const row = Float64Array.from({ length: N }, (_, i) => sh.run({ gl_FragCoord: [i + 0.5, N / 2 + 0.5, 0, 1] }).o[0]);
+    const step = Math.max(...Array.from({ length: N - 1 }, (_, i) => Math.abs(row[i + 1] - row[i])));
+    assert.ok(row[N - 1] < 0.01 && row[N / 2] === 1 && step < 0.12, `${name}: ${row[N - 1].toFixed(2)} of its own ink at the side where the piece's comes in, ${row[N / 2].toFixed(2)} in its middle, and from cell to cell by ${step.toFixed(2)} at the most`);
+  }
+});
+
 // ---- what the page draws with
 
 const ends = (d, text) => d.src.endsWith(text), passOf = (d) => Object.keys(PASSES).find((name) => ends(d, PASSES[name].text));

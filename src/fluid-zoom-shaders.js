@@ -90,6 +90,22 @@ export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, bo
   }`;
 }
 
+/**
+ * How much a window's own ink is sharpened as it is read over into its new place at the same scale, in every picture while the camera moves or a slider (`crisp`, below): next to nothing, for the cubic takes next to nothing (and with none at all it would
+ * be the soft reader). With 0.55, from 16 Dec 2026 on, the edges were saw teeth after a second of scrolling. With the 0.15 of the week after a wave of 6 to 20 texels grew by one to six in a hundred from picture to picture, and nothing but the blur of a
+ * plain pass of the ink held it down: where that reads sharp (inkAtGLSL) a soft side was a step after two seconds, six times as steep as it had been, with ripples beside it (Thu 31 Dec 2026, 3333 under Play at the Pixel 10's size).
+ */
+export const OVER_CRISP = '0.001';
+
+/**
+ * How much of the ink of a window that goes along is its own still, at a place `at` of its picture as it lay, in texels: all of it but towards the border, where it gives way to the piece's by degrees. What comes in there is the piece's ink, whose streams
+ * have softer and wider sides than those that the window lays (STREAM_INK, "Alike"). With a hard edge a strip of the one stood beside a strip of the other from picture to picture, and a stream whose nozzle passed the border had a tooth to each; until
+ * Thu 31 Dec 2026 the blur of a tablet's ink in motion hid them. (`isRound`: the picture comes again to the side, and has no border there)
+ */
+export const OWN_AT_BORDER_GLSL = `
+float ownAtBorder(vec2 at, vec2 size, bool isRound) { vec2 in2 = min(at, size - at); return smoothstep(1.5, 17.5, isRound ? in2.y : min(in2.x, in2.y)); }
+`;
+
 /** Build the 5-tap Catmull-Rom + unsharp-clamped (or 4-tap C2 cubic B-spline when crisp==0) dye sampler GLSL function. */
 export function buildSampleCrispGLSL({ fnName = 'sampleDyeCrisp', domainClamp = false, fixedCrisp = null, resType = 'float' } = {}) {
   const isVec2 = resType === 'vec2';
