@@ -22,9 +22,12 @@ const kept = new WeakMap(), atlasSize = () => flag('domain.gl.bakeSize');
 
 export const foldsAs = ({ G, Rpx, zoom, dpr }, piece) => ({ crisp: isSharpIn(G, dpr, atlasSize(), piece), coarse: isTooLarge(piece, atlasSize(), (Rpx / zoom) * dpr) });
 
-/** How far the widths of the folding painter's picture have gone over to the strands' painter's, 0 to 1: by and by, as a zoom comes to where that one takes over, where the shader lays them from a field (domain-cell.js, bandLaw), and else not at all. */
+/**
+ * How far the widths of the folding painter's picture have gone over to the strands' painter's, 0 to 1: by and by, as a zoom comes to where that one takes over, where the shader lays them from a field (domain-cell.js, bandLaw), and else not at all. (On the
+ * disc and on Klein's chart it has the field only where no mark is shown: domain-gl.js, mayField. With the marks its picture of the piece has the bands at every zoom, and they grow with that.)
+ */
 function goneOver({ o, G, Rpx, zoom, dpr }, piece, atlasRpx) {
-  const isStraight = straightId(G.chartId), hasField = flag('domain.gl.bands') && !piece.colorSym && !(piece.hasFunnel && (isStraight || G.chartId === KLEIN_ID)) && !!(fieldBandsOf({ ...o, cones: null }, !isStraight) || fieldLinesOf(o));
+  const isStraight = straightId(G.chartId), hasField = flag('domain.gl.bands') && !piece.colorSym && (isStraight || o.marks === false) && !(piece.hasFunnel && (isStraight || G.chartId === KLEIN_ID)) && !!(fieldBandsOf({ ...o, cones: null }, !isStraight) || fieldLinesOf(o));
   return (hasField && bandLaw({ chartId: G.chartId, Rpx, zoom, dpr, bakeSize: atlasSize(), bakeZoom: computeHypBakeZoom(piece), atlasRpx, domain: piece })?.[0]) || 0;
 }
 

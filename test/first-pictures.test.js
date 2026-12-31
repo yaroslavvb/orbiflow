@@ -9,13 +9,16 @@
 //   - the ground is the tiles' own mean, the rim has the light of the copies that no list has, and where the list ends the picture goes out by and by.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { apply, dist } from '../src/hyp.js';
 import { chartGeom, project, projectInto, scalesAt, unproject } from '../src/chart.js';
 import { BAND_ID, UHP_ID } from '../src/chart-ids.js';
 import { euclidChartGeom, invertedAt, projectEuclidInto, riemannConeRadius } from '../src/euclid-chart.js';
+import { figureOutline } from '../src/chain-gl-geom.js';
 import { figuresFor, sizesFor } from '../src/commas.js';
 import { foldPoint, picToDomMatrix, buildFluidDomain } from '../src/fluid-domain.js';
 import { resolveHypTargetRpx } from '../src/domain-bake.js';
+import { foldedBands, foldsAs } from '../src/canvas-bands.js';
 import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
 import { GROUND_FS } from '../src/chain-gl-shaders.js';
 import { listEnd } from '../src/euclid-far.js';
@@ -29,7 +32,7 @@ import { WEAVE } from '../src/flat-weave.js';
 import { looseWeave } from '../src/page-weave.js';
 import * as rim from '../src/chain-gl-rim.js';
 import { linChanToSrgb, parseHexRgb, rgbToLin } from '../src/gl-math.js';
-import { draw, pane, surface } from './support/pane-2d.js';
+import { Path, draw, pane, surface } from './support/pane-2d.js';
 import { shader } from './_glsl-card.js';
 import { glsl } from './_glsl-lines.js';
 
@@ -49,14 +52,17 @@ function strandsOf(S, print) {
 }
 /** The Voronoi with each ribbon as wide as one ever is: those of a surface with little room are thinner. */
 const broad = (sig) => ({ collar: strandsOf(on(sig), 'chain').map((strand) => strand && Object.assign(strand, { rib: RIB, fine: false })) });
-/** The canvas's first picture of it: `folds`, one that the folding painter is to take over at rest. */
-function first(t, sig, chart, print, { zoom = 1, folds = false, far = 5, marks = false, ...more } = {}) {
-  const S = on(sig, far), P = pane(t, SIDE, SIDE); if (chart === 'inverted') P.D.riemannView = euclidChartGeom(chart, SIDE, SIDE, { zoom, subtype: 'wallpaper' }).riemannView;
+/** The canvas's first picture of it: `folds`, one that the folding painter is to take over at rest. W, H: of a pane of another shape. */
+function first(t, sig, chart, print, { zoom = 1, folds = false, far = 5, marks = false, W = SIDE, H = SIDE, ...more } = {}) {
+  const S = on(sig, far), P = pane(t, W, H); if (chart === 'inverted') P.D.riemannView = euclidChartGeom(chart, W, H, { zoom, subtype: 'wallpaper' }).riemannView;
   const got = draw(P, S, chart, { collar: strandsOf(S, print), print, marks, colors: Array.from({ length: S.n }, (_, i) => INKS[i % INKS.length]), sceneR: far, ...(folds && { folds: 'stands' }), ...more }, zoom);
   const laid = { fills: [...got.fills], strokes: [...got.strokes] };
   P.end();
-  return { S, G: S.m.kind === 'H' ? chartGeom(chart, SIDE, SIDE, 0, zoom) : null, ...laid, made: got.made };
+  return { S, G: S.m.kind === 'H' ? chartGeom(chart, W, H, 0, zoom) : null, ...laid, made: got.made };
 }
+const NEAR = 4, boxOf = (row) => row.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)], [Infinity, -Infinity, Infinity, -Infinity]);
+/** The way from a place to the nearest of the outlines [{ row, box }…], px, where that is no more than NEAR; else Infinity, or more than that. */
+const offOf = (rows, [x, y]) => { let least = Infinity; for (const { row, box } of rows) if (x > box[0] - NEAR && x < box[1] + NEAR && y > box[2] - NEAR && y < box[3] + NEAR) for (let i = 1; i < row.length; i++) { const [p, q] = row[i - 1], dx = row[i][0] - p, dy = row[i][1] - q, l = dx * dx + dy * dy, s = l ? Math.max(0, Math.min(1, ((x - p) * dx + (y - q) * dy) / l)) : 0; least = Math.min(least, Math.hypot(x - p - s * dx, y - q - s * dy)); } return least; };
 const area = (row) => row.reduce((sum, [x, y], i) => { const [u, v] = row[(i + 1) % row.length]; return sum + x * v - u * y; }, 0) / 2;
 /** Is the place inside of what these rows fill together: does their line go round it, all in all? */
 const covers = (rows, [x, y]) => rows.reduce((turns, row) => {
@@ -102,6 +108,21 @@ test('nothing that comes into the picture is left out of it, also where a ring o
   assert.ok(asked > 160, `${asked} rings are in the pictures`);
 });
 
+test('on a pane of any shape the first picture has each copy where the chart has it: the band stands upright on one that is higher than wide, as his phones\' are, and until Thu 31 Dec 2026 all that this canvas laid by its own formula lay across it', (t) => {
+  for (const [W, H] of [[443, 771], [1376, 894]]) for (const [sig, charts] of [['4*3', ['band', 'disc', 'klein', 'uhp', 'log']], ['23f', ['band']]]) for (const chart of charts) for (const print of ['chain', 'pebbles', 'pinwheels']) {
+    const S = on(sig), size = print === 'pinwheels' ? sizesFor(S.m, print) : null, figures = size && figuresFor(S.m, size, print), more = figures ? { collar: [], commas: { ...figures, frames: S.frames, size } } : {};
+    const { fills, strokes, G } = first(t, sig, chart, figures ? 'chain' : print, { W, H, ...more, print }), rows = [...fills, ...strokes].filter(({ row }) => row.length > 1).map(({ row }) => ({ row, box: boxOf(row) })), byF = conesByFeature(S.sc, S.n), at = [0, 0, 0]; let asked = 0;
+    const look = (f, lines, copies, frame) => { for (const strand of lines || []) for (const { T, p } of copies) {
+      projectInto(G, p, at); if (at[2] < 20) continue;
+      const places = Array.from(strand, (q) => { projectInto(G, apply(T, frame ? apply(frame, q) : q), at); return [at[0], at[1], at[2]]; }).filter(([x, y, k]) => k > 26 && Math.min(x, y, W - x, H - y) > 8);
+      if (!places.length) continue;
+      asked++; const far = offOf(rows, places[places.length >> 1]); assert.ok(far < 2.5, `${sig}, ${chart}, ${print} on ${W} by ${H}: a copy of the ${f}th feature is ${far < NEAR ? far.toFixed(1) : 'more than ' + NEAR} px from its place`);
+    } };
+    if (figures) figures.polys.forEach((polys, f) => look(f, polys, byF[f] || [], S.frames[f])); else strandsOf(S, print).forEach((got, f) => got && look(f, got.strands ? got : [got], collarPlaces(S.sc, byF, f)));
+    assert.ok(asked > 3, `${sig}, ${chart}, ${print} on ${W} by ${H}: ${asked} copies`);
+  }
+});
+
 const card = glsl(DOMAIN_H_FS, {});
 /**
  * The stretches of a picture's bands, each beside the width that it is to have: { wide, asked, at (how far out, 0 to 1) }. asked(p, across): px, at the place p of the plane, where the plane's unit has so many px across the stretch.
@@ -134,6 +155,14 @@ test('a band that the folding painter is to have is as wide in the first picture
   }
 });
 
+test('near the zoom at which the strands\' painter takes over the widths go over to that one\'s, but only where the folding one lays them from its field, and that is where no mark is shown: a page opens with the marks', (t) => {
+  const { G, S: { m } } = first(t, '×××', 'klein', 'chain'), collar = strandsOf(on('×××'), 'chain'), [zoom, dpr] = [1.8, 2.44], at = { G: chartGeom('klein', 443, 771, 0, zoom), zoom, dpr }, wide = (marks) => foldedBands({ o: { model: m, collar, marks, chart: 'klein' }, Rpx: at.G.Rpx, ...at });
+  assert.ok(G && foldsAs({ Rpx: at.G.Rpx, ...at }, buildFluidDomain(m)).crisp, 'the folding painter has this picture');
+  assert.ok(wide(false).gone > 0.2 && wide(false).gone < 1, `with no marks they are ${wide(false).gone.toFixed(2)} of the way`); assert.equal(wide(true).gone, 0, 'with the marks they are the piece\'s own');
+  // (as that painter says it: domain-gl.js, mayField. On the band the marks make no difference)
+  assert.match(readFileSync(new URL('../src/domain-gl.js', import.meta.url), 'utf8'), /mayField = \(opts, domain\) => domain\.kind === 'H' && \(straightRim\(opts\.chart\) \? !domain\.hasFunnel : opts\.marks === false\)/);
+});
+
 test('so are the lines at an open funnel\'s waist and beyond it: 1.6 px and 1 px in the piece\'s picture, and at twice the size on Klein\'s disc four times as many in this one', (t) => {
   for (const [sig, chart, zoom] of [['23f', 'klein', 1], ['23f', 'klein', 2], ['22f', 'klein', 2], ['23f', 'disc', 2], ['23f', 'log', 1]]) {
     const got = first(t, sig, chart, 'chain', { zoom, folds: true, collar: [] }), { m } = got.S, piece = buildFluidDomain(m), { M } = picToDomMatrix(m, piece), R = resolveHypTargetRpx({ Rpx: got.G.Rpx, zoom, model: m }, piece);
@@ -164,6 +193,16 @@ test('a figure\'s straight side is bent as the chart bends it: the planks of a P
     }
     assert.ok(sides > 30 && off < 0.25, `${sig}, ${chart} at ${zoom}: a side stands ${off.toFixed(2)} px off its true way (${sides} pieces)`);
   }
+  // (and a large comma is led by all of its points, as the card's is: by the few that a small one needs one of 300 px stood 2 px off that)
+  const S = on('433'), size = sizesFor(S.m, 'commas'), figures = figuresFor(S.m, size, 'commas'), { fills, G } = first(t, '433', 'disc', 'chain', { zoom: 4, collar: [], commas: { ...figures, frames: S.frames, size }, print: 'commas' }), rows = fills.filter(({ row }) => row.length > 100).map(({ row }) => ({ row, box: boxOf(row) })), at = [0, 0, 0]; let asked = 0, off = 0;
+  for (const [f, list] of conesByFeature(S.sc, S.n).entries()) for (const poly of figures.polys[f] || []) {
+    const pts = figureOutline(poly, true).at(8);
+    for (const { T } of list) {
+      const places = Array.from({ length: pts.length / 3 }, (_, i) => { projectInto(G, apply(T, apply(S.frames[f], [pts[3 * i], pts[3 * i + 1], pts[3 * i + 2]])), at); return [at[0], at[1], at[2]]; });
+      if (places[0][2] * size[f] > 90 && places.every(([x, y]) => Math.min(x, y, SIDE - x, SIDE - y) > 0)) for (let i = 0; i < places.length; i += 5) { asked++; off = Math.max(off, offOf(rows, places[i])); }
+    }
+  }
+  assert.ok(asked > 100 && off < 0.3, `a large comma stands ${off.toFixed(2)} px off its true outline (${asked} places)`);
 });
 
 test('the stone up a cusp is whole: it has the ground from its rim to the cusp, also where the cusp\'s own point lies far beside the picture', (t) => {
@@ -290,6 +329,11 @@ test('where the list of the copies ends the picture goes out by and by, as the s
     const later = got.fills.slice(at + 1).filter(({ ink }) => INKS.includes(ink));
     assert.equal(later.length > 0, sig === '23∞', `${sig}, ${chart}: ${later.length} outlines are laid once more over that`);
     assert.equal(ends(first(t, sig, chart, 'pebbles', { folds: true })), -1, `${sig}, ${chart}: not where the folding painter comes`);
+  }
+  // (what is laid there once more is what the picture has already: each copy is worked out once. Until a second reader timed it that took the soft disc of oo twice as long as before, 45 ms in place of 24 on an Intel Mac)
+  for (const [sig, print] of [['oo', 'chain'], ['23∞', 'pebbles']]) {
+    const put = Path.prototype.put, count = (folds) => { let n = 0; Path.prototype.put = function (...a) { n++; return put.apply(this, a); }; try { first(t, sig, 'soft', print, { folds }); } finally { Path.prototype.put = put; } return n; }, [once, ended] = [true, false].map(count);
+    assert.ok(once > 3000 && ended < 1.05 * once, `${sig}, ${print}: ${ended} places are laid, and ${once} where no list ends`);
   }
   // (two points and an open funnel have no Kagome, and what the canvas paints then it keeps: the ground and the funnel's tint, out to the rim)
   for (const chart of ['soft', 'disc', 'klein']) { const { fills } = first(t, '22f', chart, 'chain', { collar: [], weave: [], woven: true, print: 'kagome' }); assert.ok(fills.length > 1 && !fills.some(({ ink }) => ink?.stops), `22f, ${chart}: nothing is laid over a picture with no print in it`); }
