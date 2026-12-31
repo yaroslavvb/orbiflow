@@ -171,8 +171,8 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     await D.mouse.up(); await waitFrames(D, 2);
     const x = await look(D);
     ok(u.open && !u.tuning && seenRows(u) === MENU_IDS.length && u.over > 0.02 && v.tuning && v.visc === 0.5 && seenRows(v) === 0 && unmoved(u.line, v.line)
-        && w.visc > 0.7 && w.visc < 0.95 && w.out === w.visc.toFixed(2) && unmoved(u.line, w.line) && x.tuning && x.visc === w.visc && said(x, x.visc) && u.atPen === 'pencil' && x.atPen === 'pencil',
-      'on a desk (1280 by 800), where the list lies over the picture under the keys, the mouse pressed on the slider clears the list before the slider has moved; dragged three tenths of its length to the right it says what the Jets have, between 0.7 and 0.95; let go, the line is alone still; the pencil, at the picture\'s foot, is in reach all the while',
+        && w.visc > 0.7 && w.visc < 0.95 && w.out === w.visc.toFixed(2) && unmoved(u.line, w.line) && w.tuning && seenRows(w) === 0 && !x.tuning && seenRows(x) === MENU_IDS.length && unmoved(u.line, x.line) && x.visc === w.visc && said(x, x.visc) && u.atPen === 'pencil' && w.atPen === 'pencil' && x.atPen === 'pencil',
+      'on a desk (1280 by 800), where the list lies over the picture under the keys, the mouse pressed on the slider clears the list before the slider has moved; dragged three tenths of its length to the right it says what the Jets have, between 0.7 and 0.95; let go, the list is whole again and stands where it stood (until Wed 30 Dec 2026 the line stayed alone, and a press where the next setting had stood shut the list); the pencil, at the picture\'s foot, is in reach all the while',
       `(the list over ${pc(u.over)} in a hundred of the picture; at the press: alone ${v.tuning}, viscosity ${v.visc}; dragged: ${w.visc}, "${w.out}"; let go: ${x.visc}, alone ${x.tuning}; at the pencil's place: ${u.atPen}, then ${x.atPen}; ${x.address})`);
     await key(D, 'Escape');
     const y = await look(D);
@@ -255,11 +255,12 @@ section('his note of Mon 7 Dec 2026, 21:24: the Viscosity line of the list of pr
     await tt('touchStart', [{ x: tx, y: ty, id: 1 }]); await waitFrames(T, 3);
     const s1 = await look(T);
     for (let i = 1; i <= 6; i++) { await tt('touchMove', [{ x: tx - (0.2 * s0.range.w * i) / 6, y: ty, id: 1 }]); await waitFrames(T, 1); }
+    const held = await look(T);
     await tt('touchEnd', []); await waitFrames(T, 3);
     const s2 = await look(T);
-    ok(s0.open && s0.over > 0.02 && s0.over < 0.2 && s0.line.seen && s0.range.h >= 43.5 && s1.tuning && seenRows(s1) === 0 && clear(s1.ground) && unmoved(s0.line, s1.line) && s2.visc < 0.4 && s2.visc >= 0.1 && s2.out === s2.visc.toFixed(2) && s2.tuning && said(s2, s2.visc),
-      'on a touch screen on its side (1194 by 834) the list lies over a corner of the picture under the keys: a finger on the slider leaves the line alone, where it stood, and moved two tenths of the slider\'s length to the left it gives the Jets between 0.1 and 0.4',
-      `(the list over ${pc(s0.over)} in a hundred of the picture; after the finger: alone ${s1.tuning}, ${seenRows(s1)} prints in sight; viscosity ${s2.visc}, "${s2.out}"; ${s2.address})`);
+    ok(s0.open && s0.over > 0.02 && s0.over < 0.2 && s0.line.seen && s0.range.h >= 43.5 && s1.tuning && seenRows(s1) === 0 && clear(s1.ground) && unmoved(s0.line, s1.line) && s2.visc < 0.4 && s2.visc >= 0.1 && s2.out === s2.visc.toFixed(2) && held.tuning && seenRows(held) === 0 && !s2.tuning && seenRows(s2) === MENU_IDS.length && unmoved(s0.line, s2.line) && said(s2, s2.visc),
+      'on a touch screen on its side (1194 by 834) the list lies over a corner of the picture under the keys: a finger on the slider leaves the line alone, where it stood, and moved two tenths of the slider\'s length to the left it gives the Jets between 0.1 and 0.4; lifted, the list is whole again',
+      `(the list over ${pc(s0.over)} in a hundred of the picture; under the finger: alone ${s1.tuning}, ${seenRows(s1)} prints in sight; lifted: alone ${s2.tuning}, ${seenRows(s2)} in sight; viscosity ${s2.visc}, "${s2.out}"; ${s2.address})`);
     await T.keyboard.press('Escape');
     await whole(T); await waitFrames(T, 3);
     await touchTurbulence(T, 'landscape tablet');

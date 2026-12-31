@@ -191,7 +191,7 @@ function gensHtml(v, which, ctx) {
     //  feature is called by that word itself: it has its mark alone, and its number after the word)
     const nm = { ...shown(v, i), icon: iconOf(v, i, ctx) }, name = nm.label, own = nm.ends.length > 0, lab = genLabel(g.what) + (own || !nm.n ? '' : ' ' + nm.n), [more, body, mark = ''] = row(v, i, name, ctx);
     const chip = own ? genChipHtml(nm) : `<span class="gen-chip">${genIconHtml(nm.icon)}</span>`;
-    const head = `<span class="tc-name" title="${esc((own ? name + ': ' + lab : capital(lab)) + ' · right-click to centre')}">${chip}</span><span class="tc-what">${esc(lab)}${mark}</span>`;
+    const head = `<span class="tc-name" title="${esc((own ? name + ': ' + lab : capital(lab)) + ' · right-click to center')}">${chip}</span><span class="tc-what">${esc(lab)}${mark}</span>`;
     return `<div class="tc-gen${i === ctx.pinned ? ' pinned' : ''}${more}" data-gen="${i}">${head}${body}</div>`;
   }).join('') + `</div>`;
 }

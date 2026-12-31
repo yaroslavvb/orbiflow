@@ -4,7 +4,7 @@
 // description", and 14:20, "I just need the name. I don't need the description." The names are the charts' own
 // (CHART_NAMES, SPHERE_CHART_NAMES, euclidChartName): there is no second list of them, and no sentence anywhere.
 
-const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+import { cap, word } from './describe.js';
 
 /** The family a surface's views go by: 'H', 'S_centro' / 'S_noncentro', or the flat kind ('wallpaper', 'frieze',
  *  'rosette'); null where the page shows no pattern (a bad orbifold). kind: the model's kind; sub: the subtype, as
@@ -25,4 +25,4 @@ export const viewFamily = (kind, sub = null) => (
 export const viewRows = (ids, nameOf, now) => ids.map((id) => ({ id, name: nameOf(id), now: id === now }));
 
 /** The rows' heading, for a reader of the screen: how many views the pattern has on this surface. */
-export const viewsHead = (n) => `${COUNT[n] || String(n)} ${n === 1 ? 'view' : 'views'} of the pattern`;
+export const viewsHead = (n) => `${cap(word(n))} ${n === 1 ? 'view' : 'views'} of the pattern`;

@@ -230,7 +230,11 @@ export function createSurfaceViews(deps) {
     if (tile) board.scrollTop = tile.offsetTop - (board.clientHeight - tile.offsetHeight) / 2;
     record('surface-views', { to: 'open' });
   }
+  /** The board is up, or what the star tells: both go at Escape, wherever the keyboard is (page-keyboard.js). */
+  const tells = () => star?.getAttribute('aria-expanded') === 'true', tell = (on) => star?.setAttribute('aria-expanded', String(on)), isUp = () => open || tells();
   function close(restoreFocus = false) {
+    // (a star that keeps the keyboard goes on telling: page.css)
+    if (tells()) { tell(false); if (restoreFocus) star.blur(); }
     if (!open) return;
     open = false; work++;
     maker.rest('board');
@@ -310,19 +314,14 @@ export function createSurfaceViews(deps) {
       // does nothing. detail 0: the press was a key's, and the keyboard goes back to the key)
       if ((b.dataset.sv || '') === marked()) close(ev.detail === 0); else bring(b.dataset.sv || '');
     });
-    board.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(true); return; }
-      walkList(ev, [...board.children], (b) => { b.focus(); if ((b.dataset.sv || '') !== marked()) bring(b.dataset.sv || ''); });
-    });
+    board.addEventListener('keydown', (ev) => walkList(ev, [...board.children], (b) => { b.focus(); if ((b.dataset.sv || '') !== marked()) bring(b.dataset.sv || ''); }));
     dismissOutside((ev) => (open && ev.target instanceof Element && !ev.target.closest('#sv-board') && !ev.target.closest('#sv-key') ? {} : null), () => close(false));
   }
 
   // (the star beside the key: what is in front is made of copies of the surface. The pointer on it reads why, and so does a tap, until the next press elsewhere)
   if (star) {
-    const tells = (on) => star.setAttribute('aria-expanded', String(on));
-    star.addEventListener('click', (ev) => { ev.stopPropagation(); tells(star.getAttribute('aria-expanded') !== 'true'); });
-    star.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') tells(false); });
-    dismissOutside((ev) => (star.getAttribute('aria-expanded') === 'true' && ev.target instanceof Element && !ev.target.closest('#sv-star') ? {} : null), () => tells(false));
+    star.addEventListener('click', (ev) => { ev.stopPropagation(); tell(!tells()); });
+    dismissOutside((ev) => (tells() && ev.target instanceof Element && !ev.target.closest('#sv-star') ? {} : null), () => tell(false));
   }
 
   registerApi({
@@ -363,7 +362,7 @@ export function createSurfaceViews(deps) {
   }
   /** The surface has a drawing that it had not when it was taken up (page-body.js). */
   const drawn = () => { selected = now(); };
-  return { now, front, coat, coated, addressId, set, load, drawn, drawing, coming, close, picture: paint, rest: maker.rest, isOpen: () => open, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
+  return { now, front, coat, coated, addressId, set, load, drawn, drawing, coming, close, picture: paint, rest: maker.rest, isUp, sync: () => { keyFor = ''; boardFor = ''; syncKey(); syncBoard(); } };
 }
 
 /** The key and its board as the page has them. The scissors, Unfold and Zip it up work on the figure: while any of them is up, it is in front. */

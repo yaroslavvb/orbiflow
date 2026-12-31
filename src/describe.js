@@ -13,10 +13,10 @@ const ord = (p) => (p === Infinity ? '∞' : String(p));
 /** a, b and c */
 export const list = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 /** a mirror, two mirrors; an open funnel */
-const some = (n, one) => (n === 1 ? (/^[aeiou]/.test(one) ? 'an ' : 'a ') + one : word(n) + ' ' + one + 's');
+export const some = (n, one) => (n === 1 ? (/^[aeiou]/.test(one) ? 'an ' : 'a ') + one : word(n) + ' ' + one + 's');
 /** the arc; each of the two arcs */
 const eachOf = (n, one) => (n === 1 ? 'the ' + one : `each of the ${word(n)} ${one}s`);
-const cap = (s) => s[0].toUpperCase() + s.slice(1);
+export const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const TURNS = { 2: 'a half turn', 3: 'a third of a turn', 4: 'a quarter turn', 5: 'a fifth of a turn', 6: 'a sixth of a turn', 7: 'a seventh of a turn', 8: 'an eighth of a turn', 9: 'a ninth of a turn' };
 /** a fifth of a turn; 1/12 of a turn */
 export const turnText = (n) => TURNS[n] || `1/${n} of a turn`;
@@ -48,6 +48,9 @@ function cornersText(cs) {
   if (cs.every((p) => p === cs[0])) return cs[0] === Infinity ? `${word(cs.length)} corners at infinity` : `${word(cs.length)} corners of order ${cs[0]}`;
   return `corners of orders ${list(cs.map(ord))}`;
 }
+
+/** What is edged by one mirror with corners, in two words: with a cone point or a cusp inside it is no polygon. points: how many lie there. */
+export const edgedByMirror = (points) => (points ? 'mirror disc' : 'mirror polygon');
 
 /** What lies on a surface: its holes (none, where its name tells them already), its cone points and its cusps. */
 const lieOn = (p, holes = 0) => [holes ? some(holes, 'hole') : '', conesText(p.cones), p.cusps ? some(p.cusps, 'cusp') : ''].filter(Boolean);
@@ -134,7 +137,8 @@ export function nameOf(sig) {
 
   // Orientable surfaces (exact original phrasing preserved for all existing surfaces)
   let base, withHoles;
-  if (p.H === 0) { base = b === 0 ? 'sphere' : b === 1 ? 'disc' : b === 2 ? 'annulus' : 'sphere'; withHoles = b > 2; }
+  // (two funnels and nothing else are the hyperbolic cylinder, and three holes a pair of pants, as the names of their cards and the board of drawings have it. Until Wed 30 Dec 2026 they were an annulus and a sphere with three holes here)
+  if (p.H === 0) { base = b === 0 ? 'sphere' : b === 1 ? 'disc' : b === 2 ? (p.F === 2 && !p.orders.length ? 'cylinder' : 'annulus') : b === 3 && !p.orders.length ? 'pair of pants' : 'sphere'; withHoles = b > 2 && base === 'sphere'; }
   else { base = p.H === 1 ? 'torus' : `surface of genus ${p.H}`; withHoles = b > 0; }
   const on = lieOn(p, withHoles ? b : 0);
   // Spherical kaleidoscope fundamental domain (disc that is 1/groupOrder of the sphere).

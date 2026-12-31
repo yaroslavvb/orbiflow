@@ -5,7 +5,7 @@
 // Each is made with the list it stands in, `list`:
 //   isOpen()                  the list is up
 //   place()                   a row came or went: the list is placed anew
-//   setPrintTuning(on, row)   a hand is on the row's slider: the rest of the list makes way for the picture
+//   setPrintTuning(on, row)   a hand is on the row's slider: the rest of the list makes way for the picture; off, it is whole again
 //   isTuning(row)             it has made way for that row
 //   unroll(change, row)       `change` makes a row taller or shorter: the list is placed anew, and `row`, where one is
 //                             given, is brought into sight
@@ -18,6 +18,12 @@ import { JET_KICK, JET_TRAILS } from './jet-style.js';
 import { clamp01 } from './gl-math.js';
 import { wheelSlide } from './wheel-slide.js';
 import { hasPants, pantsCutNames } from './pants-cuts.js';
+
+/** A hand comes to the slider `range`, by a press or by two fingers of a trackpad over its row `over`: `tune` makes the list give way for that row. As the fingers rest it is whole again; a press that ends is page-print-menu.js's to hear. */
+function hearHand(list, range, over, tune) {
+  range.addEventListener('pointerdown', tune);
+  wheelSlide(range, { over, onStart: tune, onEnd: () => list.setPrintTuning(false) });
+}
 
 /** The Jets are what the pane draws: a surface that is not painted shows none. */
 const showsJets = (page) => page.print.kind === 'jets' && page.print.surfacePrint !== 'plane' && page.view.m?.kind !== 'B';
@@ -46,8 +52,7 @@ export function createNozzleRow({ $, page, list, getFluid, getSkipLog, address, 
 
   const tune = () => list.setPrintTuning(true, row);
   let from = null;                                       // (the size before the slide that is going on; null: there is none)
-  range.addEventListener('pointerdown', tune);
-  wheelSlide(range, { over: row, onStart: tune });
+  hearHand(list, range, row, tune);
   range.addEventListener('input', () => {
     tune();
     from ??= getNozzle();
@@ -100,8 +105,7 @@ export function createViscosityRow({ $, page, list, getFluid, getSkipLog, addres
       if (skipLog) skipLog.recordViscosity(prevV, nextV);
       if (commit) address();
     };
-    viscRangeEl.addEventListener('pointerdown', () => setPrintTuning(true));
-    wheelSlide(viscRangeEl, { over: printViscEl || viscRangeEl, onStart: () => setPrintTuning(true) });
+    hearHand(list, viscRangeEl, printViscEl || viscRangeEl, () => setPrintTuning(true));
     viscRangeEl.addEventListener('input', () => onVisc(false));
     viscRangeEl.addEventListener('change', () => onVisc(true));
   }
@@ -166,8 +170,7 @@ export function createWellsRow({ $, page, list, getFluid, getSkipLog, address, t
     line.show(counts.indexOf(count), String(count), count + (count === 1 ? ' dye well' : ' dye wells') + (count === natural ? ' (default)' : ''));
   }
   const tuneWells = () => list.setPrintTuning(true, printWellsEl);
-  wellsRangeEl.addEventListener('pointerdown', tuneWells);
-  wheelSlide(wellsRangeEl, { over: printWellsEl, onStart: tuneWells });
+  hearHand(list, wellsRangeEl, printWellsEl, tuneWells);
   wellsRangeEl.addEventListener('input', () => {
     const fluid = getFluid(), info = fluid?.getJetWells?.();
     const count = info?.counts[Number(wellsRangeEl.value)];
@@ -182,7 +185,7 @@ export function createWellsRow({ $, page, list, getFluid, getSkipLog, address, t
   return { sync, stops: line.stops };
 }
 
-const CUT_SAID = { own: 'the surface\'s own', linked: 'neighbours linked', paired: 'neighbours paired', chain: 'one after another', chain2: 'one after another, from the second', cross: 'the first with the third', across: 'across the surface\'s own' };
+const CUT_SAID = { own: 'the surface\'s own', linked: 'neighbors linked', paired: 'neighbors paired', chain: 'one after another', chain2: 'one after another, from the second', cross: 'the first with the third', across: 'across the surface\'s own' };
 /**
  * The Pants layer's slider, "Cut": which of the surface's ready-made cuts into pairs of pants the layer shows
  * (pants-cuts.js; his ask of Sat 19 Dec 2026, "extra control (similar to how jets have a control) to let me choose
@@ -219,8 +222,7 @@ export function createCutRow({ $, page, list, getSkipLog, address, touch, reques
 
   if (cutRangeEl) {
     const tuneCut = () => list.setPrintTuning(true, printCutEl);
-    cutRangeEl.addEventListener('pointerdown', tuneCut);
-    wheelSlide(cutRangeEl, { over: printCutEl, onStart: tuneCut });
+    hearHand(list, cutRangeEl, printCutEl, tuneCut);
     cutRangeEl.addEventListener('input', () => {
       const name = cutRangeEl.disabled ? undefined : pantsCutNames(page.view.m)[Number(cutRangeEl.value)];
       if (name === undefined || name === page.print.cut) return;
@@ -290,8 +292,7 @@ export function createJetStyleRow({ $, page, list, getFluid, getSkipLog, address
   // Keep the related controls together while tuning over the picture.
   const tuneStyle = () => setPrintTuning(true, jetStyleEl);
   for (const { key, range } of jetRanges) {
-    wheelSlide(range, { over: range.parentElement, onStart: tuneStyle });
-    range.addEventListener('pointerdown', tuneStyle);
+    hearHand(list, range, range.parentElement, tuneStyle);
     range.addEventListener('input', () => {
       tuneStyle();
       const value = Number(range.value);

@@ -74,7 +74,7 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   }
   function setParts(m) {
     const v = view(), time = retimeOffsets(pad(v.a.time, v.k), v.a.m, m);
-    if (!time || !offsetsFit(v.trows, time, m)) { say(`No solution with these delays in ${m} parts. Clear Time first to start over`); return; }
+    if (!time || !offsetsFit(v.trows, time, m)) { say(`No solution with these offsets in ${m} parts. Clear Time first to start over`); return; }
     draft = null;
     put({ m, time });
   }
@@ -97,10 +97,10 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     const v = view(), cur = delaysOn(v), time = offsetsFor(v.trows, cur, v.m, gen, val);
     if (!time) return;
     // Filling in linked rows on an empty card is visible in the chips.
-    // Call out edits that replace an existing delay elsewhere.
+    // Call out edits that replace an existing offset elsewhere.
     if (cur.some((x, j) => x && j !== gen && x !== time[j])) {
       const changed = time.filter((x, j) => j !== gen && x !== cur[j]).length;
-      say(changed === 1 ? 'One other delay changed to fit the symmetry' : `${changed} other delays changed to fit the symmetry`);
+      say(changed === 1 ? 'One other offset changed to fit the symmetry' : `${changed} other offsets changed to fit the symmetry`);
     }
     put({ m: v.m, time });
   }
@@ -174,7 +174,7 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     const said = [], with1 = rev.flatMap((x, j) => (j !== by && x !== v.rev[j] ? [j] : []));
     if (with1.length) said.push(followed(v, with1));
     const moved = time.filter((x, j) => x !== cur[j]).length, holds = stepHolds(v.a.n, tcStep(v.a), any);
-    if (moved) said.push(moved === 1 ? 'One delay changed to fit the symmetry' : `${moved} delays changed to fit the symmetry`);
+    if (moved) said.push(moved === 1 ? 'One offset changed to fit the symmetry' : `${moved} offsets changed to fit the symmetry`);
     if (!holds) said.push(STEP_OFF);
     if (said.length) say(said.join('. '));
     put({ m, time, rev: any ? rev.slice() : [], ...(!holds && { step: 0 }) });

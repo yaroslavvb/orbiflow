@@ -3,8 +3,30 @@
 
 import { isTypingTarget } from './browser.js';
 
-/** Has the control that is focused a use of its own for the arrows? */
-const arrowsOwn = (el) => !!(el && typeof el.closest === 'function' && el.closest('[role="tab"], [role="tablist"], [role="menu"], [role="listbox"], [role="radiogroup"], [role="slider"], [aria-haspopup="menu"], [aria-haspopup="listbox"]'));
+const SLIDER = 'input[type="range"], [role="slider"]', LIST = '[role="tab"], [role="tablist"], [role="menu"], [role="listbox"], [role="radiogroup"]';
+/**
+ * Has the control that the keyboard is on a use of its own for this key? A slider has one for the arrows, Home, End and the page keys, a tab and a line of a list for the arrows. (The key of a list has none for the left and the right one. Until Wed
+ * 30 Dec 2026 they were dead there, and a click leaves the keyboard on it: a print was chosen, and the arrow went to no other surface.)
+ */
+const keepsKey = (el, key) => !!el && typeof el.closest === 'function' && ((/^(Arrow|Home$|End$|Page)/.test(key) && !!el.closest(SLIDER)) || (/^Arrow/.test(key) && !!el.closest(LIST)));
+
+const isSpace = (ev) => ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space';
+/** What Space presses where the browser is left to it. (A slider has no use for it.) */
+const PRESSED = 'button, a, summary, input:not([type="range"])';
+/**
+ * Whose is Space? A key's that the Tab key has taken the keyboard to, as whoever goes about by the keyboard expects, and a line's of an open menu once an arrow has gone along it. A press of a hand leaves the keyboard on a key too, on the one that was
+ * pressed or on what that opened or shut, and there Space is the page's: his note of Sat 12 Dec 2026, 17:24, "basically, space is there to pause things". Until Wed 30 Dec 2026 it pressed that key once more: the list of the prints opened again, the
+ * book came back, the whole screen went. (:focus-visible does not tell the two apart: in Chrome the next key that is pressed sets it, whatever that is, and in Safari, where a press leaves the keyboard on nothing, all that a script gives it to has it.)
+ * The page says as well that the Tab key has brought it, for the ring round a picture (data-tabbed, page.css). Gives whether Space is the key's.
+ */
+function hearHowItCame() {
+  let by = 'tab';
+  const came = (how) => { by = how; document.documentElement?.toggleAttribute?.('data-tabbed', how === 'tab'); };
+  window.addEventListener('pointerdown', () => came('hand'), true);
+  // (with Control or Command it leads to another tab or window, and nowhere on the page. With Option it is Safari's own way along a page)
+  window.addEventListener('keydown', (ev) => { if (ev.key === 'Tab' && !ev.ctrlKey && !ev.metaKey) came('tab'); else if (by === 'hand' && /^(Arrow|Home$|End$)/.test(ev.key)) came('arrow'); }, true);
+  return (key) => by === 'tab' || (by === 'arrow' && !!key.closest('[role="menu"]'));
+}
 
 /**
  * The guest view that is open (`guest`: Unfold, Zip it up, or none) has Escape, and the arrows for a step: `step(guest, on)`, on being the
@@ -13,7 +35,7 @@ const arrowsOwn = (el) => !!(el && typeof el.closest === 'function' && el.closes
 function guestTakes(ev, guest, step) {
   if (!guest || ev.metaKey || ev.ctrlKey || ev.altKey) return false;
   if (ev.key === 'Escape') guest.close();
-  else if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && !isTypingTarget(document.activeElement) && !arrowsOwn(document.activeElement)) step(guest, ev.key === 'ArrowRight');
+  else if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && !isTypingTarget(document.activeElement) && !keepsKey(document.activeElement, ev.key)) step(guest, ev.key === 'ArrowRight');
   else return false;
   ev.preventDefault();
   return true;
@@ -21,7 +43,7 @@ function guestTakes(ev, guest, step) {
 
 /** guestPress(el, res): says why a press on a guest's key opened nothing (page-bar-keys.js). */
 export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
-  const { stage, cuts, catalog, timeColor: { tcDialog }, guests: { unfOpenBtn, guestKinds, zipNow, unfNow } } = parts;
+  const { stage, cuts, catalog, timeColor: { tcDialog }, guests: { unfOpenBtn, guestKinds, zipNow, unfNow }, surfaceViews } = parts;
   const { layout: { shown2, shown3, resetFigure }, printMenu: { isPrintMenuOpen, closePrintMenu }, views: { isNoteOpen, closeViewsNote }, chrome: { isFull, setFull }, about: { infoUp } } = parts;
   const bookOpen = () => catalog.famous.isOpen();
   /** Is the pattern in sight: under its own tab, or at the end of Unfold? */
@@ -33,6 +55,8 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   const onFigure = () => shown3() && (document.activeElement === $('c3') || page.layout.mainTab === 'surface') && !parts.openHand.has();
   /** The keyboard is where Play's card, or a press on it, left it (path-pop.js), and not where the Tab key took it. */
   const leftOnCard = () => parts.paths.pathPop.leftOn(document.activeElement);
+  const isItsOwn = hearHowItCame();
+  let spaceTaken = false;       // (the press of Space that is down is the page's)
 
   window.addEventListener('keydown', (ev) => {
     if ((ev.key === 'z' || ev.key === 'Z') && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !isTypingTarget(document.activeElement) && !bookOpen() && !infoUp()) {
@@ -40,29 +64,29 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
     }
   });
   window.addEventListener('keyup', (ev) => { if (ev.key === 'z' || ev.key === 'Z') page.hand.zKeyHeld = false; });
-  window.addEventListener('blur', () => { page.hand.zKeyHeld = false; });
+  window.addEventListener('blur', () => { page.hand.zKeyHeld = spaceTaken = false; });
 
-  /** A list that is up goes wherever the keyboard is: a finger's hold leaves it on the key, and a stroke over the picture on nothing. */
+  /** A list or a board that is up goes wherever the keyboard is: a finger's hold leaves it on the key, and a stroke over the picture on nothing. */
   function onEscape(ev) {
     if (isPrintMenuOpen()) { closePrintMenu(true); ev.preventDefault(); }
     else if (isNoteOpen()) { closeViewsNote(true); ev.preventDefault(); }
+    else if (surfaceViews?.isUp()) { surfaceViews.close(true); ev.preventDefault(); }   // (the drawings of the surface: a drag on the model leaves them up, and takes the keyboard to its canvas)
     else if (tcDialog.isOpen()) { tcDialog.close(true); ev.preventDefault(); }   // (the card "Time + Color", with the keyboard outside it)
     else cuts.choose(null);
   }
 
   function onSpace(ev) {
-    if (ev.defaultPrevented || ev.isComposing || ev.shiftKey ||
-        isPrintMenuOpen() || tcDialog.isOpen() || $('centre-pop')?.hidden === false) return;
-    // A click leaves focus on Play or Pause animation, and one on Play's card
-    // on the path that was chosen. Keep Space from clicking them again via
-    // native button activation. Other controls keep native Space.
-    const owner = document.activeElement?.closest('button, a, summary, [role="button"], [role="dialog"], [role="menu"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]');
-    if (owner && (parts.paths.pathPop.isOpen() ? !leftOnCard() : owner !== $('go2') && owner !== $('anim-pause'))) return;
+    spaceTaken = false;
+    if (ev.defaultPrevented || ev.isComposing || ev.shiftKey) return;
+    const key = document.activeElement?.closest?.(PRESSED);
+    if (key && isItsOwn(key) && !leftOnCard()) return;
+    // (where there is nothing to stop, the key that a hand has left the keyboard on is not pressed again either)
     const act = whatSpaceDoes();
-    if (!act) return;
-    ev.preventDefault();
-    if (!ev.repeat) act();
+    if (act || key) { ev.preventDefault(); spaceTaken = true; }
+    if (act && !ev.repeat) act();
   }
+  // (and what the page has taken the browser does not get as it comes up. For a sixth of a second after a finger's tap Chrome has the key lit, and pressed it then all the same)
+  window.addEventListener('keyup', (ev) => { if (spaceTaken && isSpace(ev)) { spaceTaken = false; ev.preventDefault(); } }, true);
   /** Space stops and goes on with what is in front: Play's card, the guest view that is open, the figure's own guest, the pattern. */
   function whatSpaceDoes() {
     // (with the card up, while Play goes, it is Play's key: page-pops.js, press)
@@ -104,11 +128,10 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
     if (guestTakes(ev, zipNow(), (zip, on) => zip.go(on ? 1 : -1))) return;
     if (guestTakes(ev, unfNow(), (unf, on) => unf.play(on ? 'pattern' : 'surface'))) return;
     if (ev.key === 'Escape') { onEscape(ev); return; }
-    const space = ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space';
-    // (the slider of Play's pace is an input too, and has no use for Space)
-    if ((isTypingTarget(document.activeElement) && !(space && leftOnCard())) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    if (space) { onSpace(ev); return; }
-    if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey && !arrowsOwn(document.activeElement)) { catalog.bookGo(ev.key === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
+    if (isTypingTarget(document.activeElement) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (isSpace(ev)) { onSpace(ev); return; }
+    if (keepsKey(document.activeElement, ev.key)) return;
+    if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey) { catalog.bookGo(ev.key === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
     if ((ev.key === 'c' || ev.key === 'C') && document.activeElement !== $('custom-in')) { onCutKey(); return; }
     // (G: the marks of the group, shown or hidden. His note of Tue 8 Dec 2026, 14:36: "I can press G to ... turn it on
     // and G to turn it off again, but I don't need a button for it". Not while a field has the keyboard (above); a key

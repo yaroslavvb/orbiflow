@@ -285,6 +285,8 @@ export const FILES = [
   'ui/surface-views-key-only-where-choices-exist.mjs',
   'ui/the-models-key-stays-under-the-scissors.mjs',
   'ui/a-model-made-of-copies-has-a-star.mjs',
+  'ui/after-a-click-the-keyboard-goes-on.mjs',
+  'ui/a-pinch-over-a-key-or-a-card-is-the-pictures.mjs',
   'ui/the-small-pane-beside-a-painted-surface.mjs',
   'ui/the-pages-own-figure-wears-the-print.mjs',
   'ui/torus-print.mjs',

@@ -340,7 +340,7 @@ export function makeWorld(key, parts) {
 const shapeOf = (g, c, cones, f = 0, nm = 0) => {
   const parts = [];
   if (g) parts.push(g === 1 ? 'a handle' : g + ' handles');
-  if (c) parts.push(c === 1 ? 'a cross-cap' : c + ' cross-caps');
+  if (c) parts.push(c === 1 ? 'a crosscap' : c + ' crosscaps');
   if (f) parts.push(f === 1 ? 'a funnel' : f + ' funnels');
   if (nm) parts.push(nm === 1 ? 'a mirror' : nm + ' mirrors');
   const fin = cones.filter(Number.isFinite).length, cusp = cones.length - fin;

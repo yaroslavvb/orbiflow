@@ -70,7 +70,7 @@ section('his note of Fri 11 Dec 2026, 22:46, from the iPad ("I\'m trying to do t
     await page.evaluate(() => window.orbiflow.tcCard('time')); await waitFrames(page, 8);
     await press(page, 'm', null, 2);
     const kept = await say(page);
-    ok(kept.text === 't3.1.0' && kept.index === 3 && /No solution with these delays in 2 parts\. Clear Time first/.test(kept.words), 'three funnels with a third of a period on a slide, and two parts pressed on it: the offset stays, and the card says that it is no number of halves', `(${kept.text}, ${kept.index} copies, "${(/No solution[^.]*\.[^.]*\./.exec(kept.words) || ['nothing said'])[0]}")`);
+    ok(kept.text === 't3.1.0' && kept.index === 3 && /No solution with these offsets in 2 parts\. Clear Time first/.test(kept.words), 'three funnels with a third of a period on a slide, and two parts pressed on it: the offset stays, and the card says that it is no number of halves', `(${kept.text}, ${kept.index} copies, "${(/No solution[^.]*\.[^.]*\./.exec(kept.words) || ['nothing said'])[0]}")`);
     await ctx.close();
   }
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
