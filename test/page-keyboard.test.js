@@ -29,6 +29,8 @@ function keysOver({ tab, both, dec = both, on = 'body', hand = false, zip = fals
   }, () => {});
   return {
     press(key) { let kept = false; for (const fn of heard.keydown) fn({ key, code: key, preventDefault() { kept = true; }, stopPropagation() {} }); return [done.splice(0).join(' and ') || 'nothing', kept]; },
+    /** The key comes up: has the page kept that from the browser? */
+    lift(key) { let kept = false; for (const fn of heard.keyup) fn({ key, code: key, preventDefault() { kept = true; } }); return kept; },
     click(el) { for (const fn of heard.pointerdown) fn({ target: el }); doc.activeElement = el; },
     focus(el) { doc.activeElement = el; },
     tabbed: () => root.has('data-tabbed'), body, c3,
@@ -84,7 +86,9 @@ test('his note of Sat 12 Dec 2026, 17:24: "basically, space is there to pause th
     const K = keysOver({ tab: 'pattern', both: false });
     try {
       // (to whoever has pressed nothing yet a key is one that the keyboard was taken to)
-      K.focus(el); assert.deepEqual(K.press(' '), ['nothing', false], `${what}, no hand yet`);
+      K.focus(el); assert.deepEqual([K.press(' '), K.lift(' ')], [['nothing', false], false], `${what}, no hand yet`);
+      // (as it comes up too, once: a key that a finger has just lit is pressed by Chrome then)
+      K.click(el); assert.deepEqual([K.press(' '), K.lift('g'), K.lift(' '), K.lift(' ')], [['the print held', true], false, true, false], `${what}, clicked, and Space let go`);
       K.click(el); assert.deepEqual([K.press(' '), K.press(' ')], [['the print held', true], ['the print held', true]], `${what}, clicked`);
       // (another key in between: in Chrome it makes the ring come, and changes nothing here)
       assert.equal(K.press('g')[0], 'the marks'); assert.deepEqual(K.press(' '), ['the print held', true], `${what}, clicked, and G`);

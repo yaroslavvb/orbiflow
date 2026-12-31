@@ -72,6 +72,12 @@ section('his note of Sat 12 Dec 2026, 17:24 ("basically, space is there to pause
       const a = await read(page); await key(page, 'Space'); const b = await read(page), did = a.unf ? a.runs !== b.runs : a.held !== b.held;
       if (!did || b.clicks !== a.clicks || a.up !== b.up || a.full !== b.full || a.sig !== b.sig || a.print !== b.print) bad.push(`${name} (the keyboard on ${a.on}): ${JSON.stringify(a)} then ${JSON.stringify(b)}`);
     }
+    // (for a sixth of a second after a tap Chrome has the key lit, and presses a lit key as Space comes up)
+    if (pick(id)[0].touch) {
+      await fresh(page, SWIRLS); const n = (await read(page)).clicks;
+      await page.locator('#reset2').tap(); await page.keyboard.press('Space'); await waitFrames(page, 24);
+      const b = await read(page); if (b.clicks !== n + 1 || !b.held) bad.push(`Space at once after a tap on the middle key: ${b.clicks - n} clicks, held ${b.held}`);
+    }
     await ctx.close();
     return bad;
   };

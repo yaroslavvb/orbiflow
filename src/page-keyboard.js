@@ -10,6 +10,7 @@ const SLIDER = 'input[type="range"], [role="slider"]', LIST = '[role="tab"], [ro
  */
 const keepsKey = (el, key) => !!el && typeof el.closest === 'function' && ((/^(Arrow|Home$|End$|Page)/.test(key) && !!el.closest(SLIDER)) || (/^Arrow/.test(key) && !!el.closest(LIST)));
 
+const isSpace = (ev) => ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space';
 /** What Space presses where the browser is left to it. (A slider has no use for it.) */
 const PRESSED = 'button, a, summary, input:not([type="range"])';
 /**
@@ -54,6 +55,7 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   /** The keyboard is where Play's card, or a press on it, left it (path-pop.js), and not where the Tab key took it. */
   const leftOnCard = () => parts.paths.pathPop.leftOn(document.activeElement);
   const isItsOwn = hearHowItCame();
+  let spaceTaken = false;       // (the press of Space that is down is the page's)
 
   window.addEventListener('keydown', (ev) => {
     if ((ev.key === 'z' || ev.key === 'Z') && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !isTypingTarget(document.activeElement) && !bookOpen() && !infoUp()) {
@@ -61,7 +63,7 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
     }
   });
   window.addEventListener('keyup', (ev) => { if (ev.key === 'z' || ev.key === 'Z') page.hand.zKeyHeld = false; });
-  window.addEventListener('blur', () => { page.hand.zKeyHeld = false; });
+  window.addEventListener('blur', () => { page.hand.zKeyHeld = spaceTaken = false; });
 
   /** A list or a board that is up goes wherever the keyboard is: a finger's hold leaves it on the key, and a stroke over the picture on nothing. */
   function onEscape(ev) {
@@ -73,14 +75,17 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
   }
 
   function onSpace(ev) {
+    spaceTaken = false;
     if (ev.defaultPrevented || ev.isComposing || ev.shiftKey) return;
     const key = document.activeElement?.closest?.(PRESSED);
     if (key && isItsOwn(key) && !leftOnCard()) return;
     // (where there is nothing to stop, the key that a hand has left the keyboard on is not pressed again either)
     const act = whatSpaceDoes();
-    if (act || key) ev.preventDefault();
+    if (act || key) { ev.preventDefault(); spaceTaken = true; }
     if (act && !ev.repeat) act();
   }
+  // (and what the page has taken the browser does not get as it comes up. For a sixth of a second after a finger's tap Chrome has the key lit, and pressed it then all the same)
+  window.addEventListener('keyup', (ev) => { if (spaceTaken && isSpace(ev)) { spaceTaken = false; ev.preventDefault(); } }, true);
   /** Space stops and goes on with what is in front: Play's card, the guest view that is open, the figure's own guest, the pattern. */
   function whatSpaceDoes() {
     // (with the card up, while Play goes, it is Play's key: page-pops.js, press)
@@ -123,7 +128,7 @@ export function installKeyboard({ page, ask, parts, dom: { $ } }, guestPress) {
     if (guestTakes(ev, unfNow(), (unf, on) => unf.play(on ? 'pattern' : 'surface'))) return;
     if (ev.key === 'Escape') { onEscape(ev); return; }
     if (isTypingTarget(document.activeElement) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-    if (ev.key === ' ' || ev.key === 'Spacebar' || ev.code === 'Space') { onSpace(ev); return; }
+    if (isSpace(ev)) { onSpace(ev); return; }
     if (keepsKey(document.activeElement, ev.key)) return;
     if ((ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') && !ev.shiftKey) { catalog.bookGo(ev.key === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
     if ((ev.key === 'c' || ev.key === 'C') && document.activeElement !== $('custom-in')) { onCutKey(); return; }
