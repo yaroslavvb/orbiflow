@@ -399,6 +399,12 @@ export function attachPatternGestures(
   };
   const way = createSwipeWay(getRpx), wayGoes = way.goes, wayEnds = way.ends;
   const DRAG_TAU = 22, DRAG_EPS = 1e-4;
+  /**
+   * A mouse's drag has come to where the mouse is when so many px are left of the way. The steps to there get shorter, and the last of them are too short to be exposed: so the picture that stays under a hand that holds still is a sharp one, and the page
+   * waits for no rest. (On a ball that is many times as large as the picture it was over at 0.4 px until Wed 30 Dec 2026: all that a slow drag had left was made in one step, and its smear stood for two pictures and then went at a stroke, on the
+   * inverted plane, and on Riemann's sphere from some twelve times on)
+   */
+  const DRAG_LEFT_PX = 0.04;
   /** The picture is told in another frame of its deep camera (page-camera.js, applyDeepShift): S from the old one to the new. What a mouse holds, and how far it has yet to go, is told in that one too; or let go of (null), and the mouse's next move takes hold where it is. */
   D.reframe = (S) => {
     round.anew();
@@ -439,7 +445,7 @@ export function attachPatternGestures(
     if (pts.size !== 1) return flush();
     const dt = clock.since(now, dragPrev, dtOverrideMs, 16.6667);
     dragPrev = now;
-    const least = leastStep(DRAG_EPS, 0.4);
+    const least = leastStep(DRAG_EPS, DRAG_LEFT_PX);
     if (!(distCoord(pend.from, pend.to) >= least)) return flush();
     let f = 1 - Math.exp(-dt / DRAG_TAU);
     if (dragFresh) {
