@@ -49,10 +49,10 @@ function stand(sig, { kind = 'pebbles', dec = false, len = null, tw = null, size
   const m = makeModel(sig); if (len) setLen(m, 'len', len); if (tw) setTw(m, 'len', tw);
   const page = { view: { m, chartKind: 'plane', patZoom: 1 }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
   const [w, h] = size, box = { left: 0, top: 0, width: w, height: h }, layer = { id: 'c2', width: w, height: h, hidden: false, classList: { contains: () => false }, getBoundingClientRect: () => box }, slot = { style: { setProperty() {} } };
-  const now = { zoom: 1, chart: '', finer: 1 }, told = { frames: [], tiles: 0, fine: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
+  const now = { zoom: 1, chart: '', finer: 1 }, told = { frames: [], tiles: 0, parts: [], worn: null, apart: [], busy: false, larger: null, figure };
   const disc = { cellScale: 1, whole: 0, cover: 0, get scaleE() { return flatFit(w, h, disc) * now.zoom; }, setChart: (c) => { now.chart = c; }, setZoom: (z) => { now.zoom = z; }, setPart: (finer = 1) => { now.finer = finer; }, putAside() {}, invalidateSize() {}, placed: () => ({ off: [0, 0], deep: null }) };
   const stage = {
-    setTorusUnfold: (f) => { told.frames.push(f); }, setSkin() {}, setFine: (k, picture) => { if (picture) told.fine++; }, keepLast() {}, recolour() {}, card: () => card, side: () => Math.min(w, h), figurePx: () => told.figure, eye: () => [0, 0, 1],
+    setTorusUnfold: (f) => { told.frames.push(f); }, setSkin() {}, setFine: (k, picture) => { if (picture) told.fine = (told.fine ?? 0) + 1; }, keepLast() {}, recolour() {}, card: () => card, side: () => Math.min(w, h), figurePx: () => told.figure, eye: () => [0, 0, 1],
     setTorusTile: () => { told.tiles++; told.worn = null; }, whenLarger: (px, fn) => { told.larger = { px, fn }; },
     layTile: (k, picture, x, y, plan) => { if (!k) told.parts = []; told.parts.push({ k, x, y, wide: picture.width, high: picture.height, laid: picture.ink.laid.splice(0) }); }, wearLaid: (plan) => { told.worn = plan; return true; },
   };
