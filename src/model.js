@@ -350,8 +350,8 @@ export function canCutM(m, x, y) {
   return canCut(m.st, x, y);
 }
 
-/** What Cut would do with x and y: { ok, why } or { ok: true, a, b, line | (p, t), len }, in the picture's coordinates. */
-export function preview(m, x, y) {
+/** What Cut would do with x and y: { ok, why } or { ok: true, a, b, line | (p, t), len }, in the picture's coordinates. other: the cut over the other side of the shape, where there are two (carve.js, Two ways). */
+export function preview(m, x, y, other = false) {
   const can = canCutM(m, x, y);
   if (!can.ok) return { ok: false, why: can.why };
   try {
@@ -362,7 +362,7 @@ export function preview(m, x, y) {
       if (A.tooLong) r.why = 'the cut round these two would be ' + A.len.toFixed(1) + ' long: more than this page goes to';
       return r;
     }
-    const A = findArc(m.st, x, y, m.geo);
+    const A = findArc(m.st, x, y, m.geo, undefined, undefined, other);
     // (an end that is a cusp: the arc is drawn on from its horocycle towards the ideal point, far enough to reach the rim of any picture)
     const on = (p, X) => (X ? combine3(Math.exp(-9), p, Math.sinh(9), X) : p);
     const r = { ok: !A.tooLong, a: on(A.a, A.ax), b: on(A.b, A.bx), len: A.len, line: A.line };
@@ -378,12 +378,12 @@ function takeState(m, st, fresh = false) {
   refresh(m);
   if (fresh && m.kind === 'H' && geo) tcCutAnew(was, geo.M, st, m.geo.M); else tcStandAgain(st, tcStanding(was));
 }
-/** Make the cut. Returns { id, fresh }; throws with a reason when it cannot be made. */
-export function doCut(m, x, y) {
+/** Make the cut. Returns { id, fresh }; throws with a reason when it cannot be made. (other: as in preview) */
+export function doCut(m, x, y, other = false) {
   if (m.kind === 'B' || m.kind === 'S' || (m.kind === 'E' && m.euclid)) {
     throw new Error('doCut: ' + canCutM(m, x, y).why);
   }
-  const r = m.kind === 'E' ? cutFlat(m.st, x, y) : cut(m.st, x, y);
+  const r = m.kind === 'E' ? cutFlat(m.st, x, y) : cut(m.st, x, y, { other });
   takeState(m, r.st, r.fresh);
   return { id: r.id, fresh: r.fresh };
 }

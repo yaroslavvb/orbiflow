@@ -6,9 +6,12 @@
 // PIECE that has both as ends (what the visible cuts leave of the surface around them).
 //
 //   canCut(st, x, y)   -> { ok, piece, why }        x, y: { f } (a cone point) or { c } (a visible cut)
-//   findArc(st, x, y)  -> { d, a, b, line, K, len, ... }   the shortest arc and the cut it gives, in the picture
-//   cut(st, x, y)      -> { st, id, fresh }         a NEW state with the cut made visible; the pattern is not moved
+//   findArc(st, x, y)  -> { d, a, b, line, K, len, way, ... }   the shortest arc and the cut it gives, in the picture
+//   cut(st, x, y, { other })  -> { st, id, fresh }  a NEW state with the cut made visible; the pattern is not moved
 //   join(st, c)        -> st                        the cut c is hidden again (it stays a coordinate)
+//
+// Two ways. Between two ends that lie across from each other on a surface that is alike in front and behind there are two shortest arcs, and two cuts: one over either side of the shape. One of them is taken (firstOf), or with
+// `other` the other. way: 1 where it is the first of two, -1 where it is the other, 0 where there is one alone. Each new cut has it too.
 //
 // How a cut is made. The piece is tiled by the hexagons of its hidden pants; the shortest arc is found by walking
 // those tiles outward from one copy of x until no nearer copy of y can be left. If the cut is one of the hidden
@@ -197,14 +200,17 @@ const hasStart = (geo, start, { y, M }) => geo.hex[y].end.some((E) => (start.kin
  * once the page was loaded again it offered the other loop, and Safari another one than Chrome, and Cut went along that one. Now the cut that is there already, hidden, comes first; then the arc over the hexagons of parity 1, the side of
  * the shape that faces the eye (over the others 22222 showed no loop about Q and S), but between two cuts the one over the others, where a Twist's line has its room (body-twist.js). Of the copies of one arc about a cone point it is the one that ends nearest `near`, the middle of the hexagon that the point belongs to;
  * and what is left then goes by the place where it ends.
+ * other: the first of those over the other side, where there are any (on an edge of the shape it is the same arc, seen from the hexagons on either side). The one that is taken has its `way` said.
  */
-function firstOf(geo, start, even, near) {
+function firstOf(geo, start, even, near, other = false) {
   if (even.length < 2) return even[0];
   const own = even.filter((h) => comesIn(geo, h)), told = (own.length ? own : even).map((h) => {
     const cuts = start.kind === 'seg' && geo.hex[h.tile.y].end[h.i].kind === 'cuff';
     return { h, key: [hasStart(geo, start, h.tile) ? 0 : 1, h.tile.par === (cuts ? 0 : 1) ? 0 : 1, near ? dist(h.b, near) : 0, h.b[0] / (1 + h.b[2]), h.b[1] / (1 + h.b[2])] };
   });
-  return told.reduce((p, q) => { const k = q.key.findIndex((x, i) => Math.abs(x - p.key[i]) > ONE); return k >= 0 && q.key[k] < p.key[k] ? q : p; }).h;
+  const first = (list) => list.reduce((p, q) => { const k = q.key.findIndex((x, i) => Math.abs(x - p.key[i]) > ONE); return k >= 0 && q.key[k] < p.key[k] ? q : p; }).h, one = first(told), side = one.tile.par;
+  const here = told.filter(({ h }) => h.tile.par === side), over = told.filter(({ h }) => h.tile.par !== side && !here.some(({ h: z }) => dist(z.a, h.a) < ONE && dist(z.b, h.b) < ONE));
+  return over.length ? { ...(other ? first(over) : one), way: other ? -1 : 1 } : one;
 }
 
 /**
@@ -212,7 +218,7 @@ function firstOf(geo, start, even, near) {
  * allowed(c): may the walk cross the cut c; limit: how far to look (tiles farther off are not walked: their number
  * grows like e^distance). Returns { d, a, b, tile, i, end } or null.
  */
-function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = WALK_MAX, near = null) {
+function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max = WALK_MAX, near = null, other = false) {
   const seen = new TileSet(), heap = new Heap();
   const add = (t) => { if (!isNew(seen, t)) return; t.lb = gapTo(start, geo.hex[t.y], t.M); if (t.lb <= limit) heap.push(t); };
   add({ y: from.y, par: from.par, M: from.M, Mc: mul(from.M, geo.C[from.y]) });
@@ -234,7 +240,7 @@ function nearest(st, geo, start, targets, allowed, from, limit = Infinity, max =
       add({ y: r.y, par: r.par, M: mul(Mc, geo.Ci[r.y]), Mc });
     }
   }
-  return firstOf(geo, start, even.filter((h) => h.d <= least + EVEN), near) ?? null;
+  return firstOf(geo, start, even.filter((h) => h.d <= least + EVEN), near, other) ?? null;
 }
 
 /** The tiles that touch a segment (walking from the tile that holds its first point). */
@@ -411,9 +417,9 @@ const homeOf = (geo, e, inPiece) => (e.f !== undefined ? geo.home[e.f] : e.s !==
 
 /**
  * The shortest arc between x and y in their piece, and the pair of pants and the cut it gives. a, b (the arc's ends),
- * K (the cut's frame), line (its normal) are in the picture's coordinates; `loc` holds the same in the walk's own.
+ * K (the cut's frame), line (its normal) are in the picture's coordinates; `loc` holds the same in the walk's own. other: the arc over the other side, where there are two.
  */
-export function findArc(st, x, y, geo = null, walkMax = WALK_MAX, lookMax = LOOK_MAX) {
+export function findArc(st, x, y, geo = null, walkMax = WALK_MAX, lookMax = LOOK_MAX, other = false) {
   const can = canCut(st, x, y);
   if (!can.ok) throw new Error(can.why);
   geo = geo || geometry(st);
@@ -426,8 +432,9 @@ export function findArc(st, x, y, geo = null, walkMax = WALK_MAX, lookMax = LOOK
   if (Li) { start = carried(Li, start); xTile = { y: home.y, par: 0, M: Li }; }
   // (no farther than the arc of a cut of the greatest length this page makes)
   const reachMax = seamLength(sx, sy, { cuff: CUT_LEN_MAX }) + 1e-6;
-  let hit = nearest(st, geo, start, [y], hidden, fr.from, reachMax, walkMax, start.kind === 'pt' ? apply(xTile.M, geo.hex[home.y].centre) : null);
+  let hit = nearest(st, geo, start, [y], hidden, fr.from, reachMax, walkMax, start.kind === 'pt' ? apply(xTile.M, geo.hex[home.y].centre) : null, other);
   if (!hit) throw new Error('these two are too far apart: the cut round them would be longer than this page goes to (' + CUT_LEN_MAX + ')');
+  const { way = 0 } = hit;
   if (start.kind === 'seg') {
     const r = refine(st, geo, fr, start, hit, inP, hidden);
     if (r) { start = r.start; hit = r.hit; xTile = { y: xTile.y, par: 0, M: mul(r.Li, xTile.M) }; }
@@ -441,7 +448,7 @@ export function findArc(st, x, y, geo = null, walkMax = WALK_MAX, lookMax = LOOK
   const o = orient(false), K = mul(fr.W, o.K);
   // (an end that is a cusp: the arc stops at its horocycle; ax, bx say where it would go on to, for whoever draws it)
   const Ey = geo.hex[hit.tile.y].end[hit.i];
-  return { can, geo, inPiece, inP, hidden, fr, hit, orient, loc: o, a: apply(fr.W, hit.a), b: apply(fr.W, hit.b), ax: start.kind === 'horo' ? apply(fr.W, start.X) : null, bx: Ey.kind === 'cusp' ? apply(mul(fr.W, hit.tile.M), Ey.X) : null, d: hit.d, K, line: leftOf(K), len: o.len, tooLong: o.len > CUT_LEN_MAX };
+  return { can, geo, inPiece, inP, hidden, fr, hit, orient, loc: o, a: apply(fr.W, hit.a), b: apply(fr.W, hit.b), ax: start.kind === 'horo' ? apply(fr.W, start.X) : null, bx: Ey.kind === 'cusp' ? apply(mul(fr.W, hit.tile.M), Ey.X) : null, d: hit.d, K, line: leftOf(K), len: o.len, way, tooLong: o.len > CUT_LEN_MAX };
 }
 
 /** Read a twist off two frames that lie on one line, heading opposite ways. A squeezed pair of pants may be turned round (alt). */
@@ -472,12 +479,12 @@ const HIDDEN_LONG = 13;
  * What is left of the piece is cut afresh by the nearest end each time. Beside a cut 11 long that is often another one as long, and the hidden cut round those two is 17 long. Where that comes of it, or
  * nothing at all, it is cut afresh once more, by the end that leaves the shortest hidden cut.
  */
-export function cut(st0, x, y, { walkMax = WALK_MAX, lookMax = LOOK_MAX } = {}) {
+export function cut(st0, x, y, { walkMax = WALK_MAX, lookMax = LOOK_MAX, other = false } = {}) {
   // (a surface as it opens is told with care too where it is cut: tree.js, LONG)
   const st = { ...st0, asOpened: false }, longest = (r) => Math.max(...Object.values(r.st.cuts).map((c) => c.len));
   let made = null, why = null;
   for (const shortest of [false, true]) {
-    try { const now = cutRaw(st, x, y, walkMax, lookMax, shortest); if (!made || longest(now) < longest(made)) made = now; } catch (e) { why ??= e; }
+    try { const now = cutRaw(st, x, y, walkMax, lookMax, shortest, other); if (!made || longest(now) < longest(made)) made = now; } catch (e) { why ??= e; }
     if (made ? longest(made) <= HIDDEN_LONG : !/^carve: |too stretched|no shortest arc/.test(why.message)) break;
   }
   if (made) { if (!made.fresh) made.st.asOpened = !!st0.asOpened; return made; }
@@ -520,8 +527,8 @@ function cutAfresh(st, { geo, fr, hidden, inPiece, inP }, P0, x, y) {
   }
   return { crossed, inZ };
 }
-function cutRaw(st, x, y, walkMax, lookMax, shortest) {
-  const A = findArc(st, x, y, null, walkMax, lookMax), { geo, inPiece, fr } = A;
+function cutRaw(st, x, y, walkMax, lookMax, shortest, other) {
+  const A = findArc(st, x, y, null, walkMax, lookMax, other), { geo, inPiece, fr } = A;
   if (A.tooLong) throw new Error('these two are too far apart: the cut round them would be ' + A.len.toFixed(1) + ' long (this page goes to ' + CUT_LEN_MAX + ')');
   const born = (st.born || 0) + 1;
   // 1. is the cut one of the hidden ones? Then it is shown.
@@ -556,7 +563,7 @@ function cutRaw(st, x, y, walkMax, lookMax, shortest) {
   const newId = () => out.nextCut++;
   const idCut = newId(), fresh = new Set([idCut]);
   const made = [{ ends: [P0.ends[0], P0.ends[1], { c: idCut }], H: P0.H, N: P0.N, lifts: [P0.lifts[0], P0.lifts[1], null] }];
-  out.cuts[idCut] = { len: P0.len, tw: 0, vis: born };
+  out.cuts[idCut] = { len: P0.len, tw: 0, vis: born, way: A.way };
   let cur = { id: idCut, K: P0.K, len: P0.len, alt: altFrame(P0.N, P0.H, 2) };
   const carry = (Li) => { if (Li) cur = { ...cur, K: mul(Li, cur.K), alt: cur.alt ? mul(Li, cur.alt) : null }; };
   // `cur` held to its own line in the coordinates it is now used in (anchor)
@@ -583,13 +590,13 @@ function cutRaw(st, x, y, walkMax, lookMax, shortest) {
     const s = curStart();
     let h = freeEnd(s);
     if (!h) return null;
-    const r = refine(st, geo, fr, s, h, inZt, within);
+    const { way = 0 } = h, r = refine(st, geo, fr, s, h, inZt, within);
     if (r) {
       carry(r.Li);
       h = r.hit;
       if (hold()) h = { ...reach(segStart(cur.K, cur.len), targetOf(geo.hex[h.tile.y].end[h.i], h.tile.M), true), tile: h.tile, i: h.i, end: h.end };
     }
-    return h;
+    return { ...h, way };
   };
   // one more pair of pants on the cut `cur`, with the end found at `h`; of its two hexagons the one that keeps cur's twist within a quarter turn
   const grow = (h, third) => {
@@ -611,7 +618,7 @@ function cutRaw(st, x, y, walkMax, lookMax, shortest) {
     if (!h) throw new Error(STRETCHED);
     const p = grow(h, null), id = newId();
     fresh.add(id);
-    out.cuts[id] = { len: p.H.end[2].len, tw: 0, vis: 0 };
+    out.cuts[id] = { len: p.H.end[2].len, tw: 0, vis: 0, way: h.way };
     place(p, h, { c: id }, null);
     cur = { id, K: mul(p.N, p.H.end[2].K), len: p.H.end[2].len, alt: null };
     free = free.filter((e) => !same(e, h.end));

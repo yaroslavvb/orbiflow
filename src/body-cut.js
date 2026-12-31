@@ -31,7 +31,8 @@
 //   pointsOfEnd(cut, y, i)     -> [point, …]     the rim of the end i of the pants y, in turn (a mirror's, a cross-cap's, a funnel's waist), or the point it ends in
 //   numbersOn(cut, { eye })    -> [{ c, points, x, out }]    where each cut's number stands: on the two points of its rims nearest the eye
 //   arcsOn(cut)                -> [{ c, line, along }]    the arcs across a plate that are shown: the points of each in turn, on the mesh; along: it runs along a mirror's side. Nothing opens along them
-//   loopOn(body, model, [a, b]) -> { len, tri, at, x, n } | null     the closed curve that the page's Cut would cut along, about the ends a and b
+//   loopOn(body, model, [a, b], other) -> { len, way, tri, at, x, n } | null     the closed curve that the page's Cut would cut along, about the ends a and b; other: over the other side of the shape, where there are two ways (way: carve.js, Two ways)
+//   facing(loop, eye)          -> how much of it faces an eye: its length, each piece by how squarely it looks that way, as a share of all of it
 //   hitOn(mesh, positions, from, way) -> { tri, at, t } | null       what a ray meets first
 //   endAt(cut, tri, at) -> { piece, y, i, key, c, f, s, off }        the piece a point of the body belongs to, and the end of that piece that is nearest (off: how far, in the pattern)
 
@@ -556,12 +557,20 @@ function lineOf({ geo, loc: { K, len, lifts } }) {
  * of that triangle's corners (at, three a point), where it stands on the closed body (x) and the normal there (n). From each point to the next it is straight, in
  * that triangle. a, b: ends as the page's Cut takes them. Null where the page has no such cut.
  */
-export function loopOn(body, model, [a, b]) {
+export function loopOn(body, model, [a, b], other = false) {
   let arc;
-  try { arc = findArc(model.st, a, b, model.geo); } catch { return null; }
+  try { arc = findArc(model.st, a, b, model.geo, undefined, undefined, other); } catch { return null; }
   if (!arc || arc.tooLong) return null;
-  for (const beside of BESIDE) { const loop = roundBy(body, model, arc, beside); if (loop) return loop; }
+  for (const beside of BESIDE) { const loop = roundBy(body, model, arc, beside); if (loop) return { ...loop, way: arc.way }; }
   return null;
+}
+export function facing({ x, n }, eye) {
+  let seen = 0, all = 0;
+  for (let i = 0; i < x.length; i += 3) {
+    const j = (i + 3) % x.length, long = Math.hypot(x[j] - x[i], x[j + 1] - x[i + 1], x[j + 2] - x[i + 2]);
+    all += long; seen += (long * Math.max(0, dot(at3(n, i / 3), eye) + dot(at3(n, j / 3), eye))) / 2;
+  }
+  return all ? seen / all : 0;
 }
 /** The loop of that arc (carve.js, findArc), so far to the left of its line; null where the way over the triangles does not come back to where it began. */
 function roundBy(body, model, arc, beside) {

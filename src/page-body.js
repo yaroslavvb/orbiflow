@@ -8,6 +8,7 @@
 //   parts.body.has()              is the surface shown on such a figure?   parts.body.isScissors()  and is it there from the scissors alone, so that a page which opens without them has another?
 //   parts.body.pose(pose)         its drawing as the stage has it: with the names of its ends and the numbers of its cuts, and with what a tap on it means
 //   parts.body.ownInPlain(m)      is the surface on that shape under Plain as well, without the scissors?   parts.body.letGo(): it goes back to its bare figure
+//   parts.body.isOver(ends)       is the cut about these two ends to go over the other side of the shape (carve.js, Two ways)? Where it is in sight there, as the shape stands, and over the first it is not
 //   parts.body.copyWord()         which copy of the pattern it lies on under "Time + Color", for the address
 //   parts.body.under()            the assignment is on that the address of take(look) has said it for
 //   parts.body.makeAhead()        the surface stands: the figure it would be cut on is made in the page's spare time, for the scissors to find it
@@ -78,9 +79,9 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
   // The body after the cut about two chosen ends: made while he looks at the loop, and there when he presses Cut
   let next = null, wait = 0;
   function foresee(figure, m, ends) {
-    const same = next?.of === figure && next.ends.every((e, i) => e === ends[i]);
+    const over = page.choice.over, same = next?.of === figure && next.over === over && next.ends.every((e, i) => e === ends[i]);
     if (same && next.word === wordOf(m)) return;
-    const job = (next = { of: figure, word: wordOf(m), ends: ends.slice(), steps: figure.foresee(m, ends), made: null });
+    const job = (next = { of: figure, word: wordOf(m), ends: ends.slice(), over, steps: figure.foresee(m, ends, over), made: null });
     const go = () => afterPicture('cut ahead', () => (next === job && job.steps ? some(job, NEXT) : false), NEXT);
     clearTimeout(wait);
     // (the same two ends again: a slider moves, and all of it would be for nothing with its next step)
@@ -156,7 +157,7 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (!figure || !p || p.model !== figure.id) return p;
     const decomposing = page.layout.decomposing, sel = page.choice.sel;
     // (where the page has just looked for that cut and found none, it is not looked for once more: on a surface drawn out by far each time takes seconds)
-    if (figure.loopAbout(m, decomposing && sel.length === 2 && page.choice.pv?.ok !== false ? sel : [])) foresee(figure, m, sel);
+    if (figure.loopAbout(m, decomposing && sel.length === 2 && page.choice.pv?.ok !== false ? sel : [], page.choice.over)) foresee(figure, m, sel);
     figure.choose(page.choice.active);
     // (and what is chosen is lit on the shape too, body-lit.js: under Plain only what is not lit there with the ends' own colours, body-tints.js)
     const chosen = decomposing ? [...sel.map(keyOf), ...(page.choice.active === null ? [] : ['c' + page.choice.active])] : [], bare = page.print?.unpainted && isPainted(figure.id) ? wornShape(figure.home)?.sheet?.pose : null;
@@ -165,9 +166,15 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
     if (poses?.figure !== figure || poses.wide !== wide || poses.of !== p) poses = { figure, wide, of: p, pose: { ...p, radius: p.radius * wide, named: named(figure) } };
     return poses.pose;
   }
+  /** How the figure's own frame (r, u, e) stands in the stage's world, and a way of that world in it. */
+  const frameOf = (figure) => { const { r, u, e } = standing(figure.stance); return { r, u, e, back: (v) => [r, u, e].map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) }; };
+  /** (one that is made ahead is asked too: with the Pattern alone in front the shape that he turns to next is to have the cut in sight) */
+  function isOver(ends) {
+    const m = page.view.m, figure = figureOf(m) ?? (coming?.of === m.st && coming.word === wordOf(m) && !coming.steps ? coming.made : null);
+    return !!figure?.isOver && tried(null, () => figure.isOver(m, ends, frameOf(figure).back(parts.stage.eye())));
+  }
   function named(figure) {
-    // (r, u, e: how the figure's own frame stands in the stage's world)
-    const { r, u, e } = standing(figure.stance), out = (p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]), back = (v) => [r, u, e].map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]);
+    const { r, u, e, back } = frameOf(figure), out = (p) => [0, 1, 2].map((i) => r[i] * p[0] + u[i] * p[1] + e[i] * p[2]);
     let hides = null, step = -1, edges = { step: -1 };
     /** An end as the page's cuts name it. */
     const endOf = (q) => (q.f !== undefined ? { key: q.key, f: q.f } : q.k !== undefined ? { key: q.key, k: q.k, kind: 'corner' } : q.s !== undefined ? { key: q.key, c: q.c, s: q.s } : { key: 'c' + q.c, c: q.c });
@@ -233,5 +240,5 @@ export function createPageBody({ page, parts, dom: { still = false } = {} }) {
   /** Which copy of the pattern it lies on under "Time + Color", for the address (body-figure.js, copyWord): until there is a shape, the one that the page's own address said. (A page that is loaded again with the Pattern in front has none yet: it said nothing, and with the next Reload the shape was on another copy) */
   const copyWord = () => { const figure = figureOf(page.view.m); return figure ? figure.copyWord?.() ?? '' : toldNow(); };
   const has = () => !!figureOf(page.view.m), isScissors = () => has() && !needs(page.view.m, { tab: 'surface', dec: false });
-  return { take, under, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors, copyWord };
+  return { take, under, toCome, changed, pose, makeAhead, ownInPlain, letGo, has, isScissors, isOver, copyWord };
 }

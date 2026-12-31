@@ -123,10 +123,15 @@ export function createPageCuts({ page, ask, parts }) {
   }
   /** The figure wears its print under the scissors, or has a cut to show: page-surface-views.js, figureKeeps. */
   const wear = () => parts.print.syncTorus(false, false);
-  function refreshPreview() { page.choice.pv = page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1]) : null; }
+  function refreshPreview() { page.choice.pv = page.choice.sel.length === 2 ? preview(page.view.m, page.choice.sel[0], page.choice.sel[1], page.choice.over) : null; }
+  /** Which side of the shape the cut about the two chosen ends goes over: the one that is in sight as they are chosen (page-body.js, isOver). There it stays while he turns the shape or draws a slider, for the loop is not to leap to the other side under his hand. */
+  function takeSide() {
+    page.choice.over = false; refreshPreview();
+    if (page.choice.pv?.ok && parts.body.isOver(page.choice.sel)) { page.choice.over = true; refreshPreview(); }
+  }
   /** What is chosen is another: the words, the cards and the address say so, and it is lit. by: what a hand chose, null for none, for the record of what was done; undefined: it is as it was again, and no hand has chosen. */
   function showChosen(by) {
-    refreshPreview(); parts.words.say(); parts.cards.syncCards(); parts.url.address();
+    parts.words.say(); parts.cards.syncCards(); parts.url.address();
     // End tokens follow the address alphabet. A tap on the same end
     // deselects it. Keep the resulting pair too, to check replay.
     const sl = by === undefined ? null : parts.meters.getSkipLog();
@@ -141,17 +146,18 @@ export function createPageCuts({ page, ask, parts }) {
   }
   /** → what takes it back: the first of two taps on one place has chosen nothing, for the two of them are a zoom (two-taps.js). */
   function choose(item) {
-    const m = page.view.m, was = page.choice.sel.slice();
+    const m = page.view.m, was = page.choice.sel.slice(), side = page.choice.over;
     flushSlide(false); ensureGeoFresh(); page.hand.farCut = null;
     if (item && !page.layout.decomposing) parts.layout.setDecompose(true, true);
     if (!item) page.choice.sel = [];
     else if (page.choice.sel.some((e) => same(e, item))) page.choice.sel = page.choice.sel.filter((e) => !same(e, item));
     else { page.choice.sel.push(item); if (page.choice.sel.length > 2) page.choice.sel.shift(); }
+    takeSide();
     showChosen(item || null);
     const its = page.choice.sel;
     if (!was.length && !its.length) return null;
     // (nothing where another surface, or a cut, has come meanwhile)
-    return () => { if (page.view.m === m && page.choice.sel === its) { page.choice.sel = was; showChosen(); } };
+    return () => { if (page.view.m === m && page.choice.sel === its) { page.choice.sel = was; page.choice.over = side; refreshPreview(); showChosen(); } };
   }
 
   /** What the slide of the cut `id` began from, for the probe that asks afterwards whether anything in sight moved. */
@@ -237,7 +243,7 @@ export function createPageCuts({ page, ask, parts }) {
     const selectedEnds = page.choice.sel.map(endTokens(page.view.m).of).join('');
     const oldBase = usesScrollLayout(print.kind) || print.scrollFrame ? parts.timeColor.scrollBase() : null;
     let r;
-    try { r = doCut(page.view.m, x, y); } catch (e) { parts.words.say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
+    try { r = doCut(page.view.m, x, y, page.choice.over); } catch (e) { parts.words.say(String(e.message || e).replace(/^carve: /, ''), 'warn'); return; }
     parts.meters.getSkipLog()?.recordEvent('cut', { label: 'apply', cutId: selectedEnds });
     // (2222 is told from other points then: "Time + Color" goes by how it was told before)
     if (page.view.m.kind === 'E') page.view.m.st.view = tcPillowAnew(before.st, page.view.m.st, parts.timeColor.tcBase());
@@ -263,7 +269,7 @@ export function createPageCuts({ page, ask, parts }) {
     page.choice.sel = page.choice.sel.filter((e) => !(e.c !== undefined && e.c === id));
     if (page.choice.active === id) page.choice.active = null;
     if (page.choice.openCut === id) page.choice.openCut = null;
-    refreshPreview();
+    takeSide();
     // (on a shape that is cut as it stands the pieces come together by themselves: page-body.js. The bare figure's own way there is not seen)
     if (parts.body.has()) finishMoves();
     finishTopologyEdit();

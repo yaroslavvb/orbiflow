@@ -329,7 +329,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     if (look) { stage.homeAt?.(null); stage.view = { ...look.eye }; } else stage.another();
     parts.loop.setDraw3First(true);
     writeCards(keepField);
-    if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); parts.cuts.refreshPreview(); }
+    if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); page.choice.over = look.over; parts.cuts.refreshPreview(); }
     parts.words.say(); parts.cards.syncCards(); openAsTold(look); parts.pane.paneBuild(false, true);
 
     // what an address opened over it, and what was going goes on
