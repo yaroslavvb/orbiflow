@@ -31,10 +31,12 @@ import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlow
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
 /** A cusp so far beside the pane, in parts of the picture's largest mark, may still reach into it with the arc about it. */
 const CUSP_REACH = 6.4;
-/** What is laid at several strengths, from 0 to 1, by sixteenths of it: of(strength) is what `make` made for that, and each(f) calls f(it, strength) for all there are. */
+/** A strength from 0 to 1 by sixteenths. */
+const sixteenth = (k) => Math.round(16 * k) / 16;
+/** What is laid at several strengths, by sixteenths of it: of(strength) is what `make` made for that, and each(f) calls f(it, strength) for all there are. */
 function inSteps(make) {
   const steps = new Map();
-  return { of: (k) => { const at = Math.round(16 * k); if (!steps.has(at)) steps.set(at, make()); return steps.get(at); }, each: (f) => steps.forEach((it, at) => { if (at > 0) f(it, at / 16); }) };
+  return { of: (k) => { const at = 16 * sixteenth(k); if (!steps.has(at)) steps.set(at, make()); return steps.get(at); }, each: (f) => steps.forEach((it, at) => { if (at > 0) f(it, at / 16); }) };
 }
 /** The end of the arms up a cusp: where two strips up it are so many px apart, how much more of their one colour is laid. */
 const CUSP_ENDS = [[5, 0.25], [4, 0.34], [3, 0.5], [2.2, 1]];
@@ -1737,9 +1739,11 @@ export function createDiscPaint2D() {
         const r = cuspDot(pt.rad, most), [ix, iy] = _proj, off = cuspStandsIn(G, pt, ix, iy, r), x = pt.x + off * ix, y = pt.y + off * iy;
         // (over a picture in motion: it goes along the rim, from where its cusp was)
         const v = shut && Object.assign([x, y], { back: shut.back((G, M) => { const q = projectIdeal(G, M ? apply(M, c.X) : c.X); return q.atInf ? [x, y] : [q.x + off * ix, q.y + off * iy]; }) });
+        // (in motion as at rest by sixteenths. A slow thing has a height of its smear for each strength (smear.js, heightsOf), and every arrow by the rim has its own: forty of them were laid at forty heights each, half of the script of a picture of 23∞ under Play)
+        const dot = on ? 1 : sixteenth(cuspDotIn(pt.rad)), arrow = marksOff || over ? 0 : sixteenth(cuspArrowIn(pt.rad));
         if (on) lit.push({ x, y, r: r + markGlow(r, most) / 2, alpha: 1, v });
-        dots.push({ x, y, r, alpha: on ? 1 : cuspDotIn(pt.rad), v });
-        if (!marksOff && !over && cuspArrowIn(pt.rad) > 0) arrows.push({ x, y, ix, iy, rad: pt.rad, alpha: cuspArrowIn(pt.rad), v });
+        if (dot > 0) dots.push({ x, y, r, alpha: dot, v });
+        if (arrow > 0) arrows.push({ x, y, ix, iy, rad: pt.rad, alpha: arrow, v });
       }
       const lay = (list, ink) => {
         const steps = inSteps(() => new Path2D());
