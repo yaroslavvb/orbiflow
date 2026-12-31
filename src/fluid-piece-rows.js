@@ -3,7 +3,7 @@
 // The grid is a box about the piece, and a third to a half of its cells lie beside it: they are copies of what lies on it, for the few that a step reads over a wall. Of an ink of 1,408 cells a side nobody missed the time that they took. As fine as the
 // figure is seen it is twice as many, and the passes that carry it are drawn over the piece alone, and over what a step may read beside it (Wed 30 Dec 2026: on oo that is seven tenths of the grid).
 //
-//   ROWS                            into so many the grid is cut from its lower side up
+//   ROWS, ALL_ROWS                  into so many the grid is cut from its lower side up; and what is told of them where all of it is wanted (fluid-gl-grids.js, blitRows)
 //   pieceRows(domain)               two numbers to each: from where to where across it, 0 to 1, it has any of the piece or of AROUND it; 0 0: nothing
 //   ROWS_VS                         the vertices of a pass over those rows (uRows), six to each: drawn as ROWS * 6 of them
 //
@@ -13,6 +13,8 @@ import { GLSL_HEAD } from './gl-utils.js';
 import { clipKleinDomain, kleinToPoincare } from './fluid-domain-poly.js';
 
 export const ROWS = 64;
+/** Each of them from one side of the grid to the other. */
+export const ALL_ROWS = Float32Array.from({ length: 2 * ROWS }, (_, i) => i % 2);
 /** So much of the grid's side beside the piece is the ink's too: a step reads over a wall as far as its flow goes in it, some 25 cells of 2,048 at the most, and the mean of the ink's light a little farther. */
 const AROUND = 0.03;
 /** Each wall is followed in so many steps, for in Poincaré's disc it is bent. */

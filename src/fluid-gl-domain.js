@@ -306,6 +306,8 @@ export function installDomain(ctx) {
     const isMoved = kept && kind === 'H' && isMovedTo(oldDomain, domain);
     if (worn !== null) ctx.worn = worn > 0 && ctx.windowHasAll ? 1 : worn;
     const fitted = kind === 'S' ? null : fitGrids(domain, kept, isMoved);
+    // (the fluid goes back to the surface's own piece: nobody reads the next picture as a closed figure does, blitRows)
+    if (isMoved && !domain.own) ctx.isLaid = false;
     if (kind !== 'S' && !fitted) { wait(ctx.resources2DReady ? preserve : false); return; }
     // (a slider keeps the specks and the sparks where they are on the surface. Where a hyperbolic piece goes over by one motion the sparks go out: but not to one of the same shape about another place, where that motion has each of them right)
     const slides = kept && kind === 'H' && !fitted.before && ctx.canSlide(oldDomain, over), keepsRow = slides || isMoved || (kept && kind === 'E' && !!oldDomain.frieze === !!domain.frieze);

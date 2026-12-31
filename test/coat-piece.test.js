@@ -103,10 +103,14 @@ test('the ink goes over in one reading, from where it lies: nine places to a cel
       const there = go(own, piece, { worn: 2048 }), ink = there.find((d) => d.into.w === 2048);
       assert.ok(ink && ink.u.uParts === 3 && ink.units[ink.u.uSrc].w === cells, `${sig}: from ${cells} cells a side to 2048 at once`); assert.equal(there.filter((d) => d.into.w === 2048).length, 1, `${sig}: once`);
       const rows = f.stats(); assert.equal(rows.dyeRes, 2048, sig);
-      for (let i = 0; i < 20; i++) frame(piece, { worn: 2048 }); const worn = frame(piece, { worn: 2048 }).draws, carried = worn.filter((d) => d.u.uRows); assert.ok(carried.length >= 1 && carried.every((d) => d.u.uRows.length === 2 * ROWS && d.into.w === 2048), `${sig}: ${carried.length} passes go by its rows`);
+      const read = { worn: 2048, wornWithin: [0.7, 0.7] }, isAll = (d) => d.u.uRows.every((v, i) => v === i % 2);
+      for (let i = 0; i < 20; i++) frame(piece, read); const worn = frame(piece, read).draws, carried = worn.filter((d) => d.u.uRows); assert.ok(carried.length >= 1 && carried.every((d) => d.into.w === 2048 && d.u.uRows.every((v, i) => Math.abs(v - pieceRows(piece)[i]) < 1e-6)), `${sig}: ${carried.length} passes go by its rows`); assert.ok(!isAll(carried[0]), sig);
       const back = go(piece, own, { worn: 0 }), had = back.find((d) => d.into.w === 1408); assert.ok(had && had.u.uParts === 3 && had.units[had.u.uSrc].w === 2048, `${sig}: and back, to 1408`);
       const pattern = frame(own); assert.equal(pattern.cells, 1408, `${sig}: the Pattern stays on them`);
-      assert.ok(pattern.draws.some((d) => d.u.uRows) && pattern.draws.filter((d) => d.u.uRows).every((d) => d.into.w === 1408), `${sig}: with its streams laid and carried as they were`);
+      // (over all of the grid: where the Pattern's copies are small a pixel is the mean of many cells, of those beside the piece too. For some hours of Wed 30 Dec 2026 there was nothing there, and the copies of 237 were darker along their sides once the
+      // Surface had been in front. So it is from the first step after the figure is gone, and under the scissors, whose small pane is the Pattern)
+      const by = (l) => l.filter((d) => d.u.uRows); assert.ok(by(pattern.draws).length && by(pattern.draws).every((d) => d.into.w === 1408 && isAll(d)), `${sig}: with its streams laid and carried as they were`);
+      frame(own, { worn: 1408 }); assert.ok(by(frame(own, { worn: 1408 }).draws).every(isAll), `${sig}: and in the scissors' small pane`);
     } finally { resetFlags(); e.restore(); }
   }
 });
