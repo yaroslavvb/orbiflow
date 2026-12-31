@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { NOT_ASIDE, asZoomed, asideAt, createFigureHold, heldAt, offMiddle, takesHold, wayOfPinch } from '../src/figure-hold.js';
+import { NOT_ASIDE, asZoomed, asideAt, createFigureHold, heldAt, offMiddle, placeOfPinch, takesHold } from '../src/figure-hold.js';
 import { EYE0 } from '../src/gl3.js';
 import { makeModel } from '../src/model.js';
 import { fullAddress, lookOf, patchToken } from '../src/page-address.js';
@@ -63,8 +63,8 @@ test('what two fingers have carried it along by goes with the way back as far as
 });
 
 test('two fingers of which one rests have hold of what was between them as they came down, and so have two that slip a little; two that have slid farther hold what is between them now', () => {
-  const was = { x: 100, y: 200, apart: 80 }, by = (x, y, apart, turn) => wayOfPinch(was, { x: 100 + x, y: 200 + y, apart }, turn);
-  assert.deepEqual(by(2, 0, 84), [2, 0]); assert.deepEqual(by(9, -12, 84), [9, -12]); assert.ok(Math.abs(far(by(120, 50, 84)) - 2) < 1e-9); assert.deepEqual(by(40, 0, 80, 1.1), [40, 0], 'one goes round the other');
+  const was = { x: 100, y: 200, apart: 80 }, at = (x, y, apart, turn) => placeOfPinch(was, { x: 100 + x, y: 200 + y, apart }, turn);
+  assert.deepEqual(at(2, 0, 84), [100, 200]); assert.deepEqual(at(9, -12, 84), [100, 200]); assert.deepEqual(at(40, 0, 80, 1.1), [100, 200], 'one goes round the other'); assert.ok(Math.abs(apart(at(120, 50, 84), [220, 250]) - 2) < 1e-9);
 });
 
 test('the hold itself: a wheel that goes on from one place looks for it once, and after a rest too; it goes no farther than the pane; and after a finger\'s two taps a cursor that has not moved is at no place', () => {
@@ -73,9 +73,11 @@ test('the hold itself: a wheel that goes on from one place looks for it once, an
   for (let i = 1; i < 9; i++) { H.grip(300, 200); nearer(1 + i / 8, i < 8); } assert.ok(looked === 1 && !H.isOn() && far(stands.aside.lean) > 0.2); const there = asideAt(stands.aside, 2);
   H.grip(300, 200); assert.ok(looked === 1 && H.isOn()); nearer(2.6); nearer(2, false); assert.ok(far(plus(asideAt(stands.aside, 2), there.map((v) => -v))) < 1e-12, 'in and out again is the very view');
   stands = { ...stands, by: [1] }; H.grip(300, 200); assert.equal(looked, 2, 'something else has moved it'); H.grip(310, 200); assert.equal(looked, 3); H.grip(750, 200); assert.ok(looked === 4 && !H.isOn(), 'beside it there is nothing to hold'); H.grip(undefined, undefined); assert.equal(looked, 4);
+  // (two fingers: it is looked for as they come down, and not in the first picture of their pinch; anew where something has moved it since)
+  H.drop(); looked = 0; H.looks(400, 100); assert.ok(looked === 1 && !H.isOn()); assert.ok(H.take(400, 100) && looked === 1); H.drop(); H.looks(400, 100); stands = { ...stands, by: [2] }; assert.ok(H.take(400, 100) && looked === 3 && H.take(401, 100) && looked === 4); H.drop();
   // (fingers may go on beside the pane)
   H.take(300, 200); const at = asideAt(stands.aside, 2); H.goes(9000, -50); nearer(2); assert.ok(far(plus(asideAt(stands.aside, 2), plus(at, [500 / 280, -50 / 280]).map((v) => -v))) < 1e-9);
-  H.take(300, 200, { always: true, tapped: true }); nearer(2.2, false); H.grip(500, 100); assert.ok(looked === 6 && !H.isOn()); H.points(); H.grip(500, 100); assert.ok(looked === 7 && H.isOn(), 'and once it has moved it is');
+  H.take(300, 200, { always: true, tapped: true }); nearer(2.2, false); looked = 0; H.grip(500, 100); assert.ok(looked === 0 && !H.isOn()); H.points(); H.grip(500, 100); assert.ok(looked === 1 && H.isOn(), 'and once it has moved it is');
 });
 
 // ---- the figures
@@ -195,6 +197,8 @@ test('a link that is copied in the middle of a pinch opens the same view, wherev
       if (name === 'a pinch') { for (let i = 0; i < 12; i++) { G.S.zoomBy(1 / 1.12); for (let k = 0; k < 12; k++) G.frame(); } assert.ok(G.zoom() < 1 && far(G.aside()) === 0 && far(G.own()) < 2e-3, `${G.zoom()} times at ${G.own()}, ${G.aside()}`); }
     });
   });
+  // (there and back, with a hair of it left, it says nothing: until this test a pinch in and out left "put=0_0_0_0_1")
+  withA(surface, ['ooo'], (F) => { NEARER['two fingers'](F, placesOn(F, 5).on[1], () => {}); assert.doesNotMatch(throughAddress(F.S.view).words, /put=/); assert.doesNotMatch(throughAddress({ ...EYE0, x: 0, y: 0, lean: [2e-5, 1e-6, 1] }).words, /put=/); assert.equal(patchToken({ q: [0, 0, 0, 1], zoom: 1.4, lean: [2e-5, 0, 1] }).split('_').length, 5); });
   // (and the patch's own word)
   withA(patch, [{}], (F) => {
     const at = placesOn(F, 5).on[1]; fingers(F, (k) => two([at[0] + 40 * k, at[1]], 50 * 2.4 ** k), 22, () => {}, { rest: 0, lift: false }); const word = patchToken(F.R.getView()), p = F.under(at), is = F.shows(p); assert.equal(word.split('_').length, 8, word);

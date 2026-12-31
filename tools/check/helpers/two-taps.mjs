@@ -23,13 +23,14 @@ export function twoTaps() {
   };
   /**
    * What stood round that place of the window in the one picture, looked for in the other, larger: { by, how much; off, how far from the place it stands now, px; like, 1 for the same }. (Two straight edges that meet are found again at many sizes, each a little
-   * elsewhere, and a line that is as wide in both best of all at its old size. So it is looked for between two sizes, and of the places that are about as good the nearest is the one.)
+   * elsewhere, and a line that is as wide in both best of all at its old size. So it is looked for between two sizes, and of the places that are about as good the nearest is the one.)   turned: and by so much, radians, clockwise
    */
-  T.found = (one, other, [X, Y], [least, most], r = 13) => {
+  T.found = (one, other, [X, Y], [least, most], r = 13, turned = 0) => {
+    const co = Math.cos(turned), si = Math.sin(turned);
     const box = stage().getBoundingClientRect(), x = X - box.left, y = Y - box.top, A = T.kept[one], B = T.kept[other], was = []; let best = { like: -1 };
     for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) was.push([u, v, A.at(x + u, y + v)]);
     const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length, m = mean(was.map((q) => q[2])), own = Math.sqrt(was.reduce((a, q) => a + (q[2] - m) ** 2, 0)), all = [];
-    const look = (by, dx, dy) => { const now = was.map(([u, v]) => B.at(x + dx + by * u, y + dy + by * v)), n = mean(now), wide = Math.sqrt(now.reduce((a, q) => a + (q - n) ** 2, 0)), like = now.reduce((a, q, i) => a + (q - n) * (was[i][2] - m), 0) / Math.max(1e-9, own * wide); if (like >= -1) all.push({ like, by, dx, dy }); if (like > best.like) best = { like, by, dx, dy }; };
+    const look = (by, dx, dy) => { const now = was.map(([u, v]) => B.at(x + dx + by * (co * u - si * v), y + dy + by * (si * u + co * v))), n = mean(now), wide = Math.sqrt(now.reduce((a, q) => a + (q - n) ** 2, 0)), like = now.reduce((a, q, i) => a + (q - n) * (was[i][2] - m), 0) / Math.max(1e-9, own * wide); if (like >= -1) all.push({ like, by, dx, dy }); if (like > best.like) best = { like, by, dx, dy }; };
     for (let by = least; by < most + 0.01; by += 0.1) for (let dy = -10; dy <= 10; dy += 2) for (let dx = -10; dx <= 10; dx += 2) look(by, dx, dy);
     const { by, dx, dy } = best; for (let s = -0.1; s < 0.11; s += 0.05) for (let v = -2; v <= 2; v += 0.5) for (let u = -2; u <= 2; u += 0.5) look(by + s, dx + u, dy + v);
     const far = (q) => Math.hypot(q.dx, q.dy), top = best.like; for (const q of all) if (q.like > top - 0.03 && far(q) < far(best)) best = { ...q, like: best.like };

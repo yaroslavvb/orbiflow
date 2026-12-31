@@ -4,13 +4,13 @@
 
 import { stampOf } from '../../release.js';
 import { createTaps } from '../../two-taps.js';
-import { PINCH_SLACK, wayOfPinch } from '../../figure-hold.js';
+import { PINCH_SLACK, placeOfPinch } from '../../figure-hold.js';
 import { DEG, ZL_MIN, ZL_MAX, SPIN_TAU } from './render3d-camera.js';
 
 const ARIA_LABEL = 'Fold in 3D. Drag or arrow keys to turn; scroll, pinch, double-tap, + or − to zoom; 0 or Home to reset.';
 
 /** The canvas of one pane (createRenderer's record) made ready for a hand, and listened to. */
-export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, gripAt, gripBetween, hold, resetView, schedule, invalidate }) {
+export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, gripBetween, hold, resetView, schedule, invalidate }) {
   const { canvas, labelLayer, cam, expo, input } = pane, taps = createTaps();
 
   function sensitivity() {
@@ -44,7 +44,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
   function holdBetween(now, prev) {
     const { first } = input, tells = Math.abs(Math.log(now.apart / first.apart)) > PINCH_SLACK;
     if (first.goes) hold.goes(now.x - prev.x, now.y - prev.y);
-    else if (tells) { first.goes = true; const by = wayOfPinch(first, now); gripBetween(now.x, now.y, by); }
+    else if (tells) { first.goes = true; gripBetween(placeOfPinch(first, now), now); }
     else if (!first.held) { first.held = true; gripAt(first.x, first.y); }
   }
   function zoomBy(dl, now) {               // add dl to the log zoom target; elastic beyond the limits
@@ -83,6 +83,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     } else {
       input.tap = null; taps.forget(); input.hist.length = 0;
       input.pinching = true; input.pinch = pinchState(); input.first = { ...input.pinch };
+      looksAt(input.first.x, input.first.y);
     }
   }
   function onPointerMove(e) {

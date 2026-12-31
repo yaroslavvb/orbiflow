@@ -78,7 +78,7 @@ import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.js';
 import { ALL_ROOM, GAP, roomUnderKey } from './key-room.js';
-import { NOT_ASIDE, PINCH_SLACK, asZoomed, asideAt, createFigureHold, offMiddle, wayOfPinch } from './figure-hold.js';
+import { NOT_ASIDE, PINCH_SLACK, asZoomed, asideAt, createFigureHold, offMiddle, placeOfPinch } from './figure-hold.js';
 import { leftAt as leftOfEnd } from './rim.js';
 import { createApproach, createTaps, GIVES } from './two-taps.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
@@ -2134,13 +2134,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (homed: the eye has been put home by itself since the last picture;  itself: S.turnsItself)
   let homed = false, itself = false;
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
-  // (pair0: the middle between two fingers, px of the window, and how far apart they were, as the second came down: wayOfPinch;  gripped: have a finger and a pencil been asked what they hold)
+  // (pair0: the middle between two fingers, px of the window, and how far apart they were, as the second came down: placeOfPinch;  gripped: have a finger and a pencil been asked what they hold)
   let pair0 = null, gripped = false;
   const pairNow = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y) }; };
-  /** Two fingers begin to pinch the figure, or to turn its picture: they have hold of what is between them, and what their middle has gone by the pinch itself the place comes after. */
+  /** Two fingers begin to pinch the figure, or to turn its picture: they have hold of what was between them, and that comes between them again. */
   function gripBetween() {
-    const now = pairNow(), by = wayOfPinch(pair0, now, twistGone);
-    if (hold.take(...inPane(now.x - by[0], now.y - by[1]))) { wRemAt = by; wLeadAt = [0, 0]; }
+    const now = pairNow(), [x, y] = placeOfPinch(pair0, now, twistGone);
+    if (hold.take(...inPane(x, y))) { wRemAt = [now.x - x, now.y - y]; wLeadAt = [0, 0]; }
   }
   let madeX = 0, madeY = 0;                                                    // (how far a mouse or a pen has turned the figure since the last frame, px)
   stopMotion = () => { run = null; twinGo = null; nearer.clear(); hold.drop(); wStop(); placeHand.drop(); if (onIdle) onIdle(); };
@@ -2194,6 +2194,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       pinchD = Math.hypot(a.x - b.x, a.y - b.y); pinch0 = pinchD / zoom; pinchA = null; pair0 = pairNow(); gripped = false;
       twistGone = 0; twistOn = false; pinchGone = 0; pinchOn = false; trail = []; twinGo = null;
       if (a.soft && b.soft) {
+        hold.looks(...inPane(pair0.x, pair0.y));
         twin = { ids, tracker: createTwinTracker() };
         twin.tracker.mark(a.x, a.y, b.x, b.y, performance.now());
       } else {

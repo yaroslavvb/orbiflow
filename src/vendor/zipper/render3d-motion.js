@@ -141,11 +141,11 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
     placeOn, off: offOf, pane: () => [pane.cssW, pane.cssH, placeUnit(...clear())],
     stands: () => ({ zoom: Math.exp(cam.zl), aside, kind: '', by: [...cam.q, ...cam.put, ...cam.center, cam.radius, pane.cssW, pane.cssH, pane.openW, pane.content] }),
   });
-  /** A hand at the place (x, y) of the window takes hold (`take`: hold.take, hold.grip). */
+  /** A hand at the place (x, y) of the window takes hold, or looks what it may hold (`take`: hold.take, hold.grip, hold.looks). */
   function holds(take, x, y) { const { left, top } = canvas.getBoundingClientRect(); heldBy = cam.q.slice(); comes = [0, 0]; take(x - left, y - top); }
-  const gripAt = (x, y) => holds((...at) => hold.grip(...at, isZooming()), x, y);
-  /** Two fingers have hold of what is `by` behind their middle, at (x, y) of the window: it comes after. */
-  function gripBetween(x, y, by) { gripAt(x - by[0], y - by[1]); comes = by; }
+  const looksAt = (x, y) => holds(hold.looks, x, y), gripAt = (x, y) => holds((...at) => hold.grip(...at, isZooming()), x, y);
+  /** Two fingers, whose middle is at `now` of the window, have hold of what is at (x, y): that comes between them. */
+  function gripBetween([x, y], now) { gripAt(x, y); comes = [now.x - x, now.y - y]; }
   /** How far from the picture's middle a place of it is seen at any zoom, as it is turned now, in the measure of its own place. */
   function offOf(p) {
     matricesOf(cam, eyeNow);
@@ -290,6 +290,6 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
 
   return {
     touchCamera, matricesOf, updateMatrices, frameMatrices, rotateBy, zoomTarget, isAnimating, followMotionPreference, advance,
-    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer, gripAt, gripBetween, hold, clear,
+    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, gripBetween, hold, clear,
   };
 }
