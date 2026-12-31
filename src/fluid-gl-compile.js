@@ -219,8 +219,8 @@ export function installPrograms(ctx) {
     if (!uses.use || uses.piece !== piece || uses.curl !== curl || uses.far !== far || uses.fmt !== fmt) Object.assign(uses, { use: firstUse(ctx, piece), piece, curl, far, fmt });
     return uses.use;
   }
-  /** Whether it is still to be made: it may be there from another kind of piece (the film's layer is the ball's too). */
-  const lacks = (key) => !programs[key] && !refused.has(key) && (!CAN_WAIT.has(key) || isMetWith(ctx, specOf(key), null));     // (the layer not any more: since Thu 31 Dec 2026 each kind has its own, and shares `turn.keep`. And of those that a picture can do without only what the card made on an earlier visit, which takes next to nothing)
+  /** Whether it is still to be made: it may be there from another kind of piece (`turn.keep` is every kind's). And of those that a picture can do without, only one that the card made on an earlier visit, for that takes next to nothing. */
+  const lacks = (key) => !programs[key] && !refused.has(key) && (!CAN_WAIT.has(key) || isMetWith(ctx, specOf(key), null));
   /**
    * Whether one may be begun in this frame, which is then the one that is: a running picture begins no two, and none while the card links another in
    * its line, where they would add up to one long stand, or as many beside it as leave a hand for the first draws. A frame is counted as its picture is begun: `ahead`, 1 where a step asks, whose picture is

@@ -883,7 +883,9 @@ test('a solve begins when the card has made what the film is drawn with, and at 
 // (his ask of Mon 28 Dec 2026: "is it possible to add some caching so that commonly opened examples take less time?" The page's parts put together: the solve of this loop, the word that the piece goes by, and the film beside the page)
 test('the loop looks for the film of the piece that is up, a film that comes cuts its solve short, and one that comes when the view is another is not taken', async () => {
   const was = globalThis.fetch, view = 'k=*442&tc=c2.1.0.0_t2.r0.0.0', word = wordOf(view), pause = (ms) => new Promise((done) => setTimeout(done, ms));
-  assert.ok(SHIPPED.has(word));
+  // (the other view is one whose flow is not kept, or it would ask for its own)
+  const other = 'c2.1.0.0_t2.0.r0.0';
+  assert.ok(SHIPPED.has(word) && !SHIPPED.has(wordOf(`k=*442&tc=${other}`)), 'one that is kept, and one that is not');
   try {
     for (const leaves of [false, true]) {
       const asked = [], v = visit();
@@ -898,7 +900,7 @@ test('the loop looks for the film of the piece that is up, a film that comes cut
         assert.deepEqual(asked, [`https://films.test/page/films/${word}.bin`]);
         const begin = async () => { v.frames(1); await pause(400); for (let i = 0; i < 40 && !v.loop.jetsTurn().solve.left; i++) v.frames(1); v.frames(4); };
         await begin();
-        if (leaves) { await v.open('*442', 'plane', { tc: 'c2.0.1.0_t2.0.r0.0' }); await begin(); }
+        if (leaves) { await v.open('*442', 'plane', { tc: other }); await begin(); }
         const { left, total } = v.loop.jetsTurn().solve, short = TURN_WALKS + TURN_WARM;
         assert.ok(left > short && left < total, `the solve is under way: ${left} of ${total}`);
         send();
