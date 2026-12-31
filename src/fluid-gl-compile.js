@@ -22,6 +22,7 @@ import { HOLD_PROGRAMS } from './fluid-hold-shaders.js';
 import { TURN_PROGRAMS, TURN_ON, turnOnBall } from './fluid-turn-shaders.js';
 import { FAR_PROGRAMS, FAR_ON, farOnBall } from './fluid-far-shaders.js';
 import { SLIDE_PROGRAMS } from './fluid-slide-shaders.js';
+import { SPARK_PROGRAMS } from './fluid-sparks-gl.js';
 import { CHART_PROGRAMS } from './fluid-shaders-chart-shut.js';
 import { LIGHT_PROGRAM } from './fluid-display-mip.js';
 import { turnFor } from './tc-turn.js';
@@ -86,6 +87,7 @@ const SPECS = {
   ...under('turn', TURN_PROGRAMS),
   ...under('far', FAR_PROGRAMS),
   ...under('slide', SLIDE_PROGRAMS),
+  ...under('spark', SPARK_PROGRAMS),
 };
 
 /**
@@ -119,7 +121,7 @@ const coreList = () => [
 
 const named = (head, parts) => Object.values(parts).map((name) => `${head}.${name}`);
 /** Those of the pressure's far part, on a flat and on a hyperbolic piece; and those of time that runs backwards, on either. */
-const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = named('turn', TURN_ON), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`);
+const FAR = Object.fromEntries(Object.entries(FAR_ON).map(([kind, parts]) => [kind, named('far', parts)])), FILM = named('turn', TURN_ON), SLIDE = Object.keys(SLIDE_PROGRAMS).map((name) => `slide.${name}`), SPARKS = Object.keys(SPARK_PROGRAMS).map((name) => `spark.${name}`);
 
 const typeOf = (d) => (d?.frieze ? 'frieze' : d?.rosette ? 'rosette' : 'wallpaper');
 
@@ -202,10 +204,10 @@ export function installPrograms(ctx) {
   // (the programs of motion that the first picture did not wait for, in their order; those of them that were asked for since; and such first draws of a program that is there)
   const owed = new Set(), wanted = new Set(), owedDraws = [];
   let owedDrawsOf = '';                                    // (the kind of piece that those are for)
-  // (and what it had no use for at all, by name, 'sparks' for the four of those: another surface, print or level has. fluid-gl-first.js)
+  // (and what it had no use for at all: another surface, print or level has. fluid-gl-first.js)
   const spared = new Set();
-  // (the batch of the sparks where it is alone; and what useOf gave for the piece and the look that were found to have all that their first picture is drawn with)
-  let sparksJob = null, found = null;
+  // (what useOf gave for the piece and the look that were found to have all that their first picture is drawn with)
+  let found = null;
 
   const gone = () => ctx.lost || !ctx.gl || !ctx.ready;
   const specOf = (key) => specFor(key, !ctx.multiscale, !!ctx.srgbFboCap);
@@ -300,7 +302,7 @@ export function installPrograms(ctx) {
   // ---- what the first picture had no use for
 
   /** Does somebody go without it? The Jets after the Fluid, which has no sparks: they begin with none. And who has asked for it (wanted). */
-  const isDue = (key) => wanted.has(key) || (key === 'sparks' && isOfJets(ctx));
+  const isDue = (key) => wanted.has(key) || (SPARKS.includes(key) && isOfJets(ctx));
   /** The first draws that a program which is there still owes `piece`, or any (null): no piece before asked it for such a picture (`rare`). */
   const undrawn = (key, piece, running = false) => (programs[key]?.drawn ? firstDrawsOf(ctx, [specOf(key)], { piece, running, ways: 'rare' })(0, programs[key]) : []);
   /** One of them, a step in a frame, behind all that is owed: for the next surface, print or level, to whom the others come unasked; but not in a browser that links in the page's own time (Firefox). False: there is none to make now. */
@@ -308,19 +310,16 @@ export function installPrograms(ctx) {
     if (gone() || !spared.size || args?.seeding) return false;
     const isTime = ctx.hasParallelCompile && ctx.renderCount >= UNASKED_AFTER && comeUnasked() && !ctx.handNear('else'), key = [...spared].find((one) => isTime || isDue(one));
     if (!key) return false;
-    if (key === 'sparks') { if (!sparksJob) beginSparks(); return true; }
     const made = waitedProgram(key), left = made ? undrawn(key, null, true) : [];
-    if (left.length) { const turns = turnsOf(ctx.gl); if (!turns.busy()) { turns.add(left[0]); turns.busy(); } } else if (made || refused.has(key)) spared.delete(key);
+    if (left.length) { const turns = turnsOf(ctx.gl); if (!turns.busy()) { turns.add(left[0]); turns.busy(); } } else if (made || refused.has(key)) {
+      spared.delete(key);
+      if (SPARKS.includes(key) && takeSparks()) { makeSparkFbos(); ctx.wrapAnew(); }
+    }
     return true;
   }
-  /** The sparks' four beside a picture that runs. */
-  function beginSparks() {
-    const ended = () => { sparksJob = null; spared.delete('sparks'); };
-    sparksJob = beginBatch('', ctx.sparks.getProgramSpecs(), { running: true, quiet: true, onError: ended, onCancel() { sparksJob = null; }, onDone(made) {
-      ended();
-      if (!gone() && ctx.sparks.applyCompiledPrograms(made)) { ctx.sparks.initFbos(ctx.texSide(ctx.DYE_RES), ctx.dyeFmt, ctx.starsSide(ctx.DYE_RES)); ctx.wrapAnew(); }
-    } });
-  }
+  /** The sparks' pool gets its programs once all four are there. */
+  const takeSparks = () => SPARKS.every((key) => programs[key]) && ctx.sparks.applyCompiledPrograms(SPARKS.map((key) => programs[key]));
+  const makeSparkFbos = () => ctx.sparks.initFbos(ctx.texSide(ctx.DYE_RES), ctx.dyeFmt, ctx.starsSide(ctx.DYE_RES));
 
   // ---- the programs made at idle
 
@@ -520,7 +519,7 @@ export function installPrograms(ctx) {
   /** The grids and the sparks' pictures. (The shutter's are made in the first frames, which know the picture's size: finishTwoDRender.) */
   function finish2D(skipSparks) {
     ctx.makeGrids();
-    if (!skipSparks) ctx.sparks.initFbos(ctx.texSide(ctx.DYE_RES), ctx.dyeFmt, ctx.starsSide(ctx.DYE_RES));
+    if (!skipSparks) makeSparkFbos();
     ctx.resources2DReady = true;
   }
 
@@ -571,17 +570,16 @@ export function installPrograms(ctx) {
     // (what the steps ask for soon after it, the hand's and what gives the flow its symmetries again after a pull, comes behind the first picture where a link holds no other. In a phone's line each would cost some of the pictures that come then, and a browser that does not say when a program is linked
     //  links it in the page's own time, as it would all the others that are left: there they come with the first picture, as they did)
     const itsUse = useOf(piece), isBeside = ctx.hasParallelCompile && (theLinks.isBeside() || linksBeside()), use = (key) => itsUse(key) || (key !== 'displayHFastP' && (!ctx.hasParallelCompile || (!isBeside && SOON.includes(key))));
-    const { now, later } = coreFor(kindHint), all = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart, ctx.farOn).filter(lacks)];
+    const { now, later } = coreFor(kindHint), skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
+    const all = [...now.map((it) => it.key), ...alsoFor(piece, ctx.lastRenderChart, ctx.farOn).filter(lacks), ...(!skipSparks && ctx.rgba32fNearestCap ? SPARKS : [])];
     // (what this card has met takes next to nothing, and comes with the others; and one that is known to link beside its line is quick at all but the sheet's)
     const isNew = (key, ways) => !isMetWith(ctx, specOf(key), piece, ways);
     const late = ofMotion(use, { isSemilag: ctx.readKnob('fluid.dyeAdvect') === 'semilag' }).filter((key) => all.includes(key) && (SHEET.includes(key) || !theLinks.isBeside()) && isNew(key));
     // (nor does it wait for what it is not drawn with as it stands either. The hand's come as its steps ask for them, before it pulls: fluid-hold-gl.js)
     const spare = all.filter((key) => key !== 'displayHFastP' && !late.includes(key) && !use(key) && isNew(key)), keys = all.filter((key) => !late.includes(key) && !spare.includes(key));
     const display = kindHint === 'E' ? 'displayEP' : 'displayHFastP', movesLater = keys.includes(display) && !theLinks.isBeside() && isNew(display, 'moving');
-    const skipSparks = fluidPlan.lowSparks(ctx.dev, lowIn());
-    const sparksOwn = (!skipSparks && ctx.rgba32fNearestCap) ? ctx.sparks.getProgramSpecs() : [], sparks = use('sparks') || sparksOwn.every((spec) => isMetWith(ctx, spec, piece)) ? sparksOwn : [];
     const bloom = wantsBloom() && !ctx.bloomPass && !bloomJob ? BLOOM_PROGRAMS : [];
-    const specs = [...keys.map((key) => specOf(key)), ...sparks, ...bloom], all1 = firstDrawsOf(ctx, specs, { piece }), still = firstDrawsOf(ctx, specs, { piece, ways: 'atRest' });
+    const specs = [...keys.map((key) => specOf(key)), ...bloom], all1 = firstDrawsOf(ctx, specs, { piece }), still = firstDrawsOf(ctx, specs, { piece, ways: 'atRest' });
     compiling2DJob = beginBatch(kindHint, specs, {
       firstDraws: (idx, made) => (movesLater && keys[idx] === display ? still : all1)(idx, made),
       onDone(compiled) {
@@ -592,8 +590,8 @@ export function installPrograms(ctx) {
         for (const key of late) owed.add(key);
         if (movesLater) { owedDraws.push(...firstDrawsOf(ctx, [specOf(display)], { ways: 'moving', running: true })(0, programs[display])); owedDrawsOf = kindHint; }
         // (the places of a piece with cusps are of another kind than all others': the next surface has a use for those, and its own lowest level)
-        for (const key of [...spare.filter((one) => !one.startsWith('hold.')), ...(sparksOwn.length > sparks.length ? ['sparks'] : []), ...(piece?.cusps?.length && use('bakeDisplayUvP') ? ['bakeDisplayUvP'] : [])]) spared.add(key);
-        if (sparks.length) ctx.sparks.applyCompiledPrograms(compiled.slice(keys.length, keys.length + sparks.length));
+        for (const key of [...spare.filter((one) => !one.startsWith('hold.')), ...(piece?.cusps?.length && use('bakeDisplayUvP') ? ['bakeDisplayUvP'] : [])]) spared.add(key);
+        takeSparks();
         if (bloom.length) ctx.giveBloom(compiled.slice(-bloom.length));
         finish2D(skipSparks);
         ctx.setPendingDomain();
@@ -715,8 +713,8 @@ export function installPrograms(ctx) {
 
   /** Leave what the card has begun and nobody has taken. */
   function clearPendingPrograms() {
-    for (const job of [compiling2DJob, bloomJob, sparksJob, ...compilingCoreJobs.values()]) if (job) job.cancel();
-    compiling2DJob = bloomJob = sparksJob = found = null;
+    for (const job of [compiling2DJob, bloomJob, ...compilingCoreJobs.values()]) if (job) job.cancel();
+    compiling2DJob = bloomJob = found = null;
     bloomAwaited = ctx.cuspsAwaited = false;
     compilingCoreJobs.clear();
     for (const list of [lazyPending, corePending]) {

@@ -16,7 +16,7 @@ export const keepsPlaces = ({ displayUvFmt, displayUvCuspFmt }, d) => d?.kind ==
 export const isOfJets = (ctx) => ctx.farOn;
 
 /**
- * Has the first picture of the piece `d` a use for it? (key) -> true or false, by the names of fluid-gl-compile.js, and 'sparks' for the four of those. (What a picture that moves is drawn with alone is ofMotion's to say.)
+ * Has the first picture of the piece `d` a use for it? (key) -> true or false, by the names of fluid-gl-compile.js. (What a picture that moves is drawn with alone is ofMotion's to say.)
  * The film of a time reversal is not in that picture either, but its first step asks for all of it, and the solve waits for that.
  */
 export function firstUse(ctx, d) {
@@ -28,7 +28,6 @@ export function firstUse(ctx, d) {
     syncVelP: pulls || !flag('fluid.fusePasses') || !flag('fluid.batchSplat'),
     'hold.flat': keeps || (pulls && !isH), 'hold.table': pulls || films, 'hold.plane': pulls,
     bakeDisplayUvP: places, displayCachedHP: places, displayHFastP: isH && !places,
-    sparks: isOfJets(ctx),
   };
-  return (key) => use[key] ?? (films || !key.startsWith('turn.'));
+  return (key) => use[key] ?? (key.startsWith('turn.') ? films : !key.startsWith('spark.') || isOfJets(ctx));
 }

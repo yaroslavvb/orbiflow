@@ -31,6 +31,13 @@ const SPARK_ROW = SPARK_N + SPECK_N;
 export const STARS = 1024;
 /** The specks as the engine opens: none (the page asks for them in the Jets; setSpecks says what each number is). */
 export const SPECK_LOOK = { n: 0, life: 40, size: 0.011, rest: 0.7, halo: 0.3, tint: [1, 0.97, 0.86] };
+/** The four programs, in the order in which the pool takes them (applyCompiledPrograms), each with what it draws into: fluid-gl-warm.js. (The row is kept in the numbers of the fold's tables) */
+export const SPARK_PROGRAMS = Object.freeze({
+  update: Object.freeze([QUAD_VS, SPARK_UPDATE_FS, Object.freeze({ into: 'table' })]),
+  draw: Object.freeze([SPARK_DRAW_VS, SPARK_DRAW_FS, Object.freeze({ into: 'points' })]),
+  fade: Object.freeze([QUAD_VS, SPARK_FADE_FS, Object.freeze({ into: 'fade' })]),
+  lit: Object.freeze([QUAD_VS, SPARK_LIT_FS, Object.freeze({ into: 'dye' })]),
+});
 /** How long the speck k stays, as a part of the engine's `life` (the shaders say the same). */
 export const speckLifePart = (k) => 0.7 + 0.6 * ((k * 0.6180339887) % 1);
 
@@ -278,14 +285,6 @@ export function createSparkSystem(deps) {
 
   // ---- the programs and the targets
 
-  // (each with what it draws into: fluid-gl-warm.js. The row is kept in the numbers of the fold's tables)
-  const getProgramSpecs = () => [
-    [QUAD_VS, SPARK_UPDATE_FS, { into: 'table' }],
-    [SPARK_DRAW_VS, SPARK_DRAW_FS, { into: 'points' }],
-    [QUAD_VS, SPARK_FADE_FS, { into: 'fade' }],
-    [QUAD_VS, SPARK_LIT_FS, { into: 'dye' }],
-  ];
-
   function applyCompiledPrograms(list) {
     lit = false;
     ok = Array.isArray(list) && list.length === 4 && list.every(Boolean);
@@ -297,7 +296,7 @@ export function createSparkSystem(deps) {
     let list = null;
     if (rgba32fNearestCap) {
       const batchCompile = compileProgramBatch || ((specs) => glCompileProgramBatch(deps.getGl(), specs));
-      try { list = batchCompile(getProgramSpecs()); } catch { list = null; }
+      try { list = batchCompile(Object.values(SPARK_PROGRAMS)); } catch { list = null; }
     }
     applyCompiledPrograms(list);
   }
@@ -477,7 +476,6 @@ export function createSparkSystem(deps) {
   const showsLit = () => look.show && lit && !!(apart ? inkFbo : litFbo);
 
   return {
-    getProgramSpecs,
     applyCompiledPrograms,
     initPrograms,
     initFbos,
