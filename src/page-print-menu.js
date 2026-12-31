@@ -80,6 +80,10 @@ export function createPrintMenuUI(deps) {
     const a = printMenuEl.getBoundingClientRect(), b = slot.getBoundingClientRect();
     return a.width > 0 && b.width > 0 && a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
   };
+  /**
+   * The list makes way for the picture while a hand is on the slider of `row`, and is whole again as it lets go, with the next of the print's settings at hand (`hands`, below; two fingers over a slider: print-settings.js). Under the arrow
+   * keys it makes way until they go on to another line. From 8 Dec, when the Jets had one setting, to Wed 30 Dec 2026 the row in hand stayed alone, and a press where the next one had stood shut the list.
+   */
   function setPrintTuning(on, row = printViscEl) {
     const next = on && printMenuOpen && row && !row.hidden ? row : null;
     if (next === printTuning) return;
@@ -178,7 +182,8 @@ export function createPrintMenuUI(deps) {
   function onListKey(ev) {
     const opts = lines.shown(), stops = whole ? [...opts, ...rows.flatMap((r) => r.stops())] : opts;
     const i = stops.indexOf(document.activeElement);
-    const toStop = (el) => { ev.preventDefault(); setPrintTuning(false); el.focus(); };
+    // (nothing of the key reaches the page, where Home takes the picture home)
+    const toStop = (el) => { ev.preventDefault(); ev.stopPropagation(); setPrintTuning(false); el.focus(); };
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePrintMenu(true); }
     else if (ev.key === 'Tab') {
       const next = ev.shiftKey ? i - 1 : Math.max(opts.length, i + 1);
@@ -229,7 +234,10 @@ export function createPrintMenuUI(deps) {
     closePrintMenu(false);
     return null;
   }, (ev, t) => { if (t.key) afterTap(() => closePrintMenu(false)); else closePrintMenu(false); });
-  if (typeof window !== 'undefined') window.addEventListener('resize', placePrintMenu, { passive: true });
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', placePrintMenu, { passive: true });
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setPrintTuning(false), true);
+  }
 
   return {
     setNozzle: nozzle.setNozzle,
