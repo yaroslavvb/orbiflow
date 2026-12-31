@@ -31,14 +31,14 @@ function canvas() {
   const ctx = new Proxy({ fill: (...a) => fills.push({ rows: (a[0] instanceof Path ? a[0] : own).rows, over: op === 'lighter', odd: a.at(-1) === 'evenodd' }), beginPath: () => { own = new Path(); } }, { get: (o, k) => o[k] ?? (typeof own[k] === 'function' ? (...a) => own[k](...a) : noop), set: (_o, k, v) => { if (k === 'globalCompositeOperation') op = v; return true; } });
   return { ctx, fills };
 }
-/** The scrolls of a ball. lay(map, V, how): a picture of them, { drawn, at(x, y): 0 nothing, 1 an empty band, 2 a full one }, by the mesh of a motion or by the canvas; truth(V, still): the same of a place of the ball. */
+/** The scrolls of a ball. lay(map, V, how): a picture of them, { drawn, at(x, y): 0 nothing, 1 an empty band, 2 a full one }, by the mesh of a motion or by the canvas; truth(V, still, t): the same of a place of the ball. */
 function ballOf(name) {
   const base = scrollLayoutDomain(makeModel(parseSignature(name))), set = clocksOn(base, tcGroup(base), null), copies = clockCopies(set, () => true), mesh = createClockMesh();
   const discOf = (map, zoom = 1, aside = [0, 0]) => { const G = sphereChartGeom(map, W, H, [0, 0], zoom, W, ...aside); return { kind: 'S', zoom, sphereChart: map, sphereGeom: () => G, rect: () => ({ width: W, height: H }), toPoint: (x, y) => unprojectSphere(G, x, y) }; };
-  function lay(map, V, { byMesh = false, still = false, zoom, aside } = {}) {
+  function lay(map, V, { byMesh = false, still = false, t = T0, zoom, aside } = {}) {
     const disc = discOf(map, zoom, aside), layout = createClocksLayout(), G = disc.sphereGeom();
     layout.lay({ set, kind: 'S', disc, chart: map, C: carrier(disc, 'S'), F: null, T: V, W, H, mesh: byMesh, still, rests: !byMesh, closed: false, zoom, chartKey: map, ox: 0, oy: 0, onDisc: false, travel: null, rehearsing: false }, copies, 0.5, null);
-    const { laid } = layout, cls = kindsAt(set, still, still ? set.period / 2 : T0, true, STANDS);
+    const { laid } = layout, cls = kindsAt(set, still, still ? set.period / 2 : t, true, STANDS);
     if (!byMesh) {
       const { ctx, fills } = canvas();
       createClocksPaint({ width: W, height: H })(ctx, { W, H, dark: true, laid, still, once: true, finer: 1, discClip: null }, cls, STANDS, [20, 20, 24], false);
@@ -57,7 +57,7 @@ function ballOf(name) {
     };
     return { G, drawn: laid.drawn, corners: n, at };
   }
-  const truth = (V, still) => (p) => { const c = clockAt(set, tcLocate, turnBack(V, p), still ? set.period / 2 : T0); return !c.inside ? 0 : still || c.full ? 2 : 1; };
+  const truth = (V, still, t = T0) => (p) => { const c = clockAt(set, tcLocate, turnBack(V, p), still ? set.period / 2 : t); return !c.inside ? 0 : still || c.full ? 2 : 1; };
   return { set, copies, lay, truth, discOf };
 }
 /** Of so many places of the map, a third of the disc's by its rim, those that have another ink than the ball: { n, off, where }. A place within some two px of an edge on the ball says nothing. */
@@ -90,6 +90,11 @@ test('with the far point anywhere on a scroll, both painters have on both maps w
       all.forEach((q, k) => { const V = withFar(q, 0.7 * k), still = k % 2 === 1, r = apart(ball.lay(map, V, { byMesh, still, zoom, aside }), ball.truth(V, still)); n += r.n; off += r.off; if (r.off > most) { most = r.off; said = r.where.slice(0, 4).join(' | '); } });
       assert.ok(n > 300 && off < 0.004 * n && most < 4, `${name}, ${map} at ${zoom}, by the ${byMesh ? 'mesh' : 'canvas'}: ${off} of ${n} places have another ink than the ball, ${most} of them in one view (x, y, has, the ball has: ${said})`);
     }
+  }
+  // (and two fronts close by that point, found in a sweep of them: one that goes straight away from it, by which the sides go far round it from the one rung to the next, and one that ends beside it)
+  for (const [name, byMesh, t, ...V] of [['532', true, 4.32, -0.95246, 0.28394, -0.11048, 0.27899, 0.95853, 0.05824, 0.12244, 0.02465, -0.99217], ['332', false, 3.0263, 0.83437, 0.25058, -0.49096, 0.31731, -0.94666, 0.05611, -0.45071, -0.2026, -0.86937]]) {
+    const ball = ballOf(name), r = apart(ball.lay('lambert', V, { byMesh, t }), ball.truth(V, false, t), 600);
+    assert.ok(r.off < 4, `a front of ${name} by the far point, by the ${byMesh ? 'mesh' : 'canvas'}: ${r.off} of ${r.n} places (${r.where.slice(0, 4).join(' | ')})`);
   }
 });
 

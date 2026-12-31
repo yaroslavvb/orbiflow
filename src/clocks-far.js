@@ -86,8 +86,9 @@ function side(g, C, it, M, u0, u1, start) {
   for (let s = Math.floor(u0); s < u1; s++) {
     const i = at(s), j = at(s + 1), by = turnTo(az[i], az[j]), p = Math.max(u0, s), q = Math.min(u1, s + 1);
     if (!(X[3 * i + 2] + X[3 * j + 2] < 0 && Math.abs(by) > wide)) { turned += by * (q - p); continue; }
-    if (first || p > from) smoothRun(g, it.pts, n, from, p, first);
+    if (p > from) smoothRun(g, it.pts, n, from, p, first);
     point(X, i, j, p - s, a); point(X, i, j, q - s, b);
+    if (first && !(p > from)) { put(C, a, A); g.moveTo(A[0], A[1]); }
     turned += arc(g, C, 1);
     first = false; from = q;
   }
@@ -150,11 +151,11 @@ export function bandByFar(it, M, lo, hi, plain, open, next) {
     place(tip + s0, b); on(C, lineAt(s0), true);
     row(C, open, next);
   };
-  // (the piece that a front stands in is laid by the directions wherever its line bends)
-  const bends = (s) => { if (!isFront(s) || how[Math.min(Math.floor(s), how.length - 1)] === 2) return false; place(tip + s, a); place(tip - s, b); return bent(a, b) > 0; };
+  // (the piece k that a front stands in is laid by the directions wherever the front bends, too)
+  const isRound = (s, k) => { if (!isFront(s) || how[k] === 2) return false; place(tip + s, a); place(tip - s, b); return how[k] === 1 || bent(a, b) > 0; };
   let from = lo, to = hi;
-  if (bends(lo)) { from = Math.min(hi, Math.floor(lo) + 1); round(lo, from); }
-  if (from < hi && bends(hi)) to = Math.max(from, Math.ceil(hi) - 1);
+  if (isRound(lo, Math.floor(lo))) { from = Math.min(hi, Math.floor(lo) + 1); round(lo, from); }
+  if (from < hi && isRound(hi, Math.ceil(hi) - 1)) to = Math.max(from, Math.ceil(hi) - 1);
   const k0 = Math.ceil(from), k1 = Math.floor(to);
   if (k0 > k1) { if (to > from) plain(from, to); } else {
     if (k0 > from && how[k0 - 1] !== 2) plain(from, k0);
