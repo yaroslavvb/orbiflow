@@ -158,7 +158,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
     const root = $('unfview'), key = unfoldKey();
     if (!root || !key || !workEl) return false;
     parts.popups.closePopups();
-    if (zipNow()) hushed(() => zipView.close({ focus: false, now: true }));
+    // (by his own hand the patch goes as the figure that opens comes up, where that is the page's own: a sheet of paper has the pane to itself. Until Wed 30 Dec 2026 it went at a stroke)
+    if (zipNow()) hushed(() => zipView.close({ focus: false, now: at !== null || quiet || !printedShape(page.view.m) }));
     // (what the stage shows now goes over what it is to show from the press on, and the figure goes from here to its place in the pane. By his own hand it opens in the Quotient. An address opens in the print that it
     // names, and a place on the way in the one that stands there)
     const plays = at === null && !quiet && !unfNow();
@@ -172,6 +173,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
         isDark: parts.theme.isDark,
         host: {
           chart: () => page.view.chartKind,
+          // (the patch of Zip it up may be on its way out over the figure still)
+          uncovered: () => zipView?.uncovered(),
           inspectSeams: parts.meters.inspectUnfoldSeams,
           torus: () => (ownOpening() || (stage.setTorusUnfold && rollsOut(printedShape(page.view.m)))) && (print.unpainted ? 'plane' : print.kind),
           own: ownOpening,

@@ -23,7 +23,7 @@ export function createPageStage({ page, parts, dom: { $ } }) {
       if (page.choice.sel.length === 2 && page.figure.eyeAt) { const e = parts.stage.eye(); if (e[0] * page.figure.eyeAt[0] + e[1] * page.figure.eyeAt[1] + e[2] * page.figure.eyeAt[2] < 0.9945) { page.pane.dirty3 = true; request(); } }
       const v = parts.stage.view, k = v ? v.az + '|' + v.el + '|' + v.zoom + '|' + v.roll : '', put = v ? parts.stage.place().join('|') : '';
       if (put !== placeSeen) { const first = placeSeen === null; placeSeen = put; if (!first) { parts.url.touch(); parts.meters.getSkipLog()?.recordAction('place'); } }
-      if (k !== page.figure.eyeSeen) { const first = page.figure.eyeSeen === null; page.figure.eyeSeen = k; if (!first) { parts.url.touch(); parts.meters.getSkipLog()?.recordAction('surface-turn'); } }
+      if (k !== page.figure.eyeSeen) { const first = page.figure.eyeSeen === null; page.figure.eyeSeen = k; if (!first) { parts.url.touch(); if (!parts.stage.turnsItself?.()) parts.meters.getSkipLog()?.recordAction('surface-turn'); } }
     },
     onFrame: (at, pace) => parts.meters.recordFrame('surface', at, pace),
     onIdle: () => parts.meters.endStreak('surface'),

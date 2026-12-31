@@ -1798,6 +1798,7 @@ export function createDiscPaint2D() {
   function paintOverlay(ctx, p, funnelArt) {
     const ideal = p.o.kind === 'H' && p.sc.ideal ? p.sc.ideal : [];
     paintPreview(ctx, p);
+    p.o.beforeNames?.(ctx.canvas);
     paintNames(ctx, p, funnelArt, ideal);
     paintRimAndCusps(ctx, p, ideal);
     if (p.o.onGeneratorDraw && !p.usedGL && !p.over) {

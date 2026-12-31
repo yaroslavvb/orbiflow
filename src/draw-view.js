@@ -44,7 +44,7 @@ import { sheetCopies, sheetOf } from './sphere-chart.js';
 import { exposureSpan } from './chain-gl-geom.js';
 import { fixPoint, dist } from './draw-geom.js';
 import { planDrawWalk, planDrawSphereShutter, planDrawPole } from './plan-draw.js';
-import { reachFrom, startPlace, endFar } from './draw-model.js';
+import { discsOf, reachFrom, startPlace, endFar } from './draw-model.js';
 import { poleCell } from './draw-tile.js';
 import { createDrawInk } from './draw-ink.js';
 import { createDrawPaint, LEAST_PX } from './draw-paint.js';
@@ -585,6 +585,11 @@ export function createDrawView(deps) {
     pausedAt: () => held,
     seek: (t) => { holdAt(t); shownKey = ''; if (on && !(baked > 0)) draw(); else if (on && deps.redraw) deps.redraw(); return time(); },
     ground: () => groundBehind(isDark()),
+    /** Where a copy has its ink (ink-side.js): the things of the drawing. null: not known yet. */
+    ink() {
+      const gr = on ? ground() : null, items = gr && deps.getItems ? deps.getItems(lite(gr))?.items : null;
+      return items && { set: state.set, toPiece: mul3(gr.F.toPieceM, gr.m.st.view), discs: discsOf(items, state.set.room > 0 ? state.set.room : 1) };
+    },
     /** What is under the hand, to draw with the rest (see `state`, live), or null. */
     setLive: (l) => { state.live = l; shownKey = ''; if (on && !(baked > 0) && held !== null) draw(); },
     /** Something changed that the loop would not see by itself (a paused picture, a new drawing, the theme). */

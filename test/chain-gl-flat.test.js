@@ -214,7 +214,7 @@ test('the other prints of the flat plane are the strands\' as before, and a pict
 test('a program that draws many times in a picture is told of the chart once, and of a picture that is another, anew', (t) => {
   const told = [], gl = new Proxy({}, { get: (_t, k) => (/^uniform/.test(String(k)) ? (name, ...v) => told.push([name, ...v]) : () => {}) }), u = new Proxy({}, { get: (_t, k) => k }), ctx = { gl, setChartUniforms: () => told.push(['uChart']) };
   const G = { cx: 10, cy: 20, chartId: 0 }, frame = { W: 100, H: 80, G, fboDpr: 2, sceneR: 3, chartRpx: 40, isEuclid: false, lineRoom: 5, told: new Map() }, a = { prog: 'a', u }, b = { prog: 'b', u }, bind = (...v) => { told.length = 0; bindChartProgram(ctx, ...v); return told.map(([name]) => name); };
-  const whole = ['uSize', 'uCenter', 'uRpx', 'uDpr', 'uChart', 'uPen', 'uLineRoom', 'uLinePen', 'uFadeZ'];
+  const whole = ['uSize', 'uCenter', 'uRpx', 'uDpr', 'uChart', 'uPen', 'uLineRoom', 'uLinePen', 'uSmall', 'uFadeZ'];
   assert.deepEqual([bind(frame, a), bind(frame, a), bind(frame, b), bind(frame, a, null, false, 40, true)], [whole, ['uFadeZ'], whole, ['uFadeZ']], 'the fade goes by the strand too, and is told each time');
   assert.deepEqual([bind(frame, a, null, true, 40), bind(frame, a)], [whole, whole], 'on the other plane, and back');
   assert.deepEqual([bind({ ...frame, told: new Map() }, a), bind({ ...frame, told: undefined }, a), bind({ ...frame, told: undefined }, a)], [whole, whole, whole]);
