@@ -359,6 +359,7 @@ export const FILES = [
   'fluid/the-ink-that-runs-backwards-moves-as-evenly-as-the-other.mjs',
   'fluid/the-two-inks-meet-in-no-line-of-their-own.mjs',
   'fluid/one-mirror-that-turns-time-round.mjs',
+  'fluid/a-film-has-no-teeth-on-a-chart-that-bends-the-plane.mjs',
   'ui/a-beat-later-the-picture-is-the-same-in-the-next-colors.mjs',
   'model/every-triangle-name-opens-typed-a-sign-at-a-time.mjs',
   'scrolls/the-clocks-follow-the-hand-on-a-small-picture-zoomed-far-out.mjs',
