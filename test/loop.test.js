@@ -308,7 +308,7 @@ test('what has to come has a turn of its own where the pictures leave no time ov
   }
 });
 
-// His laptop, Fri 1 Jan 2027, from 01:28 on: a panel of 120 Hz, ∗632 in the Jets, nobody touching it, and 689 pictures each kept back for one refresh in eleven minutes, at the times at which the line at the top is painted. It was painted in the beat
+// His laptop, Fri 1 Jan 2027, from 01:28 on: a panel of 120 Hz, ∗632, mostly in the Jets and more often than not with nobody touching it, and some 1,270 pictures each kept back for one refresh in eleven minutes, at the times at which the line at the top is painted. It was painted in the beat
 // between two pictures, and that is a frame of the browser's own with nothing new in it but the line.
 test('what one sees change while pictures move goes over with a picture, and never in the beat between two', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

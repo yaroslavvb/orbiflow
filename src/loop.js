@@ -343,9 +343,9 @@ export function createFrameLoop(initialOpts = {}) {
 
   /**
    * As later(), for what one sees change again and again while pictures move (the line at the top): it is done with the next picture, in the same task as the last of it, and goes over to the screen with it. later() has its turn in the beat without a picture, and there
-   * such a change is a frame of its own to the browser, in which nothing is new but that. On his laptop, on a panel of 120 Hz, macOS then kept the next picture back for a refresh. The line told of that loss, in red, was painted anew for
-   * the count, for the rate, for the color and once more as they went back, and so it went on by itself: from 01:28 to 01:39 on Fri 1 Jan 2027 689 losses, each of one refresh, and nine or ten pictures apart or a multiple of that, which
-   * is how often the line is painted. (That this was the cause is read off those times. His screen has to show it.)
+   * such a change is a frame of its own to the browser, in which nothing is new but that, and it goes to macOS as one (Chrome's own trace on the mini: 17 paintings of 17). On his laptop, on a panel of 120 Hz, macOS then kept the next picture back for a refresh. The line told
+   * of that loss, in red, was painted anew for the count, for the rate, for the color and once more as they went back, and so it went on by itself: from 01:28 to 01:39 on Fri 1 Jan 2027 some 1,270 pictures came a refresh late. Of those whose times were kept one by one nearly all stand nine or ten
+   * pictures apart or a multiple of that, which is how often the line was painted. (That this was what cost them is read off those times. His screen has to show it.)
    * The picture may be drawn by another loop than this one, which then rests: the Swirls and Draw at rest have their own, and Zip it up. Each tells of its pictures by armFrameEnd.
    */
   const beside = new Map(), COMING_MS = 50;
