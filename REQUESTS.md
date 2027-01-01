@@ -38855,3 +38855,17 @@ A reader who had built none of it tried to refute every sentence of the page; tw
 **Not tried.** His devices, Safari, a real graphics card (the pictures came from a software renderer), motion blur over these patterns, the full app. Conway's colors in *The Symmetries of Things* are from memory.
 
 **Waiting for his look** · any device: [`3∗3`, Pinwheels beside the Quotient](https://yaroslavvb.github.io/orbiflow/pattern-lab/#k=3%2A3&a=pinwheel), [`237`, stirred, beside its mirror image](https://yaroslavvb.github.io/orbiflow/pattern-lab/#k=237&a=stirred&b=mirror).
+
+## Fri 1 Jan 2027, typed · Tenet's balls as a billiard break, without trails, and a loop for a tweet · Hub #703
+
+*"Get rid of trails, and also make it look like it's a simulation of the breaking of the billiard balls pile. I'm going to play it forward and backward in a tweet, so also give me an animation which goes forward and backwards so that I can loop it."*
+
+**The class.** All three films of Tenet's box, and the picture of them. Not only the look: the triangle of 29 Dec flew apart by itself, and a break has a cue ball and a pile that lies still.
+
+**Built.** A table without pockets, with shaded balls, and neither trails nor rings (`tenet/tutorial/table.js`). The film the page begins with is a real break now: fifteen red balls at rest, hit by a cue ball, and at the same time fifteen blue ones that knock each other to rest in their pile and send their cue ball off. 90 knocks, 12 of red and blue, by the same law as before; found by `tenet/lab/break.cpp`. It took the place of the film of 20. The loop: 12.5 s, 1920 × 1080, 60 a second, forward and then backward, slowing for a moment where it turns; he has it as a file.
+
+**Known, left.** The films of 156 and 342 have no cue ball: their triangles fly apart by themselves, and the text says so. No friction and no pockets: with either the film would not run backward.
+
+**Not tried.** Safari, his devices, and an upload to X.
+
+**Waiting for his look:** https://spacesheep.dev/@yaroslavvb/tenet, under "What is it that runs backward?".

@@ -171,7 +171,7 @@ async function walk(browser, device, url) {
     };
     const off = await nudge('should end tidy'), goes = await me.runs('particles'), on = await nudge('ends tidy'); ok('the nudge shows its film from the start and says that blue should have ended tidy, and a second press brings the first film back', `${off}` === 'true,0,should end tidy' && goes && `${on}` === 'false,0,ends tidy', [off, goes, on]);
     const row = () => ask(() => { const f = document.querySelector('[data-fig="particles"]'); return [[...f.querySelectorAll('.choice .chip')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent).join(), f.querySelector('.choicelaw').textContent, Try.time('particles')]; });
-    for (const size of [2, 0, 1]) { // the one that it begins with comes last
+    for (const size of [2, 1, 0]) { // the one that it begins with comes last
       const { n } = BALLS[size], { knocks, mixed } = solveParticles(BALLS[size]), says = `${knocks.length.toLocaleString('en')} knocks, ${mixed.length} of them between red and blue`;
       const at = await ask((name) => { [...document.querySelectorAll('[data-fig="particles"] .choice .chip')].find((b) => b.textContent === name).click(); return Try.time('particles'); }, `${2 * n}`);
       await wait((s) => document.querySelector('[data-fig="particles"] .choicelaw').textContent === s, says).catch(() => {}); const now = await row(); ok(`${2 * n} balls: their film begins from its start, says how often they knock together, and plays`, at === 0 && now[0] === `${2 * n}` && now[1] === says && await me.runs('particles'), [at, now, says]);
