@@ -4,7 +4,7 @@
 import { isHalfPlane } from './plan-pattern.js';
 import { computePlayDirDeg } from './play-meters.js';
 import { angOf } from './play-path.js';
-import { goingSlide, isLedOff } from './play-state.js';
+import { isLedOff } from './play-state.js';
 import { sheetOf } from './sphere-chart.js';
 import { liesLevel } from './chart-kinds.js';
 import { turnOf, turnedWay } from './play-view.js';
@@ -47,11 +47,11 @@ function lineStops(dirs, always) {
   return { lineTicks, ticks, tickPoints: ticks.map((deg) => ({ deg, angle: byDeg.has(deg) ? byDeg.get(deg) : deg, line: byDeg.has(deg) })) };
 }
 
-export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter }) {
+export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lineOfPress, dialCenter, slideThere }) {
   const { playViewKey, playPoseSig } = view, { pathDirs, hypLineDirs } = weaves;
   let dialCache = { key: '', stops: null }, kept = { key: '', stops: null };
-  /** What Play goes along, or would if it set out now (play-start.js). (A swipe that turns it off a way with a name goes the way that it goes: its line is still to be found, and by the path it would be the old one) */
-  const lineHere = () => { const q = goingSlide(state); return q && (!q.resync || isLedOff(state)) ? q : view.lineStopped(deps.page.view.m) ?? lineOfPress() ?? lineNow(); };
+  /** What Play goes along, or would if it set out now (play-start.js); and while it waits for the pattern to be in sight, what it goes on along then. (A swipe that turns it off a way with a name goes the way that it goes: its line is still to be found, and by the path it would be the old one) */
+  const lineHere = () => { const q = slideThere(); return q && (!q.resync || isLedOff(state)) ? q : view.lineStopped(deps.page.view.m) ?? lineOfPress() ?? lineNow(); };
 
   function stopsOf(m) {
     const chartKind = deps.page.view.chartKind;
@@ -92,7 +92,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lin
       const ways = sheet.ways.map((deg) => dot(deg, true)), its = own && (ways.find(({ angle }) => apart(angle, own.angle) <= 0.5) ?? own);
       return stopsOfPoints(!its || ways.includes(its) ? ways : [...ways, its], its?.deg);
     }
-    const others = waysHere(m, kinOf(m, goingSlide(state))).filter(({ axis }) => !own || dot3(axis, own.axis) < 1 - 1e-6), all = [...others.map(({ angle }) => dot(angle, true)), ...(own ? [own] : [])];
+    const others = waysHere(m, kinOf(m, slideThere())).filter(({ axis }) => !own || dot3(axis, own.axis) < 1 - 1e-6), all = [...others.map(({ angle }) => dot(angle, true)), ...(own ? [own] : [])];
     return stopsOfPoints([...all, ...CANONICAL_8.filter((at) => all.every(({ deg }) => apart(deg, at) > ROOM)).map((at) => dot(at, false))]);
   }
 
@@ -116,7 +116,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lin
   function stopsNow() {
     const m = deps.page.view.m;
     if (!m || m.kind === 'B') return plainStops([]);
-    const q = goingSlide(state), { dir, rate } = view.pathHere(), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}|${dir}|${rate < 0}|${!!q && !q.resync}|${state.isPressed}`;
+    const q = slideThere(), { dir, rate } = view.pathHere(), key = `${playViewKey(m)}|${playPoseSig(m)}|${turnOf(deps)}|${dir}|${rate < 0}|${!!q && !q.resync}|${state.isPressed}`;
     if (dialCache.key !== key) dialCache = { key, stops: stopsOf(m) };
     return dialCache.stops;
   }
@@ -130,7 +130,7 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lin
   const activeDir = () => onScreen(computePlayDirDeg({ kind: 'go', ...lineHere() }, deps.page.view.m?.kind));
 
   function pathDial() {
-    const { ticks, lineTicks, tickPoints, lit } = stopsNow(), active = activeDir(), q = goingSlide(state);
+    const { ticks, lineTicks, tickPoints, lit } = stopsNow(), active = activeDir(), q = slideThere();
     // (how far it has turned, as the screen has it: Spin from infinity's side goes the other way, and so does a ball at a pace below nought, about the other end of its axis)
     const turned = q ? ((q.orbitAng || 0) * 180) / Math.PI : 0, isClock = (state.path.dir === 'spin' && view.isFromUnder()) || (deps.page.view.m?.kind === 'S' && state.path.rate < 0);
     return { ticks, lineTicks, tickPoints, lit, ownDir: ownDir(), activeDir: active, orbitDeg: isClock ? turned : -turned };

@@ -243,6 +243,18 @@ test('the address is told as soon as Play goes by something else than it said: o
   assert.equal(rides, 28);
 });
 
+test('while Play waits for the pattern to be in sight, on the Surface say, the card shows the way that it will go on: the dot that is lit stands there, and the arrow', () => {
+  // (with the Surface in front the card asked the path which line that was, and by the path it is the way that he chose: a swipe had led oo off o₁ to 114 degrees, and the dot was lit at -152; and the arrow of a line that a hand had carried aside went over to the nearest one)
+  let rides = 0;
+  for (const [sig, chart, id] of [['*642', 'disc', 'orbit.6'], ['oo', 'disc', 'handle.0'], ['3333', 'klein', 'orbit.3.0'], ['*23i', 'disc', 'mirror.1'], ['532', 'globe', 'orbit.5'], ['*532', 'stereo', 'mirror.0'], ['532', 'mercator', 'orbit.5'], ['*442', 'plane', 'mirror.0'], ['o', 'plane', 'handle.0']]) for (const path of [id, 'dot', null]) for (const to of [100, 217]) for (const rate of [1, -1]) {
+    let isShown = true; const rig = createPlayRig(sig, { chart, deps: { isShown2: () => isShown } }), { ctrl } = rig, what = `${sig} ${chart}, ${path ?? 'its own line'} at ${rate}, swiped by ${to}`; go(rig, path === 'dot' ? ctrl.pathTicks()[1] : path, rate); rig.run(60); rig.flick(aim((goes(rig) ?? 0) + to)); rig.run(120);
+    const says = () => { const { dir } = ctrl.getPath(); return { dir, at: typeof dir === 'number' ? (litOf(rig)?.angle ?? NaN) + (rate < 0 ? 180 : 0) : ctrl.activeDir() }; }, was = says();
+    isShown = false; ctrl.sightChanged(); assert.ok(ctrl.isWaiting(), what); const now = says(); isShown = true; ctrl.sightChanged(); const at = goes(rig); if (at === null) continue;
+    assert.equal(now.dir, was.dir, what); assert.ok(apart(now.at, at) < 0.7, `${what}: the card has it at ${now.at} while Play waits, and then it goes at ${at}`); rides++;
+  }
+  assert.ok(rides > 90, `${rides} rides`);
+});
+
 /** Play goes along the page's own line, a dot or a way of the list, from anywhere, and a hand has been at the picture. */
 function* ridden(roll) {
   for (const [sig, chart] of VIEWS) for (const kind of ['own', 'dot', 'name']) for (const by of ['', 'drag', 'turn', 'far', 'flick']) {
