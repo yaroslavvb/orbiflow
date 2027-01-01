@@ -3,7 +3,7 @@
 // woven pile, a chosen line, marks that fade out.
 
 import { projectInto, bandLineScale } from './chart.js';
-import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, MARK_FILL, markFadeBucket, markMost, markRefScale, markRim, largeMarkSize, plainMarkSize, isPort, isBend, litApart, LIT_MIRROR, glowInk, markGlowInk, rimInk } from './marks.js';
+import { markTurn, marked, isRingOrder, MARK_UNIT, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_FADE_MULTS, MARK_FILL, markFadeBucket, markMost, markRefScale, markRim, largeMarkSize, plainMarkSize, isPort, isBend, litApart, LIT_MIRROR, glowInk, glowOver, markGlowInk, rimInk } from './marks.js';
 import { commaRoundKeep } from './chain-gl-geom.js';
 import { UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, RIEMANN_ID } from './chart-ids.js';
 import { goesByLine, radialMost } from './radial-chart.js';
@@ -111,7 +111,7 @@ export function strokeChosen(ctx, path, width, ink, dark) {
   ctx.lineWidth = width; ctx.strokeStyle = ink; ctx.stroke(path);
 }
 /** The same as a look for strokeBy (pane-shutter.js). */
-export const chosenLook = (width, ink, dark) => ({ width, edge: GLOW_WIDE, core: ink, halo: glowInk(dark) });
+export const chosenLook = (width, ink, dark, pen = 1) => ({ width: pen * width, edge: pen * GLOW_WIDE, core: ink, halo: glowInk(dark) });
 
 // A comma is an outline of some thirty points (commas.js), and drawn with straight sides the round of its head shows
 // six of them (his note, Fri 4 Dec 2026: "The commas look slightly unpleasant, I can see angles, find a way to make
@@ -257,7 +257,7 @@ export function paintChosenBands(ctx, pile, edge, dark) {
 
 /** No points, lines or strands. */
 export const NONE = Object.freeze([]);
-const NOBODY = new Set();
+export const NOBODY = new Set();
 /** How many features a draw paints: as many as have names, or, before there are any, as the collar has. */
 export const featureCount = (o) => (o.colors && o.colors.length && o.names ? o.names.length : o.collar ? o.collar.length : 0);
 /** The copies of each of the n features in a scene. */
@@ -330,12 +330,14 @@ export function bucketInMap(map, w, invLn2, bucketStep) {
 /**
  * The same, for a picture that the card is to take over: from WIDE_FROM px on they go by so many px, for a band of 90 px was laid up to 5 px too wide or too narrow until Thu 31 Dec 2026, and those of Klein's disc are that wide at four times; between half
  * a px and THIN_TO by a fifth of one, for nobody sees less in the second that it stands, and below that by a quarter of itself. (The pictures that this canvas keeps, as those of the ring, go by the steps that they had)
+ * finer: so many steps for one, for the band that is chosen (LIT_FINER): its glow goes on beside it by nine tenths of its width, and there a step is twice as large, against the ground.
  */
 const WIDE_FROM = 12, WIDE_STEP = 1.4, THIN_TO = 2.4, THIN_STEP = 0.2, FAINT_STEP = 3;
-export function bucketAsCard(map, w, invLn2, bucketStep) {
-  const kind = w >= WIDE_FROM ? 3 : w >= THIN_TO ? 2 : w >= 0.5 ? 1 : 0, n = kind === 3 ? Math.round(w / WIDE_STEP) : kind === 2 ? Math.round(Math.log(w) * invLn2) : kind ? Math.round(w / THIN_STEP) : Math.round(Math.log2(w) * FAINT_STEP), b = 1000 * kind + n;
+export const LIT_FINER = 3;
+export function bucketAsCard(map, w, invLn2, bucketStep, finer = 1) {
+  const step = WIDE_STEP / finer, kind = w >= WIDE_FROM ? 3 : w >= THIN_TO ? 2 : w >= 0.5 ? 1 : 0, n = kind === 3 ? Math.round(w / step) : kind === 2 ? Math.round(Math.log(w) * finer * invLn2) : kind ? Math.round(w / THIN_STEP) : Math.round(Math.log2(w) * FAINT_STEP), b = 1000 * kind + n;
   let entry = map.get(b);
-  if (!entry) { entry = { b, w: kind === 3 ? n * WIDE_STEP : kind === 2 ? Math.pow(2, n / bucketStep) : kind ? n * THIN_STEP : Math.pow(2, n / FAINT_STEP), d: new Path2D() }; map.set(b, entry); }
+  if (!entry) { entry = { b, w: kind === 3 ? n * step : kind === 2 ? Math.pow(2, n / (finer * bucketStep)) : kind ? n * THIN_STEP : Math.pow(2, n / FAINT_STEP), d: new Path2D() }; map.set(b, entry); }
   return entry;
 }
 
@@ -420,9 +422,10 @@ export const sideInPiece = (px, fine) => sideOf(px, fine) / px;
  * fainter. A bucket's `side`: how much wider its bands are with their dark edges, in parts of their width, where the folding painter is to have them (sideInPiece). px: of a picture that the card is to take over by day, the screen's points to a css px; else 0. (A line between two tiles is as wide into the one as into the other, and the colours come in the order of the copies' list. Until Sat 26 Dec 2026 each colour's shapes were filled right before its own
  * lines: where the first copy listed was the dark one of a mirrored pair, or the first piece a dark one, the light tiles lay over half of every line of the Quotient, on a page without WebGL.)
  */
-export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine, px = 0) {
+export function paintCollarTiers(ctx, byCol, sel, edge, dark, fine, px = 0, ground = '') {
   if (sel) {
-    ctx.strokeStyle = glowInk(dark);
+    // (in a picture that the card is to take over a band has stretches of many widths, and in clear ink two of them that meet are a bright lens: so there the glow is whole)
+    ctx.strokeStyle = ground ? glowOver(dark, ground) : glowInk(dark);
     for (const t of byCol.values()) {
       for (const bp of t.buckets.values()) { ctx.lineWidth = bp.w + Math.max(4, bp.w * 0.9); ctx.stroke(bp.d); }
       for (const bp of t.lines.values()) { ctx.lineWidth = bp.w + 5; ctx.stroke(bp.d); }

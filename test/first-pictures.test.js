@@ -25,9 +25,9 @@ import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
 import { GROUND_FS } from '../src/chain-gl-shaders.js';
 import { listEnd } from '../src/euclid-far.js';
 import { collars, rims, scene } from '../src/pattern.js';
-import { DASH_LAP, dashPen, euclidLineCoord, markMost, mirrorInk, planeGlideInk, screenScaleAt } from '../src/marks.js';
+import { DASH_LAP, dashPen, euclidLineCoord, glowInk, glowOver, markGlowInk, markMost, mirrorInk, mirrorPen, planeGlideInk, screenScaleAt } from '../src/marks.js';
 import { smoothstep } from '../src/gl-math.js';
-import { conesByFeature, collarPlaces } from '../src/paint-2d.js';
+import { GLOW_WIDE, conesByFeature, collarPlaces } from '../src/paint-2d.js';
 import { printOf, voronoiOutlineOf } from '../src/prints.js';
 import { mirrorCorners } from '../src/scene-by-feature.js';
 import { rimsMapToCollar, startsOf } from '../src/page-scene.js';
@@ -330,6 +330,30 @@ test('nor are its dashed lines wider than the card has them where the copies are
   // (and in a picture that this canvas keeps they are as wide everywhere, as they were)
   const { strokes } = first(t, '22×', 'riemann', 'chain', { zoom: 2, marks: true, collar: [], woven: true, gap: 0.5, print: 'kagome', weave: [{ color: INKS[0], over: [], lines: [{ p: [0, 0], t: [1, 0], half: 0.05 }] }] }), kept = strokes.filter(({ ink }) => ink === INK), most = markMost(SIDE, SIDE);
   assert.ok(kept.length); assert.deepEqual([...new Set(kept.map(({ width, dash }) => [width, dash[0] + dash[1]].map((px) => px.toFixed(3)).join()))], [[dashPen(false, most), DASH_LAP * most].map((px) => px.toFixed(3)).join()], 'the Kagome of 22×');
+});
+
+test('what is chosen is seen in the first picture as it stays: a band\'s glow has one tone however often its width steps, and a mark\'s lies over the marks that a zoom has made larger', (t) => {
+  // (found by a second reader, Thu 31 Dec 2026: since a band has many widths along its way the clear glow of a chosen one lay twice wherever two met, a necklace of bright lenses; and at twice the size a chosen mark's glow lay under the mark)
+  const sel = { cones: new Set([0]), cuts: new Set() }, isClear = (ink) => /^rgba/.test(ink), YELLOW = [glowInk(true), glowOver(true, GROUND)];
+  for (const [sig, chart, zoom] of [['433', 'klein', 1], ['433', 'disc', 2], ['4*3', 'klein', 1], ['442', 'riemann', 1], ['442', 'riemann', 2], ['*632', 'proj', 1], ['442', 'inverted', 1], ['433', 'log', 1], ['433', 'uhp', 1]]) {
+    const far = chart === 'inverted' ? 9 : 5, { strokes } = first(t, sig, chart, 'chain', { zoom, sel, far, folds: (sig === '433' || sig === '4*3') && (chart === 'klein' || chart === 'disc') }), lit = strokes.filter(({ ink }) => YELLOW.includes(ink)), widths = [...new Set(lit.map(({ width }) => +width.toFixed(3)))].sort((x, y) => x - y);
+    assert.ok(widths.length > 6, `${sig}, ${chart} at ${zoom}: its glow has ${widths.length} widths`); assert.ok(lit.every(({ ink, alpha }) => !isClear(ink) && alpha === 1), `${sig}, ${chart} at ${zoom}: the glow is in clear ink`);
+    // (and it goes by steps that nobody sees: half a px to either side, or two of them)
+    if (chart === 'klein') { const step = Math.max(...widths.slice(1).map((w, i) => w - widths[i])); assert.ok(step < 2, `${sig}, ${chart} at ${zoom}: a step of ${step.toFixed(2)} px`); }
+  }
+  // (a picture that this canvas keeps has it as it was)
+  assert.ok(first(t, '22∞', 'ring', 'chain', { sel }).strokes.some(({ ink }) => ink === glowInk(true)));
+  let seen = 0, asOne = 0;
+  for (const sig of ['442', '632', '2222']) for (const [chart, zoom] of [['plane', 1], ['plane', 2], ['plane', 0.7], ['riemann', 2], ['proj', 2], ['inverted', 1]]) {
+    const { strokes, fills } = first(t, sig, chart, 'chain', { zoom, sel, marks: true, collar: [], far: chart === 'inverted' ? 9 : 5 }), size = (row) => { const [a, b, c, d] = boxOf(row); return Math.max(b - a, d - c); }, at = (row) => { const [a, b, c, d] = boxOf(row); return [(a + b) / 2, (c + d) / 2]; }, glows = strokes.filter(({ ink }) => ink === markGlowInk(true));
+    for (const { row, n, width } of glows) { const [x, y] = at(row), own = size(row) + width; seen++;
+      // (over the card's picture it is as large at every zoom)
+      if (chart === 'plane') { if (zoom === 1) asOne = own; assert.ok(Math.abs(own - asOne) < 0.1, `${sig}, the plane at ${zoom}: a glow of ${own.toFixed(1)} px, and of ${asOne.toFixed(1)} at 1`); }
+      for (const f of fills) if (f.n > n) { const [u, v] = at(f.row); assert.ok(Math.hypot(u - x, v - y) > 2 || size(f.row) < own, `${sig}, ${chart} at ${zoom}: a mark of ${size(f.row).toFixed(1)} px lies over the glow of ${own.toFixed(1)}`); } }
+  }
+  assert.ok(seen > 40, `${seen} glows`);
+  // (a chosen line of the flat plane is the strands' there, as wide as its zoom makes the others)
+  for (const zoom of [1, 2]) { const { strokes } = first(t, '*442', 'plane', 'chain', { zoom, sel: { cones: new Set(), cuts: new Set(['mirror']) }, marks: true, collar: [] }), pen = zoom * mirrorPen(false, markMost(SIDE, SIDE)), wide = strokes.filter(({ ink }) => ink === glowInk(true)).map(({ width }) => width); assert.ok(wide.length && wide.every((w) => Math.abs(w - pen - zoom * GLOW_WIDE) < 0.01), `*442 at ${zoom}: ${wide[0]}`); }
 });
 
 test('the first picture has the card\'s ground: the tiles\' own mean where a print is laid by tiles, and by the disc\'s rim the light of the copies that the list leaves out', (t) => {

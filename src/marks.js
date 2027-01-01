@@ -10,7 +10,7 @@ import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
 import { unitPt } from './hyp.js';
 import { areaOfState } from './tree.js';
-import { clamp01, lightOut, smooth, smoothstep, wrapPi } from './gl-math.js';
+import { clamp01, lightOut, parseHexRgb, smooth, smoothstep, wrapPi } from './gl-math.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
@@ -523,6 +523,8 @@ export function litApart({ lines, segs }) {
 }
 /** The glow of what is chosen: under a line or a ribbon, and round a point's mark. */
 export const glowInk = (dark) => (dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)');
+/** The same as it comes out over the bare ground, '#rrggbb': an ink that is whole. */
+export const glowOver = (dark, ground) => { const [rgb, a] = dark ? [[255, 214, 64], 0.9] : [[255, 196, 0], 0.95], under = parseHexRgb(ground); return `rgb(${rgb.map((v, i) => Math.round(a * v + (1 - a) * 255 * under[i])).join()})`; };
 export const markGlowInk = (dark) => (dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)');
 /** The plate under a name that stands in the picture. */
 export const plateInk = (dark) => (dark ? 'rgba(23,34,32,0.86)' : 'rgba(255,255,255,0.88)');
