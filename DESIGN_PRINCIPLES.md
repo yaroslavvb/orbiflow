@@ -346,6 +346,8 @@ had, and his 13 asks for a sweep.
   through every quality threshold, each slider end to end, Play for ten seconds, a generator's click, a switch of
   print), asserting principles 3, 5, 6, 7 and 8 with the page's own meters. A sample of cells on every commit;
   the whole grid at night, on the mini.
+- Today, of the devices (Thu 31 Dec 2026, Hub #684): on 11 December the Jets of a ball, which had stood still in every second picture, were mended on the tablet and the laptop, and the phones kept it, for their cards' sake. So for twenty days every ball flowed 30 times a second on the Pixel 10, on a page that counted 60. A mend
+  that leaves a device out is a line in `QUEUE.md`, with that device's name.
 - Not built: `PRINTS` in a module of its own that tools can import, so that a tool which names prints fails when
   the list grows past it.
 
@@ -1016,11 +1018,9 @@ stands and say so.
   long, and an eye can follow at ×4. The numbers cannot say which he would rather see there. To look:
   `msoft=0` in the address gives the tent at every pace, `msoft=<from>,<whole>` any two sizes, `mblur=1` the
   even step at every pace, `mblur=0` no shutter. Since Wed 23 Dec 2026 the [Motion Blur Lab](blur-lab/README.md)
-  has these and other blurs beside each other on the Jets, at any speed and at 60 and 120 frames a second. Not his
-  to decide, and not built yet: the fluid's shutter, still
-  an even step, takes the same soft end by the same look (the Jets at ×16 leave 10.4 jnd with it and 2.0 with
-  a tent, and are counted since Sun 13 Dec 2026; `QUEUE.md`, item 17); the Ripples' (2.8) and Unfold's follow
-  when their frames say so. (`REQUESTS.md`, the group "The ghost meter counts
+  has these and other blurs beside each other on the Jets, at any speed and at 60 and 120 frames a second. Every shutter of the page has the
+  soft end since Thu 31 Dec 2026, the one of the Ripples and the Waves as the last (Hub #690): what he answers holds
+  for all of them (`src/exposure.js`). (`REQUESTS.md`, the group "The ghost meter counts
   what an exposure leaves, and a fast turn fades at both ends", and the entry of Fri 11 Dec 2026, 20:30; the
   report, sections 8 and 11.)
 - **What "flip" names.** The same ask: *"even if I use the animation at 16x, or flip (ipad, m5), I see a lot of
@@ -1238,6 +1238,8 @@ Settled by a later note, and kept here because the earlier one is still in the r
   both"* (Hub #661). So it does (`src/play-onto.js`; `test/play-onto.test.js`): wherever a dot of the dial leads from center to center, the press leads the picture over to its way, as on a ball since Tue 29 Dec and as Orbiflow Mini does everywhere: *"they both bloom in the center of the screen"* (27 Dec, of `∗642`).
 - **At speed 2, 4 or 8, shall the print go faster too?** (Wed 30 Dec 2026, Hub #661.) The speed on Play's card changes how fast Play goes, and the print keeps its own clock. So at 4 the next center comes after a quarter of the period, and only every fourth is open, always the same ones. If the print went four times as fast each would be, as at speed 1. Then its jets
   would flash and stream four times as fast as well, with four steps of the fluid to a picture in place of one, or longer ones, which make another picture; and the print would change its pace with every other speed, and as Play stops. Neither built nor tried.
+- **The ends of the pane, or its middle?** (Thu 31 Dec 2026, Hub #682.) As a link opens Riemann's sphere, or a disc that stands beside the open controls, the Jets are sharpest in the middle of the pane and soft at its ends: some 9 and 8 % of it, five and three times as coarse. A zoom that comes to rest keeps the pane that its window had since that day,
+  on the sphere all of it and on a disc all but a twentieth, and its middle is up to 1.3 times as coarse for that. Shall a link open so too?
 
 ## How this was counted
 

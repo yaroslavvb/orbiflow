@@ -843,7 +843,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let wRemH = 0, wRemV = 0, wRemRo = 0, wRemZm = 0, wLeadH = 0, wLeadV = 0, wLeadRo = 0, wLeadZm = 0;
   // (and of the way that two fingers take the place with them that they hold, px)
   let wRemAt = [0, 0], wLeadAt = [0, 0];
-  const wayLeft = () => Math.abs(wRemAt[0]) + Math.abs(wRemAt[1]) + Math.abs(wLeadAt[0]) + Math.abs(wLeadAt[1]);
+  const wayLeft = () => Math.abs(wRemAt[0]) + Math.abs(wRemAt[1]) + Math.abs(wLeadAt[0]) + Math.abs(wLeadAt[1]), turnLeft = () => Math.abs(wRemH) + Math.abs(wRemV) + Math.abs(wLeadH) + Math.abs(wLeadV);
   // (wheeling: is any of it on its way, or the way nearer after two taps, which no other hand stops)
   const wStop = () => { wRemH = wRemV = wRemRo = wRemZm = wLeadH = wLeadV = wLeadRo = wLeadZm = 0; wRemAt = [0, 0]; wLeadAt = [0, 0]; wheeling = nearer.isOn(); wPrev = 0; };
   const clock = createStepClock(16.6667);
@@ -867,7 +867,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       sH += wRemH + wLeadH; sV += wRemV + wLeadV; sRo += wRemRo + wLeadRo; sZm += wRemZm + wLeadZm; sAt = sAt.map((v, i) => v + wRemAt[i] + wLeadAt[i]);
       wStop();
     }
-    turner.turn(sH, sV, at); turner.roll(sRo);
+    turner.turn(sH, sV, at); if (sH || sV) hold.turns();
+    turner.roll(sRo);
     if (sZm && !screenFixed()) zoomTo(zoom * Math.exp(sZm));
     if (sAt[0] || sAt[1]) hold.goes(...sAt);
     if (nearer.isOn()) stepNearer(dt);
@@ -899,7 +900,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     pane: () => { const { width, height } = getRect(); return [width, height, placeUnit(...paneEnds())]; },
     // (kind: whose mesh is there? Of one on its way to lie open there is none: it is bent on the card alone)
     stands: () => ({ zoom, aside, kind: placeShare() < 1 ? 'opens' : laidPose, frame: frameNow(), by: [turner.q, place, meshLaid, radius, rectW, rectH, openW, keyRoom, placeShare()] }),
-    isAtWork: () => wheeling || nearer.isOn() || !!run?.turn || pts.size > 1,
+    isAtWork: () => wheeling || nearer.isOn() || !!run?.turn || pts.size > 1, isTurning: () => turnLeft() > 1e-3,
   });
   /** The figure's middle goes aside by as much as keeps the place where the hand has it. (One that Unfold holds half open goes aside there as it would closed, and shows a part of that: or it would stand far out of the pane once it is) */
   function keepHold() { if (screenFixed() || !(placeUnit(...paneEnds()) > 0)) hold.drop(); else hold.keep(leansBy); }
