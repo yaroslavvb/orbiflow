@@ -16,6 +16,10 @@ import { TURN_SHOTS } from '../../../src/tc-turn.js';
  *            them reaches, the share that swings by more than 10, and that share in the two rhythms beside the film's (their mean)
  *   forth    the same of the copies that run forwards: what the ink of the fluid gives by its own motion
  *
+ * From the beginning of the next round on, so that every run reads the same seconds of the same flow. Until Thu 31 Dec 2026 it was read from where the solve had left the clock, some 28 s in, where a flow does not come round yet: in a zoom's window at the Pixel 10's size one nozzle swings
+ * in the film's rhythm, and it stood in a copy that runs backwards then, .24 % of the places against .03, and in one that runs forwards six seconds later, .04 against .25. That was a thousandth of it over the bound in 3 of 9 runs on his laptop's chip, by how many pictures the page had drawn
+ * before the solve. From 30 s on it is .09 and .05 there, and .08 and .03 on an M4.
+ *
  * Gives null where the page does not say which way a place runs, or where a reading would not fall on a whole step.
  */
 export function filmBeat(page, { every = 4 } = {}) {
@@ -23,6 +27,8 @@ export function filmBeat(page, { every = 4 } = {}) {
     const f = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), READ = 5;
     const step = (60 * f.tc().period) / PICTURES / READ;
     if (!Number.isInteger(step)) return null;
+    const T = f.tc().period, c = f.jets().clock;
+    for (let on = Math.round(60 * (T * Math.ceil(c / T - 1e-6) - c)); on > 0; on -= 60) f.jetsStep(Math.min(60, on));
     const turns = [PICTURES, PICTURES - 1, PICTURES + 1], N = PICTURES * READ;
     let w = 0, cols = 0, C = null, S = null;
     for (let k = 0; k < N; k++) {
