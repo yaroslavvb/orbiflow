@@ -38827,3 +38827,31 @@ Session a87f4f8c had joined nine of the pieces above by Thursday evening, and st
 **Not tried.** His iPads, his phones, and his laptop under his own hand; Safari itself. So what the telemetry says of the next days is the proof of it, and item 80 of `QUEUE.md` says what to read there.
 
 **What is another number from today on.** The iPad's and Safari's skips and hitches (see the first of these two pieces), and nothing else that the telemetry keeps.
+
+## Fri 1 Jan 2027, typed to a cloud session · Patterns that show which hand a surface has, as an alternative to the Quotient · the Pattern Lab · Hub #701
+
+> Help me study different ways of visualizing pattern, an alternative to "quotient" pattern used right now. I want something that shows chirality but is also simple, works for many surfaces. Create a page giving me different choices, in-depth investigation of various patterns: draw on existing literature, maybe see what Conway used, and also help me experiment.
+
+**The class.** What a print says of a surface's hand, on every surface. The app and Mini are as they were: this is a study, and the pick is his.
+
+**Found.** The Quotient's light and deep change places at every mirror. So `632` and `∗632` get one picture, and a mirror in the symbol is none in the picture. Laid on its mirror image it leaves 62 of 100 on `632` and 63 on `∗632`, where a surface with mirrors should leave nothing. On `442` it leaves 0, so there the hand is lost. It was measured as Mini draws it ([`mini/prints/quotient.js`](mini/prints/quotient.js)), not in the full app.
+
+**Built.** [Pattern Lab](https://yaroslavvb.github.io/orbiflow/pattern-lab/), from [`pattern-lab/`](pattern-lab/README.md):
+
+- Seven patterns beside today's: Pinwheels, the Quotient stirred round its turning points, Ratchet, Bent tiles, One figure, Snub tiling, Slanted grain. Each is one short rule that asks nothing of the surface, live on all 146 of Mini's catalog and on any symbol that one types.
+- A lab: two patterns under one hand, or one and its mirror image; sliders, colors, a point to drag, every chart of Mini, Play, links.
+- A table of what each leaves on its mirror image, on 17 surfaces. Five of the eight pass on all of them: Pinwheels, Stirred, Ratchet, Bent tiles, One figure.
+- A test of his own eye, sixteen pairs at a time, kept in his browser.
+- What the literature draws, Conway first (footprints, gyrations, scopic and tropic, snub), each marked where only a search engine's extract was read.
+
+**The pick put to him.** Pinwheels as a layer of its own: a badge that swirls at a gyration and is a straight star at a corner, so that the picture shows the digits of the symbol (not its handles and crosscaps). And the Quotient’s tones told inside each copy, with Stir as a slider that begins at 0; a surface with a × needs another answer, for there the tone would jump where no line is.
+
+**His to decide.** Whether Pinwheels take the Quotient's place or stand beside it; gray or Conway's red for a mirror; what marks a surface with no special point, where the lab lays one blade in a place of its own choice.
+
+**How it was checked.** `node --test pattern-lab/test/*.test.js`, 8 of 8, over the whole catalog. Three of the patterns looked at on all 146 surfaces, and all eight on 13. The page driven in Chromium at 1280, 1000 and 390 px wide: drag, mirror, sliders, the point, links, Play, the test, a symbol that is none. No error, and no request to anybody.
+
+A reader who had built none of it tried to refute every sentence of the page; twelve were corrected. The score finds any mirror, not the right one: the Quotient leaves 0 on `4∗2` by a mirror that `4∗2` does not have.
+
+**Not tried.** His devices, Safari, a real graphics card (the pictures came from a software renderer), motion blur over these patterns, the full app. Conway's colors in *The Symmetries of Things* are from memory.
+
+**Waiting for his look** · any device: [`3∗3`, Pinwheels beside the Quotient](https://yaroslavvb.github.io/orbiflow/pattern-lab/#k=3%2A3&a=pinwheel), [`237`, stirred, beside its mirror image](https://yaroslavvb.github.io/orbiflow/pattern-lab/#k=237&a=stirred&b=mirror).
