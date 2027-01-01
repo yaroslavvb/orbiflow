@@ -1851,6 +1851,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       f.funnels = funnels;
       usedGL = P.get('mesh').draw(o, f);
     }
+    // (it was to be folded, and chain-gl, by whose programs the folding painter lays its cell, has some of them to make for it yet: what a picture needs is told as it is drawn, tellChain. So that one has it in a moment, and the 2D canvas's stays as that one will have it,
+    //  also in the second go, with the scene, which is handed these options again: page-draw2-plane.js, paintWithScene. Until Thu 31 Dec 2026 a picture with bands of 11 px came between the two, where the marks are shown)
+    if (!usedGL && o.kind === 'H' && o.useDomainGL && !aside && !apart && painterComes()) o.folds = 'stands';
     const glInfo = usedGL ? (drew.domainInfo || (chainGL && chainGL.blurInfo ? chainGL.blurInfo() : null)) : null;
     const glDrewCones = !!(glInfo && glInfo.drewCones);
     const glDrewLines = !!(glInfo && (glInfo.drewLines || glInfo.drewOverlay));
