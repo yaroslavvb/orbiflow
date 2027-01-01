@@ -246,6 +246,8 @@ section('his notes of Fri 11 Dec 2026, 20:22 to 22:06, from the iPad and the Pix
         await P.mouse.click(...at((up + 180) % 360)); await waitFrames(P, 4);
         const p2 = await P.evaluate(() => window.orbiflow.path.get());
         await P.fill('#path-rate', '1'); await waitFrames(P, 4);
+        // (while Play goes the address is told once the hand rests, a quarter of a second after its last word: page-url.js, touch)
+        await P.waitForFunction(() => /rate=4/.test(location.hash), null, { timeout: 5000 }).catch(() => {});
         const p3 = await P.evaluate(() => ({ p: window.orbiflow.path.get(), addr: location.hash, words: window.orbiflow.path.state().words }));
         if (!(st0.p.dir === null && p1.dir === up && p2.dir === (up + 180) % 360 && p3.p.rate === 4 && /rate=4/.test(p3.addr) && /dir=/.test(p3.addr) && /^Pace4 ⅓½148/.test(p3.words))) rows.push(`${dev} ${sig}: the dial at ${up}: ${JSON.stringify(p1)}, across: ${JSON.stringify(p2)}; the pace: ${JSON.stringify(p3.p)}, "${p3.words}", ${p3.addr}`);
       }
