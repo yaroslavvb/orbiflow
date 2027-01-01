@@ -242,6 +242,11 @@ vec3 turnedOn(vec3 e, mat3 stepMat) { return e + stepMat * ballUnit(e, ballUp(e)
 // the front again, and the edge itself went with the turn: by a fifth of its light at 12 px a picture. What was off the ball stays
 // far under its edge: it turns by a sixth of a turn at the most, SHEET_MAX_TURN.)
 vec3 spotAt(vec3 e, float a) { return uSheetMid > 0.0 && uZoomLogDelta != 0.0 ? spun(e, a) : e; }
+// And how much of the plane the pixel took in there goes by how high over the edge it stood then, a steps ago (ballPixel: it is as long as one over the root of that), and by how much smaller the picture was. Both are told as a height: a pixel
+// that was larger by e^g is one that stood lower by e^2g. (A zoom alone goes by how high the pixel stands now, where that is higher, and not by what it grew. By that rule two fingers had, beside the one pass, a fifth less light and more in a ring
+// round infinity as they went in, where the average of the light comes in, and as much more as they came out: up to 7 % of white by day on the inverted plane. And the strip that the ball's edge had just crossed was up to two fifths darker)
+float lowerBy(float up, float a) { float larger = 1.0 + grownBy(a * uSheetStepLog); return up / (larger * larger); }
+float stoodAt(vec3 e, float a, float up) { return uSheetMid > 0.0 ? lowerBy(ballUp(e), a) : max(up, ballUp(e)); }
 // (the point of the screen's sphere a texel of a sheet is: the sheet begins a margin before the picture's corner)
 vec3 sheetTexel(out float room, out float up) {
   vec2 fc = gl_FragCoord.xy - uSheetOff;
@@ -296,7 +301,9 @@ export const E_RIEM_SHEET_FS = E_RIEM_SHEET_HEAD + `void main() {
   // (nothing is read at the rim or past it: riemann-sheet.js, sheetZMin)
   if (room <= 0.0) discard;
   // (how much of the plane a pixel takes in goes by how high over the rim its spot stands, and the frame shows this spot where it stood all along the exposure: by the middle of that, or where it came over the rim since)
-  o = sheetStored(sheetLight(pSheet, uSheetMid > 0.0 ? max(0.5 * up, ballUp(spun(pSheet, -uSheetMid))) : up));
+  float stood = uSheetMid > 0.0 ? max(0.5 * up, ballUp(spun(pSheet, -uSheetMid))) : up;
+  if (uSheetMid > 0.0 && uZoomLogDelta != 0.0) stood = lowerBy(stood, uSheetMid);
+  o = sheetStored(sheetLight(pSheet, stood));
 }`;
 export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
   vec3 eScreen;
@@ -321,7 +328,7 @@ export const E_RIEM_READ_FS = E_RIEM_SHEET_HEAD + `void main() {
       wJ *= onPicture(past, abs(besideBall(next.xy) - past));
       soft += wJ * softBy(past);
       if (isOff(pj)) pj = heldOnBall(pj.xy);
-      high = max(up, ballUp(pj));
+      high = stoodAt(pj, float(j) + ph, up);
       spot = spotAt(pj, float(j) + ph);
     } else next = turnedOn(pj, uSheetStep);
     if (wJ > 0.0) { acc += wJ * sheetAt(spot, high); wSum += wJ; }
@@ -412,7 +419,7 @@ void main() {
       wJ *= spanOnPicture(past, abs(besideBall(next.xy) - past));
       if (wJ <= 0.0) { pj = next; continue; }
       soft += wJ * softBy(past);
-      high = max(up, ballUp(heldOnBall(pj.xy)));
+      high = stoodAt(heldOnBall(pj.xy), gone, up);
       spot = spotAt(pj, gone);
     } else next = turnedOn(pj, uSpanStride);
     vec2 uv = uSheetMap.xy + spot.xy * uSheetMap.zw;

@@ -92,6 +92,7 @@ test('the sheet holds what such a step reaches: past each side of the picture as
 
 test('two fingers that slide tremble, and some of their steps have a zoom and some none: a hair of a zoom beside a turn, and a hair of a turn beside a zoom, change nothing in the picture', () => {
   // (the two go by other ways through the shaders: a place that only turns goes by the turn from moment to moment, one that grows as well is turned as it is read. An ink that lies on the ball is told by where a read of it stands)
+  // (but for one thing: in a zoom alone the average of the light goes by the pixels of now, and with a turn beside it by those of then, as in the one pass: test/riemann-light.test.js. So a zoom is asked here without that average, uUseMip)
   const ink = ([x, y]) => 0.5 + 0.3 * Math.sin(x / 3.1) * Math.cos(y / 2.3), hair = { zoom: 1e-7, px: 0.02 }; let seen = 0, most = 0;
   for (const device of ['phone', 'desktop']) for (const [chart, zoom] of [['riemann', 1], ['riemann', 1.75], ['inverted', 1.75]]) {
     const J = engine('2222', chart, device, zoom), { W, H, G } = J;
@@ -101,7 +102,7 @@ test('two fingers that slide tremble, and some of their steps have a zoom and so
           const { draws, taps } = J.draw(step), light = {}; assert.ok(taps.sheet > 0, `${JSON.stringify(step)}: from the sheet`);
           for (const k of ['bake', ...(taps.passes === 2 ? ['span', 'sum'] : ['read'])]) {
             const place = (uv) => [(uv[0] - p.u.uSheetMap[0]) / p.u.uSheetMap[2], (uv[1] - p.u.uSheetMap[1]) / p.u.uSheetMap[3]], on = (uv) => { const v = ink(place(uv)); return [v, 0.8 * v, 1 - v, 0.6]; }, dye = (uv, lod = 0) => [0.2, 0.3, 0.25, 0.5].map((v) => v * (1 + 0.1 * lod));
-            const p = told(draws, k, { uSheet: on, uSpan: on, uDye: dye }), [kx, ky] = p.u.uInvPxScale, off = k === 'bake' || k === 'span' ? p.u.uSheetOff : [0, 0];
+            const p = told(draws, k, { uSheet: on, uSpan: on, uDye: dye, ...(one.dx || one.dy ? null : { uUseMip: 0 }) }), [kx, ky] = p.u.uInvPxScale, off = k === 'bake' || k === 'span' ? p.u.uSheetOff : [0, 0];
             // (places of the picture, and of the ball's edge, where the most of them are)
             const at = Array.from({ length: 24 }, (_, i) => [((i * 0.618 + 0.1) % 1) * W, ((i * 0.382 + 0.2) % 1) * H]); for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12, r = G.Rpx - [1.5, 4, 12][i % 3]; if (chart === 'riemann') at.push([G.cx + r * Math.cos(a), G.cy + r * Math.sin(a)]); }
             light[k] = at.filter(([x, y]) => x > 0 && y > 0 && x < W && y < H).map(([x, y]) => p.sh.run({ gl_FragCoord: [x / kx + off[0], (H - y) / ky + off[1], 0, 1] })?.o ?? [0, 0, 0, 0]);
