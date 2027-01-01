@@ -18,14 +18,24 @@ const f1 = (x) => (x === null || x === undefined ? '-' : x.toFixed(1));
 const opened = (sig, tc, chart = 'plane') => open(contextOf(pickDevices('laptop')[0]), `k=${sig}&print=jets&chart=${chart}&tc=${tc}&paused=1`, true, true);
 /** The stopped Jets run on for so many seconds of their clock. */
 const runOn = async (page, secs) => { for (let s = 0; s < secs; s++) await page.evaluate(() => window.orbiflow.jetsStep(60)); };
+/**
+ * The Jets are up, and the hand has what it pulls with: its own program, and the one that gives the flow the piece's symmetries again behind a pull. It asks for them in the first step of a flow that is held, and waits while the card makes them, for in a running print there is nothing to pull to
+ * yet. Here so many seconds are gone through at a stroke: on an M5 all four were over before the card had made the second, the hand had pulled 0 to 5 times of some 60, and the two sections that count the pulls failed there on every build until Thu 31 Dec 2026.
+ */
+const handUp = async (page) => {
+  if (!(await jetsUp(page))) return false;
+  await runOn(page, 1);
+  await page.evaluate(() => window.orbiflow.waitShaders());
+  return true;
+};
 
 /** On each view [surface, assignment, chart]: the hand pulls, and nothing on the page says that it does not. */
 async function heldOn(views, words) {
   const err0 = errors.length, bad = [], said = [];
   for (const [sig, tc, chart] of views) {
     const { ctx, page } = await opened(sig, tc, chart);
-    const up = await jetsUp(page);
-    // (the hand has a past to pull to once the longest part of the period has gone by, half of one at the most here)
+    const up = await handUp(page);
+    // (it has a past to pull to once the longest part of the period has gone by, half of one at the most here)
     if (up) await runOn(page, 4);
     const r = await page.evaluate(() => {
       const f = window.orbiflow, t = f.tc(), h = f.fluid.hold(), w = document.getElementById('tc-warning'), key = document.getElementById('print-tc'), s = f.fluid();
@@ -47,7 +57,7 @@ async function lawOn(views, words) {
   const which = (g) => g.time > 0 && !g.back;
   for (const [sig, tc, control] of views) {
     const { ctx, page } = await opened(sig, tc);
-    const up = await jetsUp(page);
+    const up = await handUp(page);
     if (up) await runOn(page, 20);
     const read = async () => (up ? turnLaw(page, { which, PER: 12 }) : { why: 'no jets' });
     const said = (r) => (r.why ? `${sig} ${tc}: ${r.why}` : `${sig} ${tc}: by ${r.name} (${r.what}, ${r.tau.toFixed(2)} of the period) ${f1(r.onward)}, at the same moment ${f1(r.still)}, half a period apart ${f1(r.half)}, a period apart ${f1(r.round)} (${r.readings} readings of ${r.places} places)`);
