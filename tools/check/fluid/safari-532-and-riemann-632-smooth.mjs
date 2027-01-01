@@ -1,6 +1,7 @@
 import { contextOf, pick } from '../../lib/devices.mjs';
 import { section, emit, errors, ok, openBare } from '../harness.mjs';
 import { cardLate } from '../helpers/card-late.mjs';
+import { frameClock } from '../helpers/frame-clock.mjs';
 import { stepped } from '../helpers/stepped.mjs';
 
 // ---- n-1212-194413 ("Smooth *532's Jets under Play in Safari on his MacBook; they skip a lot")
@@ -15,7 +16,10 @@ section('his notes of Fri 12 Dec (n-1212-194413) and Sat 13 Dec 2026 (n-1213-160
   //    (The view takes the mini's card 17 ms a picture where nothing moves it, so what is lost under the wheel there goes by
   //    what else the card has to do: 3 pictures on a free one, 10 beside other lanes' browsers. Where they are too many the
   //    card is asked whether it has the time, card-late.mjs, and with that seen the hand pans once more. What keeps a picture
-  //    under the wheel cheap is asked by the check's own clock, below)
+  //    under the wheel cheap is asked by the check's own clock, below. And so is the machine's frame clock, frame-clock.mjs: on
+  //    an M5 beside other sessions' runs 9 to 16 pictures of 43 were handed over 5.5 to 8 ms after their frame's time, where a
+  //    blank page's frames began 4.8 ms late and none of the page's own work was over its time. Where a picture's work is, or the card's own time over more than eight of them, that is the page's, whatever the clock does:
+  //    work of 20 ms in each picture of the hand was told as 1 and 11 of 12)
   {
     const laptop = pick('laptop')[0];
     const panned = async () => {
@@ -51,11 +55,13 @@ section('his notes of Fri 12 Dec (n-1212-194413) and Sat 13 Dec 2026 (n-1213-160
       }
     };
     const inTime = (r) => r.over === 0 && r.skips <= 8;
-    let r = await panned(), card = null;
+    let r = await panned(), card = null, clock = null;
     if (!inTime(r)) { card = await cardLate(laptop); if (!card.busy) r = await panned(); }
+    if (!inTime(r) && r.over === 0 && r.gpu <= 8 && !card.busy) clock = await frameClock();
     ok(r.pops === 0 && r.frames >= 15 && r.grade === 'sharp' && r.ppt <= 1.50, 'Zoomed 632 ep-15013 live wheel pan has 0 pops and settles sharp on laptop', JSON.stringify(r));
     const what = 'Zoomed 632 ep-15013 live wheel pan sustains bounded skips (<= 8) and 0 work-overruns on laptop';
-    if (!inTime(r) && card?.busy) emit(`n/a  ${what}  ${JSON.stringify(r)}  (not judged: a canvas that a free card fills in half a picture's time came late here too, ${card.late} times in ${card.of} at ${card.fps} frames a second)`);
+    if (clock?.late) emit(`n/a  ${what}  ${JSON.stringify(r)}  (not judged: ${clock.why})`);
+    else if (!inTime(r) && card?.busy) emit(`n/a  ${what}  ${JSON.stringify(r)}  (not judged: a canvas that a free card fills in half a picture's time came late here too, ${card.late} times in ${card.of} at ${card.fps} frames a second)`);
     else ok(inTime(r), what, JSON.stringify(r));
   }
 

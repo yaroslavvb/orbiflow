@@ -1,4 +1,5 @@
 import { base, section, browser, errors, emit, ok, open, rest, waitFrames } from '../harness.mjs';
+import { frameClock } from '../helpers/frame-clock.mjs';
 import { onOwnScreen } from '../helpers/on-own-screen.mjs';
 
 // ---- his ask of Fri 4 Dec 2026: "add a vsync functionality + monitoring indicator ... next to fps, it should also
@@ -44,23 +45,10 @@ async function fakeScreenHelper() {
 section('sync mark', async () => {
   const HIS = 'k=22222&p=01a.a2b.b34&c=2.12255_0_0/2.12255_0_0&print=weave&eye=-0.185_0.614_1_3.006&toy=1';
   const chromium = browser.browserType().name() === 'chromium';
-  // How late this machine's own frame clock is. A headless browser has no screen: its frame clock is a timer. On the
-  // M5 it starts a blank page's frame 1.7 ms after the frame's time as a rule (one in ten after 2.1 ms); on the mini
-  // 4.0 ms (6.5), with nothing of this page in it (measured Fri 4 Dec 2026, Chrome 158). The mark calls a picture late
-  // from 5.3 ms on, so on the mini it counts skips all through these checks, and rightly: 30 in three seconds of
-  // Play. The checks that hold a count to a number, or a frame held up for 2 ms to no skip, then fail of the machine's
-  // doing (other sessions' notes of that day: "thirteen of the 40 checks of sync mark" on the mini). Such a failure
-  // is reported as not judged (a line that begins n/a, with the machine's numbers) where a blank page says the frame
-  // clock is late. A check that passes is a pass on any machine, and on a machine in time a failure is a failure.
-  const clock = await (async () => {
-    const c = await browser.newContext({ viewport: { width: 800, height: 600 } }), p = await c.newPage();
-    try {
-      await p.goto('about:blank');
-      const lag = await p.evaluate(() => new Promise((res) => { const L = []; const f = (t) => { L.push(performance.now() - t); if (L.length < 150) requestAnimationFrame(f); else res(L.slice(30).sort((a, b) => a - b)); }; requestAnimationFrame(f); }));
-      const usual = lag[lag.length >> 1], tenth = lag[Math.floor(lag.length * 0.9)];
-      return { usual, tenth, late: usual > 2.8 || tenth > 4, why: `this machine's frame clock starts a blank page's frame ${usual.toFixed(1)} ms after the frame's time as a rule, one in ten after ${tenth.toFixed(1)} ms; the mark calls 5.3 ms late` };
-    } catch (e) { return { usual: 0, tenth: 0, late: false, why: '' }; } finally { await c.close().catch(() => {}); }
-  })();
+  // How late this machine's own frame clock is (helpers/frame-clock.mjs). The checks that hold a count to a number, or a frame
+  // held up for 2 ms to no skip, fail of the machine's doing where it is late (other sessions' notes of Fri 4 Dec 2026: "thirteen
+  // of the 40 checks of sync mark" on the mini). Such a failure is reported as not judged.
+  const clock = await frameClock();
   const okT = (cond, what, more = '') => { if (cond || !clock.late) ok(cond, what, more); else { emit(`n/a  ${what}${more ? '  ' + more : ''}  (not judged: ${clock.why})`); } };
   const { ctx: sc, page: S } = await open({ viewport: { width: 1280, height: 800 } }, HIS, true, true);
   await rest(S);
@@ -129,7 +117,8 @@ section('sync mark', async () => {
   // the note has one count of skips, the sync mark's: the frame-rate part said "0/278 skips" beside "1 skip" (a picture
   // handed over late in a frame that came on time is no late frame to the frame clock)
   const t4 = await S.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return b.title; });
-  const said4 = (t4.match(/\d+ skips?\b/g) || []);
+  // (where the card itself was late the note says besides how many of that count its own time stands for, vsync.js, syncTitle: a part of the one count, and no second. Only a busy machine has any: an M5 beside three other runs, Thu 31 Dec 2026)
+  const said4 = (t4.replace(/The count includes \d+ skips? estimated from GPU timing\./, '').match(/\d+ skips?\b/g) || []);
   // (the count is read before the note and after it: on a busy machine a frame may be skipped between the two, and the
   // note's count is then the later one. A run of Sat 5 Dec 2026 on the mini, busy with another session's work, found
   // the note one ahead of the count read before it)
@@ -183,12 +172,14 @@ section('sync mark', async () => {
   // sync=direct: frames drawn inside the browser's call, as before; the dot is hollow and the tooltip says what the count is then worth
   const { ctx: dc, page: D } = await open({ viewport: { width: 1280, height: 800 } }, HIS + '&sync=direct', true, true);
   await rest(D);
+  // (until so many pictures are drawn, and not for so long: on a machine whose card had three other browsers' work the 2.2 s that were given had 20)
+  const drew = (n) => D.waitForFunction((n) => window.orbiflow.sync.get().frames > n, n, { timeout: 20000 }).catch(() => null);
   await D.click('#go2');
-  await D.waitForTimeout(2200);
+  await D.waitForTimeout(2200); await drew(60);
   const d1 = await D.evaluate(() => ({ ...window.orbiflow.sync.get(), title: (document.getElementById('fps-meter').dispatchEvent(new Event('pointerenter')), document.getElementById('fps-meter').title) }));
   ok(d1.ahead === false && d1.handoverMs === null && d1.by === 'clock' && !d1.mark.solid && d1.frames > 60 && /sync=direct/.test(d1.title) && /a page cannot count those/.test(d1.title), 'sync=direct in the address draws inside the browser\'s call: a hollow dot, and the tooltip says what its count is then worth', `(frames=${d1.frames})`);
   const d2 = await D.evaluate(() => window.orbiflow.sync.set({ ahead: true }));
-  await D.waitForTimeout(1200);
+  await D.waitForTimeout(1200); await drew(30);
   const d3 = await D.evaluate(() => window.orbiflow.sync.get());
   ok(d2.ahead === true && d3.ahead === true && d3.handoverMs && d3.by === 'handover' && d3.mark.solid && d3.frames > 30, 'fn.sync.set({ ahead: true }) draws ahead again', `(handed over ${d3.handoverMs ? d3.handoverMs.usual.toFixed(2) : '?'} ms after the frame's time)`);
   await dc.close();
@@ -528,12 +519,14 @@ section('sync mark', async () => {
 
   if (fake) {
     // the address: sync=screen asks (and is kept for the browser's next visit), sync=noscreen stops it. The helper's
-    // usual address is asked then, where nothing may be listening: the page says so and goes on.
+    // usual address is asked then, where nothing may be listening: the page says so and goes on. (And where his own helper
+    // is, as on his laptop, whose squares nobody can see while the screen is locked or asleep, the page says that: the check
+    // knew of a helper that watches and of none, and failed there whenever nobody was at the machine, until Thu 31 Dec 2026)
     const { ctx: ac, page: A } = await open({ viewport: { width: 1280, height: 800 } }, HIS + '&sync=screen', true, true);
     await rest(A);
     await A.waitForTimeout(600);
     const a1 = await A.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return { ...window.orbiflow.sync.get(), title: b.title, kept: localStorage.getItem('orbiflow-sync-screen') }; });
-    ok(a1.screen.asked === true && a1.kept === '1' && a1.screen.url === 'http://127.0.0.1:8949' && (a1.screen.state === 'watching' || (a1.mark.ring === false && (a1.screen.state === 'asking' || /no helper answers on this computer/.test(a1.title)))),
+    ok(a1.screen.asked === true && a1.kept === '1' && a1.screen.url === 'http://127.0.0.1:8949' && (a1.screen.state === 'watching' || (a1.mark.ring === false && (a1.screen.state === 'asking' || (a1.screen.state === 'blind' ? /the helper answers, and .*(are not being shown|watches no display)/ : /no helper answers on this computer/).test(a1.title)))),
       'sync=screen in the address asks the helper at its usual address and is kept for the next visit; with none there the note says so', `(${a1.screen.state})`);
     // (the page keeps its address to its own state, so the word is typed after it, as a visitor would)
     await A.evaluate(() => { location.hash = location.hash.replace(/&?sync=[a-z]+/, '') + '&sync=noscreen'; });
