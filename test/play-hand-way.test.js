@@ -15,6 +15,7 @@ import { computePlayDirDeg } from '../src/play-meters.js';
 import { pathOf, pathTokens } from '../src/play-path.js';
 import { isAlong, wayOf } from '../src/play-told.js';
 import { applyView, viewToken } from '../src/model.js';
+import { apply3, norm3, transpose3 } from '../src/gl-math.js';
 import { TC_PERIOD } from '../src/tc-store.js';
 
 const apart = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
@@ -241,6 +242,83 @@ test('the address is told as soon as Play goes by something else than it said: o
     swipe(true); rig.run(150); rig.take(other); rig.run(60); is('in another chart'); assert.equal(told.dir, sig === 'ii' ? ctrl.getPath().dir : id, `${sig}: the name again`);
   }
   assert.equal(rides, 28);
+});
+
+test('with no hand at all the address is told once, as the name goes out: a mirror of ∗∞∞∞ runs up a cusp, and Play is bent from one line to the next there every few seconds', () => {
+  // (every address has the browser draw its bar anew, while the picture moves: on the morning of Fri 1 Jan 2027 it was told fourteen times a minute so)
+  for (const [sig, id] of [['*iii', 'mirror.1'], ['*iii', 'mirror.2'], ['*23i', 'mirror.0'], ['22*i', 'mirror']]) {
+    let tells = 0, told = null, rig = null; const seen = new Set(); rig = createPlayRig(sig, { deps: { address: () => { tells++; told = rig && rig.ctrl.pathTold(); } } }); const { ctrl } = rig; ctrl.setPath({ rate: 1, dir: id }); ctrl.goOn(true); tells = 0;
+    for (let i = 0; i < 70; i++) { rig.run(60); seen.add(ctrl.getPath().dir); }
+    assert.ok(seen.has(id) && seen.size > (sig === '*iii' ? 4 : 1), `${sig}, ${id}: the path said ${[...seen]}`); assert.equal(tells, 1, `${sig}, ${id}: told ${tells} times in 70 s, of ${[...seen]}`); assert.ok(typeof told.dir === 'number' && told.byName, `${sig}, ${id}: ${JSON.stringify(told)}`);
+    // (and a press on the name, and a swipe, are told as ever)
+    ctrl.setPath({ rate: 1, dir: id }); rig.run(4); assert.equal(told.dir, id); const was = tells; rig.flick(aim((goes(rig) ?? 0) + 90)); rig.run(150); assert.ok(tells > was && told.dir === ctrl.getPath().dir, `${sig}, ${id}, swiped: told ${JSON.stringify(told)}`);
+  }
+});
+
+test('a hand slides the hyperbolic plane while Play waits, on what Unfold has laid open say: the card and the address have the name again, for by that Play goes on', () => {
+  // (after a swipe off ∗6 the address said 125 degrees there and no more, and a page opened at it went straight that way, as fast as by a dot, while this one went round ∗6 again)
+  for (const [sig, id] of [['*642', 'orbit.6'], ['oo', 'handle.0'], ['3333', 'orbit.3.0']]) {
+    let isShown = true; const rig = createPlayRig(sig, { deps: { isShown2: () => isShown } }), { ctrl } = rig; go(rig, id); rig.run(40); rig.flick(aim(125)); rig.run(150); const { dir } = ctrl.getPath(); assert.equal(typeof dir, 'number', sig);
+    isShown = false; ctrl.sightChanged(); assert.deepEqual([ctrl.getPath().dir, ctrl.pathTold().dir], [dir, dir], `${sig}, as it waits`); rig.drag({ far: 0.5, way: 1 }); assert.deepEqual([ctrl.getPath().dir, ctrl.pathTold().dir], [id, id], `${sig}, and a hand has slid it`);
+    isShown = true; ctrl.sightChanged(); rig.run(60); assert.equal(ctrl.getPath().dir, id); assert.notEqual(goesAlong(rig, id), false, `${sig}: Play goes along it`);
+  }
+});
+
+test('a drag that presses Play against a cusp is told once more as the bend is over, for the page has written its bar by then', () => {
+  // (the bar is written as the picture rests. It had 333 degrees then, and half a second later Play went at 126)
+  let bends = 0;
+  for (const [to, far, way] of [[40, 1.8, 2.8], [130, 1.8, 2.8], [220, 1.8, 2], [340, 1.3, 4.3], [340, 1.8, 0.5]]) {
+    let told = null, rig = null; rig = createPlayRig('*23i', { deps: { address: () => { told = rig && rig.ctrl.pathTold(); } } }); const { ctrl } = rig; ctrl.setPath({ rate: 1, dir: 'horo' }); ctrl.goOn(true); rig.run(40); rig.flick(aim(to)); rig.run(150); assert.equal(typeof ctrl.getPath().dir, 'number');
+    rig.drag({ far, way }); rig.run(1); if (!ctrl.getPlay().blend) continue; bends++; told = ctrl.pathTold(); rig.run(90); const now = ctrl.pathTold(); assert.ok(!ctrl.getPlay().blend && apart(now.dir, goes(rig)) <= 0.76); assert.deepEqual([told.dir, told.byName], [now.dir, true], `swiped to ${to}, dragged by ${far} the way ${way}`);
+  }
+  assert.ok(bends >= 4, `${bends} bends`);
+});
+
+test('round a point too: with the picture dragged far up a cusp the page refuses the turn, under the hand or some seconds later, Play goes on along a line, and the name is out', () => {
+  for (const [way, secs] of [[2.1, 5], [5.2, 8]]) {
+    const rig = createPlayRig('23i'), { ctrl } = rig; go(rig, 'orbit.3'); rig.run(30); for (let i = 0; i < 4; i++) rig.drag({ far: 0.8, way }); assert.equal(ctrl.getPath().dir === 'orbit.3', ctrl.getPlay().orbit, `dragged the way ${way}: ${ctrl.getPath().dir}`);
+    rig.run(60 * secs); const q = ctrl.getPlay(), { dir } = ctrl.getPath(), what = `dragged the way ${way}, ${secs} s on`; assert.ok(q && q.F && !q.orbit, `${what}: it goes along a line`); assert.ok(typeof dir === 'number' && apart(dir, goes(rig)) <= 0.76, `${what}: the path says ${dir}, and Play goes at ${goes(rig)}`); assert.equal(ctrl.chosenDir(), 'orbit.3');
+  }
+});
+
+test('on the band too a name goes out where a cusp on its way has bent Play off it, and the dot that is lit then stands where Play goes', () => {
+  // (until Fri 1 Jan 2027 the mirrors of ∗∞∞∞ had their names lit there for as long as Play went, from the first cusp on along other lines: an angle was said on the disc alone)
+  let looks = 0, off = 0;
+  for (const [sig, id] of [['*iii', 'mirror.0'], ['*iii', 'mirror.2'], ['22*i', 'mirror'], ['*iiii', 'mirror.0']]) for (const hand of [null, { far: 0.5, way: 1.3 }]) {
+    const rig = createPlayRig(sig, { chart: 'band' }), { ctrl } = rig; go(rig, id); rig.run(60); if (hand) rig.drag(hand);
+    for (let i = 0; i < 40; i++) {
+      rig.run(45); const { blend, lead, resync } = ctrl.getPlay(), { dir } = ctrl.getPath(), what = `${sig}, ${id}, ${hand ? 'dragged' : 'no hand'}, after ${1 + 0.75 * (i + 1)} s`; if (blend || lead || resync) continue; looks++;
+      if (typeof dir === 'string') assert.notEqual(goesAlong(rig, dir), false, `${what}: ${dir} is lit, and Play goes at ${goes(rig)}`); else { off++; assert.ok(apart(litOf(rig).angle, goes(rig)) < 0.6, `${what}: the dot at ${litOf(rig).angle} is lit, and Play goes at ${goes(rig)}`); assert.equal(ctrl.chosenDir(), id); }
+    }
+  }
+  assert.ok(looks > 200 && off > 80, `${looks} looks, ${off} of them off the way`);
+});
+
+test('a way is the same one under the turns of the surface: a swipe that leads along another copy of it leaves its name lit, and one that leads two degrees beside that does not: along the mirrors and the glides of the planes, and round the axes of a ball', () => {
+  // (a mirror of ∗442 comes again at every quarter of a turn. Three quarters of a degree count as that way: play-told.js, HEADS)
+  let same = 0, beside = 0;
+  for (const [sig, id, step] of [['*442', 'mirror.0', 90], ['*632', 'mirror.0', 60], ['4*2', 'mirror', 90], ['4*2', 'glide.0', 90]]) for (let turn = step; turn < 360; turn += step) for (const by of [0, 0.5, -0.5, 2, -2]) {
+    const rig = createPlayRig(sig), { ctrl } = rig; go(rig, id); rig.run(70); rig.flick(aim(goes(rig) + turn + by)); rig.run(150); const { dir } = ctrl.getPath(), what = `${sig}, ${id}, swiped by ${turn} and ${by} degrees`;
+    if (Math.abs(by) < 1) { assert.equal(dir, id, `${what}: Play goes along another copy of it`); same++; } else { assert.equal(typeof dir, 'number', `${what}: ${dir} is lit`); beside++; }
+  }
+  // (a swipe over a ball meets another copy by chance alone: so it is asked of the axes themselves)
+  for (const [sig, id] of [['532', 'orbit.5'], ['*532', 'mirror.0'], ['*432', 'orbit.3'], ['223', 'orbit.3']]) {
+    const rig = createPlayRig(sig), { m } = rig; rig.drag({ turn: 1, far: 0.6, way: 2 }); const own = { axis: go(rig, id).axis }, V = m.st.view, [x, y, z] = own.axis, side = norm3([y - z, z - x, x - y]), by = (deg) => { const a = (deg * Math.PI) / 180; return own.axis.map((v, i) => Math.cos(a) * v + Math.sin(a) * side[i]); };
+    for (const { M } of m.st.group) for (const deg of [0, 0.5, 2, 4]) { assert.equal(isAlong(m, { axis: apply3(V, apply3(M, apply3(transpose3(V), by(deg)))) }, own), deg < 1, `${sig}, ${id}, another copy of it, ${deg} degrees beside`); if (deg < 1) same++; else beside++; }
+  }
+  assert.ok(same > 200 && beside > 200, `${same} along a copy, ${beside} beside one`);
+});
+
+test('while Play waits for the pattern to be in sight, on the Surface say, the card shows the way that it will go on: the dot that is lit stands there, and the arrow', () => {
+  // (with the Surface in front the card asked the path which line that was, and by the path it is the way that he chose: a swipe had led oo off o₁ to 114 degrees, and the dot was lit at -152; and the arrow of a line that a hand had carried aside went over to the nearest one)
+  let rides = 0;
+  for (const [sig, chart, id] of [['*642', 'disc', 'orbit.6'], ['oo', 'disc', 'handle.0'], ['3333', 'klein', 'orbit.3.0'], ['*23i', 'disc', 'mirror.1'], ['532', 'globe', 'orbit.5'], ['*532', 'stereo', 'mirror.0'], ['532', 'mercator', 'orbit.5'], ['*442', 'plane', 'mirror.0'], ['o', 'plane', 'handle.0']]) for (const path of [id, 'dot', null]) for (const to of [100, 217]) for (const rate of [1, -1]) {
+    let isShown = true; const rig = createPlayRig(sig, { chart, deps: { isShown2: () => isShown } }), { ctrl } = rig, what = `${sig} ${chart}, ${path ?? 'its own line'} at ${rate}, swiped by ${to}`; go(rig, path === 'dot' ? ctrl.pathTicks()[1] : path, rate); rig.run(60); rig.flick(aim((goes(rig) ?? 0) + to)); rig.run(120);
+    const says = () => { const { dir } = ctrl.getPath(); return { dir, at: typeof dir === 'number' ? (litOf(rig)?.angle ?? NaN) + (rate < 0 ? 180 : 0) : ctrl.activeDir() }; }, was = says();
+    isShown = false; ctrl.sightChanged(); assert.ok(ctrl.isWaiting(), what); const now = says(); isShown = true; ctrl.sightChanged(); const at = goes(rig); if (at === null) continue;
+    assert.equal(now.dir, was.dir, what); assert.ok(apart(now.at, at) < 0.7, `${what}: the card has it at ${now.at} while Play waits, and then it goes at ${at}`); rides++;
+  }
+  assert.ok(rides > 90, `${rides} rides`);
 });
 
 /** Play goes along the page's own line, a dot or a way of the list, from anywhere, and a hand has been at the picture. */

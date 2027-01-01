@@ -156,10 +156,13 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
   /** (On the hyperbolic plane it is the page's record of the picture's motion, which only a motion changes: the picture's own numbers are others for the same picture once a stop has settled it on another tile) */
   const standsAt = (m) => (m.kind === 'H' ? deps.page.view.gone.join() : playPoseSig(m));
   const lineStopped = (m) => { const was = state.lastStoppedLine; return was && was.dir === pathMeant(state).dir && was.viewKey === playViewKey(m) && was.at === standsAt(m) ? was.line : null; };
-  /** At rest too it says where Play will go: the angle that a swipe off a way with a name has led to for as long as the picture stands as Play left it, and from then on the name again. And so it says the name as soon as a slide has set out along that way: the address is written before its first picture. */
+  /**
+   * At rest too it says where Play will go: the angle that a swipe off a way with a name has led to for as long as the picture stands as Play left it, and from then on the name again. And so it says the name as soon as a slide has set out along that way: the address is written before its first picture.
+   * (And where Play waits with the Surface in front and a hand slides the hyperbolic plane there, on what Unfold has laid open, a line is chosen anew once it goes on, play-controller.js, sightChanged, and that is the name's)
+   */
   function pathHere() {
-    const q = slideOf(state);
-    if (q ? q.named : !lineStopped(deps.page.view.m)) state.path = pathMeant(state);
+    const q = slideOf(state), { m, gone } = deps.page.view, { held } = state, isSlid = m?.kind === 'H' && !!held?.q && held.gone !== gone;
+    if (q ? q.named || isSlid : !lineStopped(m)) state.path = pathMeant(state);
     return state.path;
   }
 

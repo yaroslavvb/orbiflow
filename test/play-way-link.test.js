@@ -125,3 +125,11 @@ test('M on the Surface, where Play waits for the pattern, opens Orbiflow Mini on
     for (const s of [there, here, again]) { assert.deepEqual([word(s, 'dir'), word(s, 'play')], [says, '1'], JSON.stringify(s)); const a = way(there), b = way(s); if (s !== again || word(here.bar, 'way')) assert.ok(b.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 1e-6), `${dir}: ${b} from the Surface, and ${a} from the Pattern`); }
   }
 });
+
+test('a mouse over a key of Play\'s list lights its generator on a rosette of more than twelve turns and mirrors too, under the prints that have no piece of it', async () => {
+  // (the page asks for the piece, page-time-color.js, and the list for the motion. Until Thu 31 Dec 2026 ∗7•, 13• and all of more lit nothing under these, where ∗6• does. What the motion is: test/play-way-dial.test.js)
+  const on = (type) => run(`const b = [...document.querySelectorAll('#path-ways .path-way')].find((x) => x.dataset.way === 'cw'); b.dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerType: 'mouse', pointerId: 1 }))`), lit = { act: 'run', js: "const { on, mark } = o.tc().over; return JSON.stringify({ order: on && mark ? mark.order : 0 });" };
+  for (const [k, print, order] of [['*6.', 'commas', 6], ['*7.', 'commas', 7], ['(13).', 'commas', 13]]) {
+    const said = await walk(`k=${k}&print=${print}`, run('o.path.open()'), rest(8), lit, on('pointerover'), rest(20), lit); assert.deepEqual(said.map((s) => s.order), [0, order], `${k} in the ${print}: the mark that is lit`);
+  }
+});

@@ -172,7 +172,8 @@ export function createPlayCarry({ deps, state, view, isOnChosen }) {
    * (On Riemann's sphere the angle is that of a line of the plane, which a hand on the ball leaves as it is)
    */
   function pathNow(q, m, { dir, rate }) {
-    if (dir === null || !isAngled(deps, m) || q.axis || q.lead || q.blend) return dir;
+    // (on the band and in the half-plane an angle is the chart's own, and no number of the path's goes with Play. But where a cusp on its way has bent it off a way with a name that one has to go out there too, and then it is the angle that is said)
+    if (dir === null || (!isAngled(deps, m) && typeof state.chosen.dir !== 'string') || q.axis || q.lead || q.blend) return dir;
     const to = q.over?.to, way = computePlayDirDeg(to ? { kind: 'go', F: to, Fi: inv(to) } : q, m.kind), now = way === null ? null : way + (m.kind === 'H' ? (turnOf(deps) * 180) / Math.PI : 0) + (rate < 0 ? 180 : 0);
     if (typeof dir === 'number') q.heads ??= now; else q.heads = false;
     if (now === null || q.over || (q.heads !== false && apart(now, q.heads) <= 0.75)) return dir;
