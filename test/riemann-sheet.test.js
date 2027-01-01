@@ -395,7 +395,7 @@ test('the sheet\'s moments: one read each, twice the one pass\'s at the most, un
   assert.equal(sheetShutterTaps(61.8, 60, 8, 46, out).nodes, 0, 'a soft end too short for a stride: one read a moment');
 });
 
-test('the sheet follows a turn or zoom over a stationary plane and leaves mixed transforms to the direct pass', () => {
+test('the sheet follows a turn, a zoom and the two at once over a plane that stood, and leaves a plane that goes to the one pass', () => {
   const src = ['fluid-shaders-chart-shut.js', 'fluid-riemann-sheet-gl.js', 'fluid-display-chart-shut.js', 'fluid-display-flat.js'].map((f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')).join('');
   assert.ok(src.includes('const E_CHART_SHUT_FS = E_CHART_SHUT_HEAD + `void main() {'), 'the one pass: its head, then its main');
   assert.ok(src.includes('const E_RIEM_SHEET_HEAD = E_CHART_SHUT_HEAD + `'), 'the sheet\'s four on the same head');
@@ -407,23 +407,23 @@ test('the sheet follows a turn or zoom over a stationary plane and leaves mixed 
   assert.ok(src.includes("const sheetOn = euclidChartId === RIEMANN_ID && !frame.overlay && flag('fluid.riemannSheet');") && src.includes("const sheetP = sheetOn && now('chart.bake') ? ensureRiemannSheetP(ctx) : null;"), 'Riemann\'s sphere alone, and only with its flag on');
   assert.ok(src.includes('sheetShutterTaps(cReachPx, chartTravelPx, nTaps, cTaps, sheetShutterTapsOut)'), 'its count is set beside the one pass\'s for the frame');
   assert.ok(src.includes('releaseRiemannSheetFbos(gl, item); item.noW = needW; item.noH = needH; }') && src.includes('if (item.noW === needW && item.noH === needH) return null;'), 'a picture no sheet can be made for is not asked again at every frame');
-  assert.ok(src.includes('const part = two ? fbOpenE / (sN * sN1) : openAll / sTaps;') && src.includes('const whole = (radial || th) * (two ? part * sN1 * (sNodes + 1) : openAll);'), 'a moment\'s turn: by the step in two passes, by the whole exposure in one');
-  assert.ok(src.includes('(!radial || th * rCss * kx < 0.01) && Math.abs(whole) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX') && src.includes('canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, S.shutOutFbo, false) : null'), 'a turn the sheet is used for, of a sphere that is not a speck');
+  assert.ok(src.includes('const part = two ? fbOpenE / (sN * sN1) : openAll / sTaps;') && src.includes('const open = two ? part * sN1 * (sNodes + 1) : openAll;') && src.includes('T.grown = radial * open; T.turned = turns ? th * open : 0;'), 'a moment\'s turn, and what it grew: by the step in two passes, by the whole exposure in one');
+  assert.ok(src.includes('T.canSheet = Math.max(Math.abs(T.grown), T.turned) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX;') && src.includes('canSheet ? ensureRiemannSheetFbo(ctx, sheetP, wPx, hPx, S.shutOutFbo, false) : null'), 'a turn and a zoom that the sheet is used for, of a sphere that is not a speck');
   assert.ok(src.includes('const fits = have && have.w >= needW && have.h >= needH && !(atRest && have.w * have.h > 1.5 * needW * needH);') && src.includes('if (fits && item.whole) return have;'), 'sheets large enough are kept, and only a frame at rest makes smaller ones');
-  assert.ok(src.includes('sheetReach(axis, whole, rCss * kx, rCss * ky, sheetReachOut, seen)') && src.includes('sheetReach(axis, halfSpan, rCss * kx, rCss * ky, sheetGrowOut, seen)')
+  assert.ok(src.includes('sheetReach(axis, turned, rCss * kx, rCss * ky, sheetGrowOut, seen)') && src.includes('sheetReach(axis, halfSpan(th), rCss * kx, rCss * ky, sheetGrowOut, seen)')
     && src.includes('sheetLayout(wPx, hPx, Ge.cx * kx, (H - Ge.cy) * ky, rCss * kx, rCss * ky, reach, grow, sheet.w, sheet.h, [ax * kx, (H - ay) * ky, kx, ky], sheetLayoutOut)'), 'the frame paints what it reaches, by side');
   assert.ok(src.includes('drawBox(L.x0, L.y0, L.w, L.h)') && src.includes('drawBox(L.ax0, L.ay0, L.aw, L.ah)') && src.includes('gl.uniform2f(u.uSheetOff, L.ox, L.oy)'), 'those boxes, where the frame laid the picture');
   assert.ok(src.includes('gl.uniform4f(u.uSheetMap, L.cu, L.cv, L.ku, L.kv)') && src.includes('gl.uniform4f(u.uSheetBox, L.ulo, L.vlo, L.uhi, L.vhi)') && src.includes('gl.uniform4f(mu.uSpanBox, L.aulo, L.avlo, L.auhi, L.avhi)')
     && src.includes('zMin = sheetZMin(rMin)') && src.includes('gl.uniform1f(su.uSheetRim, sheetSpanUp(rMin))'), 'and the readers are handed the same map, boxes and heights');
   assert.ok(src.includes('if (ballUp(s) >= uSheetZMin && uv.x >= uSheetBox.x && uv.y >= uSheetBox.y && uv.x <= uSheetBox.z && uv.y <= uSheetBox.w) {') && src.includes('return sheetLight(s, zPix);'), 'a moment the sheet does not hold is painted where it is asked for');
-  assert.ok(src.includes('o = sheetStored(sheetLight(pSheet, uZoomLogDelta != 0.0 ? up : max(0.5 * up, ballUp(turnBy(pSheet, -uSheetMid)))));'), 'by the function the sheet is painted with');
-  assert.ok(src.includes('if (ballUp(pj) >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {') && src.includes('d = sheetSpan(pj, high);')
-    && src.includes('d = sheetSpanFew(pj, high, fract(tapPhase() + 0.5 * float(j & 1)));') && src.includes('gl.uniform1i(mu.uSpanFew, sFew)')
+  assert.ok(src.includes('o = sheetStored(sheetLight(pSheet, uSheetMid > 0.0 ? max(0.5 * up, ballUp(spun(pSheet, -uSheetMid))) : up));'), 'by the function the sheet is painted with');
+  assert.ok(src.includes('if (ballUp(spot) >= uSheetZMin && uv.x >= uSpanBox.x && uv.y >= uSpanBox.y && uv.x <= uSpanBox.z && uv.y <= uSpanBox.w) {') && src.includes('d = sheetSpan(pj, gone, high);')
+    && src.includes('d = sheetSpanFew(pj, gone, high, fract(tapPhase() + 0.5 * float(j & 1)));') && src.includes('gl.uniform1i(mu.uSpanFew, sFew)')
     && src.includes('float x = (float(i) + ph) * apart - n1;') && src.includes('float wI = 1.0 - abs(x) / n1;') && src.includes('apart = 2.0 * n1 / float(k);'), 'and a short exposure the second sheet does not hold is laid by the second pass, whole or by a few of its moments');
   // the two shaders' weights are the module's: a tent over two strides, and a step's worth of ones over the soft end
   assert.ok(src.includes('float wI = float(n1 - abs(i - (n1 - 1)));') && src.includes('vec3 q = turnBy(mid, -float(n1 - 1));') && src.includes('if (i >= 2 * n1 - 1) break;'));
   assert.ok(src.includes('float wJ = min(fj, uSpanSteps.y) - min(max(0.0, fj - uSpanSteps.x), uSpanSteps.y);') && src.includes('gl.uniform2f(mu.uSpanSteps, Math.max(1, sN), sSoft * Math.max(1, sN))'));
-  assert.ok(src.includes('vec3 pj = turnBy(eScreen, float(clamp(uSpanN, 1, 16)) + ph);') && src.includes('gl.uniformMatrix3fv(mu.uSpanStride, false, wayOf(Math.max(1, sN1)))'), 'the strides begin one stride from the pose');
+  assert.ok(src.includes('vec3 pj = turnBy(eScreen, n1 + ph);') && src.includes('gl.uniformMatrix3fv(mu.uSpanStride, false, wayOf(Math.max(1, sN1)))'), 'the strides begin one stride from the pose');
   assert.ok(src.includes('for (int j = 1; j < 32; j++) {') && src.includes('int nodes = clamp(uTaps, 1, 31);') && src.includes('for (int i = 0; i < 31; i++) {') && src.includes('int n1 = clamp(uSpanN, 1, 16);'), 'the loops take the plan\'s most');
   assert.equal(SHEET_STRIDE_MAX, 16);
   assert.equal(SHEET_NODES_MAX, 31);
