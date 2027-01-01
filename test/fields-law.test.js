@@ -11,7 +11,7 @@ import { KIND_ROW, homeOf, kindRows, placeOf } from '../src/field-piece.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { STEPS_FS } from '../src/field-equations.js';
 import { FIELD_FS, READ_FS } from '../src/field-shaders.js';
-import { EQUATIONS, buildFields, carryFields } from '../src/fields.js';
+import { EQUATIONS, buildFields, carryFields, pictureOf as toldOf, toneOf } from '../src/fields.js';
 import { shader } from './_glsl-card.js';
 import { beside, glsl } from './_glsl-lines.js';
 
@@ -27,12 +27,11 @@ function on(sig, law) {
   assert.ok(tc, `${sig} takes ${law}`);
   return { model, base, tc };
 }
-/** The rows of the kinds of copies, as field-gl.js tells them to the card; and what the picture is told of the colors' families (fields-gl.js). */
+/** The rows of the kinds of copies, as field-gl.js tells them to the card. (What the picture is told of the rest is the page's own word, src/fields.js, pictureOf: test/fields-picture.test.js holds that.) */
 function kindsOf(P) {
   const rows = kindRows(P);
   return Object.assign(([i, j]) => Array.from(rows.subarray(4 * (j * KIND_ROW + i), 4 * (j * KIND_ROW + i) + 4)), { size: [KIND_ROW, P.N] });
 }
-const beatsOf = ({ families, piece: { beats, step } }) => ({ uFamilies: [families, beats, step], uBeats: Array.from({ length: 8 }, (_, b) => [Math.cos((TAU * b) / beats), -Math.sin((TAU * b) / beats)]) });
 const LAWS = [['632', 't2.1.0'], ['333', 't3.1.1'], ['632', 'c2.1.0'], ['333', 'c3.1.1'], ['*442', 'c2.1.1.1'], ['*442', 't2.r0.r0.r0'], ['333', 'c3.1.1_t3.1.1'], ['22*', 't2.r0.0.0'], ['*', 'c2.1_t2.r0'], ['*442', 'c2.1.1.1_t2.r0.r0.r0'], ['2222', 'c4.2.0.2'], ['*333', 'p3.102.021.210'], ['*442', 'p4.1032.0213.0123_t2.0.1.0'], ['*442', ''],
   // (mirrors that cost half a period: alone, some of them, a single one, so that a center has only mirrors that cost nothing, where time turns round as well, and in the one of three colors that a mirror leaves where it is)
   ['*442', 't2.1.1.1'], ['*442', 't2.1.0.1'], ['*442', 't2.1.0.0'], ['*2222', 't2.1.0.0.0'], ['*442', 't2.1.r0.r1'], ['22*', 't2.1.0.0'], ['*333', 'p3.102.021.210_t2.1.1.1'], ['*632', 't2.1.1.1']];
@@ -105,14 +104,14 @@ test('a step of the Crystal is the same in every copy: what its colors do to one
 test('in the picture a copy shows what the piece shows, in its own colors, as much later as it costs, and backwards where its time turns round', () => {
   const sh = shader(FIELD_FS.E);
   for (const [sig, law] of [...LAWS, ...STEPS]) for (const { id, look } of EQUATIONS) {
-    const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: id, size: 1, shape: null }), { piece: P, inks, extra, K, seen, sides, used, shows } = set, w = 32, h = 32;
-    const tones = (p) => Array.from({ length: 8 }, (_, c) => inks[p ? p[c] ?? c : c]?.a ?? [0, 0, 0]);
+    const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: id, size: 1, shape: null }), { piece: P, inks, K, shows } = set, w = 32, h = 32;
+    const tones = (dark, p) => Array.from({ length: 8 }, (_, c) => toneOf(look, dark, inks[p ? p[c] ?? c : c]?.a ?? [0, 0, 0]));
     for (const dark of [1, 0]) {
       sh.set({
-        uLook: look, uInks: K, uWays: seen, uBacks: seen / sides, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5], uGoldless: K > 3 ? 1 : 0, uExtra: [extra?.[0] ?? 0, extra?.[1] ?? 0],
-        ...beatsOf(set), uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2),
+        ...toldOf(set, !!dark), uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5],
+        uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2),
       });
-      const shown = (z, kind, phase, p = null) => { sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)], uTone: tones(p) }); return sh.call('shown', z, kind, 1e-4, 1, 1, 1); };
+      const shown = (z, kind, phase, p = null) => { sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)], uTone: tones(!!dark, p) }); return sh.call('shown', z, kind, 1e-4, 1, 1, 1); };
       let off = 0, lit = 0, late = 0;
       P.kinds.forEach(({ r, whole: { t, p } }, vi) => {
         for (const [z, s] of [[[0.31, 0.62], 0.13], [[0.74, 0.22], 0.71]]) {
@@ -141,12 +140,12 @@ test('the Quantum as it comes out: its picture goes on over every wall at every 
   // (of its four waves on ∗442, with mirrors that change the colors and turn time round, two were not shown, and the picture was cut along the mirrors at every moment but two)
   const sh = shader(FIELD_FS.E);
   for (const [sig, law] of [...LAWS, ...STEPS]) {
-    const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, { equation: 'quantum', size: 1.3, shape: null })), { piece: P, grid: { w, h, x0, y0, dx }, shows, seen, sides, used, K } = set;
+    const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, { equation: 'quantum', size: 1.3, shape: null })), { piece: P, grid: { w, h, x0, y0, dx }, shows, K } = set;
     if (P.kind !== 'E') continue;
-    const states = set.states(set.grid), tones = Array.from({ length: 8 }, (_, c) => set.inks[c % set.inks.length].a);
+    const states = set.states(set.grid);
     while (!states.run(100));
     const tex = pictureOf(states.picture(), w * shows, h);
-    sh.set({ uLook: set.look, uInks: K, uWays: seen, uBacks: seen / sides, uUsed: used, uAcross: shows, uCells: [w, h], uGrid: [x0, y0, dx, 0], uWave: set.wave, uPiece: P.size, uDark: 1, uDpr: 1, uEven: [0, 0, 0], uGoldless: 0, uExtra: set.extra, ...beatsOf(set), uKinds: kindsOf(P), uKindCount: P.N, uField: tex, uSlope: tex, uTone: tones });
+    sh.set({ ...toldOf(set, true), uAcross: shows, uCells: [w, h], uGrid: [x0, y0, dx, 0], uDark: 1, uDpr: 1, uEven: [0, 0, 0], uKinds: kindsOf(P), uKindCount: P.N, uField: tex, uSlope: tex });
     let cut = 0, within = 0, seenAt = 0, white = 0, all = 0;
     for (const phase of [0.4, 1.9, 3.3, 5.2]) {
       sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)] });
@@ -192,7 +191,7 @@ test('a line of the Pool\'s light has all of its light on the pixels about it, h
     // (the lens goes through nothing at a place between two pixels, and changes by `quick` from each to the next)
     const whole = (2 * Math.asinh((40.5 * quick) / FINEST)) / quick, sums = Array.from({ length: of }, (_, k) => {
       let sum = 0;
-      for (let i = -40; i <= 40; i++) sum += beside((way) => { D = quick * (i + k / of - 0.5 + (way === 1 ? 1 : 0)); }, () => light('gathered', D));
+      for (let i = -40; i <= 40; i++) sum += beside((way) => { D = quick * (i + k / of - 0.5 + (way === 1 ? 1 : 0)); }, () => light('gathered', [D, D, D, D])[0]);
       return sum;
     });
     const mean = sums.reduce((a, b) => a + b) / of;

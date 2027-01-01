@@ -6,9 +6,12 @@ import { KIND_GLSL } from './field-equations.js';
 import { GLSL_HEAD } from './gl-utils.js';
 import { PIXEL_UNIFORMS, PLACE } from './pixel-place.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
+import { WALL_FOURS } from './field-piece.js';
 
 /** So many inks a picture has at the most, four to a row of the table of the copies. */
 export const FIELD_INKS = 8;
+/** And so many fields at the most: of eight colors two each, or of four each four (fields.js, eachOf). */
+export const FIELDS = 16;
 
 // ---- what the picture reads: the state in half the digits, which every card reads softly between its texels
 
@@ -114,11 +117,16 @@ export const READ_FS = { soft: SOFT_FS, power: POWER_FS, crest: CREST_FS, bend: 
 // ---- the picture
 
 /**
- * What a picture is told of the field, and how a place of the piece reads it: by a cubic that is smooth to its second slope, in four looks, from the tile `t` of a picture that has several side by side. uField and uSlope: the two
+ * What a picture is told of the field (fields.js, pictureOf), and how a place of the piece reads it: by a cubic that is smooth to its second slope, in four looks, from the tile of a picture that has several side by side. uField and uSlope: the two
  * pictures above. uTimes: the kind that a kind becomes over a wall, and in two rows more the kinds of a flat surface's slides. uCells: how many texels a tile has either way; uAcross: how many tiles there are. uPhase: the cosine and
- * the sine of the film's phase. uInks: how many inks the picture has. uFamilies: how many fields there are for them, after how many beats a color is back where time by itself moves the colors on, and by how many colors a beat does
- * (field-piece.js, familiesOf; as many as there are inks, 1 and 0: it moves none). Such a field is read once, and lit for each color of its family, as many beats later: uBeats has the turn of so many. (There are more fields than families
- * where a family has several waters: fields.js, watersOf.)
+ * the sine of the film's phase. uInks: how many inks the picture has, and uTone: each as the look takes it. uFamilies: how many fields there are for them, after how many beats a color is back where time by itself moves the colors on, by how many
+ * colors a beat does (field-piece.js, familiesOf; as many as there are inks, 1 and 0: it moves none), and how many of the fields are of one water (as many as there are, where a family has not several: fields.js, watersOf). Such a field is read once,
+ * and lit for each color of its family, as many beats later: uBeats has the turn of so many, and by how many colors they move them on.
+ * uFields: the fields that there are, uMany of them, one after another: which tile each has, which ink the first color of its family is, and 1 for one of the copies whose time runs back. uUsed says the same with a bit for each tile.
+ *
+ * No list here is written at a place that the picture tells, and for no field is a whole number divided by another. How many fields a pixel has, and where each of them goes, the numbers of the law say, and no compiler knows those: so a card keeps such a list
+ * in its slow memory, and takes some thirty steps for such a division. With both, with a walk over sixteen places for two fields, and with what is the same at every pixel worked out at each, the Crystal took twice as long (on an M4, Fri 1 Jan 2027,
+ * his "fix so that things are faster, reduce skips": at 120 Hz his iPad's card was now and then through with a picture of it two frames late).
  */
 const FIELD_HEAD = `${GLSL_HEAD}${PIXEL_UNIFORMS}
 uniform sampler2D uField, uSlope;
@@ -126,45 +134,43 @@ uniform highp sampler2D uKinds, uTimes;
 uniform vec4 uGrid;
 uniform vec2 uCells, uPhase;
 uniform float uAcross, uWave;            // (uWave: how long a wave is, in the surface's measure)
-uniform int uFrom, uKindCount, uLook, uInks, uWays, uBacks, uUsed;      // (uWays: how many fields a family has, side by side: uBacks of them, 1 or 2, of the copies whose time runs on and of the others, and as many again where there are two sides. uUsed: which of them all there are, a bit for each)
-uniform ivec3 uFamilies;
-uniform vec2 uBeats[${FIELD_INKS}];
+uniform int uFrom, uKindCount, uLook, uInks, uWays, uUsed, uMany;      // (uWays: how many fields a family has, side by side: 1 or 2, for the copies whose time runs on and for the others, and as many again where there are two sides)
+uniform ivec3 uFields[${FIELDS}];
+uniform ivec4 uFamilies;
+uniform vec3 uBeats[${FIELD_INKS}];
 uniform vec3 uTone[${FIELD_INKS}];
 out vec4 o;
 vec2 by(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
-// (as a copy of that kind has it: later by its part of the period, and turned over where it runs back there, as one of the other way does at home)
-${KIND_GLSL}bool runsBack(int field, vec4 kind) { return (uBacks > 1 && field / uFamilies.x % 2 == 1) != turnsBack(kind); }
-vec2 turned(vec2 b, vec4 kind, bool isBack) { return by(kind.xy, vec2(b.x, isBack ? -b.y : b.y)); }
-vec4 softAt(sampler2D t, vec2 p, int tile) {
-  vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f, g = 1.0 - f, size = uCells * vec2(uAcross, 1.0);
+// (a number of a field as a copy has it that is so much later, \`turn\`, and turned over where the field runs back there, as one of the other way does at home)
+${KIND_GLSL}bool runsBack(ivec3 field, vec4 kind) { return (field.z > 0) != turnsBack(kind); }
+vec2 turned(vec2 b, vec2 turn, bool isBack) { return by(turn, vec2(b.x, isBack ? -b.y : b.y)); }
+// (where the four looks of a soft read go, in the texels of the first tile, and how much each of them counts: the same for every field of a pixel. Handed on from one function to the next: kept outside of them it was no quicker than worked out again)
+void softly(vec2 p, out vec4 at, out vec4 part) {
+  vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f, g = 1.0 - f;
   vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w0 = g * g * g / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
-  i.x += float(tile) * uCells.x;
-  vec2 u = (i - 0.5 + w1 / a) / size, v = (i + 1.5 + w3 / b) / size;
-  return a.y * (a.x * textureLod(t, u, 0.0) + b.x * textureLod(t, vec2(v.x, u.y), 0.0)) + b.y * (a.x * textureLod(t, vec2(u.x, v.y), 0.0) + b.x * textureLod(t, v, 0.0));
+  at = vec4(i - 0.5 + w1 / a, i + 1.5 + w3 / b);
+  part = vec4(a.x, b.x, a.x, b.x) * vec4(a.y, a.y, b.y, b.y);
 }
-int timesOf(int kind, int by) { return int(texelFetch(uTimes, ivec2(by, kind), 0).r + 0.5); }
-// (is there such a field? A kind so many beats later; and which ink the piece's color that is so many beats after the field's first is in a copy of that kind)
-bool isThere(int field) { return field < uFamilies.x * uWays && ((uUsed >> field) & 1) > 0; }
-vec4 later(vec4 kind, int beat) { return vec4(by(uBeats[beat], kind.xy), kind.zw); }
-int goesTo(int field, int beat, int kind) { int c = (field % uFamilies.x % (uInks / uFamilies.y) + beat * uFamilies.z) % uInks; return uKindCount < 2 ? c : int(texelFetch(uKinds, ivec2(c < 4 ? 6 : 7, kind), 0)[c & 3] + 0.5); }
+vec4 softAt(sampler2D t, vec4 at, vec4 part, int tile) {
+  at.xz += float(tile) * uCells.x;
+  at /= vec4(uCells.x * uAcross, uCells.y, uCells.x * uAcross, uCells.y);
+  return part.x * textureLod(t, at.xy, 0.0) + part.y * textureLod(t, at.zy, 0.0) + part.z * textureLod(t, at.xw, 0.0) + part.w * textureLod(t, at.zw, 0.0);
+}
+int timesOf(int kind, int by) { return uKindCount < 2 ? 0 : int(texelFetch(uTimes, ivec2(by, kind), 0).r + 0.5); }
+// (a kind so many beats later; and which ink the piece's color that comes so many beats after a field's first is in a copy of that kind: kindRows, field-piece.js. The first color of a family and what the beats add are never more than there are)
+vec4 later(vec4 kind, int beat) { return vec4(by(uBeats[beat].xy, kind.xy), kind.zw); }
+int inkOf(int first, int beat, vec4 kind) { return (int(kind.w) >> (3 * (first + int(uBeats[beat].z)))) & 7; }
 `;
 
 /**
- * The place home, over the walls of a flat surface's piece or a ball's, the one that it is farthest beyond first; `kind`: which copy that was. (A hyperbolic piece has the fluid's own search and step.)
+ * The place home, over the walls of a flat surface's piece or a ball's, the one that it is farthest beyond first; `kind`: which copy that was. (A hyperbolic piece has the fluid's own step.)
  * The places are told from the piece's own point.
  */
-const homeOver = (beyond) => `
+const HOME_GLSL = `
 vec3 homeOf(vec3 x, inout int kind) {
   // (between two mirrors of an order of a hundred the far side is a hundred of them away)
   for (int step = 0; step < 128; step++) {
-    float most = 1e-6;
-    int best = -1;
-    for (int i = 0; i < ${MAX_WALLS}; i++) {
-      if (i >= uWallCount) break;
-      vec3 w = uWallW[i].xyz;
-      float d = ${beyond};
-      if (d > most) { most = d; best = i; }
-    }
+    int best = farthest(x, 1e-6);
     if (best < 0) break;
     x = uWallInv0[best].xyz * x.x + uWallInv1[best].xyz * x.y + uWallInv2[best].xyz * x.z;
     kind = timesOf(kind, int(uWallInv1[best].w + 0.5));
@@ -180,14 +186,31 @@ const WALLS_GLSL = `layout(std140) uniform WallBlock {
 };
 uniform int uWallCount;
 `;
+/** The wall that the place x is farthest beyond, by more than `most`, the first of those that are as far; -1: none. Four at a time (field-piece.js, wallFours): one after another they were half of the way home on the plane, and of a surface with many handles more. */
+const FOURS_GLSL = `layout(std140) uniform FourBlock { vec4 uWallX[${WALL_FOURS}]; vec4 uWallY[${WALL_FOURS}]; vec4 uWallZ[${WALL_FOURS}]; };
+int farthest(vec3 x, float most) {
+  int best = -1;
+  for (int i = 0; i < ${WALL_FOURS}; i++) {
+    if (4 * i >= uWallCount) break;
+    vec4 d = x.x * uWallX[i] + x.y * uWallY[i] + x.z * uWallZ[i];
+    vec2 two = max(d.xy, d.zw);
+    float far = max(two.x, two.y);
+    if (far > most) { most = far; best = 4 * i + (d.x == far ? 0 : d.y == far ? 1 : d.z == far ? 2 : 3); }
+  }
+  return best;
+}
+`;
 /** The picture's color at the place z of the piece, in a copy of that kind: read, turned as the copy has it and as the film stands, and lit. `upp`: the surface's measure of one pixel there. */
 const SHOW_GLSL = `
 ${FIELD_LOOK_GLSL}
 vec4 shown(vec2 z, int kind, float upp, float cov, float soft, float light) {
   vec2 p = (z - uGrid.xy) / uGrid.z - 0.5;
   float texel = uGrid.z * (uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)));      // (how wide a texel is on the surface)
-  vec4 k = texelFetch(uKinds, ivec2(5, kind), 0);
-  vec3 col = uLook == 0 ? ringsAt(p, kind, k, upp, texel) : uLook == 1 ? gemsAt(p, kind, k, upp, texel) : uLook == 2 ? stormAt(p, kind, k, texel) : uLook == 3 ? statesAt(p, kind, k) : netsAt(p, kind, k);
+  // (k: how late the copy is, with the film's phase; and the rest of its row)
+  vec4 k = texelFetch(uKinds, ivec2(5, kind), 0), at, part;
+  k.xy = by(uPhase, k.xy);
+  softly(p, at, part);
+  vec3 col = uLook == 0 ? ringsAt(at, part, k, upp, texel) : uLook == 1 ? gemsAt(at, part, k, upp, texel) : uLook == 2 ? stormAt(at, part, k, texel) : uLook == 3 ? statesAt(at, part, k) : netsAt(at, part, kind, k);
   // (where many copies fall on a pixel they are one tone, whatever each has there: without it the far ones were noise by a rim and toward a point at infinity)
   col = mix(col, uEven, smoothstep(0.18, 0.6, upp / uPiece));
   return vec4(clamp(col, 0.0, 1.0) * mix(1.0, light, uDark > 0.5 ? 1.0 : 0.6) * cov * soft + (uDark > 0.5 ? 0.0 : 1.0) * vec3(0.953, 0.980, 0.973) * cov * (1.0 - soft), cov);
@@ -195,21 +218,23 @@ vec4 shown(vec2 z, int kind, float upp, float cov, float soft, float light) {
 `;
 
 export const FIELD_FS = {
-  H: FIELD_HEAD + PLACE.H.told + SHOW_GLSL + `
+  H: FIELD_HEAD + PLACE.H.told + FOURS_GLSL + SHOW_GLSL + `
 void main() {
 ${PLACE.H.at}  int kind = uFrom;
   for (int step = 0; step < 96; step++) {
     if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
-    int best = worstWall(q);
+    int best = farthest(q, 1e-5 * q.z);
     if (best < 0) break;
     q = overWall(q, best);
     kind = timesOf(kind, int(uWallInv1[best].w + 0.5));
   }
   o = shown(q.xy / (1.0 + q.z), kind, upp, cov, soft, 1.0);
 }`,
-  E: FIELD_HEAD + WALLS_GLSL + PLACE.E.told + homeOver('dot(x.xy, w.xy) - 0.5 * dot(w.xy, w.xy)') + `uniform vec2 uMiddle, uAxes;               // (the piece's own point, and how its frame is turned: field-piece.js, at and turn)
+  E: FIELD_HEAD + WALLS_GLSL + FOURS_GLSL + PLACE.E.told + HOME_GLSL + `uniform vec2 uMiddle, uAxes;               // (the piece's own point, and how its frame is turned: field-piece.js, at and turn)
 uniform vec3 uRim;                       // (a rosette's: its middle, from the piece's own point, and how far out it goes; 0: none)
 uniform ivec2 uRound;                    // (after how many of its slides a kind comes round, either way; 0: there are none)
+// (the kind of n slides that way: their rows stand under the walls')
+int slidesOf(float n, int round_, int row) { float r = max(1.0, float(round_)); return int(texelFetch(uTimes, ivec2(int(n - r * floor((n + 0.5) / r)), uKindCount + row), 0).r + 0.5); }
 ` + SHOW_GLSL + `
 void main() {
 ${PLACE.E.at}  float upp = wallpaperUpp > 0.0 ? wallpaperUpp : 1.0 / max(1e-4, scale * uDpr);
@@ -217,16 +242,15 @@ ${PLACE.E.at}  float upp = wallpaperUpp > 0.0 ? wallpaperUpp : 1.0 / max(1e-4, s
   int kind = 0;
   if (uRim.z > 0.0) { float out_ = length(x.xy - uRim.xy) - uRim.z; cov *= smoothstep(0.0, -0.12 * uRim.z, out_); if (cov <= 0.002) discard; }
   if (uRound.x > 0) {
-    ivec2 n = ivec2(floor(vec2(uInv.x * x.x + uInv.y * x.y, uRound.y > 0 ? uInv.z * x.x + uInv.w * x.y : 0.0) + 0.5));
-    x.xy -= float(n.x) * uE1 + float(n.y) * uE2;
-    int i = n.x % uRound.x, j = uRound.y > 0 ? n.y % uRound.y : 0;
-    kind = timesOf(int(texelFetch(uTimes, ivec2(i < 0 ? i + uRound.x : i, uKindCount), 0).r + 0.5), int(texelFetch(uTimes, ivec2(j < 0 ? j + uRound.y : j, uKindCount + 1), 0).r + 0.5));
+    vec2 n = floor(vec2(uInv.x * x.x + uInv.y * x.y, uRound.y > 0 ? uInv.z * x.x + uInv.w * x.y : 0.0) + 0.5);
+    x.xy -= n.x * uE1 + n.y * uE2;
+    if (uKindCount > 1) kind = timesOf(slidesOf(n.x, uRound.x, 0), slidesOf(n.y, uRound.y, 1));
   }
   x.xy = by(uAxes, x.xy);
   x = homeOf(x, kind);
   o = shown(x.xy, kind, upp, cov, soft, globe * far);
 }`,
-  S: FIELD_HEAD + WALLS_GLSL + PLACE.S.told + 'uniform vec3 uOwn;\n' + homeOver('dot(x, w - uOwn)') + SHOW_GLSL + `uniform mat3 uIntoPiece;
+  S: FIELD_HEAD + WALLS_GLSL + FOURS_GLSL + PLACE.S.told + HOME_GLSL + SHOW_GLSL + `uniform mat3 uIntoPiece;
 void main() {
 ${PLACE.S.at}  int kind = 0;
   vec3 x = homeOf(normalize(uIntoPiece * (uPicToDom * pScreen)), kind);

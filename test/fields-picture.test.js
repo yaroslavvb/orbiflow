@@ -1,0 +1,211 @@
+// fields-picture.test.js — the picture of the Waves as the card works it out (src/field-shaders.js, src/field-look.js), beside the same picture worked out from the fields in plain JavaScript, the long way: each look of each equation, under laws of
+// every kind, in every copy, by night and by day. The shader has its numbers so that a card is quick with them (what is the same at every pixel is told, src/fields.js, pictureOf; no list, no whole-number division), and none of that may be
+// seen. test/fields-law.test.js holds the law, test/fields-walls.test.js the way home, and this what is lit.
+//
+// His typed ask of Fri 1 Jan 2027: "look at telemetry and fix so that things are faster, reduce skips". At 120 Hz his iPad's card was now and then through with a picture of the Crystal two frames late.
+import test, { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeModel, parseSignature } from '../src/model.js';
+import { baseFluidDomain, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
+import { KIND_ROW, kindRows } from '../src/field-piece.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { FIELD_FS } from '../src/field-shaders.js';
+import { FIELD_LOOK_GLSL } from '../src/field-look.js';
+import { EQUATIONS, buildFields, pictureOf } from '../src/fields.js';
+import { beside, shader } from './_glsl-card.js';
+
+afterEach(() => tcClear());
+
+const TAU = 2 * Math.PI, NAMES = ['the Spirals', 'the Crystal', 'the Storm', 'the Quantum', 'the Pool'];
+/**
+ * Laws of every kind: none; offsets; colors; a time that turns round; all three; mirrors that cost half a period, so that there are two sides; four fields to a color, of which half are there; one color alone of three; six colors; a beat that moves the colors on, by
+ * one or by two, with turns, with mirrors and with a time that turns round.
+ */
+const LAWS = [['632', ''], ['632', 't2.1.0'], ['333', 'c3.1.1_t3.1.1'], ['*442', 't2.r0.r0.r0'], ['*442', 'c2.1.1.1_t2.r0.r0.r0'], ['*442', 't2.1.1.1'], ['*333', 'p3.102.021.210_t2.1.1.1'], ['*442', 't2.1.r0.r1'], ['*442', 'c2.1.0.0_t2.r0.1.0'], ['*442', 'p3.021.021.021_t2.1.1.1'], ['2222', 'c4.2.0.2'], ['632', 'c6.1.2_t6.1.2'],
+  ['632', 'g0.1_c2'], ['333', 'g0.1_c3.1.1_t3.1.1'], ['442', 'g0.2_c4.1.1_t2.r0.r0'], ['*442', 'g0.1_c2.1.1.1_t2.r0.0.r1'], ['*442', 'g0.1_c3_t2.1.1.1'], ['632', 'g0.2_c6.1.2'], ['333', 'g0.1_c8'], ['2222', 'g0.3_c5']];
+function setOn(sig, law, equation) {
+  const model = makeModel(parseSignature(sig)), base = baseFluidDomain(model);
+  tcClear();
+  if (law) tcSet({ ...tcParse(law), sig: tcSigOf(model) });
+  const tc = law ? tcPlanOn(model, base)?.tc : null;
+  assert.ok(!law || tc, `${sig} takes ${law}`);
+  return buildFields(model, base, tc, { equation, size: 1, shape: null });
+}
+/** The table of the kinds as field-gl.js gives it to the card. */
+const kindsOf = (P) => { const rows = kindRows(P); return Object.assign(([i, j]) => Array.from(rows.subarray(4 * (j * KIND_ROW + i), 4 * (j * KIND_ROW + i) + 4)), { size: [KIND_ROW, P.N] }); };
+
+const W = 20, H = 20;
+/** Two pictures of any numbers at all, smooth enough for a wave of some ten texels: `tiles` side by side, four numbers a texel; and how a card reads one between its texels. */
+function anyPicture(tiles, seed, much) {
+  const of = (...k) => { const s = Math.sin(k.reduce((a, v, i) => a + v * [12.9898, 78.233, 37.719, 4.581][i], seed)) * 43758.5453; return s - Math.floor(s); }, at = new Float32Array(4 * W * tiles * H);
+  for (let t = 0; t < tiles; t++) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) for (let e = 0; e < 4; e++) at[4 * (j * W * tiles + t * W + i) + e] = much * Math.sin(TAU * (1.7 * of(t, e, 1) * i / W + 1.7 * of(t, e, 2) * j / H + of(t, e, 3)));
+  const wide = W * tiles, texel = (i, j) => { const o = 4 * (Math.max(0, Math.min(H - 1, j)) * wide + Math.max(0, Math.min(wide - 1, i))); return [0, 1, 2, 3].map((e) => at[o + e]); };
+  const card = Object.assign(([u, v]) => { const x = u * wide - 0.5, y = v * H - 0.5, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, [a, b, c, d] = [texel(i, j), texel(i + 1, j), texel(i, j + 1), texel(i + 1, j + 1)]; return a.map((_, e) => (1 - g) * ((1 - f) * a[e] + f * b[e]) + g * ((1 - f) * c[e] + f * d[e])); }, { size: [wide, H] });
+  // (the cubic itself, over sixteen texels: what four looks of a card come to)
+  const weights = (f) => [(1 - f) ** 3, 4 - 6 * f * f + 3 * f ** 3, 1 + 3 * f + 3 * f * f - 3 * f ** 3, f ** 3].map((w) => w / 6);
+  const soft = (tile, [x, y]) => { const i = Math.floor(x), j = Math.floor(y), wx = weights(x - i), wy = weights(y - j), sum = [0, 0, 0, 0]; wy.forEach((b, n) => wx.forEach((a, m) => texel(tile * W + i + m - 1, j + n - 1).forEach((v, e) => { sum[e] += a * b * v; }))); return sum; };
+  return { card, soft };
+}
+
+// ---- the looks in plain JavaScript: field by field, each with the color, the moment and the way that the law gives it in that copy
+
+const toLight = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), fromLight = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+const times = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c], turnBy = (a) => [Math.cos(a), Math.sin(a)], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, all3 = (f) => [0, 1, 2].map(f), len = (v) => Math.hypot(...v);
+
+/** Every field that there is in a copy of that kind: { b: what of it, by its tile and turned over or not; isBack; inks: [the ink, how much later] for each beat }. */
+function fieldsIn({ piece: { beats, step, kinds, colors }, families, seen, sides, used, K }, vi) {
+  const { r, f, whole } = kinds[vi], backs = seen / sides, out = [];
+  for (let tile = 0; tile < families * seen; tile++) {
+    if (!((used >> tile) & 1)) continue;
+    const first = (tile % families) % (K / beats), isBack = (backs > 1 && Math.floor(tile / families) % 2 === 1) !== (r === 1);
+    out.push({ tile, isBack, isOver: !!f, inks: Array.from({ length: beats }, (_, b) => { const c = (first + b * step) % K; return { ink: colors > 1 ? whole.p[c] : c, late: whole.t + b / beats }; }) });
+  }
+  return out;
+}
+/** Of each ink so much: laid over the dark, or taken away from the day. */
+function mixed(much, inks, dark) {
+  const sum = all3((e) => much.reduce((s, x, j) => s + x * (dark ? inks[j][e] : 1.02 - inks[j][e]), 0)), high = much.reduce((s, x) => s + Math.max(0, x - 0.6), 0);
+  return all3((e) => { const gone = Math.exp(-1.5 * sum[e]); return dark ? [0.030, 0.035, 0.050][e] * gone + 1 - gone + 0.5 * high : [0.975, 0.970, 0.955][e] * gone; });
+}
+const above = (A, gap) => Math.max(0, (A[0] - gap * len(A)) / (1 - gap)), gapOf = (beats) => (beats > 2 ? Math.cos(0.6 * TAU / beats) : 0);
+const HUES = [[0.4766, -0.0259, -0.2105], [0.5001, 0.0974, -0.1834], [0.6451, 0.1887, 0.0440], [0.8502, 0.0290, 0.1339], [0.6363, -0.0991, -0.0263]];
+const fromLab = ([L, a, b]) => { const q = [L + 0.3963377774 * a + 0.2158037573 * b, L - 0.1055613458 * a - 0.0638541728 * b, L - 0.0894841775 * a - 1.2914855480 * b].map((v) => v ** 3); return [[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.7076147010]].map((m) => Math.max(0, m[0] * q[0] + m[1] * q[1] + m[2] * q[2])); };
+
+const LOOKS = [
+  function rings({ set, fields, phase, field, slope, upp, texel, inks, dark }) {
+    const { beats } = set.piece, much = inks.map(() => 0);
+    for (const { tile, isBack, inks: its } of fields) {
+      const s = field(tile), d = slope(tile);
+      for (const { ink, late } of its) {
+        const A = times(turnBy(phase - TAU * late), [s[0], isBack ? -s[1] : s[1]]), m = len(A) ** 2, rounds = beats * Math.hypot(s[0] * d[1] - s[1] * d[0], s[0] * d[3] - s[1] * d[2]) / (m + 1e-3) / TAU * upp / texel;
+        let phi = clamp(beats * Math.atan2(A[1], A[0]), -Math.PI, Math.PI);
+        phi -= (isBack ? -0.6 : 0.6) * (1 - Math.cos(phi));
+        much[ink] += Math.min(1, 1.2 * m) * mix(0.62 * Math.exp(2.6 * (Math.cos(phi) - 1)) + 0.5 * Math.exp(40 * (Math.cos(phi) - 1)), 0.21 / beats, smooth(0.25, 0.7, rounds));
+      }
+    }
+    return mixed(much.map((x) => x * 1.15 / (1 + 0.15 * fields.length)), inks, dark);
+  },
+  function gems({ set, fields, phase, field, slope, upp, texel, inks, dark }) {
+    const { beats, of } = set.piece, wave = set.wave / beats, all = [], SET = 0.3;
+    for (const { tile, isBack, inks: its } of fields) {
+      const over = ([x, y]) => times(turnBy(phase - TAU * its[0].late), [x, isBack ? -y : y]), e = slope(tile).map((v) => v / texel), A = over(field(tile)), ax = over(e), ay = over(e.slice(2));
+      if (beats < 2) { all.push({ s: A[0], g: [ax[0], ay[0]], spin: 0, ink: its[0].ink }); continue; }
+      // (a crest with every beat, each in the color of the nearest: how high it stands there, and how that changes along the chart, by the field's size and by its phase)
+      const l = Math.max(1e-5, len(A)), phi = Math.atan2(A[1], A[0]), up = (Math.cos(beats * phi) + SET) / (1 + SET), grows = [ax, ay].map((v) => (A[0] * v[0] + A[1] * v[1]) / l), turns = [ax, ay].map((v) => (A[0] * v[1] - A[1] * v[0]) / l), nearest = ((Math.floor(beats * phi / TAU + 0.5) % beats) + beats) % beats;
+      all.push({ s: l * up, g: [0, 1].map((k) => up * grows[k] - beats * Math.sin(beats * phi) / (1 + SET) * turns[k]), spin: Math.min(2 / wave, beats * len(turns) / (l * TAU)), ink: its[nearest].ink });
+    }
+    const R2 = Math.SQRT2, w = all.map(({ s }) => Math.exp(8 * R2 * s)), much = w.reduce((a, v) => a + v, 0), mean = (f) => all.reduce((s, it, i) => s + w[i] * f(it), 0) / much, shown = fields.flatMap(({ inks: its }) => its.map(({ ink }) => inks[ink]));
+    const x = mean(({ s }) => R2 * s), slope_ = R2 * len([0, 1].map((k) => mean(({ g }) => g[k]))), ink = all3((e) => fromLight(mean((it) => toLight(inks[it.ink][e])))), even = all3((e) => fromLight(shown.reduce((s, t) => s + toLight(t[e]), 0) / shown.length));
+    const G = slope_ * wave / TAU, nz = 1 / Math.sqrt(1 + 1.6 * G * G), d = x / Math.max(1e-5, slope_), m = smooth(-0.6 * upp, 0.6 * upp, d), u = Math.min(1, Math.abs(x)), far = smooth(0.12, 0.35, upp * Math.max(1 / set.wave, mean(({ spin }) => spin))), metal = of > 3 ? [0.62, 0.66, 0.74] : [0.98, 0.72, 0.26];
+    const light = (0.12 + 0.88 * nz) * (0.38 + 0.62 * u), gl = (0.16 + 0.84 * nz) * (0.55 + 0.45 * smooth(0, set.K > 1 ? 0.5 : 0.8, u)), glint = 0.9 * nz ** 16 * smooth(0.3, 0.95, u) * (1 - far) * mix(0.65, 1, m), edge0 = 0.45 + 0.55 * smooth(0, 0.035 * wave, Math.abs(d)), edge = dark ? edge0 : mix(edge0, 1, 0.35);
+    return all3((e) => {
+      const gem = dark ? ink[e] * light : ink[e] * (0.45 + 0.55 * light) + 0.05, ground = dark ? metal[e] * gl ** [1, 1.25, 1.7][e] : [0.95, 0.90, 0.80][e] * (0.62 + 0.38 * gl);
+      return mix(mix(mix(ground, gem, m) * edge, mix([1, 0.95, 0.8][e], 1, m), glint), dark ? (beats > 1 ? 1.3 : 1) * (0.42 * even[e] + 0.2 * ground) : (beats > 1 ? 1.08 : 1) * (0.6 * even[e] + 0.25 * ground), far);
+    });
+  },
+  function storm({ set, fields, phase, field, slope, texel, inks, dark }) {
+    const { beats } = set.piece, gap = gapOf(beats), share = Math.min(1, 2 * set.families / fields.length), much = inks.map(() => 0), sum = [0, 0, 0];
+    for (const { tile, isBack, inks: its } of fields) {
+      const B = field(tile).slice(0, 2);
+      if (set.K > 1) { for (const { ink, late } of its) { const x = above(times(turnBy(phase - TAU * late), [B[0], isBack ? -B[1] : B[1]]), gap); much[ink] += share * (0.16 * len(B) ** 2 / beats + 0.85 * x ** 1.5); } continue; }
+      const A = times(turnBy(phase - TAU * its[0].late), [B[0], isBack ? -B[1] : B[1]]), u = Math.abs(A[0]), h = smooth(0.55, 1.05, u), bead = smooth(0.03, 0.15, 0.1 * set.wave / texel * len(slope(tile))) * Math.exp(-(len(A) ** 2) / 0.0169), up = A[0] > 0;
+      const c = all3((e) => (dark ? 0.02 + 0.975 * (smooth(0.02, 0.75, u) * (up ? mix([1, 0.78, 0.36][e], [1, 0.97, 0.88][e], h) : mix([0.10, 0.30, 0.78][e], [0.55, 0.82, 1][e], h)) + 0.9 * bead * [1, 0.92, 0.80][e])
+        : mix(mix(0.985, up ? mix([0.95, 0.62, 0.12][e], [1, 0.86, 0.50][e], 0.75 * h) : mix([0.08, 0.32, 0.80][e], [0.47, 0.74, 0.99][e], 0.75 * h), smooth(0.02, 0.7, u)), [0.12, 0.10, 0.20][e], 0.85 * bead)));
+      c.forEach((v, e) => { sum[e] += toLight(v) / set.seen; });
+    }
+    return set.K > 1 ? mixed(much, inks, dark) : sum.map(fromLight);
+  },
+  function states({ set, fields, phase, kind, field, inks, dark }) {
+    const { beats } = set.piece, [second, how] = set.extra, much = inks.map(() => 0), gap = gapOf(beats), share = Math.min(1, 2 * set.families / fields.length), isBack = kind.r === 1;
+    const stateOf = (f, late) => { const a = phase - TAU * late, one = times(turnBy(a), [f[0], isBack ? -f[1] : f[1]]), two = times(turnBy(2 * a), [f[2], isBack ? -f[3] : f[3]]); return one.map((v, e) => (v + second * two[e]) / Math.sqrt(1 + second * second)); };
+    if (how > 1.5) { for (const { tile, inks: its } of fields) for (const { ink, late } of its) { const x = above(stateOf(field(tile), late), gap); much[ink] += 0.95 * share * (1 - Math.exp(-1.4 * x * x)); } return mixed(much, inks, dark); }
+    if (how > 0.5) { const psi = times(turnBy(TAU * kind.whole.p[0] / Math.max(1, set.piece.colors)), stateOf(field(0), kind.whole.t)); for (const { tile } of fields) { const t = turnBy(TAU * tile / set.K), x = Math.max(0, psi[0] * t[0] + psi[1] * t[1]); much[tile] += 0.95 * (1 - Math.exp(-1.4 * x * x)); } return mixed(much, inks, dark); }
+    const sum = [0, 0, 0];
+    for (let way = 0; way < set.seen; way++) {
+      const psi = stateOf(field(way), kind.whole.t), r2 = 1.4 * len(psi) ** 2, at = Math.atan2(psi[1], psi[0]), w = HUES.map((_, j) => Math.exp(2.55 * (Math.cos(at - TAU * j / 5) - 1))), all = w.reduce((a, v) => a + v), lab = all3((e) => HUES.reduce((s, h, j) => s + w[j] * h[e], 0) / all), s = 1 - Math.exp(-r2), hi = 0.25 * smooth(1.8, 6, r2);
+      const light = dark ? fromLab([mix(1.04 * lab[0], 0.97, hi), lab[1] * (1 - hi), lab[2] * (1 - hi)]).map((v) => 0.004 + s * v) : fromLab([0.86 * lab[0], lab[1], lab[2]]).map((v, e) => toLight([0.965, 0.955, 0.935][e]) * Math.exp(1.15 * s * Math.log(clamp(v, 0.012, 1))));
+      light.forEach((v, e) => { sum[e] += v / set.seen; });
+    }
+    return sum.map(fromLight);
+  },
+  function nets({ set, fields, phase, field, slope, inks, dark }) {
+    const { beats } = set.piece, [deep] = set.extra, much = inks.map(() => 0), quick = Math.max(1, beats / 2), FINEST = 0.14, w = 0.02 / FINEST;
+    for (const { tile, isBack, inks: its } of fields) {
+      const a = field(tile), e = slope(tile);
+      for (const { ink, late } of its) {
+        let turn = phase - TAU * late;
+        // (of more colors than two each has its net for as long as its own beat: by how high the water itself stands there, which is the last of its numbers)
+        if (beats > 2) { const A = times(turnBy(turn), [e[2], isBack ? -e[3] : e[3]]), phi = Math.atan2(A[1], A[0]); turn += (clamp(quick * phi, -Math.PI, Math.PI) - phi) * smooth(0, 0.35, len(A)); }
+        const up = (x, y) => deep * times(turnBy(turn), [x, isBack ? -y : y])[0], xx = up(a[0], a[1]), yy = up(a[2], a[3]), xy = up(e[0], e[1]), D = Math.abs((1 + xx) * (1 + yy) - xy * xy) / FINEST;
+        much[ink] += (beats > 1 ? 0.2 / set.seen : 0.2) * Math.max(0, (Math.asinh(D + w) - Math.asinh(D - w)) / (2 * FINEST * w) - 0.7) ** 1.2;
+      }
+    }
+    return mixed(much, inks, dark);
+  },
+];
+
+test('the card\'s picture is what the fields say, worked out the long way: every look, under laws of every kind, in every copy, by night and by day, near and far', () => {
+  const sh = shader(FIELD_FS.E), worst = NAMES.map(() => 0), lit = NAMES.map(() => 0);
+  for (const [sig, law] of LAWS) for (const { id, look } of EQUATIONS) {
+    const set = setOn(sig, law, id), { piece: P, shows } = set, field = anyPicture(shows, 1, look === 4 ? 1.6 : 0.75), slope = anyPicture(shows, 2, 0.5), inks = Array.from({ length: set.K }, (_, i) => set.inks[i % set.inks.length].a), dx = P.size / W;
+    for (const dark of [true, false]) {
+      sh.set({ ...pictureOf(set, dark), uAcross: shows, uCells: [W, H], uGrid: [0, 0, dx, 0], uDark: dark ? 1 : 0, uDpr: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: field.card, uSlope: slope.card });
+      P.kinds.forEach((kind, vi) => [[5.31, 12.62, 0.13], [14.74, 4.22, 0.71], [9.5, 9.03, 0.38]].forEach(([x, y, s], n) => {
+        // (upp: how much of the surface a pixel has. Near by next to nothing, and then a fifth of a wave, where the Gems and the Rings go over into their mean; short of where the copies do: that is uEven's)
+        const upp = Math.min(0.17 * P.size, [1e-4, 0.2 * set.wave / P.beats, 0.02 * set.wave][n]), phase = TAU * s;
+        sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)] });
+        const got = sh.call('shown', [(x + 0.5) * dx, (y + 0.5) * dx], vi, upp, 1, 1, 1);
+        const want = LOOKS[look]({ set, fields: fieldsIn(set, vi), phase, kind, field: (tile) => field.soft(tile, [x, y]), slope: (tile) => slope.soft(tile, [x, y]), upp, texel: dx, inks, dark }).map((v) => clamp(v, 0, 1));
+        const off = Math.max(...want.map((v, e) => Math.abs(v - got[e])));
+        worst[look] = Math.max(worst[look], off); lit[look] = Math.max(lit[look], ...want);
+        assert.ok(off < 1 / 510, `${NAMES[look]} on ${sig} ${law || 'without a law'}, ${dark ? 'dark' : 'light'}, copy ${vi}, place ${n}: ${got.slice(0, 3).map((v) => v.toFixed(4))} and not ${want.map((v) => v.toFixed(4))}`);
+      }));
+    }
+  }
+  assert.ok(lit.every((v) => v > 0.3), `each look is lit: ${lit.map((v) => v.toFixed(2))}`);
+});
+
+test('the card is told of every field that there is, with its ink and its way; and the inks\' mean that the Gems go over into is that of what is there in every copy, whatever that changes them into', () => {
+  for (const [sig, law] of [...LAWS, ['*442', 'c2.1.1.1'], ['*442', 'p4.1032.0213.0123_t2.0.1.0'], ['o', 'g0.2_c8.1.0']]) {
+    for (const { id } of EQUATIONS) { const set = setOn(sig, law, id); assert.deepEqual(pictureOf(set, true).uFields, fieldsIn(set, 0).map(({ tile, isBack, inks }) => [tile, inks[0].ink, isBack ? 1 : 0]), `${id} on ${sig} ${law}`); }
+    const set = setOn(sig, law, 'crystal'), told = pictureOf(set, true), inks = Array.from({ length: set.K }, (_, i) => set.inks[i % set.inks.length].a);
+    set.piece.kinds.forEach((_, vi) => {
+      const shown = fieldsIn(set, vi).flatMap(({ inks: its }) => its.map(({ ink }) => inks[ink]));
+      all3((e) => assert.ok(Math.abs(fromLight(shown.reduce((s, t) => s + toLight(t[e]), 0) / shown.length) - told.uMean[e]) < 1e-9, `${sig} ${law}, copy ${vi}`));
+    });
+  }
+});
+
+test('over a wall each net goes on where it was: a pixel beside one shows the light that it shows alone, though its neighbor has another copy\'s colors and its other side', () => {
+  // (how quickly the water's lens changes over a pixel is told by the one beside it, net for net. Where the two have them in another order every line has a dim seam along the wall)
+  for (const [sig, law] of [['*442', 't2.1.1.1'], ['333', 'c3.1.1_t3.1.1'], ['632', 'c6.1.2_t6.1.2'], ['333', 'g0.1_c3.1.1_t3.1.1'], ['*442', 'g0.1_c2_t2.1.1.1'], ['*442', 'g0.1_c3_t2.1.1.1']]) {
+    const set = setOn(sig, law, 'pool'), { piece: P, K, families, seen, shows } = set, sh = shader(FIELD_FS.E), its = new Map();
+    // (water that is alike everywhere, and keeps to the law: what a kind of copy makes of a field is the field that stands there, the kinds that no copy has left out. And for how high it stands, which the nets of a family go by, as well)
+    const met = new Set([0]); for (const v of met) for (const { vi } of P.walls) met.add(P.mul[v * P.N + vi]);
+    for (let c = 0; c < (P.n > 1 ? 1 : families); c++) for (const { t, p, f, late } of [...met].map((v) => P.kinds[v])) { const first = c % P.n, turn = turnBy(-TAU * (t + (late?.[first] ?? 0))); its.set((p[first] ?? first) + (c - first) + families * (seen > 1 && f ? 1 : 0), [[1.9, 0.4 + 0.7 * c], [-0.6, 1.1 - c]].flatMap((b) => times(turn, b))); }
+    const water = Object.assign(([u]) => its.get(Math.min(shows - 1, Math.floor(u * shows))) ?? [0, 0, 0, 0], { size: [W * shows, H] }), bend = Object.assign(([u]) => [0, 0, ...(water([u]).slice(0, 2).map((v) => 0.4 * v))], { size: [W * shows, H] });
+    sh.set({ ...pictureOf(set, true), uAcross: shows, uCells: [W, H], uGrid: [0, 0, 1 / W, 0], uDark: 1, uDpr: 1, uEven: [0, 0, 0], uPiece: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: water, uSlope: bend });
+    let lit = 0;
+    for (const { vi } of P.walls) for (const s of [0.05, 0.3, 0.55, 0.8]) {
+      sh.set({ uPhase: turnBy(TAU * s) });
+      let kind = 0;
+      const look = () => sh.call('shown', [0.4, 0.5], kind, 1e-4, 1, 1, 1), alone = look(), there = beside((n) => { kind = n === 1 ? vi : 0; }, look);
+      lit = Math.max(lit, ...alone.slice(0, 3));
+      assert.ok(alone.every((v, e) => Math.abs(v - there[e]) < 1e-3), `${sig} ${law}, over a wall of the kind ${vi} at ${s}: ${there.slice(0, 3).map((v) => v.toFixed(3))}, and ${alone.slice(0, 3).map((v) => v.toFixed(3))} alone`);
+    }
+    assert.ok(lit > 0.3, `${sig} ${law}: there is light, ${lit.toFixed(2)}, for ${K} inks`);
+  }
+});
+
+test('nothing that makes a pixel dear stands in the picture\'s text again: no list that is written at a place the picture tells, no whole number divided by another for each field, no power for each ink', () => {
+  // (float f[8], written at goesTo(…), lay in the slow memory of an Apple card; goesTo divided four times for each field and beat; toLight was asked of each ink at each pixel. With them the Crystal took 5.0 ms of an M4 for his iPad's picture of 3*3, and 2.7 without: Fri 1 Jan 2027)
+  const code = FIELD_LOOK_GLSL.replace(/\/\/[^\n]*/g, '');
+  assert.deepEqual(code.match(/^\s+(?:float|int|vec[234])\b[^;=(]*\w\[\d+\]/gm), null, 'a list of its own');
+  assert.ok(!code.includes('%'), 'a remainder');
+  assert.deepEqual(code.match(/toLight\(uTone/g), null, 'an ink made light');
+  for (const kind of ['H', 'E', 'S']) {
+    // (WebGL 2 promises a fragment shader 224 rows of uniforms, and a phone of his has thirteen textures: LESSONS.md, section 5)
+    const text = FIELD_FS[kind].replace(/\/\/[^\n]*/g, '').replace(/uniform \w+ \{[^}]*\}/g, ''), rows = [...text.matchAll(/^uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?(\w+)\s+([^;]+);/gm)].flatMap(([, type, names]) => names.split(',').map((n) => (type.startsWith('mat') ? Number(type[3]) : 1) * Number(/\[(\d+)\]/.exec(n)?.[1] ?? 1)));
+    assert.ok(rows.reduce((a, b) => a + b, 0) < 224 && (text.match(/uniform (?:highp )?sampler2D [^;]+;/g) ?? []).join().split(',').length <= 13, `${kind}: ${rows.reduce((a, b) => a + b, 0)} rows of uniforms`);
+  }
+});
