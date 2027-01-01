@@ -411,6 +411,22 @@ test('a trackpad that pinches it, and goes on at once to turn it, turns it about
   });
 });
 
+test('a view that is set while the zoom of a hand still runs, by the target, a key or a link, stands as it was set: what was held is let go of', () => {
+  // (with the hold going on the target would leave the figure 44 px aside, for good, and no test said so)
+  const HANDS = {
+    'a wheel': (F, at) => { F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 3; i++) F.say('wheel', 0, at, { deltaX: 0, deltaY: F.S ? -120 : -20, deltaMode: 0, wheelDeltaY: 120, ctrlKey: !F.S }); F.frame(); F.frame(); },
+    'a flick of a pinch': (F, at) => fingers(F, (k) => two(at, 50 * 2 ** k), 7, () => {}, { rest: 0 }),
+    'two taps': (F, at) => { for (const gap of [110, 0]) { F.say('pointerdown', 1, at); F.wait(45); F.say('pointerup', 1, at); F.wait(gap); } F.frame(); F.frame(); },
+  }, LINK = { zoom: 1.7, lean: [0.2, 0.1, 1] }, SET = {
+    'the target': [(F) => { F.S.view = EYE0; }, 1, [0, 0]], 'a key': [(F) => F.say('keydown', 0, [0, 0], { key: '0' }), 1, [0, 0]],
+    'a link': [(F) => { if (F.S) F.S.view = { ...EYE0, x: 0.2, y: 0.1, ...LINK }; else F.R.setView({ ...F.R.getView(), ...LINK }); }, 1.7, [0.2, 0.1]],
+  };
+  for (const [make, args] of [[surface, ['ooo', { size: PANES['an iPad'] }]], [patch, [{}]]]) for (const [name, hand] of Object.entries(HANDS)) for (const [by, [set, zoom, aside]] of Object.entries(SET)) if (make === surface || by !== 'the target') withA(make, args, (F) => {
+    hand(F, placesOn(F, 5).on[1]); const was = F.zoom(); F.frame(); assert.ok(F.moves() && F.zoom() > was && far(F.aside()) > 1e-3, `${name} still runs`);
+    set(F); for (let i = 0; i < 60; i++) F.frame(); assert.ok(Math.abs(F.zoom() - zoom) < 1e-9 && apart(F.aside(), aside) < 1e-9 && far(F.own()) < 1e-9, `${make === surface ? 'the Surface' : 'the patch'}, ${name}, then ${by}: ${F.zoom()} times, ${F.aside()} aside, ${F.own()}`);
+  });
+});
+
 test('where little motion is asked for it holds as well, and at rest no picture is asked for', () => {
   withA(surface, ['ooo', { calm: true }], (F) => { const at = placesOn(F, 5).on[1], p = F.under(at); NEARER["a trackpad's pinch"](F, at, (where) => assert.ok(apart(F.shows(p), where) < 0.1)); });
   withA(patch, [{ calm: true }], (F) => { const at = placesOn(F, 5).on[1], p = F.under(at); let top = 1; for (let i = 0; i < 20; i++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: -4, deltaMode: 0, ctrlKey: true }); F.frame(); top = F.zoom(); assert.ok(apart(F.shows(p), at) < 0.1); } assert.ok(top > 2); });
