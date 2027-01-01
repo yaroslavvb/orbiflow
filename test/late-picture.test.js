@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyncMonitor } from '../src/vsync.js';
 import { formatSkipEventsBatch, compactReportForStorage } from '../src/skip-log-format.js';
-import { pageOnBeats, steady } from './support/page-on-beats.js';
+import { CHROME_MAC, pageOnBeats, steady } from './support/page-on-beats.js';
 
 const T = 1000 / 60, USUAL = 60;
 
@@ -101,6 +101,20 @@ test('a loss whose picture the loop did not time keeps the bucket that it had', 
   const st = mon.stats();
   assert.equal(st.events[0].ownMs, undefined);
   assert.equal(formatSkipEventsBatch(st.events, st.slowFrames, '', 0, 0, () => {}).skipBreakdown.cpuJs, st.skips);
+});
+
+test('what comes late in the last second before an Android phone puts the page away is nobody\'s, and says so: the phone slows a page down before it tells it', async (t) => {
+  const PIXEL = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36';
+  // (a picture of 30 ms of script, and so many beats after it the page is hidden; or the report is asked for, and nobody leaves)
+  for (const [what, userAgent, beats, hides, want] of [
+    ['half a second before', PIXEL, 30, true, 'unknown'], ['nine tenths of one', PIXEL, 54, true, 'unknown'], ['a second and a half', PIXEL, 90, true, 'cpuJs'],
+    ['half a second before a report while he stays', PIXEL, 30, false, 'cpuJs'], ['a Mac says at once that a page is hidden', CHROME_MAC, 30, true, 'cpuJs'],
+  ]) await t.test(what, (tt) => {
+    const page = pageOnBeats(tt, { userAgent }).play([...steady(60), { ms: T, own: 30, script: 30 }, { ms: T, late: 13.7 }, ...steady(beats)]), ep = hides ? page.hide(5) : page.sent('idle');
+    assert.ok(ep.skips > 0 && ep.skipEvents.length === 1, `${ep.skips} skips`);
+    assert.equal(ep.skipBreakdown[want], ep.skips, JSON.stringify(ep.skipBreakdown));
+    assert.equal(ep.skipEvents[0].cause.startsWith('as the page was put away: '), want === 'unknown', ep.skipEvents[0].cause);
+  });
 });
 
 test('every picture whose script began late says what held it: the draw before, the page\'s queue, or neither', async (t) => {

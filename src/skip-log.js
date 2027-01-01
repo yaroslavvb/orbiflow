@@ -1025,7 +1025,7 @@ export function createSkipLogger(deps = {}) {
       schedLagCount, schedLagMaxMs,
     } = formatSkipEventsBatch(
       newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote,
-      { skipContextMap, fallbackGpu: gmFlush },
+      { skipContextMap, fallbackGpu: gmFlush, leftAt: leaving && /^Android/.test(getDevice().os) ? perfNow() : undefined },
     );
 
     const wm = readSyncWindow(false), slowest = slowestOf(wm, st, deltaFrames, rawMaxHandoverMs, maxSlowFrameMs);

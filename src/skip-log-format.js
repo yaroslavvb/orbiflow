@@ -830,10 +830,11 @@ export function formatUncounted(st, before = null) {
  * An episode that does not say goes by the first rule, which gave the script every loss with a slow frame near it: the two are not to be set side by side.
  *   the script's   from 8 ms of the page's own work for it on, before, in and after its draw
  *   the card's     where it was behind (isBehind) as the picture was begun, or took longer than a picture's time by its own word
- *   nobody knows   the rest, one that was handed over in time and shown late among them: not the screen's, for that is laid to the compositor of a Mac (load-context.js, screensOwn)
+ *   nobody knows   the rest, one that was handed over in time and shown late among them: not the screen's, for that is laid to the compositor of a Mac (load-context.js, screensOwn). And whatever came late in the last second before a phone put the
+ *                  page away: Android slows a page down for half a second and more before it says so, and what takes 2 ms on his took 25 and 68 there
  */
 export const CAUSE_RULE = 2;
-const OWN_MS = 8;
+const OWN_MS = 8, LEAVING_MS = 1000;
 /** The card's line was longer than usual by half a picture's time. Usual is one picture at the least, for a card may take all of a picture's time and be in time with each; and two at the most, for one that is always further behind is late with each. */
 const isBehind = ({ gpuMs, gpuQueueMs, usualQueueMs = 2 * SIXTIETH }) => gpuMs > SIXTIETH || gpuQueueMs >= Math.min(2, Math.max(1, usualQueueMs / SIXTIETH)) * SIXTIETH + SIXTIETH / 2;
 
@@ -913,8 +914,9 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
       if (rafLag > schedLagMaxMs) schedLagMaxMs = rafLag;
       if (Number.isFinite(ev.at)) schedEventTimes.push(ev.at);
     }
-    // (a clock that came late was not held by what is drawn in its beat)
-    const bucket = isScreen ? 'displayExternal' : isCadence ? 'inputCadence' : clockOnly ? (own && isBehind(ev) ? 'gpuBackpressure' : 'unknown')
+    // (`opts.leftAt`: when a phone put the page away. And a clock that came late was not held by what is drawn in its beat)
+    const leaves = opts?.leftAt - ev.at <= LEAVING_MS;
+    const bucket = isScreen ? 'displayExternal' : isCadence ? 'inputCadence' : leaves ? 'unknown' : clockOnly ? (own && isBehind(ev) ? 'gpuBackpressure' : 'unknown')
       : compiled === true ? 'shaderCompile' : fboAlloc === true ? 'fboAlloc' : isGpu ? 'gpuBackpressure'
       : own ? (ev.ownMs >= OWN_MS ? 'cpuJs' : isBehind(ev) ? 'gpuBackpressure' : 'unknown')
       : isWork || jsMs >= 8 || slowMatch ? 'cpuJs' : jsMs < 4 && isHeldOrLate && hasMeasuredGpu ? 'gpuBackpressure' : 'unknown';
@@ -933,7 +935,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
         ...(wmVal > 0 ? { workMs: round2(wmVal) } : {}),
         ...(bmVal > 0 ? { budgetMs: round2(bmVal) } : {}),
         refreshes: refCount || 1,
-        cause: ev.cause ? String(ev.cause).slice(0, 240) : causeKey,
+        cause: `${leaves ? 'as the page was put away: ' : ''}${ev.cause || causeKey}`.slice(0, 240),
       };
       if (ev.n !== undefined) { formatted.n = weight; formatted.lost = round2(Number(ev.lost) || 0); }
       if (cm > 0 && ev.clockTiming) {

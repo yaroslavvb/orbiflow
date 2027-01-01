@@ -531,7 +531,9 @@ late picture's own numbers. `cpuJs` is a loss with 8 ms and more of the page's o
 for that picture, before, in and after its draw (the event's `jsMs`, until then that of
 the picture in which the loss was told). `gpuBackpressure` is one where the card's line
 was longer than usual there by half a picture's time. One that was handed over in time
-and shown late is `unknown`. An episode without the field gave `cpuJs` every loss that
+and shown late is `unknown`, and so is every one in the last second before an Android
+phone put the page away, for it slows a page down before it says so: its `cause` begins
+`as the page was put away`. An episode without the field gave `cpuJs` every loss that
 had a slow frame within two frames of it: never set the buckets of the two side by side.
 An event whose script began late says in its `cause` what held it, `overlap with prior
 draw … ms, queue … ms`: the picture before it, and the page's own queue.
