@@ -98,12 +98,13 @@ test('two fingers that slide tremble, and some of their steps have a zoom and so
     const J = engine('2222', chart, device, zoom), { W, H, G } = J;
     try {
       // (the third is so quick that a short exposure which the second sheet does not hold, by the ball's edge, is laid by a few of its moments: sheetSpanFew)
+      // (and in the steps before it the second pass has its moments where each pixel's own share of one puts them, as in a step too long for them to stand close: the turn goes by that share with the zoom)
       for (const [one, other] of [[{ dx: 5, dy: 2 }, { dx: 5, dy: 2, log: hair.zoom }], [{ dx: 18, dy: -4 }, { dx: 18, dy: -4, log: -hair.zoom }], [{ dx: 44, dy: 6 }, { dx: 44, dy: 6, log: hair.zoom }], [{ log: 0.05 }, { log: 0.05, dx: hair.px }], [{ log: -0.1 }, { log: -0.1, dy: hair.px }]]) {
         const pictures = [one, other].map((step) => {
           const { draws, taps } = J.draw(step), light = {}; assert.ok(taps.sheet > 0, `${JSON.stringify(step)}: from the sheet`); if (draws.some((d) => d.u.uSpanFew > 0)) few++;
           for (const k of ['bake', ...(taps.passes === 2 ? ['span', 'sum'] : ['read'])]) {
             const place = (uv) => [(uv[0] - p.u.uSheetMap[0]) / p.u.uSheetMap[2], (uv[1] - p.u.uSheetMap[1]) / p.u.uSheetMap[3]], on = (uv) => { const v = ink(place(uv)); return [v, 0.8 * v, 1 - v, 0.6]; }, dye = (uv, lod = 0) => { const v = (1 + 0.1 * lod) * (0.8 + 0.12 * Math.sin(2 * Math.PI * uv[0]) * Math.cos(2 * Math.PI * uv[1])); return [0.2, 0.3, 0.25, 0.5].map((c) => c * v); };
-            const p = told(draws, k, { uSheet: on, uSpan: on, uDye: dye, ...(one.dx || one.dy ? null : { uUseMip: 0 }) }), [kx, ky] = p.u.uInvPxScale, off = k === 'bake' || k === 'span' ? p.u.uSheetOff : [0, 0];
+            const p = told(draws, k, { uSheet: on, uSpan: on, uDye: dye, ...(one.dx || one.dy ? null : { uUseMip: 0 }), ...(k === 'sum' && one.dx < 44 ? { uNoJit: 0, uTurn: 5 } : null) }), [kx, ky] = p.u.uInvPxScale, off = k === 'bake' || k === 'span' ? p.u.uSheetOff : [0, 0];
             // (places of the picture, and of the ball's edge, where the most of them are)
             const at = Array.from({ length: 24 }, (_, i) => [((i * 0.618 + 0.1) % 1) * W, ((i * 0.382 + 0.2) % 1) * H]); for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12, r = G.Rpx - [1.5, 4, 12][i % 3]; if (chart === 'riemann') at.push([G.cx + r * Math.cos(a), G.cy + r * Math.sin(a)]); }
             light[k] = at.filter(([x, y]) => x > 0 && y > 0 && x < W && y < H).map(([x, y]) => p.sh.run({ gl_FragCoord: [x / kx + off[0], (H - y) / ky + off[1], 0, 1] })?.o ?? [0, 0, 0, 0]);

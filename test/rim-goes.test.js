@@ -175,3 +175,28 @@ test('and in a step that turns the ball as well, whichever way and however far, 
   }
   assert.ok(crossed > 60, `${crossed} places that the edge crossed`);
 });
+
+// (a moment at which the pixel still stood beside the ball has no spot to show. Told as one all the same it is the ball's anchor, whose ink then lies all along the edge; and on one even ink, as above, nobody sees that. So here the sheet holds every spot of
+//  the ball, and whatever a program paints by itself stood beside it. Thu 31 Dec 2026 the lines that leave those out were written anew, and three faults put into them on the day after passed every test)
+test('a moment at which the pixel stood beside the ball is left out by each of the sheet\'s programs, in a zoom and with a turn beside it: none paints anything for it', () => {
+  const G = euclidChartGeom('riemann', W, H, {}), near = ballOf(G), c = { id: 0, at: [G.cx, G.cy], R: G.Rpx, P: [G.cx + 60, G.cy - 40] }, ink = () => [0.5, 0.5, 0.5, 1], [n1, n2] = [4, 12], grown = (a) => [[Math.expm1(a), 0, 0], [0, 0, 0], [0, 0, 0]];
+  let painted = 0, read = 0; const paint = () => { painted++; return ink(); }, all = [-1e9, -1e9, 1e9, 1e9], told = {
+    ...packNear(near), uSize: [W, H], uInvPxScale: [1, 1], uDpr: 1, uRpx: c.R, uCenter: c.at, uOpen: 1, uSoft: 0, uNoJit: 1, uTurn: 0, uUseMip: 0, uHasLinMip: 0, uFrieze: 0, uRosette: [0, 0, 0], uDark: 1, uOverlay: 0, uLinearLight: 1, uDyeOnly: 0, uFinePx: 1, uScaleE: 40, uEuclidParam: [2, 0, 0, 0], uEuclidChart: 2, uZoomAbout: [c.P[0] - near.at[0], near.at[1] - c.P[1]],
+    uDye: paint, uLinMip: ink, uChildDye: ink, uChildStars: ink, uSheet: () => { read++; return ink(); }, uSpan: () => { read++; return ink(); }, uDyeRes: 256, uChildRect: [0, 0, 0, 0], uChildDyeRes: 1, uVi0: [1, 0, 0, 0], uVi1: [0, 1, 0, 0], uVi0p: [1, 0, 0, 0], uVi1p: [0, 1, 0, 0], uInv: [1, 0, 0, 1], uSkipSymFold: 1,
+    uSheetMap: [0, 0, 1, 1], uSheetBox: all, uSheetZMin: -1e9, uSheetLinear: 1, uSpanBox: all, uSpanN: n1, uSheetOff: [0, 0], uSheetRim: -1,
+  };
+  for (const [name, program, moments, own] of [
+    ['the sheet, read once', 'read', N, (zoom) => ({ uTaps: N, uSheetStepLog: zoom / N, uSheetStep: grown(zoom / N) })],
+    ...[['whole', 0], ['by a few of its moments', 8]].map(([how, few]) => [`the second pass, which lays a short exposure ${how}`, 'sum', n1 * n2, (zoom) => ({ uTaps: n2, uSheetStepLog: zoom / (n1 * n2), uSheetStep: grown(zoom / (n1 * n2)), uSpanStride: grown(zoom / n2), uSpanSteps: [n2, 1], uSpanFew: few })]),
+    ['the first pass, which lays them in the second sheet', 'span', n1 * n2, (zoom) => ({ uSheetStepLog: zoom / (n1 * n2), uSheetStep: grown(zoom / (n1 * n2)) })],
+  ]) {
+    const sh = shader(CHART_PROGRAMS[program][1]); read = 0;
+    // (px at the ball's edge over the step, as above; and places so near to the edge that it goes over them in the step, half a px from it among them)
+    for (const turn of [[0, 0, 0], [0, 40, 0], [-30, 30, 20]]) for (const zoom of [0.08, -0.08, 0.03]) for (const d of [-14, -3, -1, -0.4, 0.2, 0.4, 3, 8, 14]) {
+      const [x, y] = placeOf(c, d); painted = 0;
+      sh.set({ ...told, ...own(zoom), uZoomLogDelta: zoom, uBallTurn: turn.map((v) => v / moments), uSheetMid: turn.some(Boolean) ? moments / 2 : 0 }); const o = sh.run({ gl_FragCoord: [x, H - y, 0, 1] })?.o;
+      assert.ok(painted === 0 && (!o || o.every(Number.isFinite)), `${name}, a zoom by ${zoom} and a turn of ${turn} px, ${d} px outside of the edge: ${painted} moments painted that had no ball under them, ${o}`);
+    }
+    assert.ok(read > 200, `${name}: ${read} moments on the ball`);
+  }
+});
