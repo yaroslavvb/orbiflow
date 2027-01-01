@@ -7,7 +7,7 @@ import { loop } from '../src/loop.js';
 import { createPageMeter } from '../src/page-meter.js';
 import { createSkipMeterAudit } from '../src/skip-meter-audit.js';
 
-function play(t, hz, stream) {
+function play(t, hz, stream, deps = null) {
   const pace = { hz, div: hz / 60 }, pacer = { hz: () => hz, div: () => pace.div };
   let now = 1000, at = now, tick, handover, finish, keepGoing = true, notices = 0, isPicture = true;
   const after = [], paints = [], receipts = [];
@@ -31,7 +31,7 @@ function play(t, hz, stream) {
     fillText(s) { paints[paints.length - 1] += s; },
   };
   const meter = createPageMeter({
-    host: 'localhost', fpsCanvas: { getContext: () => ink, get clientWidth() { assert.fail('layout read'); } },
+    host: 'localhost', fpsCanvas: { getContext: () => ink, get clientWidth() { return deps ? 412 : assert.fail('layout read'); } }, ...deps,
     getMotionPacer: () => pacer, isDark: () => false, getTimes: () => null,
     getSkipLog: () => ({ onSkipsChanged() { notices++; }, onSkipMeterSubmitted() { receipts.push(now); } }),
   });
@@ -149,6 +149,20 @@ for (const pane of ['pattern', 'surface']) test(`120 Hz · ${pane}: the line is 
   assert.ok(paints.length >= 30 && paints.length <= 65, `the line was painted ${paints.length} times in ten seconds: four times a second, and twenty times for a timer`);
   assert.equal(inBetween, 0);
   assert.equal(meter.getSkipMeter().canvas, meter.syncMon.skips(), 'and what it says is the count');
+});
+
+test('a line that is put away takes no time of a picture, and brought back it has the count', t => {
+  // (every visitor's is put away who has not asked for it. Until the reading of Fri 1 Jan 2027 it was worked out and painted four times a second all the same, .5 ms each on the mini, and by then in a picture's own time)
+  const { meter, frame, between, paints } = play(t, 120, 'pattern', { rootEl: { classList: { toggle() {}, contains: () => false }, dataset: {} }, fitMain() {} });
+  frame(); between(); meter.setTopline(false, false);
+  const before = paints.length;
+  for (let i = 0; i < 300; i++) { frame(i % 12 === 7 ? { late: 12 } : {}); if (i % 60 === 20) meter.schedulePaintLatency(true); between(); }
+  assert.ok(meter.syncMon.hitches() >= 20); assert.equal(paints.length, before);
+  meter.setTopline(true, false);
+  assert.match(paints.at(-1), new RegExp(` · ${meter.syncMon.hitches()} hitches · `));
+  const back = paints.length, had = meter.syncMon.hitches();
+  for (let i = 0; i < 80; i++) { frame(i < 60 && i % 12 === 7 ? { late: 12 } : {}); between(); }
+  assert.ok(paints.length > back && meter.syncMon.hitches() > had); assert.match(paints.at(-1), new RegExp(` · ${meter.syncMon.hitches()} hitches · `), 'and it goes on');
 });
 
 for (const pane of ['pattern', 'surface']) test(`120 Hz · ${pane} drawn by a loop of its own, while the page's rests: the line is painted with its pictures too`, t => {

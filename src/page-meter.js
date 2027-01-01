@@ -458,6 +458,7 @@ export function createPageMeter(deps) {
   };
 
   function schedulePaintLatency(force = false) {
+    if (toplineOff) return;      // (put away it is not painted, and brought back it is at once: setTopline. So it is for every visitor who has not asked for it, and the time it takes is a picture's: loop.js, withPicture)
     if (force) pendingLatencyForce = true;
     withPicture('meter.paint', paintLatencyTask);
   }
