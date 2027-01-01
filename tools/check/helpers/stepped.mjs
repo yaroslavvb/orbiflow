@@ -17,5 +17,5 @@ export const stepped = async (hash, device = 'pixel-10', first = []) => {
   await page.evaluate(async () => { const S = window.__step; await S.frames(150); await S.breathe(); await S.made(); if (window.orbiflow.state().print === 'clocks') { window.orbiflow.clocks(1.5); await S.frames(30); } });
   return { ctx, page };
 };
-/** The same for a hand that the check makes: an event tells the page's time, not the machine's, for a hand's speed is reckoned by its events' own times. */
-export const steppedByHand = (hash, device) => stepped(hash, device, [() => { Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => window.__step.now() }); }]);
+/** The same, by the name that it had while a page on this clock took the time of a hand's events from the machine: every one has it from the clock since Thu 31 Dec 2026 (tools/lib/frames.mjs). */
+export const steppedByHand = stepped;

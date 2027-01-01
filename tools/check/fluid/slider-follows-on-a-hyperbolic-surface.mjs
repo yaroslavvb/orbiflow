@@ -66,19 +66,20 @@ section(`${NOTE}: what comes with a slider, or right after it, goes on from its 
       if (!el || !fl) return { why: 'no slider, or no fluid' };
       const v0 = Number(el.value), hair = 0.002 * (Number(el.max) - Number(el.min)), set = (v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); }, letGo = () => el.dispatchEvent(new Event('change', { bubbles: true }));
       const hand = (type, x, down) => pane.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: box.top + 0.5 * box.height, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: down }));
-      // (how far each picture is exposed under a hand that goes six px a picture. The first drag of a visit brings what a motion is drawn with)
-      const drag = async (each = () => {}) => { let x = box.left + 0.4 * box.width; const far = []; await S.frame(() => hand('pointerdown', x, 1)); for (let i = 1; i <= 16; i++) { x += 6; await S.frame(() => { each(i); hand('pointermove', x, 1); }); far.push(f.fluid().flowTaps?.tentTravel || 0); } await S.frame(() => hand('pointerup', x, 0)); await S.frames(40); return Math.max(...far); };
+      // (how far each picture is exposed under a hand that goes six px a picture. The first drag of a visit brings what a motion is drawn with. The hand stands before it lets go: one that lets go at that pace throws the picture on, and then the join
+      // below is looked at on a picture that glides. 82 pictures later that was .4 of a level from one to the next on an M4, and up to 5 on an M5, so that his laptop's chip failed this on every build until Thu 31 Dec 2026)
+      const drag = async (each = () => {}) => { let x = box.left + 0.4 * box.width; const far = []; await S.frame(() => hand('pointerdown', x, 1)); for (let i = 1; i <= 16; i++) { x += 6; await S.frame(() => { each(i); hand('pointermove', x, 1); }); far.push(f.fluid().flowTaps?.tentTravel || 0); } await S.frames(12); await S.frame(() => hand('pointerup', x, 0)); await S.frames(40); return Math.max(...far); };
       await drag(); await S.made(); const own = await drag(), both = await drag((i) => set(v0 + hair * i)), dressed = f.fluid().slidPictures; letGo(); await S.frames(30);
       f.setPrintPaused(true); await S.frames(12);
       const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d', { willReadFrequently: true }), read = () => { g.clearRect(0, 0, 320, 240); g.drawImage(fl, 0, 0, 320, 240); return Uint8ClampedArray.from(g.getImageData(0, 0, 320, 240).data); }, apart = (a, b) => a.reduce((t, x, i) => t + Math.abs(x - b[i]), 0) / (a.length / 4) / 3;
-      const cut = f.state().cuts[0].id, v = Number(el.value); for (let i = 1; i <= 12; i++) await S.frame(() => set(v + hair * i)); await S.frame(letGo);
+      const cut = f.state().cuts[0].id, v = Number(el.value), glides = f.state().moving; for (let i = 1; i <= 12; i++) await S.frame(() => set(v + hair * i)); await S.frame(letGo);
       let was = read(), leap = 0; for (let i = 0; i < 12; i++) { await S.frame(i ? null : () => f.join(cut)); const now = read(); leap = Math.max(leap, apart(was, now)); was = now; }
-      return { own, both, dressed, leap, left: f.state().cuts.length };
+      return { own, both, dressed, leap, glides, left: f.state().cuts.length };
     });
   } finally { await ctx.close(); }
   // (until Tue 29 Dec 2026 over 35 px and more, farther with every step of the slider)
   ok(!said.why && said.dressed >= 16 && said.own > 4 && said.both < 1.1 * said.own, 'a picture that a hand slides is exposed as far with the slider as without it', said.why || `${said.own.toFixed(1)} px without it, ${said.both.toFixed(1)} with it, ${said.dressed} pictures shown in the shape of now`);
   // (and 12 levels in the picture of the press, and 11 a few after it)
-  ok(!said.why && said.left === 0 && said.leap < 0.6, 'and the picture stands as the cut is joined in the picture after the slider was let go of', said.why || `${said.leap.toFixed(2)} levels at the most`);
+  ok(!said.why && said.left === 0 && !said.glides && said.leap < 0.6, 'and the picture stands as the cut is joined in the picture after the slider was let go of', said.why || `${said.leap.toFixed(2)} levels at the most${said.glides ? ', of a picture that a hand had thrown on' : ''}`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 45);

@@ -33,6 +33,9 @@ export function steppedClock() {
   if (window.scheduler && scheduler.postTask) { const post = scheduler.postTask.bind(scheduler); scheduler.postTask = (fn, o) => post(() => timed(fn, undefined, []), o); }
   const timers = new Map(), anims = new Map(), day = Date.UTC(2026, 11, 12, 18);   // (one day for every run)
   performance.now = () => now; Date.now = () => day + now;
+  // (and the time that an event says it was made at, by which the page reckons a hand's pace and whether it stood before it let go. The machine's own went on meanwhile: on an M5, which is through with a picture in 2 ms, a drag of 6 px a picture
+  // was a flick, and a hand that had stood for fifty pictures had just stopped, so that what a check looked at next was still on its way. Thu 31 Dec 2026)
+  Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => now });
   window.requestAnimationFrame = (cb) => { const id = next++; rafs.push({ id, cb }); return id; };
   window.cancelAnimationFrame = (id) => { rafs = rafs.filter((r) => r.id !== id); };
   window.setTimeout = (cb, ms, ...a) => { const id = next++; timers.set(id, { at: now + Math.max(0, Number(ms) || 0), cb, a }); return id; };
