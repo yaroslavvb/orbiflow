@@ -369,6 +369,7 @@ export const tierWide = (t) => t.wide || (t.wide = { edge: new Path2D(), body: n
  * The tiers of a feature's collar, one to each colour it is painted in (byCol, in the order the colours came). A collar
  * of one colour has one, `base`, under `col`. In one of many a strand takes, copy by copy, the coset's colour or that of
  * the side the copy shows (viewFlip: the picture itself is turned over), and base is a tier that is not painted.
+ * (asSeen: the colour is that of the hand as it is seen, as the card's painters have it, so a picture from behind has the other ones: the Pinwheels, where a blade's sense and its colour are one thing.)
  * of(poly, c): the tier of the strand poly at the copy c.
  */
 export function collarTiers(got, strands, col, viewFlip) {
@@ -377,7 +378,7 @@ export function collarTiers(got, strands, col, viewFlip) {
   if (!many) { byCol.set(col, base); return { base, byCol, many, of: () => base }; }
   const colOf = (poly, c) => {
     if (cosetCols && c.coset !== undefined) return cosetCols[c.coset % cosetCols.length];
-    const T = c.T, flipped = (T[0] * T[4] - T[1] * T[3] < 0) !== viewFlip;
+    const T = c.T, flipped = (T[0] * T[4] - T[1] * T[3] < 0) !== (viewFlip && !got.asSeen);
     return flipped ? (poly.flipColor || flipCol || poly.color || col) : (poly.color || col);
   };
   const of = (poly, c) => {

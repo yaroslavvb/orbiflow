@@ -38855,3 +38855,39 @@ A reader who had built none of it tried to refute every sentence of the page; tw
 **Not tried.** His devices, Safari, a real graphics card (the pictures came from a software renderer), motion blur over these patterns, the full app. Conway's colors in *The Symmetries of Things* are from memory.
 
 **Waiting for his look** · any device: [`3∗3`, Pinwheels beside the Quotient](https://yaroslavvb.github.io/orbiflow/pattern-lab/#k=3%2A3&a=pinwheel), [`237`, stirred, beside its mirror image](https://yaroslavvb.github.io/orbiflow/pattern-lab/#k=237&a=stirred&b=mirror).
+
+## Fri 1 Jan 2027, about 22:50 UTC, typed to a cloud session · "Build Pinwheels" · a layer that shows which hand a surface has · Hub #702
+
+> Build Pinwheels
+
+His answer to the question under the Pattern Lab (the entry above): "Should I build Pinwheels into Orbiflow as a new layer beside the Quotient?"
+
+**The class.** A print, so every surface, every chart, the Surface, Unfold, both themes, the first picture and the one that stays. The Quotient is as it was.
+
+**An older print had the name.** The Pinwheels of 5 Dec 2026, figures of planks, left the list at his word on 6 Dec: *"Get rid of the pinwheels category. It's not that informative"*. Old links open them still, by `print=pinwheels`. The new layer is another picture with an id of its own, `wheels`, and has the name. The page calls the old ones Planks.
+
+**Built** ([`src/wheels.js`](src/wheels.js); `test/wheels.test.js`):
+
+- A round badge at every cone point, with as many blades as its order, that swirl; at a mirror's corner a straight star in gray; at a cusp and at a corner at infinity the same along the horocycle. Blue is the one hand and orange its mirror image, as one sees them.
+- The discs touch and never overlap. Each is found from the shape alone, and goes evenly under a slider.
+- Where a surface has handles, crosscaps, mirrors or funnels and too few points, a badge of one blade stands in the middle of its hexagons, or beside its line. A few such surfaces with corners in every hexagon, `∗∗2` and `∗2∗2`, get none and are all gray. That place is this session's choice, not a fact of the surface.
+- It is a print of strands, so the page's own painters draw it: no new engine, shader or drawing context. On the disc a small copy has a tenth to a fifth of the corners.
+- It stands in the long list, after the Quotient. On a phone the list is as tall as it was.
+
+**Found on the way and mended in it.** (1) On a ball the first picture, the canvas's, was all blue where a badge goes round the limb: there each blade is an outline of its own. (2) In a view from behind the canvas and the card gave a badge opposite colors, all 1,218 places that were looked at; now none differ (`asSeen`, `src/paint-2d.js`). (3) With twice the points the first picture of Riemann's sphere left most badges out for a gray mean, and the page counted a pop.
+
+**A second reader** who had built none of it found two more in Node: the combs in a crown had no size on `22∗∞`, `333∗∞` and `o∗∞`, and on `222∗` two discs overlapped at long Lengths under a Twist. Both are mended and have their tests. It also found that the plain torus was given a repeat four times too large, as for the Pebbles' four colors.
+
+**How it was checked.**
+
+- *0 and 1, every list:* in Node over all famous orbifolds: every cone, corner and cusp has its badge and no surface is without one; no two discs overlap; a surface without `∗` and `×` has one hand and those with one have both; a badge of order n comes back after an n-th of a turn, a star is its own mirror image and a swirl is not. In the browser some thirty views: the plane, strips, a rosette, the discs, the half-plane, the band, Riemann's sphere, the inverted plane, the projective disc, the ball and three of its maps, the Surface of five.
+- *4 and 6:* listed on every surface, rosettes and friezes too. *5:* `print=wheels` is in the address. *7:* the Lengths of six surfaces swept in steps of .02, no disc changes by more than .05. *9:* a name and nothing else.
+- *3 and 10:* it goes through the exposure and the meters of every print of strands. Its own exposure was not fitted from frames.
+- *8:* what a picture asks for on `3333`'s disc at a phone's size, beside the Quotient there, in thousand corners: under Play 601 for 665, under a zoom 322 for 79, under a drag 888 for 362, and there 953 thousand lines of script for 353. So a drag is dearer.
+- The unit files that name what changed, 22, with the three that open whole pages.
+
+**Not tried.** His devices, Safari, a real graphics card: the pictures came from a software renderer. So nothing is known of how fast it is on his phone. Of its budgets one is set, the view that the gate asks for; the other 137 need a Mac with a card (`QUEUE.md`, item 82).
+
+**His to decide.** Whether it joins the short list, which holds what he named for it; gray or Conway's red at a mirror; what should mark a surface without special points.
+
+**Waiting for his look** · any device: [`3∗3`](https://yaroslavvb.github.io/orbiflow/#k=3*3&print=wheels), [`632`](https://yaroslavvb.github.io/orbiflow/#k=632&print=wheels) beside [`∗632`](https://yaroslavvb.github.io/orbiflow/#k=*632&print=wheels), [`23∞`](https://yaroslavvb.github.io/orbiflow/#k=23i&print=wheels); and on his phone a scroll over [`237`](https://yaroslavvb.github.io/orbiflow/#k=237&print=wheels).

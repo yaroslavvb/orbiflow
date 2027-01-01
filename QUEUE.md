@@ -1493,6 +1493,15 @@ Whatever else git held on his three Macs and `main` did not, 600 old branches, l
 
 **Done when** no branch stands in the table.
 
+### 82. What the Pinwheels left (1 January)
+
+They came out of a cloud session with a software renderer and none of his devices (Hub #702; `REQUESTS.md`, the last entry of that day).
+
+- **Their budgets.** One view has its numbers, the one that the gate asks for. The rest, 46 views on three classes, take a Mac with a card: `node tools/perf/budget.mjs --class all --only '/wheels$' --set '<why>'`.
+- **Their speed on his phone and iPads**, first of all a scroll and Play over `237`, `∗642` and `2.3.30` on the disc: the strands' painter draws them as they move, for the folding one takes no print with a colour for each hand.
+- **Their exposure, fitted from frames**: `tools/perf/motion-naturalness.mjs --fingerprint`. And their row in `PRINT_EDGES` (`src/ghost-model.js`), once measured: until then the meter takes them for the Voronoi.
+- **The spoken word "pinwheels"** is the old print's in `tools/jerk-daily/lib/notes.mjs`, `recheck.mjs` and `typed-reports.mjs`. That is device code, so the change waits for the next one he approves.
+
 ## Waits on his word
 
 - **Targets** (the report's decision 1). His latest words set zero skips and pops except in the Jets, on the

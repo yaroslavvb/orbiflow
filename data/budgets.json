@@ -17,6 +17,12 @@
  "set": [
   {
    "at": "2027-01-01",
+   "build": "c1f2637@dirty",
+   "views": 1,
+   "why": "the Pinwheels came (his word of Fri 1 Jan 2027, \"Build Pinwheels\", Hub #702): the one view of them that the gate asks for"
+  },
+  {
+   "at": "2027-01-01",
    "build": "dev",
    "views": 126,
    "why": "The Waves. They fade at both ends of a quick step, as every other print does, and the script looks for the place in the window that goes the farthest: a tenth to a third more lines in a drag or a zoom, one or two hundredths of a millisecond (Hub #690). What is the same at every pixel is told once a picture, three calls and a tenth of a kilobyte, and a picture of them takes the card about half of its time (Hub #698), which no number here shows"
@@ -128,12 +134,6 @@
    "build": "036388c@dirty",
    "views": 1,
    "why": "a first draw waits until the compiler has a hand free (Hub #667), so that the canvas of the chain is sent once more as it opens: 0.5 to 1 MB"
-  },
-  {
-   "at": "2026-12-31",
-   "build": "036388c",
-   "views": 4,
-   "why": "a sharp hyperbolic picture that moves is drawn in two passes now, its places and then its ink, so that the dearest program of the shutter is built for one kind of picture and not for two: behind the second build a first visit on a Mac, an iPad or an iPhone lost eight pictures and more (Hub #667). So a zoom before the shutter is there, and one that crawls, has one pass of its size more. On an M4, at the size of an iPad, such a picture takes as long as before: 16.2 and 16.3 ms, 8.7 and 9.0, 16.4 and 16.0, by turns. And a first draw waits until the compiler has a hand free, so that the canvas is sent once more as a chain or an open tile opens"
   }
  ],
  "cells": {
@@ -388,6 +388,7 @@
   "desktop pattern/3333/disc/quotient": {"opens":["",0,0,0,0,0,3590000,0,50,540000000,0,0,0],"rest":["chain-gl",0,0,0,0,0,0,0,0,0,8.43,0,0],"drag":["chain-gl on .chain-gl",49.9,38200000,1680000,493,1,102000,0.125,0,0,1260000,16,24],"zoom":["chain-gl on .chain-gl",40.1,44000000,1180000,288,37.5,63000,0.125,0,62800,950000,24,24],"play":["chain-gl on .chain-gl",42.2,34500000,1680000,286,0,101000,0.0833,0,0,822000,6,24]},
   "desktop pattern/3333/disc/scrolls": {"opens":["",0,0,0,0,0,2320000,0,50,692000000,0,0,0],"rest":["2d",0,0,0,0,0,0,0,0,0,9.49,0,0],"drag":["2d-blur on .chain-gl",14,33300000,637,391,1,34200,0.125,0,0,373000,16,24],"zoom":["2d-blur, 2d from 2.11, 2d-blur from 2.07 on .chain-gl",8.67,36700000,277,198,41.2,27300,0.125,0,0,284000,24,24],"play":["2d-blur on .chain-gl",6.17,29600000,633,190,0,32400,0.0833,0,0,121000,6,24]},
   "desktop pattern/3333/disc/weave": {"opens":["",0,0,0,0,0,2550000,0,50,540000000,0,0,0],"rest":["chain-gl",0,0,0,0,0,0,0,0,0,8.43,0,0],"drag":["chain-gl on .chain-gl",20,38600000,37200,387,1,29100,0.125,0,0,870000,16,24],"zoom":["chain-gl on .chain-gl",14.9,44100000,60400,196,37.5,33500,0.125,0,147000,712000,24,24],"play":["chain-gl on .chain-gl",12.2,34900000,38100,186,0,27700,0.0833,0,0,505000,6,24]},
+  "desktop pattern/3333/disc/wheels": {"opens":["",0,0,0,0,0,4550000,0,50,541000000,0,0,0],"rest":["chain-gl",0,0,0,0,0,0,0,0,0,8.43,0,0],"drag":["chain-gl on .chain-gl",41.9,37500000,4560000,679,1,181000,0.125,0,0,3080000,16,24],"zoom":["chain-gl on .chain-gl",33.6,43700000,2920000,458,37.5,95100,0.125,0,148000,592000,24,24],"play":["chain-gl on .chain-gl",30.6,33800000,4590000,417,0,177000,0.0833,0,0,1150000,6,24]},
   "desktop pattern/3333/equi/chain": {"opens":["",0,0,0,0,0,2460000,0,50,540000000,0,0,0],"rest":["chain-gl",0,0,0,0,0,0,0,0,0,8.43,0,0],"drag":["chain-gl on .chain-gl",19,34200000,55900,381,2.08,8930,0.25,0,0,308000,16,24],"zoom":["chain-gl on .chain-gl",15.9,39900000,62400,259,37.5,11100,0.25,0,152000,425000,24,24],"play":["chain-gl on .chain-gl",13.9,32600000,50600,248,1.04,7080,0.0833,0,0,115000,8,24]},
   "desktop pattern/3333/equi/clocks": {"opens":["",0,0,0,0,0,5550000,0,33,557000000,0,0,0],"rest":["2d on .clocks-fold",1,7380000,3,81,0,22300,0,0,0,84400,0,0],"drag":["2d-blur, 2d from 1, 2d-blur from 1 on .chain-gl",11.8,32100000,151,333,5.63,26600,0.125,0,0,209000,16,24],"zoom":["2d-blur, 2d from 2.11, 2d-blur from 2.07 on .chain-gl",8.67,36700000,94.3,206,39.6,24800,0.125,0,0,286000,24,24],"play":["2d-blur on .chain-gl",6.17,29600000,140,199,1.04,25500,0.0833,0,0,115000,8,24]},
   "desktop pattern/3333/equi/draw": {"opens":["",0,0,0,0,0,2430000,0,34,525000000,0,0,0],"rest":["2d on #drawing",0,14800000,0,1,10400,0,0,0,0,707000,0,0],"drag":["2d-blur, 2d from 1, 2d-blur from 1 on .chain-gl",76.1,41100000,77000,793,1210,303000,0.125,0,6630000,2110000,16,24],"zoom":["2d-blur, 2d from 2.11, 2d-blur from 2.07 on .chain-gl",37.8,44500000,34900,456,639,149000,0.125,0,2980000,1660000,24,24],"play":["2d-blur on .chain-gl",75.6,34100000,82000,694,2.08,319000,0.0833,0,7050000,2120000,8,24]},

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { beside, budgetPage, cellOf, cellsOf, dearest, edgesOf, judged, nightOrder, NUMBERS, openedAs, overOf, overWords, packed, PHASES, sampleOf, told, unpacked, viewsOf } from '../tools/lib/budget.mjs';
 import { countingPage, mapOf, UNITS } from '../tools/lib/frame-count.mjs';
+import { takesTc } from '../src/print-kinds.js';
 import { LATER_PRINTS } from '../tools/lib/sharp-layers.mjs';
 import { listsOf } from '../tools/lib/sharp-layers-lists.mjs';
 
@@ -33,11 +34,11 @@ test('a print and a chart that are added to the page are in the table with no ot
   assert.ok(sample.some((v) => /print=moss/.test(v.hash)) && sample.some((v) => /chart=gnomon/.test(v.hash)));
 });
 
-test('a print that came to the list later, as the Waves did, has views of its own wherever the others have them, Time + Color too, and leaves theirs, their order and the ones that the gate asks for as they were', () => {
+test('a print that came to the list later, as the Waves did, has views of its own wherever the others have them, Time + Color too where it takes that, and leaves theirs, their order and the ones that the gate asks for as they were', () => {
   const later = Object.keys(LATER_PRINTS), isLater = (v) => later.includes(new URLSearchParams(v.hash).get('print')), before = viewsOf({ ...lists, prints: lists.prints.filter((p) => !later.includes(p)) });
   assert.deepEqual(views.filter((v) => !isLater(v)), before);
   assert.deepEqual(sampleOf(views).filter((v) => !isLater(v)).map((v) => v.name), sampleOf(before).map((v) => v.name)); assert.equal(sampleOf(views).filter(isLater).length, later.length, 'and one of each');
-  for (const p of later) assert.deepEqual([...new Set(views.filter((v) => new URLSearchParams(v.hash).get('print') === p).map((v) => v.name.split('/')[0]))].sort(), ['far', 'more', 'pattern', 'surface', 'surface-scissors', 'tc', 'unfold-copies', 'unfold-end', 'unfold-opens', 'unfold-tile', 'zip'], p);
+  for (const p of later) assert.deepEqual([...new Set(views.filter((v) => new URLSearchParams(v.hash).get('print') === p).map((v) => v.name.split('/')[0]))].sort(), ['far', 'more', 'pattern', 'surface', 'surface-scissors', ...(takesTc(p) ? ['tc'] : []), 'unfold-copies', 'unfold-end', 'unfold-opens', 'unfold-tile', 'zip'], p);
 });
 
 test('the gate\'s sample is small, begins with what the page opens and with the generators lit, and has every stage, surface, chart and print', () => {

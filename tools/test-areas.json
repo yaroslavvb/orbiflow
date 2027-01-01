@@ -660,6 +660,7 @@
     "src/prints.js": "model",
     "src/programs-ahead.js": "pane",
     "src/quotient-palette.js": "pane",
+    "src/wheels.js": "pane",
     "src/radial-chart.js": "model",
     "src/strand-rails.js": "sphere3d",
     "src/strip-bend.js": "sphere3d",

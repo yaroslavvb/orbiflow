@@ -22,8 +22,8 @@ export { computePrintMenuLayout } from './print-menu-place.js';
 
 /** The prints that are a line of the list only while a link has them in front. */
 const FROM_LINKS = ['drops', 'waves'];
-/** The names that are not a print's id with a capital. (The Waves are `fields`: the word `waves` is the Ripples', and every old link has it for them) */
-const NAMES = new Map([['clocks', 'Swirls'], ['drops', 'Commas'], ['fields', 'Waves'], ['waves', 'Ripples'], ['ripples', 'Still ripples'], ['plane', 'Plain'], ['plain', 'Plain']]);
+/** The names that are not a print's id with a capital. (The Waves are `fields`: the word `waves` is the Ripples', and every old link has it for them; and the Pinwheels are `wheels`, for `pinwheels` are the planks of old links) */
+const NAMES = new Map([['clocks', 'Swirls'], ['drops', 'Commas'], ['fields', 'Waves'], ['waves', 'Ripples'], ['ripples', 'Still ripples'], ['pinwheels', 'Planks'], ['wheels', 'Pinwheels'], ['plane', 'Plain'], ['plain', 'Plain']]);
 /** What the page calls a print, or the coat of the Surface that is none. */
 export const nameOfPrint = (k) => (k ? NAMES.get(k) ?? k[0].toUpperCase() + k.slice(1) : '');
 

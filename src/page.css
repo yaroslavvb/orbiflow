@@ -336,11 +336,10 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
   .print-menu .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
   /* (Jets, Waves and Voronoi share the first line, so the list is no taller for the Waves. On a rosette there is no Voronoi, and the other two share it) */
   .print-menu:has(> .print-opt[data-print="chain"][hidden]) .print-opt[data-print="jets"], .print-menu:has(> .print-opt[data-print="chain"][hidden]) .print-opt[data-print="fields"] { grid-column: span 3; }
-  .print-menu .print-opt[data-print="weave"], .print-menu .print-opt[data-print="pebbles"] { grid-column: span 3; }
   .print-menu:not([data-all="1"]) .print-opt { grid-column: span 3; }
-  /* (Quotient, Pants and Draw share the next line, so the list is no taller for the Pants. Where a surface has no
-     pairs of pants and the Pants are not listed, the other two share it as they did.) */
-  .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="quotient"], .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="draw"] { grid-column: span 3; }
+  /* (Weave, Pebbles and Quotient share a line, and Pinwheels, Pants and Draw the next, so the list is no taller for the Pants and for the Pinwheels. Where a surface has no
+     pairs of pants and the Pants are not listed, the other two share it.) */
+  .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="wheels"], .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="draw"] { grid-column: span 3; }
   .print-menu .print-pair { grid-column: 1 / -1; background: var(--card); }
   .print-menu[data-all="1"] .print-pair > .print-opt { grid-column: auto; flex: 1 1 0; justify-content: center; background: transparent; box-shadow: none; border-radius: 0; }
   .print-menu[data-all="1"] .print-pair > .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
@@ -480,13 +479,13 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
     html:not(.toy) .app .win-foot .print-menu { position: fixed; top: 8px; right: calc(var(--side-w) + var(--pad) + 14px); max-width: 260px; max-height: calc(100vh - 16px - var(--host-foot, 0px)); }
     @supports (height: 100dvh) { html:not(.toy) .app .win-foot .print-menu { max-height: calc(100dvh - 16px - var(--host-foot, 0px)); } }
     @media (max-height: 440px) and (pointer: coarse) {
-      /* (two names to a row, and the first three and the last three of the long list in one, as on a phone upright; its settings stand close
+      /* (two names to a row, and the lines of three that the long list has on a phone upright in one, as on a phone upright; its settings stand close
          together. So all of it is 352 px tall under the Jets, and has room on a phone on its side) */
       html:not(.toy) .app .win-foot .print-menu { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 4px; max-width: 320px; }
       html:not(.toy) .app .win-foot .print-menu .print-opt { grid-column: span 3; }
       html:not(.toy) .app .win-foot .print-menu .print-pair { grid-column: 1 / -1; }
-      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="chain"][hidden])) > :is([data-print="jets"], [data-print="fields"], [data-print="chain"]) { grid-column: span 2; padding: 6px; gap: 6px; }
-      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="pants"][hidden])) > :is([data-print="quotient"], [data-print="pants"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="chain"][hidden])) > :is([data-print="jets"], [data-print="fields"], [data-print="chain"], [data-print="weave"], [data-print="pebbles"], [data-print="quotient"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="pants"][hidden])) > :is([data-print="wheels"], [data-print="pants"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
       html:not(.toy) .app .win-foot .print-menu .print-visc { margin-top: 0; padding-top: 0; padding-bottom: 0; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: fixed; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }

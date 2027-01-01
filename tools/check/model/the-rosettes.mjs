@@ -81,10 +81,10 @@ section('the rosettes', async () => {
     const f = await state(R);
     await R.evaluate(() => window.orbiflow.setPrint('jets')); await jetsUp(R);
     const j = await state(R);
-    // (the page's own long list, of which a rosette shows these five: the Quotient and the Pants, which came to it on 19 and 20 Dec 2026, have nothing to show of one; the Waves, since 30 Dec, go by the piece that the Jets have)
-    const five = ['jets', 'fields', 'scrolls', 'clocks', 'draw'], want = MENU_IDS.map((id) => (five.includes(id) ? id : id + ':no')).join(' ');
+    // (the page's own long list, of which a rosette shows these six: the Quotient and the Pants, which came to it on 19 and 20 Dec 2026, have nothing to show of one; the Waves, since 30 Dec, go by the piece that the Jets have; the Pinwheels have its center)
+    const six = ['jets', 'fields', 'scrolls', 'clocks', 'wheels', 'draw'], want = MENU_IDS.map((id) => (six.includes(id) ? id : id + ':no')).join(' ');
     ok(listed === want && afterWeave === 'jets' && c.print === 'commas' && c.address === 'k=5.&print=commas&marks=0' && cInk > 4 && f.print === 'fluid' && f.address === 'k=5.&print=fluid&marks=0' && j.print === 'jets' && j.address === 'k=5.&print=jets',
-      'the rosette offers Jets, Waves, Scrolls, Clocks and Draw. Weave leaves it unchanged. Commas and Fluid remain available by name, with their addresses and marks preserved.', `(${listed}; the Weave asked for: ${afterWeave}; ${c.address}; ${f.address}; ${j.address})`);
+      'the rosette offers Jets, Waves, Scrolls, Swirls, Pinwheels and Draw. Weave leaves it unchanged. Commas and Fluid remain available by name, with their addresses and marks preserved.', `(${listed}; the Weave asked for: ${afterWeave}; ${c.address}; ${f.address}; ${j.address})`);
   }
 
   // -- the hand: the point is tied to the middle of the picture by a leash (2.304, the same at every zoom), and a

@@ -34,6 +34,9 @@ const FAMILY = {
   // 2026: "Add the pairs of pants view from Klein's surface, and also add extra control (similar to how jets have a
   // control) to let me choose between different pairs of pants")
   pants: 'strands',
+  // (wheels.js: a badge at every special point, whose blades swirl where the plane only turns and stand straight where mirrors meet. His typed word of Fri 1 Jan 2027, "Build Pinwheels", of the pattern study the same day.
+  // The page calls them Pinwheels. The word `pinwheels` of an address is the planks', which left the list on 6 Dec 2026 at his word, and stays theirs)
+  wheels: 'strands',
   fluid: 'flow',
   jets: 'flow',
   // (fields.js: the waves of a differential equation, one of a few to choose from, that keep to the colors and the times of the symmetries. His typed ask of Wed 30 Dec 2026: "implement another layer … with some
@@ -96,10 +99,12 @@ export const takesStep = (kind) => !!COUPLED[kind];
 
 /**
  * What a print has in the copies of a surface's tile that is not in the tile. The Pebbles have inks for them: four on the plain torus, by row and column, and another one where two of them that touch over a mirror
- * would have the same. A weave has the same bands in other colours, where a turn of the pattern carries those of one way onto those of another (weave-copies.js; and on the closed shape one colour to a strand, weave-strands.js).
+ * would have the same. The Pinwheels have one for each hand. A weave has the same bands in other colours, where a turn of the pattern carries those of one way onto those of another (weave-copies.js; and on the closed shape one colour to a strand, weave-strands.js).
  */
-const COPIES = { pebbles: 'inks', kagome: 'bands', weave: 'bands' };
+const COPIES = { pebbles: 'inks', wheels: 'hands', kagome: 'bands', weave: 'bands' };
 export const inksCopies = (kind) => COPIES[kind] === 'inks';
+/** Has a mirror image of the tile other inks than the tile itself? */
+export const inksHands = (kind) => inksCopies(kind) || COPIES[kind] === 'hands';
 export const turnsBands = (kind) => COPIES[kind] === 'bands';
 
 /**
@@ -117,4 +122,7 @@ export const figureStyle = (kind) => (figured(kind) ? kind : 'commas');
 /** The entry of the list that a print is ticked under. */
 export const entryOf = (kind) => (kind === 'kagome' ? 'weave' : kind === 'commas' ? 'drops' : kind);
 /** A frieze opens in none of these, though he may choose one: "freeze groups … only have one nice visualization … should default to the working one" (his note of Fri 4 Dec 2026, 09:13). */
-export const poorOnFrieze = (kind) => isStrands(kind) || isWoven(kind);
+export const poorOnFrieze = (kind) => (isStrands(kind) && !ON_POINTS[kind]) || isWoven(kind);
+/** The prints that stand on the special points alone, a figure to each, and so show a strip, a rosette and a plane alike. */
+const ON_POINTS = { wheels: true };
+export const standsOnPoints = (kind) => !!ON_POINTS[kind];

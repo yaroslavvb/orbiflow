@@ -4,7 +4,7 @@
 // own opening surface among them.)
 const menu = {
   jets: 'Jets', fields: 'Waves', chain: 'Voronoi', scrolls: 'Scrolls', clocks: 'Swirls',
-  weave: 'Weave', pebbles: 'Pebbles', quotient: 'Quotient', pants: 'Pants', draw: 'Draw',
+  weave: 'Weave', pebbles: 'Pebbles', quotient: 'Quotient', wheels: 'Pinwheels', pants: 'Pants', draw: 'Draw',
 };
 export const MENU_IDS = Object.keys(menu);
 export const MENU_LABELS = Object.values(menu);

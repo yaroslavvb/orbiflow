@@ -103,7 +103,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
       if (hash === 'k=3333') { const t = await type(A, '237', '237'); got.push(['typed 237 after it', t.print, 'jets', /(^|&)print=jets(&|$)/.test(t.address), (await listOf(A)).values]); }
       await ac.close();
     }
-    ok(got.every(([hash, p, want, fine, menu]) => p === want && fine && menu === (hash === 'k=5.' ? 'jets fields scrolls clocks draw' : /3333|237/.test(hash) ? LIST : SEEN)), 'an address that names no print opens in the print the page opens in, the Jets (a hyperbolic surface, a sphere, a frieze, a rosette), with that print ticked and named in the address the page then writes; a surface typed on such a page comes up in the Jets too', `(${got.map(([h, p]) => `${h}: ${p}`).join('; ')})`);
+    ok(got.every(([hash, p, want, fine, menu]) => p === want && fine && menu === (hash === 'k=5.' ? 'jets fields scrolls clocks wheels draw' : /3333|237/.test(hash) ? LIST : SEEN)), 'an address that names no print opens in the print the page opens in, the Jets (a hyperbolic surface, a sphere, a frieze, a rosette), with that print ticked and named in the address the page then writes; a surface typed on such a page comes up in the Jets too', `(${got.map(([h, p]) => `${h}: ${p}`).join('; ')})`);
   }
 
   // -- the Fluid: off the list, and still shown by an address that names it, which puts its name back in the list
@@ -123,7 +123,7 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     await fc.close(); await gc.close();
   }
 
-  // -- the Pinwheels: off the list since Sun 6 Dec 2026 (his note of 15:52: "Get rid of the pinwheels category. It's
+  // -- the old Pinwheels, which the page calls Planks since the new ones came on Fri 1 Jan 2027 (`wheels`): off the list since Sun 6 Dec 2026 (his note of 15:52: "Get rid of the pinwheels category. It's
   // not that informative"), and still shown by an address that names them, which puts their name back in the list
   {
     const { ctx: wc, page: Wp } = await open(desk, 'k=2345&print=pinwheels', true, true);
@@ -132,8 +132,8 @@ section('his note of Sat 5 Dec 2026, 16:31: the page opens in the Jets, the Jets
     const s = await state(Wp), l = await listOf(Wp), ink = await inked(Wp, 'c2');
     await pickPrint(Wp, 'jets'); const j = await jetsUp(Wp);
     const l2 = await listOf(Wp);
-    ok(s.print === 'pinwheels' && /&print=pinwheels(&|$)/.test(s.address) && !s.pane && ink > 6 && l.values === LIST + ' pinwheels' && l.names === NAMES + ', Pinwheels' && l.ticked === 'pinwheels' && j && l2.ticked === 'jets' && l2.values === LIST + ' pinwheels',
-      'the Pinwheels have left the list, and the page can still show them: a page opened on an address that names them (print=pinwheels) draws them itself, and its list then has their name at the foot, ticked; the Jets are one tap away', `(${l.names}; ticked ${l.ticked}, then ${l2.ticked}; ${ink} colours)`);
+    ok(s.print === 'pinwheels' && /&print=pinwheels(&|$)/.test(s.address) && !s.pane && ink > 6 && l.values === LIST + ' pinwheels' && l.names === NAMES + ', Planks' && l.ticked === 'pinwheels' && j && l2.ticked === 'jets' && l2.values === LIST + ' pinwheels',
+      'the planks, the old Pinwheels, have left the list, and the page can still show them: a page opened on an address that names them (print=pinwheels) draws them itself, and its list then has their name at the foot, ticked; the Jets are one tap away', `(${l.names}; ticked ${l.ticked}, then ${l2.ticked}; ${ink} colours)`);
     await wc.close();
   }
 

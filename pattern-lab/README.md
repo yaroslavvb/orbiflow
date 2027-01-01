@@ -2,7 +2,7 @@
 
 [Open it](https://yaroslavvb.github.io/orbiflow/pattern-lab/) · [on Spacesheep](https://spacesheep.dev/@yaroslavvb/pattern-lab)
 
-Seven simple patterns beside the Quotient, compared by whether they show which hand a surface has. They are live on every surface of Orbiflow Mini, measured, and set beside what Conway and others drew. It was made for his ask of Fri 1 Jan 2027 ([`REQUESTS.md`](../REQUESTS.md)). Nothing in the app or in Mini has changed for it.
+Seven simple patterns beside the Quotient, compared by whether they show which hand a surface has. They are live on every surface of Orbiflow Mini, measured, and set beside what Conway and others drew. It was made for his ask of Fri 1 Jan 2027 ([`REQUESTS.md`](../REQUESTS.md)). He picked Pinwheels the same day: the full app has them since, in [`src/wheels.js`](../src/wheels.js). Mini has not changed for it.
 
 ## Two things carry every pattern
 
