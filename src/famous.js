@@ -911,7 +911,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     const tEl = elOf(ev);
     if (ev.pointerType === 'mouse' && ev.isPrimary !== false && ev.button === 0 && open && at && tEl && tEl.closest('.famous-sheet')) {
       cancelWheel(true);
-      mouseDrag = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, t0: nowMs() };
+      mouseDrag = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, t0: stamp(ev) };
       mouseDragOn = false;
       mousePts = [{ x: ev.clientX, t: stamp(ev) }];
       return;
@@ -1034,6 +1034,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   let hasTouch0 = false;
   let dragOn = false;
   let touchPts = [];
+  /** When an event was made. How fast a hand went and how long it stood is reckoned by this alone, and not by when the page came to hear of it: on a page that was busy meanwhile a quick swipe was a slow one, which does nothing, and one swipe of two fingers with its tail was two. */
   const stamp = (ev) => (ev && typeof ev.timeStamp === 'number' && ev.timeStamp > 0 ? ev.timeStamp : nowMs());
   /** The board goes back to its place from x, at v0 px a second toward it (the pace the finger left it with); and
    *  with it the next kind's board, where that stood beside it: then the board is the open bag's again. */
@@ -1062,14 +1063,14 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     else { if (pair) unpair(); putAt(board, dragX, 0); }
     return { dir, c, width };
   }
-  /** Commit a finished horizontal swipe/drag to the next category, or settle back to rest. */
-  function finishDrag(dx, dy, t0, pts, endT, now = nowMs(), sweptOverride = null) {
+  /** Commit a finished horizontal swipe/drag, from t0 to endT, to the next category, or settle back to rest. */
+  function finishDrag(dx, dy, t0, pts, endT, sweptOverride = null) {
     const held = dragX, dir = dx < 0 ? 1 : -1, width = els.body && els.body.clientWidth ? els.body.clientWidth : 0;
     const vx = slidePace(pts, endT) * 1000, on = -dir * vx;                 // (px a second: to the right, and toward the next kind)
     const fastRelease = Math.abs(dx) >= SWIPE.far && Math.abs(dy) <= SWIPE.slope * Math.abs(dx) && on >= 240;
     const swept = sweptOverride !== null
       ? sweptOverride
-      : (!(Math.abs(dx) < SWIPE.far || Math.abs(dy) > SWIPE.slope * Math.abs(dx) || now - t0 > SWIPE.ms) || fastRelease);
+      : (!(Math.abs(dx) < SWIPE.far || Math.abs(dy) > SWIPE.slope * Math.abs(dx) || endT - t0 > SWIPE.ms) || fastRelease);
     dragOn = false; dragX = 0;
     // (a board that followed the finger goes on from where it stands, or back to its place)
     if (on > -GLIDE.turn && (swept || (held && slideGoes(held, width, false))) && step(dir, null, held, Math.max(0, on))) return true;
@@ -1128,7 +1129,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     // Fast flicks on macOS can carry an inertial tail past SWIPE.ms; peak step distinguishes flicks from slow crawls.
     const swept = Math.abs(dx) >= SWIPE.far && (lastT - t0 <= SWIPE.ms || peak >= 12);
     const endT = pts.length ? pts[pts.length - 1].t : lastT;
-    if (finishDrag(dx, 0, t0, pts, endT, lastT, swept)) lockWheel(dx < 0 ? 1 : -1, endT, nowMs());
+    if (finishDrag(dx, 0, t0, pts, endT, swept)) lockWheel(dx < 0 ? 1 : -1, endT, nowMs());
   };
   dlg.addEventListener('touchstart', (ev) => {
     if (ev.touches && ev.touches.length === 1) {
@@ -1136,7 +1137,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
       if (dragOn) dropDrag();
       touchX0 = ev.touches[0].clientX;
       touchY0 = ev.touches[0].clientY;
-      touchT0 = nowMs();
+      touchT0 = stamp(ev);
       const tEl = elOf(ev);
       touchIn = !!(tEl && tEl.closest('.famous-sheet'));
       hasTouch0 = true;
@@ -1153,7 +1154,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     // (on the kinds, a finger's swipe up: back down into the bag one came up from. Not where the kinds themselves
     //  have more below to scroll to, and not a slow drag.)
     if (was && touchIn && !at && open && !wasDrag && ev.changedTouches && ev.changedTouches.length === 1 && !(ev.touches && ev.touches.length) && !(pull && pull.state().pulling)) {
-      const dx = ev.changedTouches[0].clientX - touchX0, dy = ev.changedTouches[0].clientY - touchY0, ms = nowMs() - touchT0;
+      const dx = ev.changedTouches[0].clientX - touchX0, dy = ev.changedTouches[0].clientY - touchY0, ms = stamp(ev) - touchT0;
       const more = els.body.scrollHeight > els.body.clientHeight + 1 && els.body.scrollTop + els.body.clientHeight < els.body.scrollHeight - 1;
       if (-dy >= VSWIPE.far && -dy >= VSWIPE.steep * Math.abs(dx) && ms <= SWIPE.ms && !more && dive((-dy / Math.max(60, ms)) * 1000)) { suppressClickUntil = nowMs() + 250; return; }
     }
@@ -1267,14 +1268,13 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   let vAcc = 0, vAccX = 0, vAt = -1e9, vLocked = false, vLockedAt = -1e9, vTaken = 0;
   /** The tail of a swipe that closed the sheet would go on to the page under it, and zoom or slide its picture: it is
    *  kept from the page until it has stopped. */
-  function guardTail() {
+  function guardTail(t0) {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
-    const t0 = nowMs();
     let last = t0;
     const eat = (ev) => {
-      const now = nowMs();
-      if (now - last > VSWIPE.quiet || now - t0 > VSWIPE.guard) { window.removeEventListener('wheel', eat, true); return; }
-      last = now;
+      const t = stamp(ev);
+      if (t - last > VSWIPE.quiet || t - t0 > VSWIPE.guard) { window.removeEventListener('wheel', eat, true); return; }
+      last = t;
       if (ev.cancelable !== false && typeof ev.preventDefault === 'function') ev.preventDefault();
       if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
     };
@@ -1300,17 +1300,17 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
       vLocked = false;
       vAcc = -vTail.carried(); vAccX = 0;
     } else {
-      if (now - vAt > 150) { vAcc = 0; vAccX = 0; }
+      if (t - vAt > 150) { vAcc = 0; vAccX = 0; }
       vAcc += -dy; vAccX += -dx;                                             // (as the fingers go: down is above zero)
     }
-    vAt = now;
+    vAt = t;
     if (Math.abs(vAcc) < VSWIPE.far || Math.abs(vAcc) < VSWIPE.steep * Math.abs(vAccX)) return true;
     const down = vAcc > 0, pace = Math.min(3000, vTail.pace() * 1000 || 0);
     vAcc = 0; vAccX = 0;
     let took = false;
     if (down) {
       if (at) { back(0, pace); took = true; }
-      else { close(); guardTail(); return true; }
+      else { close(); guardTail(t); return true; }
     } else if (!at) took = dive(pace);
     if (took) { vLocked = true; vLockedAt = now; vTaken++; vTail.begin(dy > 0 ? 1 : -1, t); }
     return true;

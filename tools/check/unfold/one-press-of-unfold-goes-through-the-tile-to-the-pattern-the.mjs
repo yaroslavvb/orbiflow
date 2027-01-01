@@ -145,8 +145,11 @@ section('his notes of Thu 10 Dec 2026, 17:28 to 17:31, and of Fri 11 Dec, 10:15 
   // ---- the catalog: two fingers down on a trackpad go up a level, up comes back; the tail of a swipe is no second swipe
   const fs = () => P.evaluate(() => { const s = window.orbiflow.famous.state(); return { open: s.open, level: s.level, cat: s.cat, cameFrom: s.cameFrom, downTo: s.downTo, sliding: s.slide.on, zoom: window.orbiflow.state().zoom }; });
   const box = await P.evaluate(() => { const r = document.querySelector('#famous .famous-sheet').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  // (a trackpad's stream: whole pixels, a little of it across, sixty to the second; `n` events of `dy` each)
-  const pad = async (dy, n = 6) => { await P.mouse.move(box.x, box.y); for (let i = 0; i < n; i++) { await P.mouse.wheel(0.5, dy); await P.waitForTimeout(16); } };
+  // (a trackpad's stream: whole pixels, a little of it across, sixty to the second; `n` events of `dy` each. Each event says when it was made, a sixtieth of a second after the one before, however long the browser takes to hand it over: told the machine's
+  //  own time one swipe with its tail was two on a busy one, with a wait of a tenth of a second somewhere in it, and put the sheet away. So was a finger's quick swipe a slow one, below. One run in five or so, on every tree and machine, until Thu 31 Dec 2026)
+  const handAt = (ms = 0) => { const t0 = Date.now() + ms; return (i) => (t0 + 16 * i) / 1000; };
+  const wheelCdp = await xc.newCDPSession(P);
+  const pad = async (dy, n = 6) => { await P.mouse.move(box.x, box.y); const at = handAt(); for (let i = 0; i < n; i++) { await wheelCdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: box.x, y: box.y, deltaX: 0.5, deltaY: dy, timestamp: at(i) }); await P.waitForTimeout(16); } };
   const calm = async () => { await P.waitForFunction(() => !window.orbiflow.famous.state().slide.on, null, { timeout: 5000 }).catch(() => null); await P.waitForTimeout(320); };
   const w0 = await fs();
   await pad(-24); await calm();
@@ -190,19 +193,19 @@ section('his notes of Thu 10 Dec 2026, 17:28 to 17:31, and of Fri 11 Dec, 10:15 
   const cdp = await xc.newCDPSession(P);
   const sheet = await P.evaluate(() => { const r = document.querySelector('#famous .famous-sheet').getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, h: r.height }; });
   const finger = async (y0, y1) => {
-    const pt = (y) => [{ x: Math.round(sheet.x), y: Math.round(y), id: 1, radiusX: 4, radiusY: 4, force: 1 }];
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(y0) });
-    for (let i = 1; i <= 10; i++) { await P.waitForTimeout(16); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(y0 + ((y1 - y0) * i) / 10) }); }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const pt = (y) => [{ x: Math.round(sheet.x), y: Math.round(y), id: 1, radiusX: 4, radiusY: 4, force: 1 }], at = handAt();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(y0), timestamp: at(0) });
+    for (let i = 1; i <= 10; i++) { await P.waitForTimeout(16); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(y0 + ((y1 - y0) * i) / 10), timestamp: at(i) }); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: at(11) });
     await P.waitForFunction(() => !window.orbiflow.famous.state().slide.on, null, { timeout: 5000 }).catch(() => null); await P.waitForTimeout(300);
   };
-  // (a swipe is told by its pace, and a browser at work for several pages at once can be slow to hand a move over:
-  //  up to three tries each, as the other sections' flicks have)
-  const until = async (want, y0, y1) => { let s = await fs(); for (let i = 0; i < 3 && s.level !== want; i++) { await finger(y0, y1); s = await fs(); } return s; };
+  // (a swipe is told by its pace, which is that of the hand: until Thu 31 Dec 2026 the page took the times at which it came to hear of it,
+  //  src/famous.js, and three tries that this had did not always do on a busy machine. One does now)
+  const swiped = async (y0, y1) => { await finger(y0, y1); return fs(); };
   const f0 = await fs();
-  const f1 = await until(1, sheet.top + 0.7 * sheet.h, sheet.top + 0.25 * sheet.h);
-  const f2 = await until(0, sheet.top + 0.3 * sheet.h, sheet.top + 0.85 * sheet.h);
-  const f3 = await until(1, sheet.top + 0.7 * sheet.h, sheet.top + 0.25 * sheet.h);
+  const f1 = await swiped(sheet.top + 0.7 * sheet.h, sheet.top + 0.25 * sheet.h);
+  const f2 = await swiped(sheet.top + 0.3 * sheet.h, sheet.top + 0.85 * sheet.h);
+  const f3 = await swiped(sheet.top + 0.7 * sheet.h, sheet.top + 0.25 * sheet.h);
   ok(f0.level === 0 && !!f0.downTo && f1.level === 1 && f1.cat === f0.downTo && f2.level === 0 && f2.cameFrom === f1.cat && f3.level === 1 && f3.cat === f1.cat,
     'under a finger: on the kinds a swipe up goes down into the bag of the group on the page; a pull down comes up to the kinds; and a swipe up brings that bag back',
     `(the kinds → ${f1.cat} → level ${f2.level}, from ${f2.cameFrom} → ${f3.cat})`);
