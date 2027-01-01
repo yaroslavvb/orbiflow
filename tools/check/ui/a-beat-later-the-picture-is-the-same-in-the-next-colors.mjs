@@ -16,7 +16,7 @@ const CASES = [
 ];
 const BEAT = 6, WIDE = 160, MOMENTS = [0, 1.5, 3, 4.5], AT_ONCE = [0, 0.5];
 
-/** The picture at four moments of a beat and a beat after each, by the print's own clock, made small: a list of [r, g, b] each, a mean of so many pixels. `clocks`: the scrolls are held at those moments; the Jets run on for some seconds first, or, `fresh`, their time reversal is solved and no more. */
+/** The picture at four moments of a beat and a beat after each, by the print's own clock, made small: a list of [r, g, b] each, a mean of so many pixels. `clocks`: the scrolls are held at those moments; the Jets run on for some seconds first, a time reversal once it is solved, or, `fresh`, it is solved and no more. */
 const beatApart = (page, clocks, fresh = false) => page.evaluate(async ({ clocks, fresh, BEAT, WIDE, MOMENTS }) => {
   const O = window.orbiflow, raf = () => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); });
   const read = async () => {
@@ -31,7 +31,8 @@ const beatApart = (page, clocks, fresh = false) => page.evaluate(async ({ clocks
   };
   const run = async (to) => { for (let left; (left = Math.round(60 * (to - O.jets().clock))) > 0;) { O.jetsStep(Math.min(120, left)); await raf(); } };
   const at = async (t) => { if (clocks) O.clocks(t); else await run(t); return read(); }, seen = [];
-  if (fresh) O.jetsTurn({ solve: true });
+  // (a time reversal is solved first. Else the page goes on with its solve while the clock here is stepped, and the two pictures are of two stages of it: a slow machine hardly gets on meanwhile, and his laptop's M5 failed in four runs of five)
+  if (fresh || O.jetsTurn().wanted) O.jetsTurn({ solve: true });
   const t0 = clocks ? 0.7 : O.jets().clock + (fresh ? 0 : 14);
   for (const more of [0, BEAT]) for (const x of MOMENTS) seen.push(await at(t0 + more + x));
   return { was: seen.slice(0, MOMENTS.length).flat(), now: seen.slice(MOMENTS.length).flat(), text: O.tc().text, problem: O.tc().info.problem, beat: O.tc().beat, period: O.tc().period };
