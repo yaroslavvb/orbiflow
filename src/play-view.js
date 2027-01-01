@@ -136,8 +136,8 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
       || null;
   };
 
-  /** The ball under a flat picture shows its other end: infinity's, as on the inverted plane, or since a hand has turned it over. What goes round its axis against the clock goes with it for who looks on that. */
-  const isFromUnder = () => (riemannViewOf()?.[8] ?? 1) < 0;
+  /** The ball under a flat picture shows its other end: infinity's, as on the inverted plane, or since a hand has turned it over. What goes round its axis against the clock goes with it for who looks on that. (The disc keeps the stand of that ball when a round surface is up, whose Spin is about the middle of the view) */
+  const isFromUnder = () => deps.page.view.m?.kind === 'E' && (riemannViewOf()?.[8] ?? 1) < 0;
 
   const playPoseSig = (m) => {
     const base = playViewSig(m);

@@ -59,13 +59,14 @@ export function createWayLine({ deps, state, view, weaves, picks, goLine, getTcB
   const lineByName = (way, baseLine) => { const line = lineOfPath(way, baseLine); return line && way.kind !== 'deg' ? { ...line, named: way.token } : line; };
 
   /**
-   * Does the ride q go along the way that he chose by its name, whichever copy of that it is on, and whichever way round? (Spin is about the middle of the view, and about no place of the ball. And a way that this view has not, the half-plane's horocycle on the disc say, is kept for one that has it)
+   * Does the ride q go along the way that he chose by its name, whichever copy of that it is on, and whichever way round? (Spin is about the middle of the view, and about no place of the ball. And a way that has no line in this view, the half-plane's horocycle on the disc say, or the one round a mirror's corner at
+   * infinity, has its name while Play goes along the page's own line for it, until a swipe leads it off)
    */
   function isOnChosen(q) {
     const m = deps.page.view.m, way = parseWayDir(state.chosen.dir);
     if (m.kind === 'S' && way.kind === 'spin') return isMiddles(q.axis);
     const own = lineOfPath(way, null);
-    return !own || isAlong(m, q, own, () => getTcBase(m));
+    return own ? isAlong(m, q, own, () => getTcBase(m)) : !q.isSwiped;
   }
 
   /** A tube's ring goes round, against the clock as the band goes to the left, which is Play's own way there: and so under a turn about a point of 22f, which would open it. (The flat strips' ring goes round under theirs too: page-camera.js, turnFlat) */

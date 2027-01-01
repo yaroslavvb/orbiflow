@@ -334,8 +334,8 @@ export function createPlayController(deps) {
       if (q && !q.customV) { forgetLegs(q); q.v = goSpeed(q); }
     },
     playSummary: () => (state.play ? rideSummary(state.play, deps.page.view.m?.kind) : null),
-    /** Which way Play goes (play-told.js, wayOf), or will as soon as the pattern is in sight again. */
-    wayNow: () => { const q = slideThere(); return q && wayOf(q, deps.page.view.m, deps.getDisc()); },
+    /** Which way Play goes (play-told.js, wayOf), or will as soon as the pattern is in sight: on the Surface it waits, and where the page was opened there no slide has set out yet, and the address has said the way. */
+    wayNow: () => { const q = slideThere(); return q ? wayOf(q, deps.page.view.m, deps.getDisc()) : (state.held && !state.held.q && state.told?.way) || null; },
     goLine,
     getPath,
     /** The path's `dir` as he chose it, whatever a hand has made of it since: where Reload leads (page-places.js, centreOnWay). */
