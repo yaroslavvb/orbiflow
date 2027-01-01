@@ -1242,6 +1242,8 @@ Settled by a later note, and kept here because the earlier one is still in the r
 - **The ends of the pane, or its middle?** (Thu 31 Dec 2026, Hub #682.) As a link opens Riemann's sphere, or a disc that stands beside the open controls, the Jets are sharpest in the middle of the pane and soft at its ends: some 9 and 8 % of it, five and three times as coarse. A zoom that comes to rest keeps the pane that its window had since that day,
   on the sphere all of it and on a disc all but a twentieth, and its middle is up to 1.3 times as coarse for that. Shall a link open so too?
 - **Shall a shape that two fingers have twisted stay aside of its place?** (Thu 31 Dec 2026, Hub #688.) On the Surface the place between the fingers stays under them, also as they turn. So after a twist a shape stands aside, some 180 px on an iPad in one of ten sessions by lot, and the target puts it back. Or shall it glide home by itself as they lift?
+- **After a swipe off a way with a name, shall Play go back to that way by itself?** (Thu 31 Dec 2026, Hub #689; older than that.) It does in another kind of chart, after a stop while the picture still runs, and after a drag so far that its line slips. After a swipe off a dot it goes on by the angle. His note of 8 Dec, *"Every time I press play and stop, it starts scrolling in a different direction"*, speaks for the second. One line decides it (`pathMeant`, `src/play-state.js`).
+- **A ball that goes round a named point goes up to five times as fast after a swipe** (the same day, Hub #689): once round in a period, for it turns about no point of the pattern any more. After a swipe off a dot it goes by the pixels. Which of the two shall it be?
 
 ## How this was counted
 
