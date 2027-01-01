@@ -1848,6 +1848,47 @@ test('a picture is in time in WebKit until the next refresh, and in Chrome for a
   }
 });
 
+test('the time that a hand-over has in WebKit is a refresh of the clock there is: of thirty a second, in whole ms, and of a screen that is told only afterwards', () => {
+  // A phone that saves its battery: thirty beats a second, and a pacer that knows no rate under 60. After three seconds the meter knows it (clock-rate.js), and a hand-over has 33 ms.
+  const phone = (ms) => {
+    const mon = createSyncMonitor({ late: true, targetHz: 60, maxClockHz: 120, slowScreens: false }), P = 1000 / 30;
+    for (let i = 0; i < 150; i++) {
+      const t = 1000 + i * P;
+      mon.cardThrough('print', i, t + 0.1); mon.clock(t);
+      if (i) mon.handed(t, i % 20 === 10 && i > 100 ? ms : 2);
+      if (i === 100) mon.reset();
+      const s = mon.frame('pattern', t, 60, 1);
+      mon.cardGiven('print', i + 1, t + 4); mon.ended(s, t + 4);
+    }
+    return [mon.stats().fpsFull, mon.stats().lostPictures];
+  };
+  assert.deepEqual([phone(20), phone(30), phone(36)], [[30, 0], [30, 0], [30, 2]]);
+  // Safari's clock gives whole ms: 17 may have been 16.1
+  const whole = (ms) => {
+    const mon = createSyncMonitor({ late: true, targetHz: 60 });
+    for (let i = 0; i < 60; i++) { const t = Math.round(1000 + i * T); mon.clock(t); if (i) mon.handed(t, i === 40 ? ms : 3); mon.frame('pattern', t, 60, 1); }
+    return mon.stats().lostPictures;
+  };
+  assert.deepEqual([17, 18].map(whole), [0, 1]);
+  // A screen of 100 Hz in Safari, which only beats with nothing drawn can tell, and so after the motion. Counted again the motion has what a page that knew it from the first has: one frame in forty begun 8 ms late and handed over in 4, past the next refresh by more than the clock's own ms, another on time and handed over in 9, before it, and a third that is only begun late
+  const motion = (mon, from) => {
+    for (let k = 0; k < 480; k++) {
+      const t = from + 10 * k + (k % 40 === 21 ? 8 : k % 40 === 7 ? 6 : 0);
+      mon.clock(t);
+      if (k) mon.handed(t, k % 40 === 21 ? 4 : k % 40 === 33 ? 9 : 2);
+      if (k % 2 === 0) mon.frame('pattern', t, 100, 2);
+    }
+    mon.rest('pattern');
+    return from + 4800;
+  }, empty = (mon, from) => { for (let k = 1; k < 16; k++) mon.clock(from + 10 * k); }, make = () => createSyncMonitor({ late: true, targetHz: 60, maxClockHz: 240, slowScreens: false });
+  const after = make(), before = make();
+  empty(after, motion(after, 5000));
+  before.clock(1000); before.frame('pattern', 1000, 100, 2); before.rest('pattern'); empty(before, 1000); before.reset(); motion(before, 5000);
+  const [told, knew] = [after, before].map((mon) => mon.stats());
+  assert.deepEqual([knew.fpsFull, knew.lostPictures, knew.hitches, knew.webkitBegunLate > 20], [50, 6, 12, true]);
+  assert.deepEqual([told.fpsFull, told.lostPictures, told.hitches], [50, 6, 12]);
+});
+
 test('hitches track affected draws across partial losses, long gaps, ring reuse and reset', () => {
   const mon = createSyncMonitor({ ring: 16, late: false, targetHz: 60 });
   const draw = t => mon.frame('pattern', t, 120, 2);
