@@ -7,6 +7,10 @@ import { section, errors, ok, browser, baseFor, recordError } from '../harness.m
 // change of chart, on every kind of surface, at rest and under Play. (The Jets are the fluid's, which has its own way.)
 //   1. No turn of the page's thread that draws a picture links a program, asks the card whether one has linked or whether
 //      it can draw into a texture, or opens a context: each of those waits until the card is through with all it was told.
+//      (Whether it can draw into a texture is asked as a picture begins, since Wed 30 Dec 2026, before anything of that is given to
+//      the card and once it is through with the last: src/card-line.js, early. That stands for nothing. So such a question is
+//      counted where the turn has drawn already. Until Thu 31 Dec it was counted in any turn that drew, and an M5 was the one
+//      card on which the five that the Surface's stage asks fell there.)
 //   2. The picture is drawn all the same while they are made, and with them once they are there.
 //   3. A browser that cannot say when a program is done (Firefox) has them made between the pictures too.
 //   4. What one press can bring is made before it, once nothing has moved for a second; and nothing while anything does, for a
@@ -21,7 +25,7 @@ function watch(cannotSay) {
   let turn = null;
   const now = () => {
     if (!turn) {
-      const t = (turn = { picture: false, list: [], drew: new Map() });
+      const t = (turn = { picture: false, given: false, list: [], drew: new Map() });
       queueMicrotask(() => {
         turn = null;
         if (M.on && t.picture) { M.pictures++; M.list.push(...t.list); }
@@ -34,14 +38,14 @@ function watch(cannotSay) {
   const shown = (cv) => !!cv && cv.isConnected && cv.width * cv.height > 40000;
   over(HTMLCanvasElement.prototype, 'getContext', function (was, a) { const c = was.apply(this, a); if (c && /^webgl/.test(a[0]) && !done.has(c)) { done.add(c); now().list.push('a context'); } return c; });
   over(GL, 'linkProgram', function (was, a) { M.linked++; now().list.push('a program linked'); return was.apply(this, a); });
-  over(GL, 'checkFramebufferStatus', function (was, a) { now().list.push('a texture tried'); return was.apply(this, a); });
+  over(GL, 'checkFramebufferStatus', function (was, a) { if (now().given) now().list.push('a texture tried'); return was.apply(this, a); });
   over(GL, 'getProgramParameter getUniformLocation getAttribLocation getActiveUniform getUniformBlockIndex', function (was, a) {
     const got = was.apply(this, a);
     if (a[1] === DONE) { if (got) done.add(a[0]); } else if (a[0] && !done.has(a[0])) { done.add(a[0]); now().list.push('a program waited for'); }
     return got;
   });
   over(GL, 'viewport', function (was, a) { viewport.set(this, a[2] * a[3]); return was.apply(this, a); });
-  over(GL, 'drawArrays drawElements drawArraysInstanced drawElementsInstanced', function (was, a) { if (shown(this.canvas) && viewport.get(this) > 1000 && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) now().picture = true; if (!shown(this.canvas) || this.canvas.hidden) now().drew.set(this, false); return was.apply(this, a); });
+  over(GL, 'drawArrays drawElements drawArraysInstanced drawElementsInstanced', function (was, a) { now().given = true; if (shown(this.canvas) && viewport.get(this) > 1000 && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) now().picture = true; if (!shown(this.canvas) || this.canvas.hidden) now().drew.set(this, false); return was.apply(this, a); });
   over(GL, 'flush finish', function (was, a) { if (now().drew.has(this)) now().drew.set(this, true); return was.apply(this, a); });
   over(CanvasRenderingContext2D.prototype, 'drawImage fill stroke putImageData', function (was, a) { if (shown(this.canvas)) now().picture = true; return was.apply(this, a); });
   if (cannotSay) over(GL, 'getExtension', function (was, a) { return /parallel_shader/.test(a[0]) ? null : was.apply(this, a); });

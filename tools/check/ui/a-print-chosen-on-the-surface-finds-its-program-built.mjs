@@ -14,8 +14,9 @@ import { base, browser, section, errors, ok, recordError, waitFrames } from '../
 // (Since Thu 24 Dec 2026 every surface opens on the stage, and Unfold has two ways that no closed figure has: the last copies come up over what is there, and the depth of what comes as one thing is laid
 // first. The page draws in them ahead, in its first rest of half a second: gl3-printed.js, draw.first. So the press comes when it has had that rest, and what is counted are the ways that a picture was the
 // first to be drawn in)
+// (ways: all that it has drawn in; drew: those that a picture was drawn in; met: those that a picture was the first to be drawn in)
 const watch = () => {
-  const P = WebGL2RenderingContext.prototype, W = window.__laid = { ways: [], met: [], draws: 0, sheets: 0 };
+  const P = WebGL2RenderingContext.prototype, W = window.__laid = { ways: [], drew: [], met: [], draws: 0, sheets: 0 };
   const source = new WeakSet(), prints = new WeakSet(), slots = new Map([[null, new Set()]]);
   let using = null, corners = null, onto = null, over = false, seen = true;
   const on = (name, first) => { const was = P[name]; P[name] = function (...a) { if (this.canvas.id === 'c3') first(this, ...a); return was.apply(this, a); }; };
@@ -33,6 +34,7 @@ const watch = () => {
     if (!prints.has(using)) return;
     const way = `slots ${[...slots.get(corners)].sort().join('') || 'none'} into ${onto ? 'the shutter' : 'the canvas'}${over ? ', laid over' : ''}${seen ? '' : ', a depth alone'}`;
     if (!W.ways.includes(way)) { W.ways.push(way); if (!ahead) W.met.push(way); }
+    if (!ahead && !W.drew.includes(way)) W.drew.push(way);
     if (!ahead) W.draws++;
     W.sheets += +(mode === gl.TRIANGLE_STRIP);                    // (the whole sheet is the one strip there is)
   };
@@ -51,17 +53,20 @@ section('his ask of Wed 23 Dec 2026, 12:40 (hitches): a print chosen on the Surf
       await page.goto(`${base}#k=${encodeURIComponent(key)}&print=jets&tab=surface`, { waitUntil: 'load' });
       /** Until it has drawn so many times more, and the page has shown it. */
       const drawn = async (n = 3) => { const at = await page.evaluate(() => window.__laid.draws); await page.waitForFunction((to) => window.__laid.draws >= to, at + n, { timeout: 60000 }); await waitFrames(page, 2); };
+      // (slowly, and then fast. Since Sun 27 Dec 2026 a turn of up to some 24 px a picture is drawn onto the canvas itself and smeared from there, and only a faster one into the shutter's own frames (gl3.js, BENT). A card that is late has those for a slow one too, one in time has not)
       const turned = async () => {
-        const b = await page.locator('#c3').boundingBox(), x = b.x + b.width / 2 - 60, y = b.y + b.height / 2;
+        const b = await page.locator('#c3').boundingBox(), x = b.x + b.width / 2 - 200, y = b.y + b.height / 2, at = [];
+        for (let i = 1; i <= 12; i++) at.push([10 * i, 3 * i]);
+        for (let i = 1; i <= 6; i++) at.push([120 + 50 * i, 36 - 6 * i]);
         await page.mouse.move(x, y); await page.mouse.down();
-        for (let i = 1; i <= 12; i++) { await page.mouse.move(x + 10 * i, y + 3 * i); await waitFrames(page, 1); }
+        for (const [u, v] of at) { await page.mouse.move(x + u, y + v); await waitFrames(page, 1); }
         await page.mouse.up(); await drawn(1);
       };
-      const met = () => page.evaluate(() => window.__laid.met);
+      const met = () => page.evaluate(() => window.__laid.met), drew = () => page.evaluate(() => window.__laid.drew);
       // (the figure stands for a moment, and then one frame of it goes through the shutter: gl3.js, warming)
       await page.waitForFunction(() => window.__laid.ways.some((w) => /shutter/.test(w)), null, { timeout: 90000 }).catch(() => {});
       await turned();
-      const jets = await met();
+      const jets = await met(), both = await drew();
       await page.evaluate(() => window.orbiflow.setPrint('quotient')); await drawn(1);
       await turned();
       const quotient = await met();
@@ -72,7 +77,8 @@ section('his ask of Wed 23 Dec 2026, 12:40 (hitches): a print chosen on the Surf
       const whole = await page.waitForFunction(() => window.__laid.sheets > 0, null, { timeout: 90000 }).then(() => true, () => false);
       await waitFrames(page, 4);
       const end = await met(), more = (now, before) => { const l = now.filter((w) => !before.includes(w)); return `${l.length}${l.length ? ': ' + l.join('; ') : ''}`; };
-      ok(jets.length === 2, `${key}: the Jets' figure, turned, is drawn onto the canvas and into the shutter's frames`, `(${jets.join('; ')})`);
+      // (whether a picture was the first in the shutter's frames or not. Since Sun 27 Dec 2026 the page draws there ahead, where it has the time before the first turn, gl3.js, firstDraw: both Apple cards have it, and until Thu 31 Dec they failed this for what is as it should be)
+      ok(both.length === 2, `${key}: the Jets' figure, turned, is drawn onto the canvas and into the shutter's frames`, `(${both.join('; ')}${jets.length < both.length ? '; the page had drawn in one of them ahead' : ''})`);
       ok(quotient.length === jets.length, `${key}: the Quotient, chosen there and turned, is drawn in no way that is new`, `(new ${more(quotient, jets)})`);
       ok(whole && end.length === quotient.length, `${key}: nor is Unfold, to the whole sheet`, `(new ${more(end, quotient)}; ${ahead} drawn in ahead, at rest; the whole sheet ${whole ? 'drawn' : 'not drawn'})`);
     } finally { await ctx.close(); }
