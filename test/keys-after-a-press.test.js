@@ -271,6 +271,26 @@ test('a finger that slides the picture goes on with it while another one rests o
   }
 });
 
+test('so it does where the finger on the key was there first, and trembles, and the iPad told the picture alone that there are two: the pattern and the open tile slide, and the shape and the patch turn, as under one finger', async () => {
+  // (the picture keeps that word to itself. The key hears only of what comes after it, and until Thu 31 Dec 2026 took the two for a slide of its own that had begun at the window's corner: it had the picture's finger let go, and the picture went by the two as by a trackpad's pinch.
+  //  The shape and the patch went by them in any case, as large as the two stood apart)
+  const TWO = (o, front, type, i) => {
+    const on = document.getElementById('info-btn'), a = on.getBoundingClientRect(), c = document.getElementById(front), b = c.getBoundingClientRect(), key = { clientX: a.left + a.width / 2, clientY: a.top + a.height / 2 };
+    const at = { clientX: (key.clientX + b.left + (0.3 + 0.02 * i) * b.width) / 2, clientY: (key.clientY + b.top + 0.5 * b.height) / 2, scale: 1 + 0.03 * i, rotation: 2 * i }, say = (e, kind, more, Kind = Event) => e.dispatchEvent(Object.assign(new Kind(kind, { bubbles: true, cancelable: true, ...more }), more));
+    if (type === 'pointerdown') say(on, type, { pointerId: 8, pointerType: 'touch', isPrimary: true, ...key }, PointerEvent); else { say(c, type, at); if (type === 'gesturechange') say(on, type, at); }
+    return 0;
+  };
+  const SHEET = (o) => [...o.model().st.view, o.state().zoom], STATES_OF = {
+    'the pattern': [CLOCKS, [], 'c2', SHEET], 'the open tile': ['k=3333&print=quotient&tab=surface&dec=0', [run('o.unfold.open()', 20), run('o.unfold.to(0.6)', 150)], 'c3', SHEET],
+    'the shape': [SURFACE, rest(30), 'c3', (o) => { const { az, el, roll, zoom, x, y } = o.stage.view; return [az, el, roll, zoom, x, y]; }], 'the patch': ['k=oo&print=clocks&tab=surface&dec=0', run('o.zip.open()', 90), 'zipc', (o) => { const { q, zoom, lean } = o.zip.state(); return [...q, zoom, ...(lean ?? [])]; }],
+  };
+  await Promise.all(Object.entries(STATES_OF).map(async ([name, [address, opens, front, READ]]) => {
+    const slide = (two) => [opens, ask(READ), two ? ask(TWO, front, 'pointerdown', 0) : rest(1), { act: 'down', x: 0.3, y: 0.5, type: 'touch' }, two ? ask(TWO, front, 'gesturestart', 0) : rest(1), ...Array.from({ length: 16 }, (_, i) => [{ act: 'move', x: 0.3 + 0.02 * (i + 1), y: 0.5, type: 'touch' }, two ? ask(TWO, front, 'gesturechange', i + 1) : rest(1)]), rest(12), { act: 'up', x: 0.62, y: 0.5, type: 'touch' }, rest(60), ask(READ)];
+    const [from, alone] = await walk(address, slide(false), 'ipad-chrome'), said = await walk(address, slide(true), 'ipad-chrome'), both = said.at(-1), off = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    assert.ok(off(alone, from) > 0.1, `${name} goes under one finger: ${alone}`); assert.ok(both.length === alone.length && off(both, alone) < 1e-6, `${name}: ${both.map((v) => v.toFixed(3))}, and under one finger ${alone.map((v) => v.toFixed(3))}`);
+  }));
+});
+
 /**
  * Two fingers that part from their beginning to their end, as Chrome tells of them or as Safari does, at a place that lies so far (`x`, `y`) along the canvas `front` and down it, over the key that `on` finds; or, `isBare`, over that canvas itself, and where the place lies
  * beside it over its middle. (The place is given, since the page in Node has its keys in no true places.)
@@ -282,8 +302,8 @@ const PART = (o, how, front, on, [x, y], isBare) => {
   else { send('gesturestart', { scale: 1, rotation: 0 }); for (let i = 1; i <= 8; i++) send('gesturechange', { scale: 1 + 0.05 * i, rotation: 0 }); send('gestureend', { scale: 1.4, rotation: 0 }); }
   return 0;
 };
-/** How near each of the pictures is, and all that the address says of where they stand. */
-const STANDS_AT = (o) => [o.state().zoom, o.stage.view.zoom, o.zip.state().zoom ?? 0].map((z) => +(+z).toFixed(4)).concat(o.state().address);
+/** How near each of the pictures is, all that the address says of where they stand, and is that what the browser's bar has. */
+const STANDS_AT = (o) => [o.state().zoom, o.stage.view.zoom, o.zip.state().zoom ?? 0].map((z) => +(+z).toFixed(4)).concat(o.state().address, decodeURIComponent(location.hash).slice(1) === o.state().address.replace(/^[^#]*#/, ''));
 test('a whole pinch over a key is the one that the picture under it would have had, and beside the picture the one over its middle: as near, about the same place, as Chrome tells of two fingers and as Safari does; under the scissors, at the end of Unfold, where the Pattern stands in the Surface\'s pane, and over the patch of Zip it up', async () => {
   const CUT = ['k=oo&print=clocks&tab=pattern&dec=1', [], '#c2', 0, '#startover'];
   // (the canvas that has the hand there, which of the three numbers is its own, a key, and the place)
@@ -294,7 +314,7 @@ test('a whole pinch over a key is the one that the picture under it would have h
       const [from, , picture, anew, , key] = said.slice(6 * j, 6 * j + 6), what = `${name}, ${how}`;
       assert.deepEqual(anew, from, `${what}: the same view again`); assert.ok(picture[i] > 1.3 * from[i], `${what}: over the picture from ${from[i]} to ${picture[i]}`);
       if (i === 0) assert.equal(/&(v|pan)=/.test(picture[3]), place[1] > 0, `${what}: about its middle, or about the place on it: ${picture[3]}`);
-      assert.deepEqual(key, picture, `${what}: over ${on}`);
+      assert.deepEqual(key, picture, `${what}: over ${on}`); assert.equal(key[4], true, `${what}: the browser's bar has it once the picture rests`);
     });
   }));
 });

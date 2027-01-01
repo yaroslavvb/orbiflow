@@ -70,7 +70,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     // No preventDefault here: the browser's own mousedown default gives the canvas keyboard focus without
     // drawing a focus ring (a scripted focus() would draw one). Scrolling is already off through touch-action.
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
-    input.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    input.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
     const now = performance.now();
     if (input.pointers.size === 1) {
       stopMotion();
@@ -172,7 +172,8 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
   function onGestureStart(e) { e.preventDefault(); input.gesture = { scale: 1, rot: 0 }; stopMotion(); }
   function onGestureChange(e) {
     e.preventDefault();
-    if (input.pointers.size >= 2) return;        // touch pinch is already handled through pointer events
+    // (a pinch on the glass is heard by its pointers, and a finger that turns the patch while another one rests on a key is no pinch: gl3.js)
+    if (input.pointers.size >= 2 || [...input.pointers.values()].some((p) => p.touch)) return;
     const g = input.gesture || (input.gesture = { scale: 1, rot: 0 });
     const now = performance.now();
     if (e.scale > 0 && e.scale !== 1) { handZooms(e); zoomBy(Math.log(e.scale / g.scale), now); g.scale = e.scale; }

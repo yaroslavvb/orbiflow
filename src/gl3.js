@@ -2441,7 +2441,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }, { passive: false });
   canvas.addEventListener('gesturechange', (ev) => {
     ev.preventDefault();
-    if (pts.size >= 2 || placeHand.on()) return;
+    // (a finger that turns the figure while another one rests on a key or a card is a pointer too: until Thu 31 Dec 2026 an iPad made the figure larger and smaller under it, as the two went apart and nearer)
+    if (pts.size >= 2 || placeHand.on() || [...pts.values()].some((p) => p.soft)) return;
     if (!gest.read(ev)) return;
     const { dZm, dRo } = gest;
     if ((!dZm && !dRo) || screenFixed()) return;

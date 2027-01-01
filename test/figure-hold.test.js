@@ -223,12 +223,12 @@ test('and so has the patch, which the last finger turns by its few px and does n
   });
 });
 
-test('while a finger, or a button, turns the figure a wheel, a trackpad and Safari\'s pinch bring it nearer about its middle, as before', () => {
-  // (held at the cursor it swung about that as it was turned, and stood 225 to 477 px aside for good)
+test('while a finger, or a button, turns the figure a wheel, a trackpad and Safari\'s pinch bring it nearer about its middle, as before; but beside a finger Safari\'s word is of that one and of another that rests on a key, and nothing comes of it', () => {
+  // (held at the cursor it swung about that as it was turned, and stood 225 to 477 px aside for good.  Until later on Thu 31 Dec 2026 the figure was larger by as much as the two went apart)
   const asks = { 'a wheel': (F, P, i) => { if (i % 5 === 0) F.say('wheel', 0, P, { deltaX: 0, deltaY: -120, deltaMode: 0, wheelDeltaY: 120 }); }, 'a trackpad': (F, P) => F.say('wheel', 0, P, { deltaX: 0, deltaY: -3, deltaMode: 0, ctrlKey: true }), 'Cmd and a wheel': (F, P) => F.say('wheel', 0, P, { deltaX: 0, deltaY: -12, deltaMode: 0, metaKey: true }), 'Safari': (F, P, i) => { if (!i) F.say('gesturestart', 0, P, { scale: 1, rotation: 0 }); F.say('gesturechange', 0, P, { scale: 1.02 + i / 20, rotation: 0 }); } };
   for (const make of [(o) => surface('ooo', o), patch]) for (const pointerType of ['mouse', 'touch']) for (const [name, ask] of Object.entries(asks)) withA(make, [{}], (F) => {
     const P = placesOn(F, 5).on[1].slice(); F.say('pointerdown', 1, P, { pointerType }); for (let i = 0; i < 26; i++) { P[0] += 5; F.say('pointermove', 1, P, { pointerType }); if (i > 5) ask(F, P, i - 6); F.frame(); } F.wait(300); F.say('pointerup', 1, P, { pointerType }); stops(F);
-    const s = `${make === patch ? 'the patch' : 'ooo'}, ${pointerType}, ${name}`; assert.ok((make === patch && name === 'a wheel') || F.zoom() > 1.3, `${s}: ${F.zoom()} times`); assert.equal(far(F.aside()), 0, `${s}: ${F.aside().map((v) => v * F.unit)} px`);
+    const s = `${make === patch ? 'the patch' : 'ooo'}, ${pointerType}, ${name}`, isGlass = pointerType === 'touch' && name === 'Safari'; assert.ok((make === patch && name === 'a wheel') || (isGlass ? F.zoom() === 1 : F.zoom() > 1.3), `${s}: ${F.zoom()} times`); assert.equal(far(F.aside()), 0, `${s}: ${F.aside().map((v) => v * F.unit)} px`);
   });
 });
 

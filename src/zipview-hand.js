@@ -264,7 +264,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
 
   /** The hand's listeners, once the stage stands. */
   function listen() {
-    for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown']) els.canvas.addEventListener(type, watchView, { passive: true });
+    // (gesturechange: a trackpad's pinch in Safari, and two fingers that part over the bar or a card beside the patch, which the page tells it in the same words: page-ui-input.js. Until Thu 31 Dec 2026 the address did not hear of them)
+    for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown', 'gesturechange']) els.canvas.addEventListener(type, watchView, { passive: true });
     // (the bubble phase of the canvas's parent, registered after createStage's turning.js: what the hand does here is the last word)
     const turnTarget = els.canvas.parentElement || els.stageEl || els.canvas;
     turnTarget.addEventListener('pointerdown', turnDown);
