@@ -21,15 +21,15 @@ const AGENTS = {
 };
 const AT_HOME = 'http://127.0.0.1:8123/', LIVE = 'https://yaroslavvb.github.io/orbiflow/';
 
-/** What the page finds on a device: its screen, its card and what the browser says of itself (`safari`: his laptop's other one). */
-export function placeOf({ device: id, address, theme, still = false, person = false, live = false, answered = false, safari = false }) {
+/** What the page finds on a device: its screen, its card and what the browser says of itself (`safari`: his laptop's other one; `named`: a card that gives this name, and not the one that such a device has here). */
+export function placeOf({ device: id, address, theme, still = false, person = false, live = false, answered = false, safari = false, named = '' }) {
   const device = DEVICES.find((d) => d.id === id), { name, viewport, dpr, touch, host, hz } = device;
   const isChrome = device.engine === 'chromium' && !safari, { card, vendor } = CLASSES[safari ? 'tablet' : classOf(device)];
   return {
     url: `${live ? LIVE : AT_HOME}${address}`, framed: host === 'frame', driven: !person, isAnswered: answered,
     touches: touch ? 5 : 0,
     screen: { ...viewport, dpr, touch, dark: theme !== 'light', still, beats: (hz ?? 60) / 60 },
-    card: { renderer: card, vendor, compilesBeside: isChrome, timesItself: isChrome },
+    card: { renderer: named || card, vendor, compilesBeside: isChrome, timesItself: isChrome },
     vendor: isChrome ? 'Google Inc.' : 'Apple Computer, Inc.', model: /Pixel \d+/.exec(name)?.[0] ?? '',
     ...AGENTS[safari ? 'safari' : id.split('-')[0]],
   };

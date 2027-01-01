@@ -2,6 +2,7 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { SHEETS_GLSL } from './fluid-sheets.js';
+import { smoothstep } from './gl-math.js';
 import { withFacts } from './gl-utils.js';
 /**
  * The text of a program that is drawn with at one scale, the only one that the page has (fluid-quality.js, MULTISCALE_DEFAULT): without the fine eddies that an enlarged picture and a window have at two. Its noise
@@ -61,13 +62,23 @@ vec4 cubicAt(sampler2D t, vec2 x) {
     + textureLod(t, vec2(m.x, a.y), 0.0) * d + textureLod(t, vec2(m.x, b.y), 0.0) * u) / (c + l + r + d + u);
 }`;
 
+/** An edge in the film's ink is two and a half of its texels wide in the middle, and one in the fluid's own, which goes from cell to cell at every step, four and more (his strip and 442 at one to four times, Mon 28 Dec 2026). So a texel of the film counts for so much of one of the fluid's in the page's measure of sharpness. */
+export const FILM_EDGE = 2.5 / 4;
 /**
- * How a window of finer ink makes an edge of the film's shorter (steepen): `by` times for each of its own pixels that a cell of the film is wide, and `most` times at the most. That begins where a cell is so many pixels wide as the first number of steepFrom says, and all of it is there at the second. In the plane a pixel of the window
+ * How a window of finer ink makes such an edge shorter (steepen): `by` times for each of its own pixels that a cell of the film is wide, and `most` times at the most. That begins where a cell is so many pixels wide as the first number of steepFrom says, and all of it is there at the second. In the plane a pixel of the window
  * is about one of the screen, and a picture that is hardly magnified there is read crisply as it is. A chart that bends the plane (`bends`) shows one as large as two and three of the screen where the plane lies large, and there it begins as soon as a cell is as wide as such a pixel: on the ring a cell of his strip, twelve
  * units long, is 1.3 of them wide, and with the numbers of the plane half of its edges were 3.8 px wide for 2.6 (Thu 31 Dec 2026).
  */
 const STEEP = Object.freeze({ by: 1.4, most: 6 }), FROM = Object.freeze([1.2, 2]), FROM_BENT = Object.freeze([0.9, 1.3]);
 export const steepFrom = (bends) => (bends ? FROM_BENT : FROM);
+/**
+ * So an edge that is seen through a window says nothing of how large the film's cells are there. How long a texel of the fluid's own ink would be, whose edges are as wide: `cell`, how long a cell of the film is, `texel`, how long a pixel of the window, both on the surface. By this the page tells how sharp a film is under a
+ * window (fluid-display-flat.js, fluid-ppt.js). Until Thu 31 Dec 2026 it went by the film's cells, and called his ∗442 on the inverted plane soft, 2.0 px of the screen to a texel, where half of the edges were 1.9 px wide.
+ */
+export function edgeTexel(cell, texel, bends = false) {
+  const wide = cell / texel, all = smoothstep(...steepFrom(bends), wide);
+  return (FILM_EDGE * Math.max(cell, texel)) / (1 + all * (Math.max(1, Math.min(STEEP.most, STEEP.by * wide)) - 1));
+}
 const inGLSL = (x) => x.toFixed(1), rampGLSL = (from) => `smoothstep(${from.map(inGLSL).join(', ')}, wide)`;
 /**
  * An ink of the film where a zoom window magnifies it: `c`, read softly, at the place u of a picture on which the film's cells are `cell` wide in its own coordinates. `grid`: how many

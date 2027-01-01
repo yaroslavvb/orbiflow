@@ -5,7 +5,7 @@
 
 import { ballOf, poseAt, poseBeside } from './ball-near.js';
 import { flag } from './flags.js';
-import { fluidDarkMode } from './fluid-shaders-common.js';
+import { FILM_EDGE, edgeTexel, fluidDarkMode } from './fluid-shaders-common.js';
 import { computeViewportPptGrid } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { planeStood } from './riemann-sheet.js';
@@ -185,8 +185,6 @@ const flatLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBili
  * zooms at which a window opens and shuts where there is no film (plan-fluid-render.js, euclidChildEnter): so a hand that rests there does not open and shut it.
  */
 const FILM_SOFT_PX = 2.5, FILM_STAYS_PX = (FILM_SOFT_PX * 1.08) / 1.25;
-/** An edge in the film's ink is two and a half of its texels wide in the middle, and one in the fluid's own, which goes from cell to cell at every step, four and more (his strip and 442 at one to four times, Mon 28 Dec 2026). So a texel of the film counts for so much of one of the fluid's in the page's measure of sharpness. */
-const FILM_EDGE = 2.5 / 4;
 
 export function renderEuclideanBranch(ctx, frame, out) {
   const { args, W, H, cx, cy, Rpx, curDpr, scaleE, chart, zoom, euclidChartId, subtypeE, picToDom } = frame;
@@ -218,20 +216,19 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null, { near: ctx.flatNear });
   const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
   const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, eChildBlendRaw));
-  const fine = filmed ? ctx.filmGrain(long) / FILM_EDGE : Infinity;                  // (as many texels of the fluid's to a unit of the surface as the film is worth)
+  const cells = filmed ? ctx.filmGrain(long) : 0, fine = cells / FILM_EDGE;           // (how many cells of the film there are to a unit of the surface, and as how many texels of the fluid's own ink they count)
   if (filmed) pptGridOptsE.dyeRes = fine * eMax;
   const inkGridE = filmed ? computeViewportPptGrid(currentDomain, chart, pptGridOptsE) : parentGridE;
-  const fidelityGridE = eChildActive
-    ? computeViewportPptGrid(currentDomain, chart, {
-        ...pptGridOptsE,
-        euclidChild: { active: true, ...zoomGL.rect(), dyeRes: Math.min(zoomGL.dyeRes, fine * zoomGL.rect().span), blendWeight: zoomGL.blendWeight() },
-      })
-    : inkGridE;
+  // (and with the window over that, where it counts for so many a side: of a film by the edges that it draws)
+  const withWindow = (dyeRes) => computeViewportPptGrid(currentDomain, chart, { ...pptGridOptsE, euclidChild: { active: true, ...zoomGL.rect(), dyeRes, blendWeight: zoomGL.blendWeight() } }), span = eChildActive ? zoomGL.rect().span : 0;
+  const fidelityGridE = !eChildActive ? inkGridE : withWindow(filmed ? span / edgeTexel(1 / cells, span / zoomGL.dyeRes, !isPlane) : zoomGL.dyeRes);
+  // (the filter that sharpens a stopped picture, and is made ready while one is worked out, goes by the film's cells, as the page's word did until Thu 31 Dec 2026, and is as strong as it was: fluid-display-scene.js, planShockForFrame)
+  const shockPpt = filmed && eChildActive && (args.paused || args.seeding) ? withWindow(Math.min(zoomGL.dyeRes, fine * span)).centerPpt : fidelityGridE.centerPpt;
   if (filmed) fidelityGridE.simPpt = parentGridE.worstPpt * (DYE_RES / ctx.SIM_RES);
 
   // the picture
   mipFlatDye(ctx, frame, F);
-  beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== PLANE_ID || frame.overlay), fidelityGridE.centerPpt);
+  beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== PLANE_ID || frame.overlay), shockPpt);
   F.skipSymFold = !!(flag('fluid.fusePasses') && !currentDomain.frieze);
   F.mainOutFbo = sceneFboOf(out);
   if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, F.pose);

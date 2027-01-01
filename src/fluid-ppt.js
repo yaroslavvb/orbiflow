@@ -8,6 +8,7 @@ import {
   euclidChartGeom, euclidSubtype, unprojectEuclid, euclidScaleAt,
 } from './euclid-chart.js';
 import { I3, apply3 } from './gl-math.js';
+import { edgeTexel } from './fluid-shaders-common.js';
 import { visibleDisc, HYP_CHILD_FEATHER, screenToWorld, SPHERE_WIN_OPAQUE } from './fluid-child-plan.js';
 import { toWin, shrinkAt } from './fluid-hyp-window.js';
 import { alongRing, besideWaist } from './ring-chart.js';
@@ -303,8 +304,9 @@ function spherePptGrid(chart, opts) {
     const wy = qy * inv;
     const extent = Math.max(Math.abs(wx), Math.abs(wy));
     if (extent >= scChild.halfR) return parentPpt;
-    // (`cell`: as long as a cell of the film that it shows, where time runs backwards)
-    const childStep = Math.max(((2 * scChild.halfR) / scChild.dyeRes) * (2 / (1 + wx * wx + wy * wy)), scChild.cell || 0) * scale * (Gs.chartId === LAMBERT_ID ? Math.sqrt(2 / (1 + pScr[2])) : 1);
+    // (`cell`: how long a cell of the film is that it shows, where time runs backwards. By that where it is the longer, or, `byEdges`, by the edges that the window draws of it)
+    const texel = ((2 * scChild.halfR) / scChild.dyeRes) * (2 / (1 + wx * wx + wy * wy)), { cell = 0, byEdges = false } = scChild;
+    const childStep = (cell > 0 && byEdges ? edgeTexel(cell, texel) : Math.max(texel, cell)) * scale * (Gs.chartId === LAMBERT_ID ? Math.sqrt(2 / (1 + pScr[2])) : 1);
     const weight = sphereDyeCoverage(extent / (2 * scChild.halfR), scChild.blendWeight ?? 1);
     if (spacing) spacing[spacing.length - 1] += (childStep - spacing[spacing.length - 1]) * weight;
     // (as on the hyperbolic plane, blendWithHypChild: what is laid there is what is seen, be it the coarser of the two inks. Until Thu 31 Dec 2026 the finer one was counted. On an iPad 432 had 5.0 px of the

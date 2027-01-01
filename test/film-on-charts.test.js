@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import { flatEngine } from './_fluid-card.js';
 import { streams } from './_film.js';
 import { glsl } from './_glsl.js';
-import { steepFrom } from '../src/fluid-shaders-common.js';
+import { FILM_EDGE, edgeTexel, steepFrom } from '../src/fluid-shaders-common.js';
 import { ZOOM_TURN_SHOW_FS } from '../src/fluid-flat-zoom-shaders.js';
 import { LIGHT_PROGRAM } from '../src/fluid-display-mip.js';
+import { SHOCK_SHADERS, computeShockPlan } from '../src/fluid-shock-gl.js';
+import { euclidChartGeom } from '../src/euclid-chart.js';
 import { filmAlways, filmSides, shownSides } from '../src/plan-film.js';
 import { deviceView } from '../src/device-profile.js';
 import { buildFluidDomain, picToDomMatrix, tcSigOf } from '../src/fluid-domain.js';
@@ -70,25 +72,37 @@ test('a window makes a film\'s edges as short on a chart that bends the plane fr
   for (const cell of [0.6, 0.9, 2, 5]) assert.equal(wide(cell, 1), wide(cell, 0), `${cell} pixels to a cell`);
 });
 
-/** The page's engine as on his laptop, on a card that keeps what it is told, with the whole film of `text` on the surface `sig`: the passes of its last two pictures in `chart`, by their texts, and the piece. */
-function pictureOf(sig, text, chart, zoom = 1) {
+test('the page tells how sharp a film is under a window by the edges that the window draws: as many texels of the fluid\'s own ink, whose edges are four of them wide, as make an edge that wide', () => {
+  assert.equal(FILM_EDGE, 2.5 / 4);
+  for (const bends of [false, true]) for (const cell of [1, 1.31, 2, 4.5, 9]) {
+    const { wide } = edgeIn({ long: [4, 4], sides: [400, 400], film: 100, fine: 100 * cell, slope: 0.3, bends: +bends }), told = 4 * edgeTexel(cell, 1, bends);
+    assert.ok(Math.abs(told / wide - 1) < 0.1, `${bends ? 'bent' : 'the plane'}, ${cell} pixels to a cell: ${wide.toFixed(2)} px wide, and told as ${told.toFixed(2)}`);
+  }
+  // (a film that is finer than the window is not seen finer than that; and by whatever unit both are told the answer is in the same)
+  assert.equal(edgeTexel(0.1, 1), edgeTexel(1, 1)); assert.ok(Math.abs(edgeTexel(0.03, 0.01, true) / edgeTexel(3, 1, true) - 0.01) < 1e-9);
+});
+
+/** The page's engine as on his laptop, on a card that keeps what it is told, with the whole film of `text` on the surface `sig`: the passes of its last two pictures in `chart`, by their texts, and the piece; `stops`: of a print that has stopped by then. */
+function pictureOf(sig, text, chart, zoom = 1, stops = false) {
   const e = flatEngine('desktop', undefined, undefined, 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)'), { f, draws, size: [W, H] } = e, m = makeModel(sig);
   tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
   try {
-    const d = buildFluidDomain(m), set = buildJets(m, d), back = set.jets.map((j) => !!d.tc.vals[j.tcv].r); let clock = 0, gain = 0;
+    const d = buildFluidDomain(m), set = buildJets(m, d), back = set.jets.map((j) => !!d.tc.vals[j.tcv].r); let clock = 0, gain = 0, paused = false;
     const tell = () => { f.setHoldClock(clock); f.setTurn({ on: true, films: true, clock, gain, nozzle: set.radius, jets: set }); };
     const next = () => {
-      clock += 1 / 60; jetPackets(set, clock, 1 / 60, undefined, true).forEach((p, i) => { if (!back[i]) f.queueSplat(p); }); tell(); f.step(1 / 60, { tier: 0 });
+      if (!paused) { clock += 1 / 60; jetPackets(set, clock, 1 / 60, undefined, true).forEach((p, i) => { if (!back[i]) f.queueSplat(p); }); tell(); f.step(1 / 60, { tier: 0 }); }
       e.wait(1000 / 60);
-      f.render({ W, H, dpr: 2, chart, zoom, picToDom: picToDomMatrix(m, d), dark: true, jets: true, tier: 0, kind: 'E', subtype: d.frieze ? 'frieze' : d.rosette ? 'rosette' : 'wallpaper' });
+      f.render({ W, H, dpr: 2, chart, zoom, picToDom: picToDomMatrix(m, d), paused, dark: true, jets: true, tier: 0, kind: 'E', subtype: d.frieze ? 'frieze' : d.rosette ? 'rosette' : 'wallpaper' });
     };
     f.setTuning({ ...JET_ENGINE, multiscale: false }); f.setDomain(d, { preserve: false, burst: false, chart });
     for (let k = 0; k < 3; k++) next();
     assert.ok(f.giveTurnFilm({ ...streams(16, 16, 36), start: clock }), 'the film takes the flow'); for (let k = 0; k < TURN_WALKS; k++) assert.ok(f.walkTurn(k, TURN_WALKS));
     gain = 1; tell(); for (let k = 0; k < 40; k++) next();
+    paused = stops; if (stops) for (let k = 0; k < 10; k++) next();
     draws.length = 0; next(); next();
     const by = (text) => draws.filter((x) => x.src.endsWith(text.slice(-400))).map((x) => x.u), long = [Math.hypot(...d.e1), Math.hypot(...d.e2)];
-    return { long, shown: f.turnStats().shownSides, windows: by(ZOOM_TURN_SHOW_FS), lights: by(LIGHT_PROGRAM[1]) };
+    const { shownSides: shown, inkSides } = f.turnStats(), px = 2 * euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom }).scaleE;
+    return { long, shown, cell: px / Math.min(...shown.map((n, i) => Math.min(n, inkSides[i]) / long[i])), word: f.getFidelityMetrics().centerPpt, windows: by(ZOOM_TURN_SHOW_FS), lights: by(LIGHT_PROGRAM[1]), filters: by(SHOCK_SHADERS.SHOCK_STEP_FS) };
   } finally { tcClear(); e.restore(); }
 }
 
@@ -114,4 +128,13 @@ test('where Riemann\'s sphere shrinks the plane the small picture of its light t
   // (and the fluid's own ink, a square, is read as it was)
   const square = pictureOf('442', 't2.r0.0', 'riemann'), its = square.lights.at(-1);
   assert.deepEqual(its.uSubStep, square.shown.map((n) => (n > its.uSide ? 1 / n : 0)));
+});
+
+test('the filter that sharpens a stopped picture goes by the cells of the film, as it did, and not by the edges that a window draws: 442 at eight times has it as strong as before', () => {
+  // (the page's word on that view goes by those edges since Thu 31 Dec 2026, and says sharp. With its number the filter would have gone out, and the stopped picture would have been another)
+  for (const zoom of [5, 8]) {
+    const { cell, word, filters } = pictureOf('442', 't2.r0.0', 'plane', zoom, true), was = FILM_EDGE * cell, { strength, maxRadius } = computeShockPlan({ ppt: was, paused: true });
+    assert.ok(word < 1 && was > 2, `${zoom} times: ${word} px to a texel by the edges, and ${was} by the cells`);
+    assert.ok(filters.length > 0 && Math.abs(filters[0].uStride - maxRadius) < 1e-3 * maxRadius && Math.abs(filters[0].uShockGain - 0.62 * strength) < 1e-3, `${zoom} times: a reach of ${filters[0]?.uStride} and ${filters[0]?.uShockGain}, for ${maxRadius} and ${0.62 * strength} by ${was.toFixed(2)} px to a texel of the fluid's`);
+  }
 });

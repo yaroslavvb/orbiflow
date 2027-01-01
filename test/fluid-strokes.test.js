@@ -415,8 +415,8 @@ test('the engine makes a film as fine as the view that the display tells it, and
     Object.assign(e, { clock: 0, gain: 0 }); e.put(['2222', 't2.r0.0.0', 'plane']); e.step(); e.frame(); e.solve(); for (let k = 0; k < 60; k++) { e.step(); e.frame(); }
     const { inkSides, shownSides } = e.f.turnStats(); assert.ok(inkSides.every((n, i) => n <= 1.03 * shownSides[i]), `${sizes(e)}`);
   });
-  // (stopped at 1 and shown at 2: his card has a film for that. Another has not, and the meter is told of the film that is there)
+  // (stopped at 1 and shown at 2: his card has a film for that. Another has not, and the meter is told of the film that is there: by its edges, which the window over it draws shorter than its cells. By those it was 2.2 px to a texel until Thu 31 Dec 2026, and is 1.8, for 1.4)
   const near = (e) => { e.solve(); e.zoom = 2; for (let k = 0; k < 5; k++) e.frame(); return e.f.getFidelityMetrics().worstPpt; }, from = (e) => { e.zoom = 2; e.solve(); for (let k = 0; k < 5; k++) e.frame(); return e.f.getFidelityMetrics().worstPpt; };
   const FLAT = ['442', 't2.r0.0', 'plane'], ppt = {}; for (const [who, device] of [['his', LAPTOP], ['another', M4]]) for (const [how, look] of [['zoomed', near], ['near', from]]) with_(FLAT, device, (e) => { ppt[`${who}, ${how}`] = look(e); });
-  assert.ok(Math.abs(ppt['his, zoomed'] - ppt['his, near']) < 1e-9 && ppt['another, zoomed'] > 1.5 * ppt['another, near'], JSON.stringify(ppt));
+  assert.ok(Math.abs(ppt['his, zoomed'] - ppt['his, near']) < 1e-9 && ppt['another, zoomed'] > 1.2 * ppt['another, near'], JSON.stringify(ppt));
 });

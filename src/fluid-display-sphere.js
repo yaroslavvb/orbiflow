@@ -91,8 +91,8 @@ function syncSphereWindow(ctx, frame, F, parentGridS, winGain) {
   );
 }
 
-// How fine the ink stands on the screen with the zoom window over it, at the weight it is shown with.
-function measureWithWindow(ctx, chart, opts, dyeFaceRes, spPlan, sphereZoomGL, blendWeight) {
+// How fine the ink stands on the screen with the zoom window over it, at the weight it is shown with. `byEdges`: of a film by the edges that the window draws, which is the page's word on it, and else by its cells, as the filter goes that sharpens a stopped picture.
+function measureWithWindow(ctx, chart, opts, dyeFaceRes, spPlan, sphereZoomGL, blendWeight, byEdges = false) {
   const film = ctx.turnLayers?.();
   return computeViewportPptGrid(ctx.currentDomain, chart, {
     ...opts, dyeFaceRes,
@@ -102,6 +102,7 @@ function measureWithWindow(ctx, chart, opts, dyeFaceRes, spPlan, sphereZoomGL, b
       halfR: sphereZoomGL.halfR(),
       dyeRes: sphereZoomGL.shownRes(),
       cell: film ? 2 * Math.SQRT2 * Math.max(film.page.half[0] / film.cells[0], film.page.half[1] / film.cells[1]) : 0,
+      byEdges,
       blendWeight,
     },
   });
@@ -229,7 +230,7 @@ function recordSphere(ctx, frame, F, laid, parentGridS, pptGridOptsS) {
   // at its new scale without changing the plan that selected the zoom patch.
   const faceRes = sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES;
   const fidelityGridS = sChildActive
-    ? measureWithWindow(ctx, chart, pptGridOptsS, faceRes, spPlan, sphereZoomGL, sChildBlendRaw)
+    ? measureWithWindow(ctx, chart, pptGridOptsS, faceRes, spPlan, sphereZoomGL, sChildBlendRaw, true)
     : parentGridS;
   recordRenderTransitionsAndMetrics(
     ctx,
