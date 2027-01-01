@@ -127,13 +127,18 @@ export function createPlayDial({ deps, state, view, weaves, goLine, lineNow, lin
 
   /** Which way the page's own line goes, in degrees; and which way the slide does, or would. */
   const ownDir = () => onScreen(computePlayDirDeg({ kind: 'go', ...goLine() }, deps.page.view.m?.kind));
-  const activeDir = () => onScreen(computePlayDirDeg({ kind: 'go', ...lineHere() }, deps.page.view.m?.kind));
+  const dirOf = (line) => onScreen(computePlayDirDeg({ kind: 'go', ...line }, deps.page.view.m?.kind)), activeDir = () => dirOf(lineHere());
 
+  /**
+   * All that the dial shows. isClock: round a named point of a ball, or of the sphere under a plane, does the picture go as a clock does for who looks on? So it does once a hand has turned it so far that the point is behind, for the axis points away from him then. null: the path names no such point.
+   * (Until Fri 1 Jan 2027 the bent arrow went against the clock there, and was turned that way)
+   */
   function pathDial() {
-    const { ticks, lineTicks, tickPoints, lit } = stopsNow(), active = activeDir(), q = slideThere();
-    // (how far it has turned, as the screen has it: Spin from infinity's side goes the other way, and so does a ball at a pace below nought, about the other end of its axis)
-    const turned = q ? ((q.orbitAng || 0) * 180) / Math.PI : 0, isClock = (state.path.dir === 'spin' && view.isFromUnder()) || (deps.page.view.m?.kind === 'S' && state.path.rate < 0);
-    return { ticks, lineTicks, tickPoints, lit, ownDir: ownDir(), activeDir: active, orbitDeg: isClock ? turned : -turned };
+    const { ticks, lineTicks, tickPoints, lit } = stopsNow(), line = lineHere(), q = slideThere(), isBall = deps.page.view.m?.kind === 'S';
+    const isClock = /^orbit/.test(state.path.dir) && line?.axis ? line.axis[2] < 0 : null;
+    // (how far it has turned, as the screen has it: Spin from infinity's side goes the other way, and so does a ball at a pace below nought, about the other end of its axis. A plane's turn has its sense in the angle)
+    const turned = q ? ((q.orbitAng || 0) * 180) / Math.PI : 0, isOther = isClock === null ? (state.path.dir === 'spin' && view.isFromUnder()) || (isBall && state.path.rate < 0) : isClock === (isBall || (line.sense || 1) > 0);
+    return { ticks, lineTicks, tickPoints, lit, ownDir: ownDir(), activeDir: dirOf(line), orbitDeg: isOther ? turned : -turned, isClock };
   }
 
   return { pathLineTicks, pathTicks, ownDir, activeDir, pathDial };

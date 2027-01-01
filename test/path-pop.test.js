@@ -648,6 +648,20 @@ test('another chart under the card has other arrows, and so has a ball that a ha
   const c = cardOver('532', { deps: { getDisc: () => disc } }); try { c.lit(); assert.deepEqual([c.arrow('spin'), c.title('spin')], ['scale(-1 1)', 'Spin around view center']); } finally { c.end(); }
 });
 
+test('round a named point of a ball, or of the sphere under a plane, the bent arrow goes the way that one sees the picture go, also where a hand has turned it so far that the point is behind', () => {
+  // (from behind a turn against the clock goes with it. Until Fri 1 Jan 2027 the arrow went against the clock on both sides)
+  let front = 0, behind = 0;
+  for (const [sig, chart, id] of [['532', 'globe', 'orbit.5'], ['33', 'stereo', 'orbit.3.0'], ['442', 'riemann', 'orbit.4.0'], ['*632', 'riemann', 'orbit.6']]) for (const rate of [1, -1]) for (const far of [0, 0.7, 1.9, 2.8]) {
+    const c = cardOver(sig, { chart }), { rig, ctrl } = c, what = `${sig} ${chart}, ${id} at ${rate}, turned by ${far}`;
+    try {
+      ctrl.setPath({ rate, dir: id }, true); assert.equal(ctrl.goOn(true), true); rig.run(30); for (let i = 0; i < 4 && far; i++) rig.drag({ far: far / 4, way: 1.1 }); rig.run(20);
+      const { axis } = ctrl.getPlay(), isClock = axis[2] < 0, a = c.bent(); rig.run(8); const b = c.bent(); if (Math.abs(axis[2]) < 0.1) continue; if (isClock === rate < 0) front++; else behind++;
+      assert.equal(ctrl.getPath().dir, id, what); assert.deepEqual([a?.isClock, b?.isClock], [isClock, isClock], `${what}: the axis is ${axis}`); assert.ok(Math.abs(b.turned - a.turned) > 0.5 && b.turned > a.turned === isClock, `${what}: turned by ${a.turned}, and then by ${b.turned}`);
+    } finally { c.end(); }
+  }
+  assert.ok(front >= 12 && behind >= 8, `${front} in front, ${behind} behind`);
+});
+
 test('the bent arrow of the dial goes the way that the arrow of the key goes, and is turned that way as Play goes on: Spin with the clock round infinity on the inverted plane, and against it on every ball', () => {
   // (until the afternoon of Thu 31 Dec 2026 it went against the clock on the inverted plane too, beside a key and over a picture that go with it)
   for (const [sig, chart, id, isClock, isOver] of [['442', 'inverted', 'spin', true], ['*632', 'inverted', 'spin', true], ['442', 'riemann', 'spin', false], ['442', 'riemann', 'spin', true, true], ['532', 'globe', 'spin', false], ['*7.', 'riemann', 'cw', true], ['*7.', 'riemann', 'ccw', false], ['ii', 'ring', 'cw', true], ['ii', 'ring', 'ccw', false]]) for (const rate of [1, -1]) {
