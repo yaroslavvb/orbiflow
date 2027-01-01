@@ -21,6 +21,7 @@ import { apply3, invIso, maxAbsDiff3, mul3 } from './gl-math.js';
 import { flipsIso } from './tc-group.js';
 import { jetFrames } from './jet-nozzles.js';
 import { ROSETTE_CELL } from './euclid-rosette.js';
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 
 const TAU = 2 * Math.PI, I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], OPPOSITE = I3.map((x) => -x);
 /** How far the piece is followed in its chart where it has no end: in a cusp or a funnel, and on a ball toward the point opposite its middle. */
@@ -225,6 +226,17 @@ function measure(P) {
 }
 
 const mod = (a, n) => ((a % n) + n) % n;
+/** So many fours of walls there are at the most. */
+export const WALL_FOURS = MAX_FLUID_WALLS / 4;
+/**
+ * The walls as the picture's shader looks for the one that a place is farthest beyond (field-shaders.js, farthest), four at a time: of each the three numbers whose product with the place, a point of the surface's frame, is how far that is beyond it
+ * (`beyond`, below), in three rows of WALL_FOURS times four. Where there is none they are nought, and nothing is beyond that.
+ */
+export function wallFours({ kind, own, walls }) {
+  const out = new Float32Array(12 * WALL_FOURS);
+  walls.slice(0, MAX_FLUID_WALLS).forEach(({ w: [a, b, c] }, i) => { (kind === 'H' ? [a, b, 1 - c] : kind === 'S' ? [a - own[0], b - own[1], c - own[2]] : [a, b, -0.5 * (a * a + b * b)]).forEach((v, e) => { out[4 * WALL_FOURS * e + i] = v; }); });
+  return out;
+}
 /**
  * Which copy of the piece the point x lies in, and where it is at home: { x (its home), vi (the number of the value of that copy) }, and with `G` asked for the
  * motion that brings it home. The shader's own steps (field-shaders.js, homeOf): whole slides of the lattice first, and then over the wall that it is farthest beyond, until it is in.

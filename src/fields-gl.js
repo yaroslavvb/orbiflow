@@ -5,8 +5,10 @@
 // look of the equation (field-look.js). So the law of "Time + Color" holds in every copy, however the field came out, and the picture is as fine at any zoom as the waves are smooth.
 
 import { invIso, mul3, toColMajor3 } from './gl-math.js';
+import { bindUbo, createGlBuffer } from './gl-utils.js';
 import { FIELD_FS, FIELD_INKS } from './field-shaders.js';
 import { createField } from './field-gl.js';
+import { wallFours } from './field-piece.js';
 import { evenTone, manyOf } from './fields.js';
 import { tcLocate, tcViewInto } from './tc-kernel.js';
 import { picToPieceRaw } from './fluid-domain.js';
@@ -27,14 +29,17 @@ function kindOf({ tc, piece, model }, { M }) {
 }
 
 function fieldOn(gl) {
-  const field = createField(gl), tones = new Float32Array(3 * FIELD_INKS), beats = new Float32Array(2 * FIELD_INKS), mat = new Float32Array(9);
+  const field = createField(gl), tones = new Float32Array(3 * FIELD_INKS), beats = new Float32Array(2 * FIELD_INKS), mat = new Float32Array(9), fours = createGlBuffer(gl, gl.UNIFORM_BUFFER, wallFours({ walls: [] }).byteLength);
+  let foursOf = null;
   return {
-    rows: [], bind() {},
+    rows: [fours], bind({ prog, blocks }) { bindUbo(gl, prog, 'FourBlock', 1, blocks); },
     wants: field.wants, take: field.have, isForming: field.isForming, told: field.told, read: field.read,
     before({ set, whole, goesOn, runs, sec, dev }) { field.take(set); field.step({ whole, goesOn, runs, sec, room: wavesSteps(dev) }); },
     tell(u, { set, picToDom, clock = 0, dark = true }) {
       const { piece: P, inks, look, wave, period, extra } = set, phase = 2 * Math.PI * ((clock / period) % 1);
       field.bind(u, UNIT);
+      if (foursOf !== P) { foursOf = P; gl.bindBuffer(gl.UNIFORM_BUFFER, fours); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, wallFours(P)); gl.bindBuffer(gl.UNIFORM_BUFFER, null); }
+      gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, fours);
       gl.uniform1i(u.uLook, look); gl.uniform1f(u.uWave, wave); gl.uniform2f(u.uPhase, Math.cos(phase), Math.sin(phase));
       gl.uniform3fv(u.uEven, evenTone(set, dark)); gl.uniform1f(u.uPiece, P.size);
       gl.uniform1i(u.uInks, set.K); gl.uniform1i(u.uWays, set.seen); gl.uniform1i(u.uBacks, set.seen / set.sides); gl.uniform1i(u.uUsed, set.used); gl.uniform1i(u.uFrom, kindOf(set, picToDom));
@@ -42,7 +47,7 @@ function fieldOn(gl) {
       gl.uniform3fv(u.uTone, tones); gl.uniform2fv(u.uBeats, beats); gl.uniform3i(u.uFamilies, set.families, P.beats, P.step);
       gl.uniform1f(u.uGoldless, P.of > 3 ? 1 : 0); gl.uniform2f(u.uExtra, extra?.[0] ?? 0, extra?.[1] ?? 0);
       if (P.kind === 'E') { gl.uniform2f(u.uMiddle, P.at[0], P.at[1]); gl.uniform2f(u.uAxes, Math.cos(P.turn), Math.sin(P.turn)); gl.uniform3f(u.uRim, P.rim?.x ?? 0, P.rim?.y ?? 0, P.rim?.r ?? 0); }
-      if (P.kind === 'S') { gl.uniform3fv(u.uOwn, P.own); gl.uniformMatrix3fv(u.uIntoPiece, false, toColMajor3(P.In, mat)); }
+      if (P.kind === 'S') gl.uniformMatrix3fv(u.uIntoPiece, false, toColMajor3(P.In, mat));
       return { count: set.K };
     },
   };

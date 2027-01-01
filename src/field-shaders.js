@@ -6,6 +6,7 @@ import { KIND_GLSL } from './field-equations.js';
 import { GLSL_HEAD } from './gl-utils.js';
 import { PIXEL_UNIFORMS, PLACE } from './pixel-place.js';
 import { MAX_FLUID_WALLS as MAX_WALLS } from './domain-capacity.js';
+import { WALL_FOURS } from './field-piece.js';
 
 /** So many inks a picture has at the most, four to a row of the table of the copies. */
 export const FIELD_INKS = 8;
@@ -142,7 +143,7 @@ vec4 softAt(sampler2D t, vec2 p, int tile) {
   vec2 u = (i - 0.5 + w1 / a) / size, v = (i + 1.5 + w3 / b) / size;
   return a.y * (a.x * textureLod(t, u, 0.0) + b.x * textureLod(t, vec2(v.x, u.y), 0.0)) + b.y * (a.x * textureLod(t, vec2(u.x, v.y), 0.0) + b.x * textureLod(t, v, 0.0));
 }
-int timesOf(int kind, int by) { return int(texelFetch(uTimes, ivec2(by, kind), 0).r + 0.5); }
+int timesOf(int kind, int by) { return uKindCount < 2 ? 0 : int(texelFetch(uTimes, ivec2(by, kind), 0).r + 0.5); }
 // (is there such a field? A kind so many beats later; and which ink the piece's color that is so many beats after the field's first is in a copy of that kind)
 bool isThere(int field) { return field < uFamilies.x * uWays && ((uUsed >> field) & 1) > 0; }
 vec4 later(vec4 kind, int beat) { return vec4(by(uBeats[beat], kind.xy), kind.zw); }
@@ -150,21 +151,14 @@ int goesTo(int field, int beat, int kind) { int c = (field % uFamilies.x % (uInk
 `;
 
 /**
- * The place home, over the walls of a flat surface's piece or a ball's, the one that it is farthest beyond first; `kind`: which copy that was. (A hyperbolic piece has the fluid's own search and step.)
+ * The place home, over the walls of a flat surface's piece or a ball's, the one that it is farthest beyond first; `kind`: which copy that was. (A hyperbolic piece has the fluid's own step.)
  * The places are told from the piece's own point.
  */
-const homeOver = (beyond) => `
+const HOME_GLSL = `
 vec3 homeOf(vec3 x, inout int kind) {
   // (between two mirrors of an order of a hundred the far side is a hundred of them away)
   for (int step = 0; step < 128; step++) {
-    float most = 1e-6;
-    int best = -1;
-    for (int i = 0; i < ${MAX_WALLS}; i++) {
-      if (i >= uWallCount) break;
-      vec3 w = uWallW[i].xyz;
-      float d = ${beyond};
-      if (d > most) { most = d; best = i; }
-    }
+    int best = farthest(x, 1e-6);
     if (best < 0) break;
     x = uWallInv0[best].xyz * x.x + uWallInv1[best].xyz * x.y + uWallInv2[best].xyz * x.z;
     kind = timesOf(kind, int(uWallInv1[best].w + 0.5));
@@ -179,6 +173,20 @@ const WALLS_GLSL = `layout(std140) uniform WallBlock {
   vec4 uWallInv2[${MAX_WALLS}];
 };
 uniform int uWallCount;
+`;
+/** The wall that the place x is farthest beyond, by more than `most`, the first of those that are as far; -1: none. Four at a time (field-piece.js, wallFours): one after another they were half of the way home on the plane, and of a surface with many handles more. */
+const FOURS_GLSL = `layout(std140) uniform FourBlock { vec4 uWallX[${WALL_FOURS}]; vec4 uWallY[${WALL_FOURS}]; vec4 uWallZ[${WALL_FOURS}]; };
+int farthest(vec3 x, float most) {
+  int best = -1;
+  for (int i = 0; i < ${WALL_FOURS}; i++) {
+    if (4 * i >= uWallCount) break;
+    vec4 d = x.x * uWallX[i] + x.y * uWallY[i] + x.z * uWallZ[i];
+    vec2 two = max(d.xy, d.zw);
+    float far = max(two.x, two.y);
+    if (far > most) { most = far; best = 4 * i + (d.x == far ? 0 : d.y == far ? 1 : d.z == far ? 2 : 3); }
+  }
+  return best;
+}
 `;
 /** The picture's color at the place z of the piece, in a copy of that kind: read, turned as the copy has it and as the film stands, and lit. `upp`: the surface's measure of one pixel there. */
 const SHOW_GLSL = `
@@ -195,21 +203,23 @@ vec4 shown(vec2 z, int kind, float upp, float cov, float soft, float light) {
 `;
 
 export const FIELD_FS = {
-  H: FIELD_HEAD + PLACE.H.told + SHOW_GLSL + `
+  H: FIELD_HEAD + PLACE.H.told + FOURS_GLSL + SHOW_GLSL + `
 void main() {
 ${PLACE.H.at}  int kind = uFrom;
   for (int step = 0; step < 96; step++) {
     if (step >= uMaxFoldSteps || q.z <= uInradiusCosh) break;
-    int best = worstWall(q);
+    int best = farthest(q, 1e-5 * q.z);
     if (best < 0) break;
     q = overWall(q, best);
     kind = timesOf(kind, int(uWallInv1[best].w + 0.5));
   }
   o = shown(q.xy / (1.0 + q.z), kind, upp, cov, soft, 1.0);
 }`,
-  E: FIELD_HEAD + WALLS_GLSL + PLACE.E.told + homeOver('dot(x.xy, w.xy) - 0.5 * dot(w.xy, w.xy)') + `uniform vec2 uMiddle, uAxes;               // (the piece's own point, and how its frame is turned: field-piece.js, at and turn)
+  E: FIELD_HEAD + WALLS_GLSL + FOURS_GLSL + PLACE.E.told + HOME_GLSL + `uniform vec2 uMiddle, uAxes;               // (the piece's own point, and how its frame is turned: field-piece.js, at and turn)
 uniform vec3 uRim;                       // (a rosette's: its middle, from the piece's own point, and how far out it goes; 0: none)
 uniform ivec2 uRound;                    // (after how many of its slides a kind comes round, either way; 0: there are none)
+// (the kind of n slides that way: their rows stand under the walls')
+int slidesOf(float n, int round_, int row) { float r = max(1.0, float(round_)); return int(texelFetch(uTimes, ivec2(int(n - r * floor((n + 0.5) / r)), uKindCount + row), 0).r + 0.5); }
 ` + SHOW_GLSL + `
 void main() {
 ${PLACE.E.at}  float upp = wallpaperUpp > 0.0 ? wallpaperUpp : 1.0 / max(1e-4, scale * uDpr);
@@ -217,16 +227,15 @@ ${PLACE.E.at}  float upp = wallpaperUpp > 0.0 ? wallpaperUpp : 1.0 / max(1e-4, s
   int kind = 0;
   if (uRim.z > 0.0) { float out_ = length(x.xy - uRim.xy) - uRim.z; cov *= smoothstep(0.0, -0.12 * uRim.z, out_); if (cov <= 0.002) discard; }
   if (uRound.x > 0) {
-    ivec2 n = ivec2(floor(vec2(uInv.x * x.x + uInv.y * x.y, uRound.y > 0 ? uInv.z * x.x + uInv.w * x.y : 0.0) + 0.5));
-    x.xy -= float(n.x) * uE1 + float(n.y) * uE2;
-    int i = n.x % uRound.x, j = uRound.y > 0 ? n.y % uRound.y : 0;
-    kind = timesOf(int(texelFetch(uTimes, ivec2(i < 0 ? i + uRound.x : i, uKindCount), 0).r + 0.5), int(texelFetch(uTimes, ivec2(j < 0 ? j + uRound.y : j, uKindCount + 1), 0).r + 0.5));
+    vec2 n = floor(vec2(uInv.x * x.x + uInv.y * x.y, uRound.y > 0 ? uInv.z * x.x + uInv.w * x.y : 0.0) + 0.5);
+    x.xy -= n.x * uE1 + n.y * uE2;
+    if (uKindCount > 1) kind = timesOf(slidesOf(n.x, uRound.x, 0), slidesOf(n.y, uRound.y, 1));
   }
   x.xy = by(uAxes, x.xy);
   x = homeOf(x, kind);
   o = shown(x.xy, kind, upp, cov, soft, globe * far);
 }`,
-  S: FIELD_HEAD + WALLS_GLSL + PLACE.S.told + 'uniform vec3 uOwn;\n' + homeOver('dot(x, w - uOwn)') + SHOW_GLSL + `uniform mat3 uIntoPiece;
+  S: FIELD_HEAD + WALLS_GLSL + FOURS_GLSL + PLACE.S.told + HOME_GLSL + SHOW_GLSL + `uniform mat3 uIntoPiece;
 void main() {
 ${PLACE.S.at}  int kind = 0;
   vec3 x = homeOf(normalize(uIntoPiece * (uPicToDom * pScreen)), kind);
