@@ -10,6 +10,14 @@ import { inkPitchH } from '../src/fluid-ppt.js';
 import { turnSlots } from '../src/tc-turn.js';
 import { deviceView } from '../src/device-profile.js';
 import { SOFTER } from '../src/plan-late.js';
+import { dyeRes } from '../src/plan-fluid.js';
+import { FAMOUS } from '../src/famous-data.js';
+import { euclidChartsFor, euclidSubtype } from '../src/euclid-chart.js';
+import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
+import { makeModel } from '../src/model.js';
+import { tcTurnings } from '../src/tc-kernel.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
+import { turnFor } from '../src/tc-turn.js';
 
 /**
  * His devices, a laptop with another card than his, a desk with a weak one and a tablet with one: the picture's pixels, and how many a unit of the plane has there at a zoom of 1; how many cells a side the fluid's own ink has on a wallpaper, on a hyperbolic piece and on a face of the ball's cube (plan-fluid.js, dyeRes;
@@ -108,6 +116,45 @@ test('the film is as fine as the picture that is shown and no finer, and that on
     const cap = Math.sqrt(Math.min(free ? Infinity : frame, 1.35 * area(most)) * (Math.max(...shown) / Math.min(...shown)));
     if (need && Math.max(...need) < cap / 1.26 && Math.min(...shown) > 128) assert.ok(shown.every((n, i) => n >= Math.floor(need[i]) - 1) && Math.max(...shown) <= Math.max(256, 1.29 * Math.max(...need)), `${what}: ${need.map((x) => x.toFixed(0))} asked`);
   }
+});
+
+/** How long and how wide the pieces are that a reversal makes of the catalogue's flat surfaces: every way in which their generators can turn time round, with some offsets in halves, thirds, quarters, sixths and twelfths of the period. Each shape once, with one assignment that has it, and the charts that bend it. */
+function bentPieces() {
+  const shapes = new Map();
+  for (const { cat, ascii } of FAMOUS.entries) {
+    if (!['wallpapers', 'friezes', 'rosettes'].includes(cat)) continue;
+    const m = makeModel(ascii), base = baseFluidDomain(m), sig = tcSigOf(m), charts = euclidChartsFor(euclidSubtype(m)).filter((chart) => chart !== 'plane'); if (!base) continue;
+    for (const rev of tcTurnings(base).list.filter((r) => r.some(Boolean))) for (const n of [2, 3, 4, 6, 12]) for (let j = 0; j < 4; j++) {
+      let x = Math.floor((j * n ** rev.length) / 4); const said = `t${n}.${rev.map((r) => { const v = x % n; x = Math.floor(x / n); return (r ? 'r' : '') + v; }).join('.')}`;
+      tcClear(); tcSet({ ...tcParse(said), sig }); const d = buildFluidDomain(m); if (!turnFor(d)) continue;
+      const long = [Math.hypot(...d.e1), Math.hypot(...d.e2)], key = `${long.map((v) => v.toFixed(3))}|${charts}`;
+      if (!shapes.has(key)) shapes.set(key, { name: `${ascii} ${said}`, long, charts, domain: { kind: 'E', rosette: d.rosette, frieze: d.frieze, e1: d.e1, e2: d.e2 } });
+    }
+  }
+  tcClear();
+  return [...shapes.values()];
+}
+
+test('on every chart that bends the plane the picture of a film lies as the piece does, whatever a reversal makes of it: with as many texels as a square had there neither way of it is much coarser than the other, and it is as fine as the film where these are enough', () => {
+  // (until Thu 31 Dec 2026 it was a square: of ∗2222 in sixths of a period, 2.83 long and 16.97 wide, it had 283 texels to a unit one way and 47 the other, where the film has 120. Every edge across that way had a comb of teeth, on Riemann's sphere, the inverted plane, the projective disc and a strip's ring)
+  const pieces = bentPieces(), of = (long) => Math.max(...long) / Math.min(...long), seen = new Set(); let laid = 0;
+  assert.ok(pieces.length >= 24 && pieces.some(({ long }) => of(long) > 5.9) && pieces.filter(({ long }) => of(long) > 1.3).length >= 14, pieces.map(({ name, long }) => `${name}: ${long.map((x) => x.toFixed(2))}`).join('; '));
+  for (const { long, charts } of pieces) if (of(long) > 1.3) for (const chart of charts) seen.add(chart);
+  assert.deepEqual([...seen].sort(), ['inverted', 'proj', 'riemann', 'ring'], 'long pieces are shown on all four');
+  for (const [device, { dev: its }] of Object.entries(DEVICES)) for (const { name, long, charts, domain } of pieces) for (const chart of charts) for (const level of [0, 1, 2]) for (const near of [false, true]) {
+    const dev = { ...its, level }, ink = dyeRes(its, { domain, chart, zoom: 1, tier: level, dyeOnlyNow: false, DYE_RES_FLAT: its.isPhone ? 256 : 512, DYE_RES: 512, domHx: 0.96, domHy: 0.96, displayFilter: 'catmull', stepRate: 1, lastCanvasW: 3434, lastCanvasH: 1816, powerVrD: device === 'Pixel 10', inkPitch: 0 });
+    const most = filmSides(dev, long, turnSlots(6), ink), shown = shownSides(dev, { need: null, long, ink, film: most, near }), film = its.vast ? filmAlways(dev, long, turnSlots(6), ink, 'E') : filmSides(dev, long, turnSlots(6), ink, shown);
+    const what = `${device}, level ${level}${near ? ', near' : ''}: ${name} on ${chart}, ${long.map((x) => x.toFixed(2))}, film ${film}, shown ${shown}`, [a, b] = shown.map((n, i) => n / long[i]), fine = film.map((n, i) => n / long[i]);
+    // (as many texels as the picture of a square piece has there)
+    const square = shownSides(dev, { need: null, ink, film: Array(2).fill(Math.sqrt(area(most))), near }), many = area(square), short = Math.min(...shown);
+    // (neither way coarser than the film; or, where it has more than they are, than as many texels are laid evenly. His laptop alone, whose film does not go by the view, has a sixth fewer where a square took three readings of the film a place, and these take nine)
+    const even = Math.sqrt(many / (long[0] * long[1])), less = its.vast && Math.min(...film) <= 1.024 * square[0] ? 0.9 : 0.97;
+    for (const [i, n] of [a, b].entries()) assert.ok(n > less * Math.min(fine[i], even, 2048 / Math.max(...long)), `${what}: ${n.toFixed(0)} texels to a unit, and the film has ${fine[i].toFixed(0)} cells`);
+    if (short > 128) { assert.ok(Math.min(a, b) > 0.97 * Math.max(a, b), `${what}: ${a.toFixed(0)} texels to a unit along, and ${b.toFixed(0)} up`); assert.ok(area(shown) <= (its.vast ? 1.05 : 1.01) * many, `${what}: ${square} in a square`); }
+    if (of(long) < 1.001) assert.deepEqual(shown, square, what);
+    laid++;
+  }
+  assert.ok(laid > 2000, `${laid}`);
 });
 
 test('at a lower level of the quality there is less to walk in a frame, and less to a picture of the film; and level 1, which every drag brings to a tablet or a phone, changes nothing there', () => {

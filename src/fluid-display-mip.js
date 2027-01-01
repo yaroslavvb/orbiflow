@@ -23,7 +23,7 @@ uniform sampler2D uStars;                // (the sparks and the specks, where th
 uniform float uStarGain;
 uniform float uSide;
 uniform float uDarkMode;
-uniform float uSubStep;
+uniform vec2 uSubStep;                   // (how far apart the four places of a cell are that it is the mean of, along the picture and up)
 out vec4 o;
 ` + SRGB_GLSL + `
 void main() {
@@ -78,6 +78,15 @@ function linMipTarget(ctx, linMip, wrapMode, side) {
 }
 
 /**
+ * How far apart, along and up, the four places stand whose mean a cell of the small picture is: a texel of the ink, where that has more of them than the small one has cells. The picture of a film may be long and have four texels to a cell that way (plan-film.js, shownSides): there
+ * they stand half of the cell apart, and each is the mean of two. (By a texel two rows of the four would be left out, and what is as thin as they are would come and go in the light)
+ */
+function placesApart({ w = 0, h = 0 }, side) {
+  const least = w === h ? 0 : 0.5 / side;
+  return [w, h].map((n) => (n > side ? Math.max(1 / n, least) : 0));
+}
+
+/**
  * The small picture of the light of the ink in `srcObj`, with its coarser copies; null where there is none yet. It has a target of its
  * own, and leaves it bound: make it before the frame's scene is begun (beginTwoDBloomScene), and not between that and its picture.
  */
@@ -102,10 +111,7 @@ export function prepareLinMip(ctx, srcObj, darkMode, wrapMode) {
     gl.uniform1f(u.uStarGain, stars ? ctx.sparks.inkGain : 0);
     gl.uniform1f(u.uSide, side);
     gl.uniform1f(u.uDarkMode, darkMode);
-    if (u.uSubStep != null) {
-      const srcW = srcObj.w || side;
-      gl.uniform1f(u.uSubStep, srcW > side ? (1.0 / srcW) : 0.0);
-    }
+    if (u.uSubStep != null) gl.uniform2f(u.uSubStep, ...placesApart(srcObj, side));
     gl.bindVertexArray(ctx.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     setMipFilter(gl, target, true);

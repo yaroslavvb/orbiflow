@@ -120,7 +120,7 @@ export function gridOfWhole({ softer, inkPart }, grid) {
  * piece where its two inks meet, and the zoom window's own ink where it meets the same film's (its shownTex()).
  * Gives the first, or null: what draws a flat or a hyperbolic piece has it from ctx.displayDye() from here on, and the
  * ball is handed it, a cube. Where no film is shown both are the fluid's own, and nothing is drawn here. `need`: how many texels the screen asks
- * for along the piece and up (plan-film.js), or null: as many as the fluid's ink has; `near`: the plane is so near that a window would be there without the film; `fine`: on the ball, how many of its cube's texels to a radian the screen can show (0: all of them). The ball's and the window's are drawn on the scratch picture that their ink's step keeps (the ball's dyeTmpCube, the window's dyeTmpFbo),
+ * for along the piece and up (plan-film.js), or null: as many as the fluid's ink has, laid as the piece lies; `near`: the plane is so near that a window would be there without the film; `fine`: on the ball, how many of its cube's texels to a radian the screen can show (0: all of them). The ball's and the window's are drawn on the scratch picture that their ink's step keeps (the ball's dyeTmpCube, the window's dyeTmpFbo),
  * so neither of those takes memory of its own. The window's is a pass over its ink at the ink's own size: 2.0 ms of a frame at
  * the laptop's size on an M4, 0.4 to 0.6 at the iPad's, 0.1 to 0.2 at a phone's (tools/perf/frame-passes.mjs, Sun 20
  * Dec 2026).

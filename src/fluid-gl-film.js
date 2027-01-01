@@ -110,7 +110,7 @@ export function installFilm(ctx) {
     /** What carries all that is carried on a flat or a hyperbolic piece: the wind of the last step where it had one (ctx.windFbo), else the flow. */
     carrier() { const { windFbo, velFbo } = ctx; return windFbo && windFbo.w === ctx.SIM_RES ? windFbo : velFbo.read; },
     // What is shown of a film is a picture of its own, never laid into the fluid's ink (fluid-turn-gl.js). Before a frame is drawn,
-    // turnShow makes the picture of the piece: both its inks are the film's, and it has as many texels as the screen asks for (`need`: [along, up], plan-film.js; null: as the fluid's ink has. `near`: the plane is so near that there would be a zoom's window without the film; `fine`, `isWindowed`: showTurnFilm, fluid-display-child.js); on the ball it
+    // turnShow makes the picture of the piece: both its inks are the film's, and it has as many texels as the screen asks for (`need`: [along, up], plan-film.js; null: as many as the fluid's ink has, laid as the piece lies. `near`: the plane is so near that there would be a zoom's window without the film; `fine`, `isWindowed`: showTurnFilm, fluid-display-child.js); on the ball it
     // is a cube. displayDye gives it to what draws a flat or a hyperbolic piece, and the ball is
     // handed it (fluid-display-sphere.js); turnLayers gives a zoom window what it was made of. A frame that did not ask shows the fluid's own.
     turnShow(need = null, { near = false, fine = 0, isWindowed = false } = {}) {

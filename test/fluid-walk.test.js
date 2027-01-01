@@ -1002,6 +1002,23 @@ test('the two inks are asked for as a zoom\'s window reads them by both ways tha
   tcClear();
 });
 
+test('where a chart bends the plane, and nobody says how many texels the screen has for a piece, all that a film goes through lies as the piece does: its pictures, the two inks of a frame, the depths by which each is made in two goes, the picture of both, and what a film leaves in the fluid\'s own ink', () => {
+  // (until Thu 31 Dec 2026 the two inks and the picture of them were squares there: 640 by 640 texels for a piece six times as long as it is wide, and the film itself went by the coarser way of that)
+  for (const [sig, text, ratio] of [['*2222', 't6.0.r1.r0.0', 6], ['*∞∞', 't6.r1.r0', 1 / 4], ['442', 't2.r0.0', 1], ['*4.', 't2.r0.r0', 1]]) {
+    const s = lay(sig, text), { d, turn, set } = s, p = account(s), { ctx, film } = p, name = `${sig} ${text}`; let its = {};
+    Object.assign(ctx, { DYE_RES: 1024, isInkOld: () => false }); ctx.dyeFbo.write = p.createFbo(1024, 1024); ctx.dyeFbo.swap = () => {};
+    for (let k = 0; k < 1500 && !(its.blown && its.keep); k++) its = p.go(set, 1 / 60, 1);
+    const lies = ([w, h], what) => assert.ok(Math.abs((h / w) / ratio - 1) < 0.04, `${name}, ${what}: ${w} by ${h}`), { inkSides, shownSides } = film.stats();
+    lies(shownSides, 'what is shown'); lies(inkSides, 'the film'); assert.ok(shownSides[0] * shownSides[1] <= 1.005 * 640 * 640, `${name}: no more than a frame may walk, ${shownSides}`);
+    for (const one of ['blown', 'caught']) { assert.deepEqual(its[one].told.uSides, shownSides, `${name}, ${one}`); assert.deepEqual([its[one].into.w, its[one].into.h, its[one].depths], [...shownSides, shownSides], `${name}, ${one}, and its depths`); }
+    assert.deepEqual([its.show.told.uSides, [its.show.into.w, its.show.into.h]], [shownSides, shownSides], `${name}: the picture of both`); assert.deepEqual(its.grow.told.uSides, inkSides, `${name}: a picture of the film`);
+    assert.deepEqual(film.layers().sides, shownSides); film.layers().cells.forEach((n, i) => assert.equal(n, Math.min(shownSides[i], inkSides[i]), `${name}: the cells that a window is told`));
+    // (and what the film leaves is as large as the fluid's own ink, a square on every piece)
+    p.passes.length = 0; film.leaveInk(ctx, d); assert.deepEqual([p.passes[0].prog, p.passes[0].told.uSides, p.passes[0].reads.uBlown.of], ['show', [1024, 1024], 'blown'], `${name}: what is left`);
+  }
+  tcClear();
+});
+
 test('where a zoom\'s window is made of the two inks they are worked out as far beside the piece as it may read them, on a print that stands too; and a frame without one does not make them again', () => {
   // (it takes the mean of four places a quarter of its pixel off, as long as the next pixel is less than thirty cells away on the piece: up to fifteen of them, and two more are the cubic's)
   assert.match(WINDOW_FILM_GLSL, /many = wide < 30\.0 \?/); assert.match(WINDOW_FILM_GLSL, /vec2 a = 0\.25 \* \(x \+ y\), b = 0\.25 \* \(x - y\);/);

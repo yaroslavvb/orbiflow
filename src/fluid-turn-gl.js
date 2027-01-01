@@ -39,7 +39,7 @@ import { I3, toColMajor3, clamp01 } from './gl-math.js';
 import { isTargetWhole, layDepth, probeFormat } from './gl-utils.js';
 import { theLine } from './card-line.js';
 import { TURN_SOLVE, TURN_SHOTS, TURN_FLOWS, turnEvery, turnSlots, turnNeed, turnLag, turnOdd, turnTimes, turnBracket } from './tc-turn.js';
-import { LEAST, filmDev, filmSides, filmAlways, filmFlowMost, shownSides, windowSide } from './plan-film.js';
+import { LEAST, filmDev, filmSides, filmAlways, filmFlowMost, shownAs, shownSides, windowSide } from './plan-film.js';
 import { TURN_ON, TURN_FREE, KIND } from './fluid-turn-shaders.js';
 import { STRETCH, STRETCHES, HALF_STEP, EDGES } from './fluid-walk-shaders.js';
 import { createMouths } from './fluid-mouths-gl.js';
@@ -488,7 +488,7 @@ function createRing({ gl, createFbo, forgotten }) {
  *   walk(ctx, turn, domain, k, all)   once a period of the flow is there: the film's ink with no step of the fluid, the k-th of `all` walks. Gives whether it was done
  *   read(ctx, turn, domain, asked), give(ctx, turn, domain, kept)   the flow of a period as numbers, or null, and such a flow in the place of one that is to be found (fluid-turn-film.js). The second gives whether it did; both not on a ball
  *   show(ctx, turn, domain, { need, near, fine, isWindowed, own, stars, shine })   before a frame is drawn: the two inks at the clock's time (the layers), and the picture of the piece
- *                             that is of both. `need`: how many texels it wants along and up, to have one to a pixel of the screen (plan-film.js); `near`: the plane is so near that there would be a zoom's window without the film; `fine`: on the ball, how many texels of its cube to a radian the screen can show (0: all); `isWindowed`: a zoom's window is made of the two inks as well; `own`: the fluid's own
+ *                             that is of both. `need`: how many texels it wants along and up, to have one to a pixel of the screen (plan-film.js; null: as many as the fluid's ink has, laid as the piece lies); `near`: the plane is so near that there would be a zoom's window without the film; `fine`: on the ball, how many texels of its cube to a radian the screen can show (0: all); `isWindowed`: a zoom's window is made of the two inks as well; `own`: the fluid's own
  *                             ink as it is shown without a film, over which the film's picture comes in; `stars`: the sparks and the specks alone, or null, and `shine`, how much
  *                             of them is shown (on the ball neither is given). Gives that picture, or null where nothing of the film is shown: the fluid's own is then the picture.
  *   layers()                  what a zoom window makes its picture of, after a show() that gave one: { shown, blown, caught, sides, cells, finer, gain, much, page, tellPartner } (the first on a flat or a hyperbolic piece; the next two, on the ball, pictures of
@@ -606,7 +606,7 @@ export function createTurnGL({ gl, program, free = program, createFbo, leaving =
    */
   function sidesOf(ctx, turn, domain, ball) {
     const dev = filmDev(ctx), long = longOf(ctx, domain, ball), slots = turnSlots(turn.period), ink = ball ? ball.inkSide() : ctx.DYE_RES, film = filmSides(dev, long, slots, ink), was = filmKey === layerPiece ? layerSides : null;
-    const shown = shownSides(dev, { need: ball ? ball.texelsShown(seen.need?.[0]) : seen.need, ink, film, near: seen.near, was, ball: !!ball });
+    const shown = shownSides(dev, { need: ball ? ball.texelsShown(seen.need?.[0]) : seen.need, long: shownAs(domain.kind, long), ink, film, near: seen.near, was, ball: !!ball });
     return { film: dev.vast ? filmAlways(dev, long, slots, ink, domain.kind) : seen.asked ? filmSides(dev, long, slots, ink, shown) : film, shown };
   }
   /** The programs that a film draws with on such a piece. */

@@ -6,7 +6,8 @@
 //                                             `vast`, whether its card is one of the few that have much more room and time than what is strong already, and, where the page has made the picture softer for a card that is late, `part`, the part of a side that its inks have left (plan-late.js, SOFTER)
 //   filmAlways(dev, long, slots, ink, kind)   the same on a card that has the room for a film that is as fine as it can ever be shown, whatever the view
 //   filmFlowMost(dev)                         the most cells a side of its pictures of the flow and the wind, of which it has six to one of the ink
-//   shownSides(dev, { need, ink, film, near, was, ball })   those of the picture of the piece that is shown, where the screen asks for `need` = [along, up] of them (null: as many as the fluid's own `ink` has), `film` is what the film may have at the most,
+//   shownAs(kind, long)                       how a piece of that kind lies on the picture that is shown: [along, up]
+//   shownSides(dev, { need, long, ink, film, near, was, ball })   the sides of that picture, where the screen asks for `need` = [along, up] of them (null: for as many as the fluid's own `ink` has, laid as `long` says), `film` is what the film may have at the most,
 //                                             the last one had `was` (null: there was none), and the plane is so near that there would be a window of finer ink without the film (`near`); `ball`: the piece is one of the ball's
 //   windowSide(dev)                           how fine a ball's zoom window makes its picture of the film
 //
@@ -51,9 +52,11 @@ export function filmSides(dev, [along, up], slots, ink, shown = null) {
  * card keeps that, for this has its price: at a zoom of 1 a walk reads nine places of the film for one, a tenth of a frame, and each picture of it has up to four times the texels.
  */
 export function filmAlways(dev, long, slots, ink, kind) {
-  const film = filmSides(dev, long, slots, ink), nearest = kind === 'H' ? [1, 1] : long;                 // (a hyperbolic piece is shown on a square picture)
-  return filmSides(dev, long, slots, ink, shownSides(dev, { need: nearest.map((x) => 1e6 * x), ink, film, near: kind === 'E', ball: kind === 'S' }));
+  const film = filmSides(dev, long, slots, ink), nearest = shownAs(kind, long).map((x) => 1e6 * x);
+  return filmSides(dev, long, slots, ink, shownSides(dev, { need: nearest, ink, film, near: kind === 'E', ball: kind === 'S' }));
 }
+/** How long and how wide a piece of that kind lies on the picture that is shown: as on the surface; but a hyperbolic one on a square, for the display's programs are told one side of that. */
+export const shownAs = (kind, long) => (kind === 'H' ? [1, 1] : long);
 
 /** The longer side of the picture that is shown goes by these steps. */
 const STEPS = [256, 320, 400, 512, 640, 800, 1024, 1280, 1600, 2048];
@@ -85,13 +88,29 @@ const OF_FILM = 1.35;
  * A texel to a pixel of the screen, and up to a step more, where there is time and film for it: one picture gives way to a finer one as soon as it has less than that, and to a coarser one when that has a quarter more. So a zoom that goes to and fro changes nothing, and the picture that goes
  * and the one that comes both have all that the screen shows.
  */
-export function shownSides(dev, { need = null, ink, film, near = false, was = null, ball = false }) {
+export function shownSides(dev, { need = null, long = [1, 1], ink, film, near = false, was = null, ball = false }) {
   // (what the inks have left of a side, `left`, is of the sides that the whole picture has: the fluid's own ink has given it up already)
-  const { part: left = 1 } = dev, [along, up] = need || [ink / left, ink / left], long = Math.max(along, up), part = Math.min(along, up) / long;
-  const texels = Math.min(near && strong(dev) && !levelsDown(dev) ? Infinity : frameOf(dev, ball), OF_FILM * film[0] * film[1]), most = Math.sqrt(texels / part);
-  if (!need && long <= most) return [ink, ink];
-  const whole = Math.min(least(1.25 * long, most), Math.max(least(long, most), was ? Math.max(...was) / left : 0)), side = left < 1 ? even(left * whole) : whole;
-  return [along, up].map((x) => Math.max(LEAST, x === long ? side : even((side * x) / long)));
+  const { part: left = 1 } = dev, texels = Math.min(near && strong(dev) && !levelsDown(dev) ? Infinity : frameOf(dev, ball), OF_FILM * film[0] * film[1]);
+  if (!need) return asManyAsInk(dev, long, ink / left, film, texels).map((x) => Math.max(LEAST, even(left * x)));
+  const [along, up] = need, longer = Math.max(along, up), part = Math.min(along, up) / longer, most = Math.sqrt(texels / part);
+  const whole = Math.min(least(1.25 * longer, most), Math.max(least(longer, most), was ? Math.max(...was) / left : 0)), side = left < 1 ? even(left * whole) : whole;
+  return [along, up].map((x) => Math.max(LEAST, x === longer ? side : even((side * x) / longer)));
+}
+/** So much finer than a picture of it may a film be for each place of that to be one reading of it all the same, where the flow does not draw it out (fluid-walk-shaders.js, sides). */
+const ONCE = 1.024;
+/**
+ * On a chart that bends the plane the same piece lies large here and small there, and no number says what the screen asks for. So the picture has as many texels as the fluid's own ink, a square of `side`, or as a frame may walk (`texels`); and they lie as the piece does, `long` = [along, up], each as long as it is wide on the
+ * surface. Until Thu 31 Dec 2026 they lay in a square whatever the shape of the piece, and "Time + Color" makes one up to six times as long as it is wide: of ∗2222 in sixths of a period the film has 120 cells to a unit, and the picture had 283 one way and 47 the other. Every edge that ran across that way had teeth like a comb's.
+ *
+ * On one of the largest cards the film does not go by the view, and a place of a picture that is coarser than it both ways is nine readings of it and not three. The square had all of the film across a long piece, and so three. So such a piece has all of the film both ways where that is as many texels, as ∗2222 in sixths has it and
+ * his strip on its ring, and else a sixth fewer of them than the square, as 2222 in sixths has it. With as many texels a frame of that took a T4 a seventh longer than with the square, and with all of the film, a quarter more of them, a tenth.
+ */
+function asManyAsInk(dev, [along, up], side, film, texels) {
+  const square = side * side <= texels ? side : least(side, Math.sqrt(texels));
+  const laid = (part) => { const each = Math.min(square * Math.sqrt(part / (along * up)), MOST_FILM / Math.max(along, up)); return [each * along, each * up]; };
+  if (!dev.vast || Math.min(...film) > ONCE * square) return laid(1);
+  const once = film.map((n) => 2 * Math.ceil(n / (2 * ONCE)));
+  return once[0] * once[1] <= 1.05 * square * square ? once : laid(0.83);
 }
 const even = (x) => 2 * Math.round(x / 2);
 

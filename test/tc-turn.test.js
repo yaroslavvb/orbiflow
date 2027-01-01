@@ -663,7 +663,9 @@ test('a step in two parts, and a step at a standing clock, take no picture off t
 
 test('the picture that is shown has a size of its own: as fine as the screen asks, made of both inks again from the film as soon as that changes, with no step between; and nothing of it is drawn into the fluid\'s ink', () => {
   for (const [sig, text] of [['*642', 'c2.0.0.1_t2.r0.0.1'], ['fff', 't2.r0'], ['*442', 't4.r1.0.r2'], ['*∞∞', 't2.r0.r0']]) {
-    const { d } = lay(sig, text), p = filmOnPaper(d), H = d.kind === 'H';
+    const { d } = lay(sig, text), p = filmOnPaper(d), H = d.kind === 'H', [along, up] = H ? [1, 1] : [Math.hypot(...d.e1), Math.hypot(...d.e2)];
+    // (as many texels as a square of that side has, laid as the piece lies: the strip here is two by three. Until Thu 31 Dec 2026 it was that square, whatever the piece)
+    const laid = (side) => [along, up].map((x) => 2 * Math.round((side * x) / Math.sqrt(along * up) / 2));
     for (let k = 0; k < 60 * (turnFor(d).period * 1.6 + 1) && !p.film.stats().ready; k++) p.step();
     assert.ok(p.film.stats().ready, `${sig}: a period of the film is kept`);
     const look = (what, need, near) => {
@@ -676,10 +678,10 @@ test('the picture that is shown has a size of its own: as fine as the screen ask
       if (H && layers.length) assert.equal(layers[1].pictures.uLut.w, p.ctx.SIM_RES);
       return { size: [shown.w, shown.h], drawn: layers.length };
     };
-    assert.deepEqual(look('as fine as the ink', null), { size: [512, 512], drawn: 2 }, sig);
-    assert.deepEqual(look('the same moment again', null), { size: [512, 512], drawn: 0 }, `${sig}: a frame of a stopped print takes the same two`);
+    assert.deepEqual(look('as fine as the ink', null), { size: laid(512), drawn: 2 }, sig);
+    assert.deepEqual(look('the same moment again', null), { size: laid(512), drawn: 0 }, `${sig}: a frame of a stopped print takes the same two`);
     p.dyeGrid(640);
-    assert.deepEqual(look('the frame that gives the ink another grid', null), { size: [640, 640], drawn: 2 }, sig);
+    assert.deepEqual(look('the frame that gives the ink another grid', null), { size: laid(640), drawn: 2 }, sig);
     p.dyeGrid(1024);
     const fine = look('a screen that asks for more', [1120, 1680], true);
     assert.deepEqual(fine, { size: [1066, 1600], drawn: 2 }, `${sig}: as many texels as the film may have`);
