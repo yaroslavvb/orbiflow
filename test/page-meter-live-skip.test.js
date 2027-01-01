@@ -9,7 +9,7 @@ import { createSkipMeterAudit } from '../src/skip-meter-audit.js';
 
 function play(t, hz, stream) {
   const pace = { hz, div: hz / 60 }, pacer = { hz: () => hz, div: () => pace.div };
-  let now = 1000, at = now, tick, handover, finish, keepGoing = true, notices = 0;
+  let now = 1000, at = now, tick, handover, finish, keepGoing = true, notices = 0, isPicture = true;
   const after = [], paints = [], receipts = [];
   t.mock.method(performance, 'now', () => now);
   t.mock.method(globalThis, 'setTimeout', () => 0); // no later fade can rescue the mark
@@ -17,7 +17,7 @@ function play(t, hz, stream) {
     pacer, now: () => now,
     requestFrame(cb) { tick = cb; return 1; }, cancelFrame() {},
     onClock() {}, onHandover(cb) { handover = cb; },
-    beforeFrame: () => ({ run: true, keepGoing, pace }),
+    beforeFrame: () => ({ run: isPicture, keepGoing, pace }),
     createFrameEndClock: ended => ({
       arm(n) { finish = () => ended(n, now); },
       after(fn) { after.push(fn); },
@@ -53,6 +53,13 @@ function play(t, hz, stream) {
     finish();
     while (after.length) after.shift()();
   }
+  /** The beat without a picture between two, on a screen of 120 Hz. */
+  function between() {
+    isPicture = false; now = Math.max(now, at + 1000 / 120);
+    tick(at + 1000 / 120);
+    while (after.length) after.shift()();
+    isPicture = true;
+  }
   function expectOneMore(opts) {
     meter.paintLatency(true); // routine refresh moments before the skip
     const n = meter.syncMon.skips(), hits = meter.syncMon.hitches(), sent = notices, before = paints.length;
@@ -69,7 +76,7 @@ function play(t, hz, stream) {
     assert.ok(m.writes > 0 && m.maxWaitMs >= 0);
     assert.equal(m.pendingMs, undefined);
   }
-  return { meter, frame, expectOneMore, paints, receipts };
+  return { meter, frame, between, expectOneMore, paints, receipts };
 }
 
 test('Safari Play tells of late starts beside the line, and not as hitches on it, and clears them on reset', t => {
@@ -116,6 +123,25 @@ test('Safari Play tells of late starts beside the line, and not as hitches on it
   assert.match(paints.at(-1), /fps\* · 0 hitches · 0 pops$/);
   assert.equal(meter.toplineReading().lateStarts, 0);
   assert.equal(meter.syncApi().get().mark.dot, 'muted');
+});
+
+for (const pane of ['pattern', 'surface']) test(`120 Hz · ${pane}: the line is painted with a picture, and never in the beat between two`, t => {
+  // (each loss changes the count, the rate and the color, and all of them back again: on his laptop each of those was a frame of its own, and cost the next picture a refresh)
+  const { meter, frame, between, paints } = play(t, 120, pane);
+  let inBetween = 0;
+  for (let i = 0; i < 600; i++) {
+    frame(i % 12 === 7 ? { late: 12 } : {});
+    // (what comes of a timer, and so at any moment: the mark that goes from red to amber, the reading of Time + Color)
+    if (i % 60 === 20) meter.schedulePaintLatency(true);
+    const before = paints.length;
+    between();
+    inBetween += paints.length - before;
+    if (i % 60 === 50) meter.schedulePaintLatency(true);
+  }
+  assert.ok(meter.syncMon.hitches() >= 40, `${meter.syncMon.hitches()} hitches`);
+  assert.ok(paints.length >= 30 && paints.length <= 65, `the line was painted ${paints.length} times in ten seconds: four times a second, and twenty times for a timer`);
+  assert.equal(inBetween, 0);
+  assert.equal(meter.getSkipMeter().canvas, meter.syncMon.skips(), 'and what it says is the count');
 });
 
 for (const hz of [60, 120]) {

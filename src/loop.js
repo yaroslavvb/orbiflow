@@ -153,6 +153,7 @@ export function createFrameLoop(initialOpts = {}) {
     if (!frameEnd) {
       frameEnd = makeFrameEnd((serial, at) => {
         if (onFrameEnd) onFrameEnd(serial, at, drawT, drawStart, drawEnd);
+        layBeside();
       });
     }
     return frameEnd;
@@ -341,11 +342,38 @@ export function createFrameLoop(initialOpts = {}) {
   }
   const notOverdue = (k) => { clearTimeout(overdue.get(k)); overdue.delete(k); };
 
+  /**
+   * As later(), for what one sees change again and again while pictures move (the line at the top): it is done right after the next picture, and goes over to the screen with it. later() has its turn in the beat without a picture, and there
+   * such a change is a frame of its own to the browser, in which nothing is new but that. On his laptop, on a panel of 120 Hz, macOS then kept the next picture back for a refresh. The line told of that loss, in red, was painted anew for
+   * the count, for the rate, for the color and once more as they went back, and so it went on by itself: from 01:28 to 01:39 on Fri 1 Jan 2027 689 losses, each of one refresh, and nine or ten pictures apart or a multiple of that, which
+   * is how often the line is painted. (That this was the cause is read off those times. His screen has to show it.)
+   */
+  const beside = new Map();
+  let besideTimer = 0;
+  function withPicture(key, fn) {
+    const k = String(key);
+    if (typeof fn !== 'function') return () => {};
+    if (!isMultiBeatPacing() || !(inTick || raf)) return later(k, fn);
+    beside.set(k, fn);
+    // (where no picture comes any more)
+    if (!besideTimer) besideTimer = setTimeout(() => { besideTimer = 0; layBeside(true); }, 250);
+    return () => cancelLater(k);
+  }
+  function layBeside(anyway) {
+    // (the next beat is at the door: the picture that is drawn in it takes it along)
+    if (!beside.size || (anyway !== true && raf && isFrameHandoverPending())) return;
+    clearTimeout(besideTimer); besideTimer = 0;
+    const all = [...beside.values()];
+    beside.clear();
+    for (const fn of all) { try { fn(0); } catch (err) { reportErr(err); } }
+  }
+
   function cancelLater(key) {
     const k = String(key);
     notOverdue(k);
-    const existing = slackByKey.get(k);
-    if (!existing) return false;
+    const waited = beside.delete(k), existing = slackByKey.get(k);
+    if (waited && !beside.size) { clearTimeout(besideTimer); besideTimer = 0; }
+    if (!existing) return waited;
     slackByKey.delete(k);
     const idx = slackQueue.indexOf(existing);
     if (idx >= 0) slackQueue.splice(idx, 1);
@@ -474,6 +502,7 @@ export function createFrameLoop(initialOpts = {}) {
       drawStart = startedAt;
       drawEnd = now();
     }
+    if (beside.size) ensureFrameEnd().after(layBeside);      // (where nobody has asked for this frame's end: armFrameEnd)
 
     if (ctx.keepGoing || requested) {
       scheduleNextTick('continue');
@@ -603,6 +632,7 @@ export function createFrameLoop(initialOpts = {}) {
 
   /** Release timers, pending frame, visibility listener, and MessageChannel (important in Node tests). */
   function close() {
+    beside.clear(); clearTimeout(besideTimer); besideTimer = 0;
     paused = false;
     pausedWithPending = false;
     if (raf) { canFrame(raf); raf = 0; }
@@ -635,6 +665,7 @@ export function createFrameLoop(initialOpts = {}) {
     later,
     soon,
     afterPicture,
+    withPicture,
     cancelLater,
     armFrameEnd,
     setPacer,
@@ -669,6 +700,7 @@ export const request = (reason) => loop.request(reason);
 export const later = (keyOrFn, fnOrBudget, maybeBudget) => loop.later(keyOrFn, fnOrBudget, maybeBudget);
 export const afterPicture = (key, fn, budgetMs) => loop.afterPicture(key, fn, budgetMs);
 export const soon = (key, fn, withinMs, budgetMs, ownMs) => loop.soon(key, fn, withinMs, budgetMs, ownMs);
+export const withPicture = (key, fn) => loop.withPicture(key, fn);
 export const cancelLater = (key) => loop.cancelLater(key);
 /**
  * Whether the browser's frame of time `t` is a picture's turn, by the page's one pacer: for all that draws beside the

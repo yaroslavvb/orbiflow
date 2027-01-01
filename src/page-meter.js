@@ -1,7 +1,7 @@
 // page-meter.js — Top-bar sync/fidelity/latency meter & readback/probe scheduling extracted from page.js.
 
 import { setFramesAhead, framesAhead, isFrameHandoverPending, requestBeat } from './ahead.js';
-import { loop, later } from './loop.js';
+import { loop, later, withPicture } from './loop.js';
 import { isTypingTarget, nowMs, screenDensity } from './browser.js';
 import { perf } from './perf.js';
 import { errorOf } from './gl-utils.js';
@@ -66,7 +66,7 @@ export function resolveToplineDefault({
 const APPLE_KEYS = /Mac|iPhone|iPad|iPod/.test((typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent)) || '');
 const TOPLINE_HINT = ` ${APPLE_KEYS ? '\u2318D' : 'Ctrl+D'} puts this line away, and brings it back.`;
 const FPS_W = 412, FPS_H = 16;
-const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
+const METER_MAX_AGE_MS = 250, METER_INTERVAL_MS = METER_MAX_AGE_MS;      // (the line is painted four times a second at the most, and at once for the first loss after a while without one. Until Fri 1 Jan 2027 it was 150 ms where there was time over: loop.js, withPicture, has why less is better)
 const QUALITY_NAMES = ['high', 'medium', 'low', 'lowest'];
 const FIDELITY_POLL_MIN_MS = 120;
 const FIDELITY_IDLE_POLL_MIN_MS = 1000;
@@ -459,7 +459,7 @@ export function createPageMeter(deps) {
 
   function schedulePaintLatency(force = false) {
     if (force) pendingLatencyForce = true;
-    later('meter.paint', paintLatencyTask);
+    withPicture('meter.paint', paintLatencyTask);
   }
 
   function syncChanged() {
@@ -616,9 +616,9 @@ export function createPageMeter(deps) {
     onFrameEnd: (n, at, drawT, start, end) => {
       if (syncMon.ended(n, at, frameNote, drawT, start, end)) syncChanged();
       syncRebuildsSeen = sceneStats.fullRebuilds;
-      // At 120 Hz the meter waits for a beat with no draw. During slow Play every
-      // callback can need a draw, so that beat may never come. After timing the
-      // frame, service just the overdue meter. Keep expensive probes deferred.
+      // At 120 Hz the line is painted with a picture (loop.js, withPicture). At 60
+      // it waits for time left over, and during slow Play none may come. After timing
+      // the frame, service just the overdue meter. Keep expensive probes deferred.
       if (!toplineOff && (isolatedSkip || at - lastMeterRefresh >= METER_MAX_AGE_MS) &&
           !isFrameHandoverPending() && loop.cancelLater('meter.paint')) paintLatencyTask();
     },
