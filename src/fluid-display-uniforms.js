@@ -94,7 +94,8 @@ export function bindHypScreenUniforms(ctx, frame, F, u, outW, outH, box = null) 
   gl.uniform2f(u.uInvPxScale, W / outW, H / outH);
   bindDeepUniforms(gl, u, G);
   bindRadialUniform(gl, u, G);
-  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((wPx / frame.W) / (outW / W)));
+  // (as the picture's own whole size would take the ink's light, whether this target is smaller or the whole picture is: `activeDrs`)
+  if (u.uCoarser != null) gl.uniform1f(u.uCoarser, Math.log2((wPx / (frame.activeDrs || 1) / frame.W) / (outW / W)));
   if (u.uDomCenter != null) gl.uniform2f(u.uDomCenter, ctx.domCx, ctx.domCy);
   if (u.uDomHalf != null) gl.uniform2f(u.uDomHalf, ctx.domHx, ctx.domHy);
 }

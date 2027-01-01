@@ -4,7 +4,7 @@ import { CADENCE_BURST_LEN } from './fidelity.js';
 
 const childBlendOf = (fm) => (Number.isFinite(fm?.childBlend) ? fm.childBlend : 0);
 
-export function createSceneSample({ meter, paintMode, isMobileFidelityDevice }) {
+export function createSceneSample({ meter, strokeNow, isMobileFidelityDevice }) {
   const { fidelity, scheduleFidelityReadback } = meter;
 
   /** The rhythm of the flow's pictures: how many steps of the solver each frame shows. */
@@ -50,7 +50,7 @@ export function createSceneSample({ meter, paintMode, isMobileFidelityDevice }) 
       return;
     }
     const curW = box?.width > 0 ? box.width : fm.wPx, curH = box?.height > 0 ? box.height : fm.hPx, { zoomRatio, flowPx } = camMotion;
-    const busy = !!(f.playCtrl.getPlay()?.kind === 'go' || paintMode() || fstate.didMove || f.zoomActiveGlobal || slidingNow
+    const busy = !!(f.playCtrl.getPlay()?.kind === 'go' || strokeNow() || fstate.didMove || f.zoomActiveGlobal || slidingNow
       || hadQualityTransition || fstate.restSnap || disc.moving() || disc.holding() || f.glide);
     const mobile = isMobileFidelityDevice();
     const inRhythm = f.activeDraw && !pausedNow && fstate.fluidRunning && !hadQualityTransition && !f.dimensionsChanged;

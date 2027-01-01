@@ -31,6 +31,8 @@ export function createPageFidelity(deps) {
   // (a drag paints: the Fluid, the Jets and the Clocks with their pencil on, and Draw with any tool but the hand: draw-ui.js)
   const fluidMotion = (fluid) => fluid?.gl?.getMotionStats?.() ?? fluid?.stats?.();
   const paintMode = () => !!(((fluidy() || getFluid()?.hasOverlay?.()) && getFluid()?.isPainting?.()) || deps.isDrawPainting?.());
+  // (and a stroke is being drawn: between two of them the picture is as it is at rest, whatever a drag would do)
+  const strokeNow = () => !!(getFluid()?.hasActiveBrush?.() || deps.isDrawPainting?.());
 
   // What starts with the telemetry (page-telemetry.js); null until then.
   const made = { skipLog: null, idleSleep: null, viewportWatch: null, buildWatch: null, getUiFlags: null };
@@ -160,7 +162,7 @@ export function createPageFidelity(deps) {
   const surfaceQuality = createSurfaceQuality({
     page, meter, guests, c3El, getStage, getCutSelection: deps.getCutSelection, getSkipLog, isShown3, isDark, isPageHiddenNow,
   });
-  const sceneSample = createSceneSample({ meter, paintMode, isMobileFidelityDevice });
+  const sceneSample = createSceneSample({ meter, strokeNow, isMobileFidelityDevice });
   const patternGhost = createPatternGhost({
     meter, tell, getPaneBridge, getPane, activeChart, fluidMotion, activeRenderPath, getUiFlags, getLit,
   });

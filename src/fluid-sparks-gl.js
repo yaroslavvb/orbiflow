@@ -328,6 +328,9 @@ export function createSparkSystem(deps) {
     deleteFbo(gl, oldInk);
   }
 
+  /** The layer laid over the ink again, once both and the fold's table are in the new grid: the specks and the sparks were gone from that one picture. */
+  function relight() { if (card() && inkDirty && shown > 0) layOverDye(); }
+
   /** The row carried over by the remap program in use, whose motion is set. */
   function remapState(u) {
     const gl = deps.getGl();
@@ -434,6 +437,7 @@ export function createSparkSystem(deps) {
     initFbos,
     resizeGridFbos,
     remapOldInk,
+    relight,
     remapH,
     remapE,
     resetOnInit: resetState,

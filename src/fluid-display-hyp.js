@@ -14,7 +14,7 @@ import { showTurnFilm, isChildActiveNow } from './fluid-display-child.js';
 import { keepStaticUv } from './fluid-display-hyp-uv.js';
 import { shockForceSyncNow, sceneFboOf, beginTwoDBloomScene } from './fluid-display-scene.js';
 import { setMipFilter, prepareLinMip } from './fluid-display-mip.js';
-import { bindCommonDisplayHUniforms, drawHypPicture } from './fluid-display-hyp-shut.js';
+import { bindCommonDisplayHUniforms, hypFlows, drawHypPicture } from './fluid-display-hyp-shut.js';
 import { setFidelityOut } from './fluid-display-metrics.js';
 import { UHP_ID, BAND_ID, RADIAL_ID } from './chart-ids.js';
 
@@ -89,12 +89,18 @@ function mipHypDye(ctx, frame, F) {
   if (F.didMip && F.showCusps) ctx.cuspGL.displayMip(setMipFilter, true);
 }
 
-// The picture, from the places kept for it where it stands still and they are good.
-function paintHypPicture(ctx, frame, F) {
-  const { wPx, hPx, useBilinear, shut } = frame;
+// Whether the places kept for a picture that stands still are good for this one.
+function placesKept(ctx, frame, F) {
+  const { uvCache } = ctx;
+  return !frame.shut && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv;
+}
+
+// The picture, from the places `kept` for it, or by the passes along its way (`flows`), or folded.
+function paintHypPicture(ctx, frame, F, kept, flows) {
+  const { wPx, hPx, useBilinear } = frame;
   const { gl, uvCache } = ctx;
   try {
-    if (!shut && F.canCacheUv && uvCache.valid && uvCache.fbo && uvCache.fbo.isCusp === F.needCuspUv) {
+    if (kept) {
       frame.uhpPeriod = uvCache.uhpPeriod;
       const displayCachedHP = ctx.displayCachedHP, u = displayCachedHP.u;
       gl.useProgram(displayCachedHP.prog);
@@ -104,7 +110,7 @@ function paintHypPicture(ctx, frame, F) {
       gl.bindVertexArray(ctx.emptyVao);
       gl.drawArrays(gl.TRIANGLES, 0, F.drawVerts);
     } else {
-      drawHypPicture(ctx, frame, F);
+      drawHypPicture(ctx, frame, F, flows);
     }
   } finally {
     if (F.didMip && F.showCusps) ctx.cuspGL.displayMip(setMipFilter, false);
@@ -172,12 +178,13 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const preGridH = hPreActive ? measureWithWindow(ctx, frame, M, hypPlan, hypZoomGLPre, hPreBlend) : parentGridH;
   const paints = !isUhp || F.meshYMax > 0;
   if (paints) mipHypDye(ctx, frame, F);
-  beginTwoDBloomScene(ctx, frame, out, true, preGridH.centerPpt);
+  const kept = placesKept(ctx, frame, F), flows = paints && !kept && hypFlows(ctx, frame, F);
+  beginTwoDBloomScene(ctx, frame, out, true, preGridH.centerPpt, flows);
   F.mainOutFbo = sceneFboOf(out);
   if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, F);
 
   frame.uhpPeriod = null;
-  if (paints) paintHypPicture(ctx, frame, F);
+  if (paints) paintHypPicture(ctx, frame, F, kept, flows);
 
   // (the window's weight as it was shown: the frame's shutter may have faded it)
   const hypZoomGL = ctx.hypZoomGL;

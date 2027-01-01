@@ -437,18 +437,22 @@ function exposeHypOnce(ctx, frame, F, f) {
   if (shut) tellStray(ctx, F, 0);
 }
 
-/** The picture as it stands or as it moves, into F.mainOutFbo (F: fluid-display-hyp.js). */
-export function drawHypPicture(ctx, frame, F) {
+/** How the picture moves, and whether it is exposed by the passes along its way: asked before its scene is begun, for those begin it themselves. */
+export function hypFlows(ctx, frame, F) {
   const { shut, useFastShutter, shutOpen } = frame, f = hypFlow;
   measureHypFlow(frame, F.M, f);
   sizeHypShutter(ctx, frame, f);
   const flowProgReady = ctx.peekFlowFluidHP
     ? ctx.peekFlowFluidHP
     : (ctx.hasParallelCompile ? (typeof ctx.stageCorePending === 'function' && ctx.stageCorePending('H'), null) : ctx.ensureFlowFluidHP());
-  const canFlowBlur = !!(
+  return !!(
     shut && useFastShutter && f.flowX && f.flowTravelPx * shutOpen >= 0.35 * f.stepOpen
     && flowProgReady && ctx.ensureShutFbos(f.baseW, f.baseH)
   );
-  if (canFlowBlur) exposeHypFlow(ctx, frame, F, f);
-  else exposeHypOnce(ctx, frame, F, f);
+}
+
+/** The picture as it stands or as it moves (`flows`: as hypFlows told of this frame), into F.mainOutFbo (F: fluid-display-hyp.js). */
+export function drawHypPicture(ctx, frame, F, flows) {
+  if (flows) exposeHypFlow(ctx, frame, F, hypFlow);
+  else exposeHypOnce(ctx, frame, F, hypFlow);
 }

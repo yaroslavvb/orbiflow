@@ -66,7 +66,9 @@ void main() {
   vec2 ratio = uTexelSize / max(uSrcTexelSize, vec2(1e-6));
   float maxRatio = max(ratio.x, ratio.y);
   vec3 acc = vec3(0.0);
-  if (maxRatio <= 2.2) {
+  // (four reads, each the mean of 2 x 2 pixels, lie edge to edge up to four pixels of the scene to one of this target's. An iPad's has 4.4, and took
+  // the seventeen reads below: 0.16 to 0.2 ms more of an M4's picture, and no pixel of the picture is more than 4 levels of 255 from it)
+  if (maxRatio <= 4.5) {
     vec2 d = 0.25 * uTexelSize;
     acc = 0.25 * (
       prefilterTap(texture(uScene, uv + vec2(-d.x, -d.y))) +
@@ -259,8 +261,10 @@ export function createFluidBloomPass(gl, emptyVao = null, { dev = deviceView(), 
     pollReady: programs.poll,
     ensureTargets,
 
-    beginScene(wPx, hPx) {
+    /** `later`: the picture is made in other targets first, and the last of its passes binds the scene and empties it. */
+    beginScene(wPx, hPx, { later = false } = {}) {
       if (!ensureTargets(wPx, hPx)) return false;
+      if (later) { setPassStateGl(gl); return true; }
       gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fbo);
       gl.viewport(0, 0, scene.w, scene.h);
       setPassStateGl(gl);

@@ -33,9 +33,10 @@ function planShockForFrame(ctx, frame, ppt) {
 
 /**
  * The two filters of a frame, asked and made ready, into `out`: { shockPlan, shockPassRef, shockActive, bloomPassRef,
- * bloomActive }. `shockPpt`: how far the ink's texels are stretched at the middle of the picture, in pixels.
+ * bloomActive }. `shockPpt`: how far the ink's texels are stretched at the middle of the picture, in pixels. `later`: the frame is
+ * exposed by passes in targets of their own, and the last of them begins the scene.
  */
-export function beginScene(ctx, frame, out, shockPpt) {
+export function beginScene(ctx, frame, out, shockPpt, later = false) {
   const { wPx, hPx, bloomLevels } = frame;
   const shockPlan = planShockForFrame(ctx, frame, shockPpt);
   out.shockPlan = shockPlan;
@@ -47,12 +48,12 @@ export function beginScene(ctx, frame, out, shockPpt) {
     if (out.bloomPassRef) {
       out.bloomActive = !!out.bloomPassRef.ensureTargets(wPx, hPx);
     }
-    out.shockActive = !!out.shockPassRef.beginScene(wPx, hPx, { forceSync: shockForceSyncNow(ctx, frame) });
+    out.shockActive = !!out.shockPassRef.beginScene(wPx, hPx, { forceSync: shockForceSyncNow(ctx, frame), later });
     if (!out.shockActive) {
-      out.bloomActive = !!(out.bloomPassRef && out.bloomPassRef.beginScene(wPx, hPx));
+      out.bloomActive = !!(out.bloomPassRef && out.bloomPassRef.beginScene(wPx, hPx, { later }));
     }
   } else {
-    out.bloomActive = !!(out.bloomPassRef && out.bloomPassRef.beginScene(wPx, hPx));
+    out.bloomActive = !!(out.bloomPassRef && out.bloomPassRef.beginScene(wPx, hPx, { later }));
   }
 }
 
@@ -68,13 +69,15 @@ export function sceneFboOf(out) {
 /**
  * The scene of a frame of the plane or of the hyperbolic plane, bound and emptied; the canvas, where no filter runs, emptied where
  * `clearNoBloom` asks. The picture is to be drawn into it at once: a pass into another target in between, or coarser copies made of a
- * picture, end this one, and the card stores an empty scene of 13 MB and reads it back.
+ * picture, end this one, and the card stores an empty scene of 13 MB and reads it back. So a frame that is exposed by passes along its
+ * way (`later`) is not begun here: the last of them binds the scene, or the canvas, and empties it.
  */
-export function beginTwoDBloomScene(ctx, frame, out, clearNoBloom, shockPpt) {
+export function beginTwoDBloomScene(ctx, frame, out, clearNoBloom, shockPpt, later = false) {
   const { wPx, hPx } = frame;
   const gl = ctx.gl;
-  beginScene(ctx, frame, out, shockPpt);
-  if (!out.shockActive && !out.bloomActive) {
+  beginScene(ctx, frame, out, shockPpt, later);
+  if (later) ctx.setVp(0, 0);
+  else if (!out.shockActive && !out.bloomActive) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     ctx.syncViewport(wPx, hPx);
     if (clearNoBloom) {

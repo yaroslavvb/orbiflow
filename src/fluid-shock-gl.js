@@ -149,11 +149,12 @@ export function createFluidShockPass(gl, emptyVao = null, { isFloat = true, perf
     isReady: core.ready,
     pollReady: core.poll,
 
-    beginScene(wPx, hPx, { forceSync = false } = {}) {
+    beginScene(wPx, hPx, { forceSync = false, later = false } = {}) {
       if (core.failed() || !flag('fluid.shockFilter') || !gl || !(wPx > 0) || !(hPx > 0)) return false;
       if (!core.poll(forceSync)) return false;
       if (!ensureFbos(Math.max(1, Math.round(wPx)), Math.max(1, Math.round(hPx)))) return false;
-      clearPicture(at.sceneIn);
+      if (later) setPassStateGl(gl, vao);
+      else clearPicture(at.sceneIn);
       return true;
     },
 
