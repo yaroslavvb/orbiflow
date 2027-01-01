@@ -1,5 +1,13 @@
+import { APPLE_MAX_RE } from '../../../src/device-profile.js';
+
 // ---- The Jets under a time reversal ("Time + Color"; src/fluid-turn-gl.js), as the sections that read them open a view and wait until it is
 // solved: the flow comes round, and the film of it, by which half of the jets catch what the others blow, is whole and in the wind.
+
+/**
+ * Is the page on one of Apple's largest cards, as his laptop's M5 Max is? The film is as fine there as it can ever be shown, from its first picture on, however near he looks (src/plan-film.js, filmAlways, since Mon 28 Dec 2026), and holds up to four times the memory
+ * that it takes where it goes by the view: such a Mac shares 36 GB and more between its card and all else.
+ */
+export const isVast = (page) => page.evaluate(() => window.orbiflow.perf.tier().renderer).then((name) => APPLE_MAX_RE.test(name));
 
 /** What the page says of the film, of its part in the wind, of the solve and of the jets. */
 export const filmOf = (page) => page.evaluate(() => {

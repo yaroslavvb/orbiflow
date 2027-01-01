@@ -2,7 +2,7 @@ import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, errors, open, waitFrames } from '../harness.mjs';
 import { turnLaw } from '../helpers/turn-law.mjs';
 import { filmFine } from '../helpers/turn-fine.mjs';
-import { filmOf, jetsUp, solvedFilm, solvedAtOnce } from '../helpers/turn-film.mjs';
+import { filmOf, isVast, jetsUp, solvedFilm, solvedAtOnce } from '../helpers/turn-film.mjs';
 
 // His ask, typed Sat 19 Dec 2026, 22:57: "Is it possible to have some kind of time reversal simulation? In other words,
 // introduce the fluid running backwards, so have some parts of the picture run forward and some backwards, and a way
@@ -28,6 +28,9 @@ import { filmOf, jetsUp, solvedFilm, solvedAtOnce } from '../helpers/turn-film.m
 // the two winds by which the film keeps an ink of its own. A machine too busy for that level holds less.)
 // (a tablet's film of ∗642 is 90 MB since the sharper ink of Mon 28 Dec 2026, build f8418d6: 46 of the ink, 25 of the flow, and the two pictures that are shown)
 const ROOM = 180e6, ROOM_TOUCH = 85e6, ROOM_TABLET = 95e6;
+// (and on one of Apple's largest cards, where the film does not go by the view: on the plane, a strip or a rosette it holds up to 591 MB, on the hyperbolic plane 420, on a ball 279, for his 432 there 235 (read on an M5 Max, twelve runs of Thu 31 Dec 2026). Held to
+// the 180 of a card that goes by the view, the five sections here failed on his laptop on every build since the film is so fine)
+const ROOM_VAST = { E: 610e6, H: 435e6, S: 290e6 }, ROOM_432 = 140e6, ROOM_432_VAST = 245e6;
 const bar = (pg) => pg.evaluate(() => {
   const e = document.getElementById('shader-progress');
   if (!e || e.hidden) return { hidden: true, label: '', meta: '' };
@@ -124,9 +127,9 @@ async function lawOn(views, words) {
     const done = o.byItself ? await jetsUp(page) && await solvedFilm(page) : await solvedAtOnce(page);
     const t = await filmOf(page);
     await waitFrames(page, 12);
-    const t2 = await filmOf(page);
+    const t2 = await filmOf(page), room = (await isVast(page)) ? ROOM_VAST[await page.evaluate(() => window.orbiflow.state().kind)] : ROOM;
     // the stopped picture is the solve's own: the film is whole, shown in full, and the clock stands where the solve left it
-    tell(stood, done && t.can && t.ready && t.shown >= 1 && t.left === 0 && t.problem === '' && t.loop === '' && t.jets > 0 && t.back === t.jets / 2 && t.bytes > 0 && t.bytes <= ROOM && t.clock > 6 && t2.clock === t.clock,
+    tell(stood, done && t.can && t.ready && t.shown >= 1 && t.left === 0 && t.problem === '' && t.loop === '' && t.jets > 0 && t.back === t.jets / 2 && t.bytes > 0 && t.bytes <= room && t.clock > 6 && t2.clock === t.clock,
       `${what}: ${t.ready ? 'the film is whole' : 'no film'} (${t.kept} of ${t.slots} pictures, ${t.ink} px, ${MB(t.bytes)}), shown ${t.shown.toFixed(2)}, ${t.back} of ${t.jets} jets in copies that run backwards, the clock at ${t.clock.toFixed(2)} and ${t2.clock.toFixed(2)} twelve frames on${t.loop ? ', "' + t.loop + '"' : ''}${t.problem ? ', "' + t.problem + '"' : ''}`);
     const read = async () => (done ? turnLaw(page, o) : { why: 'the solve did not end' });
     const said = (r) => (r.why ? `${what}: ${r.why}` : `${what}: by ${r.name} (${r.what}, ${r.tau} of the period) turned ${f1(r.turned)}, in the film ${f1(r.film)}${r.plain !== null ? ' (with the inks not turned ' + f1(r.plain) + ')' : ''}, onward ${f1(r.onward)}, still ${f1(r.still)}, half a period apart ${f1(r.half)}, a period apart ${f1(r.round)} (${r.readings} readings of ${r.places} places)`);
@@ -259,14 +262,15 @@ section('his word of Sat 19 Dec 2026, 23:21 ("It\'s fine to have a delay when so
   };
   const barBad = [], barSaid = [];
   const HIS_432 = 'k=432&print=jets&tc=c2.1.0_t2.r0.0';                      // (a ball: his note of Tue 22 Dec 2026, 20:23)
-  for (const [id, hash, room] of [['laptop', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM], ['pixel-10', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['pixel-10-frame', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['ipad-chrome', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TABLET],
+  // (`vast`: on one of Apple's largest cards. A finger's device has none of them, and its film goes by the device whatever the card)
+  for (const [id, hash, most, vast = most] of [['laptop', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM, ROOM_VAST.E], ['pixel-10', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['pixel-10-frame', 'k=*442&print=jets&tc=t4.r1.0.r2', ROOM_TOUCH], ['ipad-chrome', 'k=*642&print=jets&tc=t4.r1.0.r2', ROOM_TABLET],
     // (a ball's film: 59 and 20 MB on the tablet and the phone until Mon 28 Dec 2026, 64 and 25 since its cells are square and both inks are read from it, while the fluid's own ink is what it was)
-    ['laptop', HIS_432, 140e6], ['ipad-chrome', HIS_432, 68e6], ['pixel-10', HIS_432, 27e6]]) {
+    ['laptop', HIS_432, ROOM_432, ROOM_432_VAST], ['ipad-chrome', HIS_432, 68e6], ['pixel-10', HIS_432, 27e6]]) {
     const dev = pickDevices(id)[0];
     const { ctx, page } = await open(contextOf(dev), hash, true, true);
     const w = await watchSolve(page);
     const done = await solvedFilm(page, 20000);
-    const t = await filmOf(page);
+    const t = await filmOf(page), room = (await isVast(page)) ? vast : most;
     const fid = await page.evaluate(() => { const f = window.orbiflow.fidelity.get(); return { pops: f.pops || 0, jumps: (f.events || []).filter((e) => e.kind === 'visual-jump').length, page: { scroll: document.documentElement.scrollWidth, wide: document.documentElement.clientWidth } }; });
     const line = `${dev.name}: the bar said ${w.seen.filter(Boolean).map((s) => `"${s}"`).slice(0, 3).join(', ')}${w.seen.filter(Boolean).length > 3 ? ', … "' + w.seen.filter(Boolean).pop() + '"' : ''}; ${w.inside ? 'inside the screen' : 'OUT of the screen'}, ${w.hiddenAfter ? 'gone after' : 'still up'}; the film ${t.ready ? 'whole' : 'not whole'} at ${t.ink} px, ${MB(t.bytes)}; ${fid.jumps} jumps counted by the meter`;
     barSaid.push(line);
