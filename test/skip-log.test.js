@@ -3992,11 +3992,12 @@ test('skip-log: zoom cadence telemetry preserves effectiveFps, staleFrames, and 
   logger.close();
 });
 
-test('an episode says what its pops count, and how long lay between the two pictures of each', async () => {
+test('an episode says what its pops count, by which rule it tells px to a texel, and how long lay between the two pictures of each pop', async () => {
   const { createFidelityTracker } = await import('../src/fidelity.js');
   let clock = 900_000;
   const fidelity = createFidelityTracker({ nowFn: () => clock - 800_000 });
   assert.equal(fidelity.get().popRule, 4, 'pictures that step out of their own motion, and each of a flow by itself');
+  assert.equal(fidelity.get().pptRule, 2, 'by the ink that is seen: under a zoom a film counts by the edges that are drawn');
   const sync = { frames: 0, skips: 0, fps: 60, clockHz: 60, events: [], slowFrames: [] }, sent = [];
   const logger = createSkipLogger({
     storage: makeMemoryStorage(), now: () => clock, perfNow: () => clock - 800_000,
@@ -4009,10 +4010,10 @@ test('an episode says what its pops count, and how long lay between the two pict
   sync.frames += 15; clock += 500;
   fidelity.injectPop({ kind: 'chroma-pop', dtMs: 16.66667 });
   const ep = logger.flush('manual');
-  assert.deepEqual([ep.pops, ep.popRule, ep.popEvents[0].dtMs], [1, 4, 16.667]);
-  assert.deepEqual([sent.at(-1).popRule, sent.at(-1).popEvents[0].dtMs], [4, 16.667]);
+  assert.deepEqual([ep.pops, ep.popRule, ep.pptRule, ep.popEvents[0].dtMs], [1, 4, 2, 16.667]);
+  assert.deepEqual([sent.at(-1).popRule, sent.at(-1).pptRule, sent.at(-1).popEvents[0].dtMs], [4, 2, 16.667]);
   const kept = compactReportForStorage(ep);
-  assert.deepEqual([kept.popRule, kept.popEvents[0].dtMs], [4, 16.667]);
+  assert.deepEqual([kept.popRule, kept.pptRule, kept.popEvents[0].dtMs], [4, 2, 16.667]);
 });
 
 test('an event of the hand asks the page which sheets are open and nothing else of its state, and tells what has opened', () => {

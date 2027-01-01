@@ -128,6 +128,21 @@ Five answers add or tell pops and say nothing of the rule, since it would cost a
 The rule itself costs next to nothing: it stands in `diagnostics_json`, which the summary's one scan has decoded already, and a swipe
 asks its episode for it only when it has a pop.
 
+## Which px to a texel
+
+`fidPpt` and `fidWorstPpt` are px of the screen to a texel of the ink, and the grades (sharp, soft, blurry) go by them. `pptRule` beside
+them says by which rule they were told. The page sends the field since Thu 31 Dec 2026.
+
+- **2**, since that day: by the ink that is seen. Where time is turned round ("Time + Color") the Jets are shown from a film, and a zoom's
+  window draws the film's edges shorter than its cells: they count as wide as they are drawn. On a ball what the window shows counts,
+  be it the coarser of the two inks.
+- **1**, an episode without the field: by the film's cells, and by the finer of the two inks. A crisp film under a zoom was called soft or
+  blurry (3 of 15 such minutes on a laptop from 25 to 30 Dec 2026), and a ball that a coarse window lay over sharp.
+
+So the soft and blurry shares of two builds are set side by side only where both have the same rule. The field stands in
+`/api/episodes/<id>`, `/api/episodes` (full, `compact=1`), `/api/export` and the lists of `/agent.json` (`metrics.pptRule`). The sums and
+the table of `/api/export?format=csv` do not have it.
+
 ## Find a detector event
 
 Choose **Detector** on the dashboard. Episode, summary, export and agent queries accept

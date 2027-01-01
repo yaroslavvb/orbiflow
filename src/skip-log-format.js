@@ -533,7 +533,7 @@ export function compactReportForStorage(entry) {
     tierChanges: entry.tierChanges ?? 0, frames: entry.frames, skips: entry.skips, totalSkips: entry.totalSkips,
     ...(Number.isFinite(entry.lostRefreshes) ? { lostRefreshes: entry.lostRefreshes } : {}),
     pops: entry.pops ?? 0, totalPops: entry.totalPops ?? 0, ...(entry.popRule ? { popRule: entry.popRule } : {}), maxPopScore: entry.maxPopScore ?? 0,
-    fidPpt: entry.fidPpt ?? null,
+    fidPpt: entry.fidPpt ?? null, ...(entry.pptRule ? { pptRule: entry.pptRule } : {}),
     by: entry.by, fps: entry.fps, hz: entry.hz, slowFrames: entry.slowFrames,
     ...(entry.stood ? { skipRule: entry.skipRule, skipRuns: entry.skipRuns, lostPictures: entry.lostPictures, fpsMotion: entry.fpsMotion, stood: entry.stood } : {}),
     ...Object.fromEntries([...UNCOUNTED, 'pictureMs'].filter((key) => Number.isFinite(entry[key])).map((key) => [key, entry[key]])),

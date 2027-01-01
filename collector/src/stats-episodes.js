@@ -578,7 +578,8 @@ export const COMPACT_EPISODE_SELECT = `
          + (CASE WHEN json_type(diagnostics_json, '$.visiblePanes') IS NOT NULL THEN 16 ELSE 0 END)
          + (CASE WHEN json_type(diagnostics_json, '$.firstDraw.inputToHandoffMs') IS NOT NULL THEN 32 ELSE 0 END)
          + (CASE WHEN json_type(diagnostics_json, '$.firstDraw.inputToShownMs') IS NOT NULL THEN 64 ELSE 0 END),
-         json_extract(diagnostics_json, '$.popRule')
+         json_extract(diagnostics_json, '$.popRule'),
+         json_extract(diagnostics_json, '$.pptRule')
        ) ELSE NULL END AS compact_diag_json,
   CASE WHEN LENGTH(COALESCE(diagnostics_json, '')) > 2 AND (diagnostics_json LIKE '%"metricVersion"%' OR diagnostics_json LIKE '%"telemetryVersion"%') AND json_valid(diagnostics_json)
        THEN CAST(COALESCE(json_extract(diagnostics_json, '$.metricVersion'), json_extract(diagnostics_json, '$.telemetryVersion')) AS INTEGER) ELSE 1 END AS metric_version,
@@ -853,6 +854,7 @@ export function rowToEpisode(row, deviceMap = null, { compact = false, geoMap = 
         const d = packed[0];
         const flags = Number(packed[1]) || 0;
         if (packed[2] > 0) base.popRule = packed[2];
+        if (packed[3] > 0) base.pptRule = packed[3];
         if (typeof d[0] === 'number') base.fpsMotion = d[0];
         if (flags & 1) base.min1sFps = typeof d[1] === 'number' ? d[1] : null;
         if (typeof d[2] === 'number') base.lostPictures = d[2];
@@ -1007,6 +1009,7 @@ export function rowToEpisode(row, deviceMap = null, { compact = false, geoMap = 
   if (typeof parsedDiag.lostPictures === 'number' && Number.isFinite(parsedDiag.lostPictures)) base.lostPictures = parsedDiag.lostPictures;
   if (typeof parsedDiag.skipRuns === 'number' && Number.isFinite(parsedDiag.skipRuns)) base.skipRuns = parsedDiag.skipRuns;
   if (parsedDiag.popRule > 0) base.popRule = parsedDiag.popRule;
+  if (parsedDiag.pptRule > 0) base.pptRule = parsedDiag.pptRule;
   if (stoodVal && typeof stoodVal === 'object' && Array.isArray(stoodVal.by)) base.stood = stoodVal;
   if (typeof parsedDiag.verySlowFrames === 'number' && Number.isFinite(parsedDiag.verySlowFrames)) base.verySlowFrames = parsedDiag.verySlowFrames;
   if (typeof parsedDiag.stallCount === 'number' && Number.isFinite(parsedDiag.stallCount)) base.stallCount = parsedDiag.stallCount;

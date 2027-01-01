@@ -534,6 +534,8 @@ function sanitizeSkipAccount(raw, diagRaw = {}) {
   const buildMark = sanitizeStr(raw.buildMark || diagRaw.buildMark || '', 48);
   if (buildTs) out.buildTs = buildTs;
   if (buildMark) out.buildMark = buildMark;
+  // (by which rule its px to a texel were told, and its grades with them: README.md, "Which px to a texel")
+  if (isFinNum(srcVal('pptRule'))) out.pptRule = clampInt(srcVal('pptRule'), 1, 99, 1);
   return out;
 }
 

@@ -133,6 +133,9 @@ export function createFidelityTracker({
   // time (fidelity-gl.js). An episode carries the number, as it does the skips'. (Since Wed 30 Dec 2026 the meter has an eye for such a
   // step in the two prints of pixel-print.js, filmLeap, that it lacked. The rule is the same.)
   const popRule = 4;
+  // And by which rule px to a texel are told, and with them sharp, soft and blurry: 2, by the ink that is seen. Under a zoom's window a film's edges count as wide as they are drawn (fluid-shaders-common.js, edgeTexel), and on a
+  // ball what lies over the piece's ink counts, be it the coarser of the two (fluid-ppt.js). Until Thu 31 Dec 2026 it was 1, by the film's cells and the finer ink: a crisp picture was called soft or blurry, and a soft one sharp.
+  const pptRule = 2;
   let generation = 0, pops = 0, popSeq = 0, nearSeq = 0, anomalySeq = 0, lastPopAt = -Infinity;
   const events = [], nearMisses = [], anomalies = [], lastAnomalyAt = new Map();
   let reportedPop = 0, reportedAnomaly = 0, reportWorstPpt = null;
@@ -1366,7 +1369,7 @@ export function createFidelityTracker({
     const cadenceSnap = pictureCadence.snapshot(episode);
     return {
       generation, ghostGeneration: ghosts.generation(), ghostSerial: ghosts.serial(),
-      pops, popRule, grade: effectiveGrade(), ppt, pptEma,
+      pops, popRule, grade: effectiveGrade(), ppt, pptRule, pptEma,
       worstPpt: episode ? episodeWorstPpt() : worstPpt, simPpt, exposurePx, motionSoft,
       ...(dyeFootprintCssPx !== null && { dyeFootprintCssPx }),
       ...(episode && peakDyeFootprintCssPx !== null && { peakDyeFootprintCssPx }),

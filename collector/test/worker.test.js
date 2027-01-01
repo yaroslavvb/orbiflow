@@ -3623,6 +3623,18 @@ test('the rule by which pops were counted stays with the episode, in every answe
   assert.match(await md(ids[1]), /Visual Pops:\*\* \*\*1\*\* \(rule 1, /);
 });
 
+test('the rule by which px to a texel were told stays with the episode, in every answer that tells its sharpness', async () => {
+  const { worker, env, now } = makeTestEnv();
+  const sent = [{ pptRule: 2 }, {}, { diagnostics: { pptRule: 2 } }, { pptRule: 'edges' }], told = [2, undefined, 2, undefined];
+  const ids = await postEpisodes(worker, env, sent.map((x, i) => popsOf(now, i, { skips: 1, fidGrade: 'soft', fidWorstGrade: 'soft', fidPpt: 2, fidWorstPpt: 2.2, ...x })));
+  const read = async (path) => (await callApi(worker, env, path)).json(), rules = (rows, get) => ids.map((id) => get(rows.find((e) => e.id === id)));
+  for (const [i, id] of ids.entries()) { const e = await read('/api/episodes/' + id); assert.deepEqual([e.fidPpt, e.pptRule, e.diagnostics.pptRule], [2, told[i], told[i]], 'the single episode'); }
+  for (const path of ['/api/episodes?compact=1', '/api/episodes', '/api/export']) assert.deepEqual(rules((await read(path)).episodes, (e) => e.pptRule), told, path);
+  const agent = await read('/agent.json');
+  assert.deepEqual(rules(agent.recentIssueEpisodes, (e) => e.metrics.pptRule), told, 'the lists for agents');
+  assert.match(agent.service.metricDefinitions.pptRule, /never compare/i);
+});
+
 test("the page's own meter, its logger, the collector and the daily tracker call the rule of the pops by one name", async () => {
   const { worker, env, now } = makeTestEnv();
   const fidelity = createFidelityTracker({ nowFn: () => 5000 }), sync = { frames: 0, skips: 0, clockHz: 60, events: [] }, sent = [];
