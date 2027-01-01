@@ -402,6 +402,19 @@ test('two that have pinched it and go on together take it along softly, and what
   const cam = (lean, zl) => ({ q: [0, 0, 0, 1], zl, center: [0, 0, 0], radius: 1, put: [0, 0], lean }), out = cam([0, 0], 0); cameraBetween(cam([0.1, 0], 0), cam([0.5, -0.4], 0.4), 0.5, out); assert.ok(apart(out.lean, [0.3, -0.2]) < 1e-9, `half way it stands ${out.lean} aside`);
 });
 
+test('what two fingers have slipped by before they are known to pinch comes between them softly, and the page is told of each picture in which the patch goes along under them', () => {
+  // (they go along by 4 px a picture as they part by 2, and have slipped by 20 as that is known. Of the patch no test had said either)
+  for (const [make, args] of [[surface, ['ooo', { size: PANES['an iPad'] }]], [patch, [{ size: PANES['an iPad'] }]]]) withA(make, args, (F) => {
+    const at = placesOn(F, 5).on[1], p = F.under(at), put = (i, type) => two([at[0] + 4 * i, at[1]], 100 + i).forEach((xy, n) => F.say(type, n + 1, xy)), steps = []; let was = F.shows(p);
+    put(0, 'pointerdown'); F.frame(); for (let i = 1; i <= 40; i++) { put(Math.min(i, 12), 'pointermove'); F.frame(); const now = F.shows(p); steps.push(apart(now, was)); was = now; }
+    assert.ok(Math.max(...steps) < 12 && Math.abs(was[0] - at[0] - 48) < 0.5 && Math.abs(was[1] - at[1]) < 0.5, `${make === surface ? 'the Surface' : 'the patch'}: it goes ${steps.slice(0, 24).map((v) => v.toFixed(1))}, and stands ${was.slice(0, 2).map((v, i) => (v - at[i]).toFixed(1))} px on`);
+  });
+  withA(patch, [{ size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 5).on[1]; fingers(F, (k) => two(at, 80 * 1.5 ** k), 12, () => {}, { rest: 6, lift: false }); const before = F.told(), z = F.zoom();
+    for (let i = 1; i <= 10; i++) { two([at[0] + 3 * i, at[1]], 120).forEach((xy, n) => F.say('pointermove', n + 1, xy)); F.frame(); } assert.ok(Math.abs(F.zoom() - z) < 1e-9 && F.told() - before >= 9, `it is told of ${F.told() - before} pictures of 10, ${z} to ${F.zoom()} times`);
+  });
+});
+
 test('a trackpad that pinches it, and goes on at once to turn it, turns it about its middle: what was held is let go of', () => {
   withA(surface, ['ooo', { size: PANES['an iPad'] }], (F) => {
     const at = placesOn(F, 5).on[1]; F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 12; i++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: -5, deltaMode: 0, ctrlKey: true }); F.frame(); } const was = F.aside(), { q } = F.S.camera(), z = F.zoom();
