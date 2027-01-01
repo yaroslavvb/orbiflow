@@ -1034,7 +1034,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
   let hasTouch0 = false;
   let dragOn = false;
   let touchPts = [];
-  /** When an event was made. How fast a hand went and how long it stood is reckoned by this alone, and not by when the page came to hear of it: on a page that was busy meanwhile a quick swipe was a slow one, which does nothing, and one swipe of two fingers with its tail was two. */
+  /** When an event was made. How fast a hand went and how long it stood is reckoned by this alone, and not by when the page came to hear of it: on a page that was busy meanwhile a quick swipe was a slow one, which does nothing, and one swipe of two fingers with its tail was two (until Thu 31 Dec 2026). */
   const stamp = (ev) => (ev && typeof ev.timeStamp === 'number' && ev.timeStamp > 0 ? ev.timeStamp : nowMs());
   /** The board goes back to its place from x, at v0 px a second toward it (the pace the finger left it with); and
    *  with it the next kind's board, where that stood beside it: then the board is the open bag's again. */

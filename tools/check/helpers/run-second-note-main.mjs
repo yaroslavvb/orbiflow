@@ -9,7 +9,7 @@ export async function runSecondNoteMain(mode) {
   const g = await D.evaluate(() => { const r = document.querySelector('.stage-disc').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, R: Math.max(10, (0.94 * Math.min(r.width, r.height)) / 2) }; });
   const px = (z) => [g.cx + g.R * z[0], g.cy - g.R * z[1]];
   const start = await conesOf(D, 2.4);
-  // (once the print has its programs: a picture of the canvas painter's, which stands in until then, was 5.06 % of the pixels off the one at the end, and by chance on every machine. Until Thu 31 Dec 2026)
+  // (once the print has its programs, here and at the end: a picture of the canvas painter's, which stands in until then, was 5.06 % of the pixels off the one at the end, and by chance on every machine. Until Thu 31 Dec 2026)
   await rest(D); await snap(D, 'drift0');
   // a stroke round a circle of 0.75 of the disc's radius about its middle, twice, never let go: 4 across, and
   // the first cure began afresh at 2.6
@@ -17,7 +17,7 @@ export async function runSecondNoteMain(mode) {
     await D.mouse.move(...px(at(0))); await D.mouse.down();
     let half = 0;
     for (let i = 1; i <= 2 * N; i++) { await D.mouse.move(...px(at(i))); await frame2(D); if (i === N / 2) half = await offFrom(D, start); }
-    await D.waitForTimeout(200); await D.mouse.up(); await settled(D);
+    await D.waitForTimeout(200); await D.mouse.up(); await settled(D); await rest(D);
     await snap(D, 'drift1');
     const off = await offFrom(D, start), dp = await diff(D, 'drift0', 'drift1');
     ok(start.length >= 6 && half > 1 && off < 1e-4 && dp < 0.01 && (await state(D)).sel.length === 0, `${name}, on the state he sent: a stroke twice round a circle across the disc (0.75 of its radius), and the pattern is back where it was, not turned`, `(half-way it was ${half.toFixed(2)} off; at the end ${off.toExponential(1)}, ${(dp * 100).toFixed(2)} % of the pixels differ)`);
