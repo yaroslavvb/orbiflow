@@ -255,6 +255,13 @@ test('with no hand at all the address is told once, as the name goes out: a mirr
   }
 });
 
+test('round a point too: with the picture dragged far up a cusp the page refuses the turn, under the hand or some seconds later, Play goes on along a line, and the name is out', () => {
+  for (const [way, secs] of [[2.1, 5], [5.2, 8]]) {
+    const rig = createPlayRig('23i'), { ctrl } = rig; go(rig, 'orbit.3'); rig.run(30); for (let i = 0; i < 4; i++) rig.drag({ far: 0.8, way }); assert.equal(ctrl.getPath().dir === 'orbit.3', ctrl.getPlay().orbit, `dragged the way ${way}: ${ctrl.getPath().dir}`);
+    rig.run(60 * secs); const q = ctrl.getPlay(), { dir } = ctrl.getPath(), what = `dragged the way ${way}, ${secs} s on`; assert.ok(q && q.F && !q.orbit, `${what}: it goes along a line`); assert.ok(typeof dir === 'number' && apart(dir, goes(rig)) <= 0.76, `${what}: the path says ${dir}, and Play goes at ${goes(rig)}`); assert.equal(ctrl.chosenDir(), 'orbit.3');
+  }
+});
+
 test('on the band too a name goes out where a cusp on its way has bent Play off it, and the dot that is lit then stands where Play goes', () => {
   // (until Fri 1 Jan 2027 the mirrors of ∗∞∞∞ had their names lit there for as long as Play went, from the first cusp on along other lines: an angle was said on the disc alone)
   let looks = 0, off = 0;
