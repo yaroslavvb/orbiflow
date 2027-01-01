@@ -99,7 +99,8 @@ section('the frame of a pinch whose point came a few pixels a step is the mean o
     views.push(['*642', 'disc', 'zoom', [15], 1.29, null, 0, [0.28, -0.22]], ['*642', 'disc', 'zoom', [15], 1.29, null, 0, [0.28, -0.22], [9, 0]]);
     const far = [views.length, views.length + 1];
     views.push(['*642', 'disc', 'zoom', [15], 1.29, null, 0, [0.28, -0.22], [60, 0]], ['442', 'riemann', 'zoom', [15], 1.823, null, 0, [0.28, -0.22], [60, 0]]);
-    const rows = await jetsAlone(id, 'dark', 'movingAgainstSharp', views, { 'fluid.fastShutter': true });
+    // (six at a time, each lot in a page of its own: every view has an engine, and two dozen of them in one page took the browser past 7 GB at the laptop's size, where the mini ends a run and all the other sections in it)
+    const rows = []; for (let i = 0; i < views.length; i += 6) rows.push(...await jetsAlone(id, 'dark', 'movingAgainstSharp', views.slice(i, i + 6), { 'fluid.fastShutter': true }));
     const pct = (x) => (100 * x).toFixed(2) + '%';
     const say = (r) => !r ? 'missing' : r.why ? `${r.name} ${r.why}`
       : `${r.name} ${r.steps.toFixed(2)} of ${r.rule.toFixed(2)} steps, light ${pct(r.light)}, error ${pct(r.off)}, sharp error ${pct(r.sharp)}`;
