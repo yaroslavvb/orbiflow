@@ -136,6 +136,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
   let originY = 0;
   let span = 0;
   let suppressedByMotion = false;
+  let isBent = false;   // (it lies over a chart that bends the plane)
   let sinceInk = 0;   // (for how long the dye was carried since ink was last laid into it: a stream's ink asks, zStreamCut)
   const splatUvrBuf = new Float32Array(MAX_SPLATS * 4), splatInkBuf = new Float32Array(MAX_SPLATS * 4);  // (where each blows, with its radius and the ink's; and where its ink is laid, how many times as fast, and that radius)
   const splatVelBuf = new Float32Array(MAX_SPLATS * 2);
@@ -272,6 +273,7 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
         bindWindow(u);
         cell.bind(u);
         cell.bindGrid(u, layers.cells, span / DYE_RES);
+        gl.uniform1f(u.uBends, isBent ? 1 : 0);
       });
     },
     /** The ink the window shows: its own, or the picture with the film in it where showFilm made one for this frame. */
@@ -327,9 +329,10 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
     },
 
     // (`inkPart`: what the piece's ink has of its side on a softer picture, plan-late.js, SOFTER. The window goes by how fine the whole one's is: over the coarser ink of the last step it opened where the whole picture has none, and the step that was to spare a late card cost it another fluid)
+    // (`bends`: the chart is not the plane itself: a film's edges are made shorter the sooner, fluid-shaders-common.js, steepFrom)
     // (`view`: the frame that asks, by which a zoom is told from its rest, and `needSpan` gives the span that has all of the pane, where the one asked for has not: fluid-zoom-core.js, createSide)
-    syncWindow(domain, { camX, camY, wantSpan, needSpan = null, zoom = 1, view = null, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false }) {
-      suppressedByMotion = false;
+    syncWindow(domain, { camX, camY, wantSpan, needSpan = null, zoom = 1, view = null, dt = 0, parentVelTex, parentDyeTex, parentDyeRes, inkPart = 1, simTime = 0, forceFadeOut = false, suppress = false, bends = false }) {
+      suppressedByMotion = false; isBent = bends;
       if (!domain || domain.kind !== 'E') { baseMethods.invalidate(); return false; }
       if (!pollReady()) { st.active = false; st.blendAlpha = 0; st.targetBlend = 0; return false; }
       const sameDomain = st.valid && st.domainKey === domain.key;

@@ -15,6 +15,8 @@ import { SHIPPED } from '../src/film-list.js';
 import { COARSE, wordOf } from '../tools/films.mjs';
 import { zoomPasses } from '../src/fluid-zoom-step.js';
 import { ZOOM_PASSES } from '../src/fluid-flat-zoom-shaders.js';
+import { REMAP_FS, SYNC_DYE_FS } from '../src/fluid-shaders-fold.js';
+import { QUAD_VS } from '../src/gl-utils.js';
 
 const TOOLS = fileURLToPath(new URL('../tools/', import.meta.url)), env = { ...process.env };
 delete env.NODE_TEST_CONTEXT;                                // (the runner would take a tool for a test)
@@ -168,8 +170,8 @@ test('on a card that links beside its line no first draw after the first picture
   assert.ok(lost(early) <= 8 && longest(early) < 60, `${lost(early)} pictures lost in the first second, the longest stand ${longest(early).toFixed(0)} ms`);
 });
 
-/** One of the programs by which a flow and its ink go over from one piece to another, by their sizes here: REMAP_FS (11,927 signs until Thu 31 Dec 2026) and SYNC_DYE_FS. */
-const isCarrier = (x) => x.on === 'fluid-gl' && [122, 52].includes(Math.round(x.size / 100));
+/** One of the programs by which a flow and its ink go over from one piece to another, by the length of their texts. (To a hundred signs until Thu 31 Dec 2026, when a zoom window's picture of a film came to be as long as the second.) */
+const signsOf = (text) => text.replace(/\/\/[^\n]*/g, '').length, CARRIERS = [REMAP_FS, SYNC_DYE_FS].map((text) => signsOf(QUAD_VS) + signsOf(text)), isCarrier = (x) => x.on === 'fluid-gl' && CARRIERS.includes(x.size);
 
 test('what only a slider under the scissors draws with is drawn with on such a card once a hand is at their key, and not in a visit that touches none', async () => {
   // (REMAP_FS and SYNC_DYE_FS, by their sizes here: 0.29 s of this card. The scissors on a flat surface: the closed figure of a hyperbolic one has a use for them itself, below)

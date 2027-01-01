@@ -62,14 +62,22 @@ vec4 cubicAt(sampler2D t, vec2 x) {
 }`;
 
 /**
+ * How a window of finer ink makes an edge of the film's shorter (steepen): `by` times for each of its own pixels that a cell of the film is wide, and `most` times at the most. That begins where a cell is so many pixels wide as the first number of steepFrom says, and all of it is there at the second. In the plane a pixel of the window
+ * is about one of the screen, and a picture that is hardly magnified there is read crisply as it is. A chart that bends the plane (`bends`) shows one as large as two and three of the screen where the plane lies large, and there it begins as soon as a cell is as wide as such a pixel: on the ring a cell of his strip, twelve
+ * units long, is 1.3 of them wide, and with the numbers of the plane half of its edges were 3.8 px wide for 2.6 (Thu 31 Dec 2026).
+ */
+const STEEP = Object.freeze({ by: 1.4, most: 6 }), FROM = Object.freeze([1.2, 2]), FROM_BENT = Object.freeze([0.9, 1.3]);
+export const steepFrom = (bends) => (bends ? FROM_BENT : FROM);
+const inGLSL = (x) => x.toFixed(1), rampGLSL = (from) => `smoothstep(${from.map(inGLSL).join(', ')}, wide)`;
+/**
  * An ink of the film where a zoom window magnifies it: `c`, read softly, at the place u of a picture on which the film's cells are `cell` wide in its own coordinates. `grid`: how many
  * cells a pixel of the window goes, across the picture and up it: along the window's one side and its other. A cell need not be as high as it is long, so how many pixels wide it is
  * is counted across the edge. The film's edges are some two cells wide, which is a blur there, beside the window's own ink. So the colours a little way up and down the
  * slope are asked for, and the way from the one to the other is made as short as a pixel or two. A place where the colour goes on evenly stays as it
  * is, for it lies in the middle between its two; and so does one where there is no slope. `by`: how much of this there is to be, for a picture that is hardly magnified is
- * read crisply as it is.
+ * read crisply as it is (`much`: the line that says it, by steepFrom).
  */
-export const STEEPEN_GLSL = `
+const steepenGLSL = (much) => `
 vec4 steepen(sampler2D t, vec2 u, vec2 cell, vec4 grid, vec4 c, out float by) {
   vec2 x = vec2(1.5 * cell.x, 0.0), y = vec2(0.0, 1.5 * cell.y);
   vec4 gx = textureLod(t, u + x, 0.0) - textureLod(t, u - x, 0.0), gy = textureLod(t, u + y, 0.0) - textureLod(t, u - y, 0.0);
@@ -78,13 +86,14 @@ vec4 steepen(sampler2D t, vec2 u, vec2 cell, vec4 grid, vec4 c, out float by) {
   vec2 n = a > d ? vec2(l - d, b) : vec2(b, l - a);
   n /= max(1e-9, length(n));
   float wide = 1.0 / max(1e-6, length(n.x * grid.xy + n.y * grid.zw));
-  by = smoothstep(1.2, 2.0, wide);
+  by = ${much};
   n *= 1.75;
   vec4 low = textureLod(t, u - n * cell, 0.0), way = textureLod(t, u + n * cell, 0.0) - low;
-  float far = dot(way, way), at = clamp(dot(c - low, way) / max(1e-9, far), 0.0, 1.0), to = clamp(0.5 + (at - 0.5) * clamp(1.4 * wide, 1.0, 6.0), 0.0, 1.0);
+  float far = dot(way, way), at = clamp(dot(c - low, way) / max(1e-9, far), 0.0, 1.0), to = clamp(0.5 + (at - 0.5) * clamp(${inGLSL(STEEP.by)} * wide, 1.0, ${inGLSL(STEEP.most)}), 0.0, 1.0);
   return clamp(c + (mix(to, to * to * (3.0 - 2.0 * to), 0.5) - at) * way * smoothstep(1e-4, 4e-3, far), vec4(0.0), vec4(1.0));
 }
 `;
+export const STEEPEN_GLSL = steepenGLSL(rampGLSL(FROM));
 
 /** The fluid's own ink there, or a window's, read as `at` says: once all of the film is there nobody carries it on (fluid-gl-film.js, readUnseen), and nobody asks for it. */
 export const ownInkGLSL = (at) => `uGain < 1.0 ? ${at} : vec4(0.0)`;
@@ -92,7 +101,7 @@ export const ownInkGLSL = (at) => `uGain < 1.0 ? ${at} : vec4(0.0)`;
  * A zoom window's picture where time runs backwards: at each of its pixels the film's two inks, read from their layers at the places `blown` and `caught`, and mixed as the piece's picture has them (meet). Its own ink, `own`, is shown for as much as the film
  * is still to come in. (Until Mon 28 Dec 2026 that was the ink that is blown there: another ink than the piece shows about the window, softer or finer than that, with the engine's own spots at its mouths.)
  */
-export const WINDOW_FILM_GLSL = CUBIC_GLSL + TURN_MEET_GLSL + STEEPEN_GLSL + `
+const windowFilmGLSL = (steepen) => CUBIC_GLSL + TURN_MEET_GLSL + steepen + `
 uniform sampler2D uBlown, uCaught;
 uniform vec2 uMuch;                      // (how much is shown of the one, and of the other)
 uniform float uGain;                     // (how much of the film there is yet)
@@ -108,6 +117,10 @@ vec4 filmInk(sampler2D t, vec2 u) {
 }
 vec4 withFilm(vec4 own, vec2 blown, vec2 caught) { vec4 film = meet(filmInk(uBlown, blown), filmInk(uCaught, caught), uMuch); return uGain < 1.0 ? mix(own, film, uGain) : film; }
 `;
+export const WINDOW_FILM_GLSL = windowFilmGLSL(STEEPEN_GLSL);
+/** The same for the window of a flat surface, which lies over the plane or over a chart that bends it, and is told which. */
+export const FLAT_WINDOW_FILM_GLSL = `
+uniform float uBends;` + windowFilmGLSL(steepenGLSL(`uBends > 0.5 ? ${rampGLSL(FROM_BENT)} : ${rampGLSL(FROM)}`));
 
 /**
  * Poincaré's disc and the hyperboloid (fromDisc, toDisc; e1Vec and e2Vec: the disc's two directions at a place), the box of
