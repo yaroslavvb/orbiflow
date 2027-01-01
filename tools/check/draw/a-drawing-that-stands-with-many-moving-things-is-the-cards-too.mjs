@@ -17,6 +17,9 @@ section('Draw at rest: a drawing with many things that move is laid by the graph
   /** The picture of one moment by the card ('auto') or by the canvas ('off'): what the page says of it, how much ink its canvases have, and the screen. */
   const still = async (P, way) => {
     await P.evaluate((w) => { const o = window.orbiflow; o.drawDo('mesh', w); o.draw(1.7); }, way); await waitFrames(P, 2);
+    // (the canvas lays the strokes of a heavy drawing from tiles, as the card does, once it has the program for it, which is begun as it is first asked for: src/draw-tiles.js, tilePlan. Until then it lays them one by one, and on ∗632 in the projective chart that is a mean of 3.9 of 255 from
+    // the card's picture, where that from tiles is 1.6. Until Thu 31 Dec 2026 the page kept those of a picture that was laid just before the program was there, src/draw-tile-gl.js, firstTile, and this failed in half of its runs on his laptop's chip)
+    await P.evaluate(() => window.orbiflow.waitShaders());
     await P.evaluate(() => window.orbiflow.draw(1.7)); await waitFrames(P, 3);
     const own = await P.evaluate(() => { const c = document.getElementById('drawing'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 8) n++; return n; });
     return { ...await said(P), own, ink: await inkOfDrawing(P), shot: await patternShot(P) };

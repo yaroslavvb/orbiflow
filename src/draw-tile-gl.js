@@ -201,7 +201,6 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     }
-    made++;
   }
   /** A first draw, which has the driver build what the program draws with, onto a picture of 2 by 2 that nobody sees. */
   const hidden = (draw) => { if (ext) onSmallPicture(gl, draw); else { gl.viewport(0, 0, 2, 2); draw(null); } };
@@ -212,12 +211,16 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     const list = { nv: 3, ni: 3, verts: new Float32Array(18), idx: new Uint32Array(3) }, o = { W: 2, H: 2, pxW: 2, pxH: 2 };
     hidden((dst) => { if (ext) layOver(list, o, dst); else lay(list, o); });
     gl.deleteTexture(tex); tex = null;
+    // (counted with the last step, as `ok` says that it is there: a picture at rest is laid anew by this count, draw-view.js. Counted with the first until Thu 31 Dec 2026, a turn or more before: a picture of that time had its strokes laid one by one,
+    // and kept them so till something in it changed)
+    made++;
   }
   function firstPole() {
     poleTex = newPoleTex();
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     const o = { W: 2, H: 2, pxW: 2, pxH: 2, geom: [1, 1, 1, 1], near: nearOf({ cx: 1, cy: 1, Rpx: 1, W: 2, H: 2, riemannView: [1, 0, 0, 0, 1, 0, 0, 0, 1], stereoR: 1 }), span: 1, pxLo: 1, pxHi: 2, pieceA: [1, 0, 0], pieceB: [0, 1, 0], cellO: [0, 0], cellLi: [1, 0, 0, 1], mean: [0, 0, 0, 0], maxLod: 0 };
     hidden((dst) => { if (ext) poleOver(o, dst); else layPole(o); });
+    made++;
   }
   /** The context is lost, and what was made in it. */
   function forget() {
@@ -381,7 +384,6 @@ export function createTileGl(doc = typeof document !== 'undefined' ? document : 
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
-    made++;
   }
   /** A texture for the pole's cell, bound. */
   function newPoleTex() {
