@@ -342,6 +342,42 @@ test('what one sees change while pictures move goes over with a picture, and nev
   }
 });
 
+// The reading of the day after. With the Swirls at rest the line was still painted in the beat between, 6 times of 17, in Draw as often, in Zip it up 9 times of 15 under a hand: each of these has a loop of its own, and to this one nothing moved. And where the page is so slow that the next beat is at
+// the door as a picture's task ends, or draws inside the browser's frame, the turn after the picture is the beat between.
+test('and that is the picture\'s own task, whichever loop draws it and however long it takes', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const BEAT = 1000 / 120, h = makeHarness(0), did = [];
+  let at = 0, isPicture = false, goesOn = false;
+  const pace = { hz: 120, div: 2 }, pacer = { div: () => pace.div, hz: () => pace.hz };
+  const lp = createFrameLoop({ ...h.opts, pacer, beforeFrame: () => ({ run: isPicture, pace, keepGoing: goesOn }) });
+  const line = (name = 'line') => () => { did.push([name, isPicture]); }, pass = (ms) => { at += ms; h.advance(ms); t.mock.timers.tick(ms); };
+  // a beat of this loop. The end of the picture's task is heard of only when the next beat has begun
+  const beat = (picture) => { pass(BEAT); isPicture = picture; h.stepFrame(at); };
+  // a picture of another loop, and the beat after it: this one waits for no frame
+  const other = (ask) => { isPicture = true; lp.armFrameEnd(1); isPicture = false; h.flushFrameEnd(); ask?.(); pass(2 * BEAT); };
+  try {
+    goesOn = true; lp.request('play'); beat(true);
+    for (let i = 0; i < 6; i++) {
+      beat(false); if (i % 2) lp.withPicture('line', line());
+      h.flushFrameEnd(); if (!(i % 2)) lp.withPicture('line', line());
+      assert.equal(did.length, i, 'not in the beat between'); beat(true); assert.deepEqual(did.at(-1), ['line', true]); assert.equal(did.length, i + 1, 'before the browser can take the picture without it');
+    }
+    // one that was asked for at 60 Hz, when its turn was whatever time is left, as the clock goes up; and the other way about
+    did.length = 0; beat(false); pace.div = 1; lp.withPicture('line', line('at 60')); pace.div = 2; lp.withPicture('line', line('at 120')); h.flushFrameEnd(); beat(false); h.flushFrameEnd();
+    assert.equal(did.length, 0); beat(true); assert.deepEqual(did, [['at 120', true]]);
+    did.length = 0; beat(false); lp.withPicture('line', line('at 120')); pace.div = 1; lp.withPicture('line', line('at 60')); h.flushFrameEnd(); beat(true); h.flushFrameEnd(); t.mock.timers.tick(1); h.flushFrameEnd();
+    assert.deepEqual(did.map(([name]) => name), ['at 60'], 'once, by the newest word');
+    // another loop's pictures
+    pace.div = 2; goesOn = false; beat(false); pass(200); h.flushFrameEnd(); assert.equal(lp.isActive(), false); did.length = 0;
+    other(); for (let i = 1; i < 8; i++) { other(() => lp.withPicture('line', line())); assert.deepEqual(did.slice(i - 1), [], 'it waits for the next of them'); isPicture = true; lp.armFrameEnd(2); isPicture = false; h.flushFrameEnd(); assert.deepEqual(did.at(-1), ['line', true]); pass(2 * BEAT); }
+    // the last of them has been, and then nothing moves any more
+    other(() => lp.withPicture('line', line('last'))); pass(2 * BEAT); assert.notEqual(did.at(-1)[0], 'last'); pass(250); assert.deepEqual(did.at(-1), ['last', false]);
+    lp.withPicture('line', line('rests')); h.flushFrameEnd(); assert.deepEqual(did.at(-1), ['rests', false], 'at once');
+  } finally {
+    lp.close();
+  }
+});
+
 // Found while the fixes of 23 Dec 2026 stood together: the telemetry's report is asked for by a timer, and waited for a beat without a picture.
 // On 120 Hz there is none while pictures come late, and a minute of such a motion was one report, made as the page was put away.
 test('what a timer calls for comes within a second or so even where every beat draws a picture, and once', (t) => {

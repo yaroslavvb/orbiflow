@@ -66,7 +66,7 @@ export function resolveToplineDefault({
 const APPLE_KEYS = /Mac|iPhone|iPad|iPod/.test((typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent)) || '');
 const TOPLINE_HINT = ` ${APPLE_KEYS ? '\u2318D' : 'Ctrl+D'} puts this line away, and brings it back.`;
 const FPS_W = 412, FPS_H = 16;
-const METER_MAX_AGE_MS = 250, METER_INTERVAL_MS = METER_MAX_AGE_MS;      // (the line is painted four times a second at the most, and at once for the first loss after a while without one. Until Fri 1 Jan 2027 it was 150 ms where there was time over: loop.js, withPicture, has why less is better)
+const METER_MAX_AGE_MS = 250, METER_INTERVAL_MS = METER_MAX_AGE_MS;      // (as it goes along the line is painted four times a second at the most. At once, with the next picture, come the first loss after a while without one, a pop, a first ghost and another word for how sharp the picture is. Until Fri 1 Jan 2027 it was 150 ms where there was time over: loop.js, withPicture, has why less is better)
 const QUALITY_NAMES = ['high', 'medium', 'low', 'lowest'];
 const FIDELITY_POLL_MIN_MS = 120;
 const FIDELITY_IDLE_POLL_MIN_MS = 1000;
@@ -838,8 +838,8 @@ export function createPageMeter(deps) {
     if (typeof document !== 'undefined' && document.hidden) { syncMon.away(); latencyMeter.breakStreak(); }
     const sn = syncMon.frame(stream, t, src.hz, src.div, directDraw);
     if (syncMon.skips() !== syncSkipsSeen || syncMon.lostAt() !== syncLostSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
-    const i = sn & 63;
-    if (sn !== syncSerial) {            // (the first of the page's streams to draw in this animation frame)
+    const i = sn & 63, isFirst = sn !== syncSerial;            // (the first of the page's streams to draw in this animation frame)
+    if (isFirst) {
       syncSerial = sn;
       syncSerialT = t;
       // A paced callback may arrive before this draw's end is reported.
@@ -850,7 +850,6 @@ export function createPageMeter(deps) {
       receipts[i] = 0;
       if (syncProbe) syncProbe.mark(sn);
       if (strip) strip.mark(sn);
-      loop.armFrameEnd(sn);
     }
     if (stream === 'surface') {
       if (syncDrew3 !== sn) surfaceDrawPerf[i] = performance.now();
@@ -861,6 +860,8 @@ export function createPageMeter(deps) {
     }
     if (syncMon.holding()) { const pace = { ...paceOpts }; syncMon.inTurn(() => timeFrame(stream, t, pace)); }
     else timeFrame(stream, t, paceOpts);
+    // (the last of all: the line goes over with this picture, loop.js, withPicture)
+    if (isFirst) loop.armFrameEnd(sn);
   }
   function timeFrame(stream, t, pace) {
     const r = latencyMeter.frame(stream, t, pace);
