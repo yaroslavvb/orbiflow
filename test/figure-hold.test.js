@@ -7,6 +7,7 @@ import { NOT_ASIDE, asZoomed, asideAt, createFigureHold, createPair, heldAt, off
 import { EYE0 } from '../src/gl3.js';
 import { makeModel } from '../src/model.js';
 import { fullAddress, lookOf, patchToken } from '../src/page-address.js';
+import { cameraBetween } from '../src/vendor/zipper/render3d-shutter.js';
 import { viewOf as viewAt } from '../src/turn.js';
 import { ALONG, NEARER, TURNED, apart, fingers, patch, placesOn, rests, surface, two } from './_held-figure.js';
 import { turned } from './_figure-hand.js';
@@ -371,6 +372,27 @@ test('a figure that Unfold holds half open goes by its share, as two taps have i
     let was = stage.aside()?.at ?? [0, 0], most = 0; for (let i = 1; i <= 70; i++) { if (i <= 30) put(i / 30).forEach((p, k) => S.say('pointermove', k + 1, p)); all(); const now = stage.aside()?.at ?? [0, 0]; most = Math.max(most, apart(now, was)); was = now; }
     const { zoom, x, y } = stage.view; assert.ok(Math.abs(zoom - 2) < 1e-3 && Math.abs(x * unit + by[0]) < 0.35 * 110 && Math.abs(y * unit + by[1]) < 0.35 * 120 && most < 12, `${name}: ${zoom} times, ${Math.round(x * unit)}, ${Math.round(y * unit)} px aside, ${most.toFixed(1)} px in a picture`);
   }
+});
+
+test('two that have pinched it and go on together take it along softly, and what is seen by its eye is told where it stands: Unfold\'s sheet, the shutter of the patch, the address of one whose picture is upright again', () => {
+  // (each of these was taken out of the source by a second reader, and no test said so)
+  withA(surface, ['ooo', { size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 5).on[1], steps = []; fingers(F, (k) => two(at, 60 * 1.6 ** k), 20, () => {}, { lift: false }); let was = F.aside(); for (let i = 1; i <= 24; i++) { two([at[0] + 9 * Math.min(i, 12), at[1]], 96).forEach((xy, n) => F.say('pointermove', n + 1, xy)); F.frame(); const now = F.aside(); steps.push(F.unit * (now[0] - was[0])); was = now; }
+    const turns = Math.max(...steps.map((v, i) => Math.abs(v - (steps[i - 1] ?? 0)))); assert.ok(Math.abs(steps.reduce((a, b) => a + b, 0) - 108) < 1 && steps[0] < 3 && turns < 4, `it goes ${steps.map((v) => v.toFixed(1))}`);
+    const { target, place } = F.S.camera(), mid = F.shows(target); assert.ok(far(place) > 0.2 && apart(mid, [F.corner[0] + F.size[0] / 2 + place[0] * F.unit, F.corner[1] + F.size[1] / 2 + place[1] * F.unit]) < 0.01, `the eye that it lends has it at ${place}`);
+  });
+  // (round by two fingers at one place, and back at another)
+  withA(surface, ['ooo'], (F) => { const { on } = placesOn(F, 7); assert.ok(F.S.isHome()); pinches(F, on[1], 1, 0.8); pinches(F, on[5], 1, -0.8); const { zoom, roll } = F.S.view; assert.ok(zoom === 1 && Math.abs(roll) < 1e-3 && far(F.aside()) > 0.1 && !F.S.isHome(), `turned by ${roll} at ${zoom} times, ${F.aside()} aside, at home: ${F.S.isHome()}`); });
+  const cam = (lean, zl) => ({ q: [0, 0, 0, 1], zl, center: [0, 0, 0], radius: 1, put: [0, 0], lean }), out = cam([0, 0], 0); cameraBetween(cam([0.1, 0], 0), cam([0.5, -0.4], 0.4), 0.5, out); assert.ok(apart(out.lean, [0.3, -0.2]) < 1e-9, `half way it stands ${out.lean} aside`);
+});
+
+test('a trackpad that pinches it, and goes on at once to turn it, turns it about its middle: what was held is let go of', () => {
+  withA(surface, ['ooo', { size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 5).on[1]; F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 12; i++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: -5, deltaMode: 0, ctrlKey: true }); F.frame(); } const was = F.aside(), { q } = F.S.camera(), z = F.zoom();
+    for (let i = 0; i < 20; i++) { F.say('wheel', 0, at, { deltaX: 6.5, deltaY: 2.5, deltaMode: 0 }); F.frame(); } rests(F); const is = F.aside(), beside = (F.unit * Math.abs(was[0] * is[1] - was[1] * is[0])) / far(was);
+    // (the rest of the zoom takes it farther aside on its own way, and the turn does not take it off that)
+    assert.ok(turned(q, F.S.camera().q) > 20 && F.zoom() > 1.1 * z && far(was) > 0.1 && beside < 0.5, `it goes ${beside.toFixed(1)} px off its way`);
+  });
 });
 
 test('where little motion is asked for it holds as well, and at rest no picture is asked for', () => {
