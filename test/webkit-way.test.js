@@ -5,7 +5,8 @@
 //
 // The way. WebKit's browser process asks the page for a frame at a refresh of the screen. What the page then hands over is shown at the next refresh, if it has come by then. If not, the process lets that refresh go by, and asks for the next frame as
 // soon as it comes (RemoteLayerTreeDrawingAreaProxy: canSendDisplayDidRefresh, and CommitDelayState::Delayed). So a hand-over has all of a refresh, a slow one holds up the frame behind it, and a frame that begins on a refresh says that the one before was in
-// time. What is not in that source, and taken here from a trial of 22 Dec 2026 (src/card-pace.js): that it waits for the card to be through with a canvas before it takes it over.
+// time. And it goes on its way once the card is through with the canvas: the page's process waits for that, off its main thread, before it sends the frame (RemoteLayerBackingStore, DelegatedContentsFenceFlusher; a trial of 22 Dec 2026 had it so too: src/card-pace.js).
+// On a Mac one rule is another: after four late frames the next is asked for while one is still on its way (canSendDisplayDidRefresh, AllowMultipleCommitLayerTreePending). That is not played here.
 //
 // The class: hand-overs that are slow now and then, always, or by more than a refresh; a card that is slow with one picture, with one of three, with each, evenly and unevenly; something else of the page's that has the thread as a frame is due; a
 // drawing longer than a refresh; at 60 Hz (an iPad that saves power) and at 120.
@@ -76,5 +77,24 @@ test('what the screen lost is what the page says, whatever held it up', () => {
     const r = play({ hz, ...o, ...(o.card ? { card: o.card(hz) } : {}) });
     assert.ok(Math.abs(r.says - r.lost) <= most, `${hz} Hz, ${name}: the screen lost ${r.lost.toFixed(1)}, the page says ${r.says.toFixed(1)}`);
     if (!r.lost && most < 1) assert.deepEqual([r.hitches, r.cardLate], [0, 0], `${hz} Hz, ${name}: nothing was lost, and the picture is not made softer for it`);
+  }
+});
+
+test('a card that is over its time with some of its pictures is told of each time, however near the others come to theirs, and so is the governor', () => {
+  // (found by a reader of the change of that day: the growth of a lag that counts had gone from 6.25 ms to 12.5 at 60 Hz. The card is given each picture so long after its frame as the hand-over and the script take, and the looks between two frames see
+  // nothing of it meanwhile. Each of these rows loses a third, a seventh or a twelfth of its pictures, and the page said 0, 0, 86, 0 and 0. Where the heavy picture is through 1 to 3 ms before its refresh it said 362 to 368 of 1,200: the next frame sees that
+  // one through, at its own refresh, and by that look it was 33.4 ms late)
+  const light = (n, usual, heavy) => (rnd, i) => (i % n ? usual : heavy), at = (ms) => ({ hand: () => ms / 2, script: () => ms / 2 });
+  for (const [name, o, most] of [['9, 9 and 30 ms', { script: () => 4, card: light(3, 9, 30) }, 45], ['8, 8 and 26 ms, given at 10', { ...at(10), card: light(3, 8, 26) }, 6], ['8, 8 and 30 ms, given at 10', { ...at(10), card: light(3, 8, 30) }, 20],
+    ['9, 9 and 31 ms, given at 4', { ...at(4), card: light(3, 9, 31) }, 45],
+    ['11 ms, one in seven 28, given at 9', { ...at(9), card: light(7, 11, 28) }, 6], ['13 ms, one in twelve 30, given at 9', { ...at(9), card: light(12, 13, 30) }, 6]]) {
+    const r = play({ hz: 60, ...o });
+    assert.ok(r.lost > 90 && Math.abs(r.says - r.lost) <= most, `${name}: the screen lost ${r.lost}, the page says ${r.says}`);
+    assert.ok(r.cardLate >= 0.45 * r.lost, `${name}: late ${r.cardLate} times for the governor, with ${r.lost} lost`);
+  }
+  // and where the heavy one is through before its refresh nothing is, by a growth as large
+  for (const [name, o] of [...[22, 24, 26, 27, 28].map((ms) => [`9, 9 and ${ms} ms, given at 4`, { ...at(4), card: light(3, 9, ms) }]), ['9, 9 and 24 ms', { script: () => 4, card: light(3, 9, 24) }], ['8, 8 and 20 ms, given at 10', { ...at(10), card: light(3, 8, 20) }], ['11 ms, one in seven 21, given at 9', { ...at(9), card: light(7, 11, 21) }]]) {
+    const r = play({ hz: 60, ...o });
+    assert.deepEqual([r.lost, r.says, r.hitches, r.cardLate], [0, 0, 0, 0], name);
   }
 });

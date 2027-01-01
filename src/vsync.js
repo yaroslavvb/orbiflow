@@ -252,7 +252,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
    * How long after the time of the frame that takes it a picture may be handed over and still be in time, ms. Chrome's is a share of a picture's time (LATE_SHARE), measured beside a recording of the screen on a Mac.
    * WebKit has none but the next refresh, told from the one that the frame was for: what its browser process has by then is shown at it, and only where nothing has come by then does it let the next frame wait
    * (RemoteLayerTreeDrawingAreaProxy, read on Fri 1 Jan 2027; by recordings of his iPad's own screen Orbiflow Mini has had it so since Thu 24 Dec 2026: mini/timing.js, tolerance). Until then this had Chrome's for both. In Low Power
-   * Mode his iPad takes 5.4 to 8.6 ms over one picture in twenty-five: each was called lost, 3,364 of them in the Waves on the last evening of 2026, "56 fps · 823 hitches", with every picture there and 16.7 ms after the last.
+   * Mode his iPad takes 5.4 to 15 ms over one picture in thirty: each was called lost, in the Waves on the last evening of 2026, "56 fps · 823 hitches", with nearly every picture there and 16.7 ms after the last.
    */
   const inTimeMs = (drawBeat = 0) => (byBeginning ? 1000 / (slowScreen() || hz) : LATE_SHARE * drawBeat) + coarseTimerMs;
   const defaultTimer = { overrunRun: 0 };
@@ -899,7 +899,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const first = handMs[i] < 0 || t === handT, near = first && t - tRaf[i] <= BREAK_MS && lateMs <= BREAK_MS;
     // (from the refresh that the frame was for: in WebKit the frame's own time is later by as much as it was begun late)
     const limit = inTimeMs(effDrawBeat), since = byBeginning ? Math.max(0, t - refT) + lateMs : lateMs;
-    // (one that is over it only because WebKit began the frame late, with the card at work on that very picture: how late it is the card says, cardThrough, and it is not counted twice)
+    // (one that is over it only because WebKit began the frame late, with the card at work on that very picture: how late it is the card says, cardThrough, and it is not counted twice. Where the card is then through before the refresh after all nobody says it: at 120 Hz, behind a script that is too long by a ms or two, seven pictures in a hundred. Counted here as well a full page had two to three times what it lost)
     const isCards = byBeginning && lateMs <= limit && card.has(serial), counts = near && !isCards;
     const ms = counts ? acc.handed(serial, refT, since, byBeginning ? limit : undefined) : 0;      // (Chrome's limit is the account's own)
     if (counts && since > handOver[i]) { handAt[i] = t; handOver[i] = since; }
