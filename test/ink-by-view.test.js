@@ -122,7 +122,7 @@ function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) 
     close() { resetRadialParams(); tcClear(); for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
   };
 }
-const HYPERBOLIC = precoded().filter((sig) => makeModel(parseSignature(sig)).kind === 'H');
+const HYPERBOLIC = precoded().filter((sig) => makeModel(parseSignature(sig)).kind === 'H'), BALLS = precoded().filter((sig) => makeModel(parseSignature(sig)).kind === 'S');
 /** The catalogue at rest in a chart: how fine its ink stands on the screen, by the page's own count, and that of the piece's ink alone. */
 function atRest(on, chart, sigs = HYPERBOLIC) {
   return sigs.map((sig) => {
@@ -381,14 +381,20 @@ test('on a phone the window of finer ink stays from frame to frame however long 
 });
 
 // (The three flat maps of the ball had a cube of 512 a face on every device: 5.5, 3.8 and 3.8 px to a texel at the worst of the laptop's picture; and Peirce's 3.5 since it opens larger, Wed 30 Dec 2026, for the places that are asked lie farther from its four points. Peirce's square, of which his note n-1207-142805
-// said "it's actually quite blurry", keeps it: the globe's cube takes the card 40 to 70 parts in a hundred longer there, and his laptop's had no room for that on Sun 27 Dec 2026: plan-fluid-sphere.js, dyeFaceRes)
-test('on a desk Lee\'s triangle and Mercator\'s strip are drawn from the cube that the globe has, half as fine again as they were, and Peirce\'s square from its own', () => {
-  const on = desk(1705, 1082);
+// said "it's actually quite blurry", kept it until Thu 31 Dec 2026, and keeps it where time runs backwards: plan-fluid-sphere.js, dyeFaceRes, has what the finer one takes the card)
+test('on a desk the three flat maps of the ball are drawn from the cube that the globe has, half as fine again as they were, and Peirce\'s square from its own where time runs backwards', () => {
+  const on = desk(1705, 1082), facesOf = (frame) => { let got = null; for (let i = 0; i < 8; i++) got = frame(); return [on.f.stats().sphereDyeFaceRes, got.worstPpt]; };
   try {
-    for (const sig of ['532', '432', '×']) for (const [chart, was, face] of [['peirce', 3.46, 512], ['lee', 3.84, 768], ['mercator', 3.75, 768]]) {
-      const frame = on.open(sig, chart); let got = null; for (let i = 0; i < 8; i++) got = frame();
-      assert.ok(on.f.stats().sphereDyeFaceRes === face && Math.abs(got.worstPpt - was * 512 / face) < 0.02, `${sig} on ${chart}: ${on.f.stats().sphereDyeFaceRes} a face, ${got.worstPpt.toFixed(2)} px to a texel`);
+    for (const sig of BALLS) for (const [chart, was] of [['peirce', 3.46], ['lee', 3.84], ['mercator', 3.75]]) {
+      const [face, px] = facesOf(on.open(sig, chart));
+      assert.ok(face === 768 && Math.abs(px - was * 512 / face) < 0.02, `${sig} on ${chart}: ${face} a face, ${px.toFixed(2)} px to a texel`);
     }
+    for (const [sig, law] of [['432', 'c2.1.0_t2.r0.0'], ['226', 't2.r0.0'], ['44', 'c2.1_t2.r0'], ['2*3', 't2.r0.1'], ['*532', 't2.r0.r0.r0'], ['2x', 't2.r0'], ['*', 't2.r0']]) {
+      const faces = ['globe', 'stereo', 'peirce', 'lee', 'mercator'].map((chart) => facesOf(on.open(sig, chart, law))[0]);
+      assert.deepEqual(faces, [768, 768, 512, 768, 768], `${sig} under ${law}`);
+    }
+    // (an assignment that turns no time round is as good as none)
+    assert.equal(facesOf(on.open('432', 'peirce', 'c2.1.0'))[0], 768);
   } finally { on.close(); }
 });
 

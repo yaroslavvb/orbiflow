@@ -211,7 +211,7 @@ export function velSyncSkip(dev, s) {
  */
 export function dyeFaceRes(dev, s) {
   const { isPhone, isTouch, gpuClass } = dev;
-  const { curLowTier, tier, G, Gs, wPx, BASE_DYE_RES } = s;
+  const { curLowTier, tier, G, Gs, wPx, BASE_DYE_RES, reversed } = s;
       const t = tier || 0;
       const hiDesk = !curLowTier && !isPhone && !isTouch && gpuClass === 'desktop_high' && t <= 1;
       const hiTablet = !curLowTier && !isPhone && (gpuClass === 'tablet_high' || (isTouch && gpuClass === 'desktop_high')) && t === 0;
@@ -225,7 +225,7 @@ export function dyeFaceRes(dev, s) {
       //  and 4.5 px to a texel would be 3, which the page calls blurry all the same. His laptop's card had no room for it: 8 ms for a picture of 432 there,
       //  4.6 times nearer, 16 for one in twenty, and 3 pictures lost in 400, Sun 27 Dec 2026, 13:31)
       const peirce = Gs.chartId === 2, sheet = peirce || Gs.chartId >= 5;
-      const wantDyeRes = (((hiDesk && !peirce) || (hiTablet && !sheet)) && anyGroup && (wPx || 0) >= 900) ? 768 : t >= 3 ? Math.min(320, BASE_DYE_RES) : BASE_DYE_RES;
+      const wantDyeRes = (((hiDesk && !(peirce && reversed)) || (hiTablet && !sheet)) && anyGroup && (wPx || 0) >= 900) ? 768 : t >= 3 ? Math.min(320, BASE_DYE_RES) : BASE_DYE_RES;
   return wantDyeRes;
 }
 
@@ -434,7 +434,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-sphere-gl.js:1491-1494',
     dev: 'dev',
     when: 'frame',
-    reads: ['curLowTier', 'tier', 'G', 'Gs', 'Gs.chartId', 'wPx', 'BASE_DYE_RES'],
+    reads: ['curLowTier', 'tier', 'G', 'Gs', 'Gs.chartId', 'wPx', 'BASE_DYE_RES', 'reversed'],
     edges: {
       curLowTier: [false, true],
       tier: [undefined, NaN, -1, 0, 0.5, 1, 2, 3],
@@ -442,6 +442,7 @@ export const LEVERS = Object.freeze({
       Gs: [{ chartId: 0 }, { chartId: 1 }, { chartId: 2 }, { chartId: 3 }, { chartId: 4 }, { chartId: 5 }, { chartId: 6 }],
       wPx: [undefined, NaN, 0, 899, 900, 901],
       BASE_DYE_RES: [256, 512],
+      reversed: [false, true],
     },
     odd: 'hiDesk and hiTablet are defined again here with other terms than in setDomain (simFaceRes: hiDesk without the level, hiTabSim without the level and with G >= 60 on the other side): two predicates of one name (the inventory, F1491, F1493). When the level, the chart or the width crosses a border, the frame that draws makes new cubes, bakes the fold tables again and resamples the dye (setDyeRes): a change of quality and its cost inside one moving frame, told to no meter (F1494)',
   },
