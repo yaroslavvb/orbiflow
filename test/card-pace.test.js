@@ -203,6 +203,18 @@ test('how often the card was late, for a governor: each time once, however much 
   assert.deepEqual([chrome.cardLate, 'cardSeen' in chrome, chrome.atWork], [0, false, 0]);
 });
 
+test('the pace by itself: a lag that is only known better has paid for nothing, and owes nothing', () => {
+  // (the looks at the first picture lie 26 ms apart, and those at the second within them, near their later end. That is no fall of the lag: the third, a refresh later than the second, costs one refresh, and not one and two thirds)
+  const p = createCardPace(), step = 1000 / 60, rule = { step, due: 2 * step - 2, lostAt: () => 0 }, told = [];
+  [[8, 34], [32, 33.5], [48.5, 50]].forEach(([atWork, through], s) => {
+    const place = 1000 + s * step;
+    p.given('a', s + 1, s, place, place + 5);
+    p.through('a', s, place + atWork, rule);
+    told.push(...p.through('a', s + 1, place + through, rule));
+  });
+  assert.deepEqual(told.map(({ s, ms }) => [s, +ms.toFixed(2)]), [[2, 16.67]]);
+});
+
 test('the pace by itself: what was seen of a card with a picture, and whether a longer lag was the card\'s or only begun late', () => {
   const p = createCardPace(), rule = { step: 8.33, lostAt: () => 0 };
   p.given('a', 1, 0, 1000, 1004);
