@@ -15,6 +15,7 @@ import { computePlayDirDeg } from '../src/play-meters.js';
 import { pathOf, pathTokens } from '../src/play-path.js';
 import { isAlong, wayOf } from '../src/play-told.js';
 import { applyView, viewToken } from '../src/model.js';
+import { apply3, norm3, transpose3 } from '../src/gl-math.js';
 import { TC_PERIOD } from '../src/tc-store.js';
 
 const apart = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
@@ -265,6 +266,21 @@ test('on the band too a name goes out where a cusp on its way has bent Play off 
     }
   }
   assert.ok(looks > 200 && off > 80, `${looks} looks, ${off} of them off the way`);
+});
+
+test('a way is the same one under the turns of the surface: a swipe that leads along another copy of it leaves its name lit, and one that leads two degrees beside that does not: along the mirrors and the glides of the planes, and round the axes of a ball', () => {
+  // (a mirror of ∗442 comes again at every quarter of a turn. Three quarters of a degree count as that way: play-told.js, HEADS)
+  let same = 0, beside = 0;
+  for (const [sig, id, step] of [['*442', 'mirror.0', 90], ['*632', 'mirror.0', 60], ['4*2', 'mirror', 90], ['4*2', 'glide.0', 90]]) for (let turn = step; turn < 360; turn += step) for (const by of [0, 0.5, -0.5, 2, -2]) {
+    const rig = createPlayRig(sig), { ctrl } = rig; go(rig, id); rig.run(70); rig.flick(aim(goes(rig) + turn + by)); rig.run(150); const { dir } = ctrl.getPath(), what = `${sig}, ${id}, swiped by ${turn} and ${by} degrees`;
+    if (Math.abs(by) < 1) { assert.equal(dir, id, `${what}: Play goes along another copy of it`); same++; } else { assert.equal(typeof dir, 'number', `${what}: ${dir} is lit`); beside++; }
+  }
+  // (a swipe over a ball meets another copy by chance alone: so it is asked of the axes themselves)
+  for (const [sig, id] of [['532', 'orbit.5'], ['*532', 'mirror.0'], ['*432', 'orbit.3'], ['223', 'orbit.3']]) {
+    const rig = createPlayRig(sig), { m } = rig; rig.drag({ turn: 1, far: 0.6, way: 2 }); const own = { axis: go(rig, id).axis }, V = m.st.view, [x, y, z] = own.axis, side = norm3([y - z, z - x, x - y]), by = (deg) => { const a = (deg * Math.PI) / 180; return own.axis.map((v, i) => Math.cos(a) * v + Math.sin(a) * side[i]); };
+    for (const { M } of m.st.group) for (const deg of [0, 0.5, 2, 4]) { assert.equal(isAlong(m, { axis: apply3(V, apply3(M, apply3(transpose3(V), by(deg)))) }, own), deg < 1, `${sig}, ${id}, another copy of it, ${deg} degrees beside`); if (deg < 1) same++; else beside++; }
+  }
+  assert.ok(same > 200 && beside > 200, `${same} along a copy, ${beside} beside one`);
 });
 
 test('while Play waits for the pattern to be in sight, on the Surface say, the card shows the way that it will go on: the dot that is lit stands there, and the arrow', () => {
