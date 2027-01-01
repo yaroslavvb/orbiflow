@@ -391,8 +391,9 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
       wind = film.wind(ctx, turn, d, true, true);
       film.ink(ctx, turn, d, true);
     }
-    const shown = film.show(ctx, turn, d, { ...SEEN, own: card.ink }), { M, t: slide, A } = turn.flat, tau = turn.at * turn.part, st = film.stats();
-    assert.ok(wind && shown.w === N && shown === film.layers().shown && st.misses === 0 && st.wind === 1, `${name}: a wind and a picture (${JSON.stringify(st)})`);
+    // (the picture has as many texels as the ink, laid as the piece lies, and no fewer than 128 either way: plan-film.js, LEAST)
+    const shown = film.show(ctx, turn, d, { ...SEEN, own: card.ink }), { M, t: slide, A } = turn.flat, tau = turn.at * turn.part, st = film.stats(), sides = [shown.w, shown.h];
+    assert.ok(wind && sides.every((n) => n >= 128 && n < 2 * 128) && shown === film.layers().shown && st.misses === 0 && st.wind === 1, `${name}: a wind and a picture (${JSON.stringify(st)})`);
     // (what flows out along a strip comes in again at its other end, and nothing does so across it)
     // (the one table, of the jets that are near a place, is asked cell by cell for a place that has come round already)
     assert.ok(made.length > before && made.slice(before).filter(({ how }) => how.table).length === 1 && made.slice(before).every(({ how }) => how.table || (how.wraps[0] && how.wraps[1] === !d.frieze)), `${name}: how its pictures go round`);
@@ -400,7 +401,7 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
     for (let n = 0; n < 60; n++) {
       // (a rosette's turn takes the corners of its square out of it: what stands there catches nothing, and shows nothing that will be caught. `inside`: how far in
       //  the square the partner is; a reading on its side is between two sides of the picture)
-      const cell = [Math.floor(SIM * rnd()), Math.floor(SIM * rnd())], u = cell.map((c) => (c + 0.5) / SIM), dot = [Math.floor(N * rnd()), Math.floor(N * rnd())], at = dot.map((c) => (c + 0.5) / N);
+      const cell = [Math.floor(SIM * rnd()), Math.floor(SIM * rnd())], u = cell.map((c) => (c + 0.5) / SIM), dot = sides.map((n) => Math.floor(n * rnd())), at = dot.map((c, i) => (c + 0.5) / sides[i]);
       const partner = (x) => [M[0] * x[0] + M[1] * x[1] + slide[0], M[2] * x[0] + M[3] * x[1] + slide[1]].map((c) => c - Math.floor(c)), inside = (x) => (d.rosette ? 0.5 - Math.max(Math.abs(M[0] * (x[0] - 0.5) + M[1] * (x[1] - 0.5)), Math.abs(M[2] * (x[0] - 0.5) + M[3] * (x[1] - 0.5))) : 1);
       const windAt = (x, t) => { const v = fluid.flow(x, t), w = inside(x) > 0 ? fluid.flow(partner(x), tau - t) : [0, 0]; return [v[0] - A[0] * w[0] - A[2] * w[1], v[1] - A[1] * w[0] - A[3] * w[1]]; };
       if (Math.abs(inside(u)) > 2 / SIM) {
@@ -417,7 +418,7 @@ test('on a flat piece too: the wind has what the others catch, the partner\'s fl
         return fluid.ink(x, from);
       };
       if (inside(u) < 0) corners++;
-      if (Math.abs(inside(at)) > 2 / N) {
+      if (Math.abs(inside(at)) > 2 / Math.min(...sides)) {
         const y = carried(at, clock), f = inside(at) > 0 ? carried(partner(at), tau - clock) : [0, 0, 0, 0], seen = [...(turn.p ? tcRecolour(tc.n, f.slice(0, 3), turn.p) : f.slice(0, 3)), f[3]], lead = inkStrength(y) - inkStrength(seen);
         if (Math.abs(lead) < 0.04 || edge) continue;
         of[lead > 0 ? 'blown' : 'caught']++;
