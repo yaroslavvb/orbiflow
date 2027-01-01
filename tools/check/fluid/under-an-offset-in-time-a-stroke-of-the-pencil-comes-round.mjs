@@ -8,14 +8,24 @@ section('his notes of Fri 11 Dec 2026, 22:58 to 23:15, from the iPad: under an o
   // What the page says of the pencil: its strokes' copies and returns (orbiflow.fluid().echoes: stroke-round.js),
   // the sparks the engine has made (sparks.born) and those the hand's strokes asked for (painted().sparked).
   const say = (pg) => pg.evaluate(() => { const f = window.orbiflow.fluid(), p = window.orbiflow.painted(), j = window.orbiflow.jets(); return { echoes: f.echoes, born: f.sparks ? f.sparks.born : 0, splats: p.splats, asked: p.sparked, spark: p.spark, radius: p.radius, inkRadius: p.inkRadius, clock: j ? j.clock : 0, index: (window.orbiflow.tc() || {}).index }; });
-  // The brightest place of the picture's middle. In the Jets a stroke takes the ink it begins on, and a stroke of
-  // a dark ink throws no sparks: this one begins on the brightest ink there is.
+  // The brightest ink of the picture's middle. In the Jets a stroke takes the ink it begins on, and a stroke of
+  // a dark ink throws no sparks. The page reads that ink off a square of 7 px, by its middle value, so that a
+  // glint that crosses it is not taken for the ink (src/paint-pick.js). So this one begins on the brightest patch:
+  // of squares of 8 px the middle value of each, and of nine of them side by side the darkest. (The brightest pixel, which was looked for
+  // until Thu 31 Dec 2026, is mostly such a glint, and has flown on as the pencil comes down: on 23f the ink there was dark in
+  // 5 strokes of 8 on an M5, and once in twelve runs in all four that a surface has here. On the brightest patch it was in none)
   const bright = (pg) => pg.evaluate(() => {
-    const sh = window.orbiflow.shot(), w = sh.w, h = sh.data.length / 4 / w, bb = document.getElementById('stage2').getBoundingClientRect();
+    const sh = window.orbiflow.shot(), w = sh.w, h = sh.data.length / 4 / w, bb = document.getElementById('stage2').getBoundingClientRect(), N = 8;
+    const x0 = Math.round(0.3 * w), y0 = Math.round(0.3 * h), across = Math.floor(0.3 * w / N), down = Math.floor(0.4 * h / N), mid = new Float32Array(across * down);
+    for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
+      const l = [];
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = 4 * ((y0 + N * j + y) * w + x0 + N * i + x); l.push(0.299 * sh.data[k] + 0.587 * sh.data[k + 1] + 0.114 * sh.data[k + 2]); }
+      mid[j * across + i] = l.sort((a, b) => a - b)[l.length >> 1];
+    }
     let best = -1, bx = 0, by = 0;
-    for (let y = Math.round(0.3 * h); y < 0.7 * h; y += 3) for (let x = Math.round(0.3 * w); x < 0.6 * w; x += 3) {
-      const i = 4 * (y * w + x), l = 0.299 * sh.data[i] + 0.587 * sh.data[i + 1] + 0.114 * sh.data[i + 2];
-      if (l > best) { best = l; bx = x; by = y; }
+    for (let j = 1; j < down - 1; j++) for (let i = 1; i < across - 1; i++) {
+      let least = Infinity; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) least = Math.min(least, mid[(j + v) * across + i + u]);
+      if (least > best) { best = least; bx = x0 + N * (i + 0.5); by = y0 + N * (j + 0.5); }
     }
     return { x: bb.left + (bx / w) * bb.width, y: bb.top + (by / h) * bb.height, luma: best };
   });
@@ -29,7 +39,7 @@ section('his notes of Fri 11 Dec 2026, 22:58 to 23:15, from the iPad: under an o
     await pg.mouse.up();
     await waitFrames(pg, 4);
     const just = await say(pg);
-    return { before, just, n: just.splats - before.splats, asked: just.asked - before.asked };
+    return { before, just, luma: at.luma, n: just.splats - before.splats, asked: just.asked - before.asked };
   };
   // The Jets' clock stepped on until it is `sec` past `from` (the page's own steps go on beside these).
   const stepTo = async (pg, from, sec) => {
@@ -98,7 +108,7 @@ section('his notes of Fri 11 Dec 2026, 22:58 to 23:15, from the iPad: under an o
       const layings = 1 + (kinds - 1) + 2 * kinds, born = twice.born - d.before.born;
       saidS.push(`${sig} ${text}: ${d.asked} by the hand, ${twice.echoes.sparked} by its copies and returns, ${born} born of ${layings * d.asked}`);
       if (!(d.just.spark && d.asked >= 2 && twice.echoes.sparked === (layings - 1) * d.asked && born >= 0.9 * layings * d.asked && born <= layings * d.asked)) {
-        sparked.push(`${sig} ${text}: the stroke's sparks ${d.just.spark ? 'tinted ' + d.just.spark.map((v) => v.toFixed(2)).join(' ') : 'none (a dark stroke, begun at luma ' + ')'}; asked by the hand ${d.asked}, by copies and returns ${twice.echoes.sparked} of ${(layings - 1) * d.asked}; born ${born} of ${layings * d.asked}`);
+        sparked.push(`${sig} ${text}: the stroke's sparks ${d.just.spark ? 'tinted ' + d.just.spark.map((v) => v.toFixed(2)).join(' ') : `none (a dark stroke, begun at ${d.luma.toFixed(0)} of 255)`}; asked by the hand ${d.asked}, by copies and returns ${twice.echoes.sparked} of ${(layings - 1) * d.asked}; born ${born} of ${layings * d.asked}`);
       }
     }
   }
