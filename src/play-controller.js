@@ -233,7 +233,7 @@ export function createPlayController(deps) {
   /** A slide's frame: what a hand has done to it, then its own step, then what the step has brought it to. */
   function stepSlide(q, dt) {
     const m = deps.page.view.m, chartKind = deps.page.view.chartKind;
-    const now = { m, disc: deps.getDisc(), chartKind, isUhp: isHalfPlane(chartKind), uhpAngle: tiltOf(deps), dt }, was = q.named;
+    const now = { m, disc: deps.getDisc(), chartKind, isUhp: isHalfPlane(chartKind), uhpAngle: tiltOf(deps), dt };
     takeSwipe(q, now);
     seeNumbers(q, m);
     steerLine(q, now);
@@ -267,8 +267,9 @@ export function createPlayController(deps) {
     if (q.lap) relap(q, by);
     lapView(q, m);
     leaveView(q, m);
-    // (the address was written as the dot was pressed, with the picture beside its line yet; or as the hand had let go, and what a swipe has led to is known once the picture rests)
-    if ((isLed && !q.over) || q.named !== was) tellAddress();
+    // (the address was written as the dot was pressed, with the picture beside its line yet; or as the hand had let go, and what a swipe has led to is known once the picture rests. Where no hand is, a cusp on the way leads Play from one line to the next every few seconds, and that is told once, as the name goes
+    // out: a browser draws its bar anew for each address, and the motion pays for it, page-url.js. What the bar has is written anew as the page is left)
+    if ((isLed && !q.over) || (q.named !== undefined && q.named !== q.said)) { q.said = q.named; tellAddress(); }
     if (q.done >= q.until) { stopPlay(); return false; }
     if (!(Math.abs(deps.page.view.gone[8]) < 1e9)) deps.resetGone();
     return true;

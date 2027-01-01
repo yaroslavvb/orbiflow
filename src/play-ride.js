@@ -51,6 +51,7 @@
 //   steered, swipeSeq, swipeDir    it turns into the way of a swipe, that one and that way (play-swipe.js)
 //   heads            H and E: its heading, in degrees on the screen, as the number of the path was told; null: a line just taken by that number; false: it has turned since, and the number goes with it (play-carry.js, pathNow)
 //   named            the way of the list that it goes along, by its id, where he chose one; null: its line is another one; undefined: a swipe, a cusp or an address has given it its line, and it is still to be asked whether that is a copy of the way (play-carry.js, dirNow)
+//   said             `named` as it was when the address was told of it last; undefined: a swipe has led it on since (play-controller.js, stepSlide)
 //   isSwiped         a swipe has given it its line since it took one by the path
 //   handledSwipeSeq  the last swipe it has turned into
 //   activeSwipe, measuredSwipeSeq    a swipe that the meter has still to compare with the slide's heading, and the last it has
@@ -114,6 +115,7 @@ export const newSlide = (line, m, { until, v, customV, riemannView }) => ({
   blocked: 0,
   viewWas: m.st && Array.isArray(m.st.view) ? m.st.view.slice() : null,
   riemannWas: riemannView,
+  said: line.named,
 });
 
 /** One turn about a point, or once round a cusp (page-pick.js, playable), in `dur` ms. */

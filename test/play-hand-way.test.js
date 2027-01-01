@@ -243,6 +243,17 @@ test('the address is told as soon as Play goes by something else than it said: o
   assert.equal(rides, 28);
 });
 
+test('with no hand at all the address is told once, as the name goes out: a mirror of ∗∞∞∞ runs up a cusp, and Play is bent from one line to the next there every few seconds', () => {
+  // (every address has the browser draw its bar anew, while the picture moves: on the morning of Fri 1 Jan 2027 it was told fourteen times a minute so)
+  for (const [sig, id] of [['*iii', 'mirror.1'], ['*iii', 'mirror.2'], ['*23i', 'mirror.0'], ['22*i', 'mirror']]) {
+    let tells = 0, told = null, rig = null; const seen = new Set(); rig = createPlayRig(sig, { deps: { address: () => { tells++; told = rig && rig.ctrl.pathTold(); } } }); const { ctrl } = rig; ctrl.setPath({ rate: 1, dir: id }); ctrl.goOn(true); tells = 0;
+    for (let i = 0; i < 70; i++) { rig.run(60); seen.add(ctrl.getPath().dir); }
+    assert.ok(seen.has(id) && seen.size > (sig === '*iii' ? 4 : 1), `${sig}, ${id}: the path said ${[...seen]}`); assert.equal(tells, 1, `${sig}, ${id}: told ${tells} times in 70 s, of ${[...seen]}`); assert.ok(typeof told.dir === 'number' && told.byName, `${sig}, ${id}: ${JSON.stringify(told)}`);
+    // (and a press on the name, and a swipe, are told as ever)
+    ctrl.setPath({ rate: 1, dir: id }); rig.run(4); assert.equal(told.dir, id); const was = tells; rig.flick(aim((goes(rig) ?? 0) + 90)); rig.run(150); assert.ok(tells > was && told.dir === ctrl.getPath().dir, `${sig}, ${id}, swiped: told ${JSON.stringify(told)}`);
+  }
+});
+
 test('while Play waits for the pattern to be in sight, on the Surface say, the card shows the way that it will go on: the dot that is lit stands there, and the arrow', () => {
   // (with the Surface in front the card asked the path which line that was, and by the path it is the way that he chose: a swipe had led oo off o₁ to 114 degrees, and the dot was lit at -152; and the arrow of a line that a hand had carried aside went over to the nearest one)
   let rides = 0;
