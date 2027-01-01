@@ -38735,6 +38735,19 @@ By principle: 0 and 1, the lists above, each chart among them; 2, one place says
 
 **Not tried.** His iPads, his laptop and his phones, Safari on glass. So nobody has seen yet that the laptop loses fewer pictures, or that an iPad draws the Waves larger at 120 Hz.
 
+**Read in the telemetry the same day, at 14:00: on the laptop it was the line.** He had build d8328af there from 08:19 to 13:37: 120 visits, 240,644 pictures at 120 Hz. Lost in 1,000, beside the 51,828 pictures of the build before (Thursday evening and that night):
+
+| his laptop at 120 Hz | before | now |
+| --- | ---: | ---: |
+| all that he had open | 19.9 | 0.9 |
+| nobody at it | 23.5 | 0.5 |
+| under Play or a hand | 17.1 | 2.1 |
+| `∗442` in the Jets, under Play | 24.6 | 3.8 |
+| `∗442` in the Jets, nobody at it | 23.1 | 7.0 |
+| `∗442` in the Jets, the wheel | 13.5 | 8.2 |
+
+(A picture that comes one refresh late is half a picture lost, so the 19.9 here is the 36 to 39 of 1,000 above.) Of the losses that lie close together 33 % keep to the pace at which the line was painted, where it had been 87 and chance gives 57. Most of his day was the Waves with nobody at them, of which the build before has little: so go by the rows of one view. What is left is under the wheel, and has no cause yet. `3333` lost 34 of 1,000, in 652 pictures, which is too few to say. The iPad has not had this build yet.
+
 **Waiting for his look** · the iPad: [the Crystal on `4∗2`](https://yaroslavvb.github.io/orbiflow/#k=4*2&print=fields&eq=crystal&size=1.25), at rest and under a finger, and [on `3∗3`](https://yaroslavvb.github.io/orbiflow/#k=3*3&print=fields&eq=crystal&size=1.25): what the line says. The laptop, on its own screen: [`∗632` in the Jets](https://yaroslavvb.github.io/orbiflow/#k=*632&print=jets&tc=g0.1_c4.2.0.2&v=-2.4948191_-0.0896839_0), a minute of it.
 
 ## Fri 1 Jan 2027 · typed, "look at the recent issues that need work in orbiflow (look at telemetry and fix so that things are faster, reduce skips)" · A picture of the Waves takes the graphics card about half of what it took, and is the same picture · Hub #698
