@@ -55,8 +55,9 @@ vec3 ringsAt(vec4 at, vec4 part, vec4 k, float upp, float texel) {
     for (int b = 0; b < 8; b++) {
       if (b >= uFamilies.y) break;
       vec2 A = turned(s.xy, later(k, b).xy, isBack);
-      // (phi: the phase, 0 at the crest, and the glow longer after it than before; h: how many rounds of it a pixel has)
-      float m = dot(A, A), phi = clamp(beats * atan(A.y, A.x), -PI, PI), h = beats * length(vec2(s.x * d.y - s.y * d.x, s.x * d.w - s.y * d.z)) / (m + 1e-3) / TAU * upp / texel;
+      // (phi: the phase, 0 at the crest, and the glow longer after it than before; h: how many rounds of it a pixel has. An angle of nothing is whatever a card makes of it, on an Apple chip no number, and there is nothing where no ring has come yet
+      // and at the tip of a cusp: so it is asked a hair beside it)
+      float m = dot(A, A), phi = clamp(beats * atan(A.y, A.x + 1e-9), -PI, PI), h = beats * length(vec2(s.x * d.y - s.y * d.x, s.x * d.w - s.y * d.z)) / (m + 1e-3) / TAU * upp / texel;
       phi -= (isBack ? -0.6 : 0.6) * (1.0 - cos(phi));
       give(few, rest, inkOf(it.y, b, k), min(1.0, 1.2 * m) * mix(0.62 * exp(2.6 * (cos(phi) - 1.0)) + 0.5 * exp(40.0 * (cos(phi) - 1.0)), 0.21 / beats, smoothstep(0.25, 0.7, h)));
     }
@@ -82,7 +83,7 @@ vec3 gemsAt(vec4 at, vec4 part, vec4 k, float upp, float texel) {
     float s = A.x, spin = 0.0;
     int beat = 0;
     if (uFamilies.y > 1) {
-      float l = max(1e-5, length(A)), phi = atan(A.y, A.x), up = (cos(beats * phi) + SET) / (1.0 + SET);
+      float l = max(1e-5, length(A)), phi = atan(A.y, A.x + 1e-9), up = (cos(beats * phi) + SET) / (1.0 + SET);      // (a hair beside nothing, as the Rings)
       vec2 round_ = vec2(A.x * ax.y - A.y * ax.x, A.x * ay.y - A.y * ay.x) / l;
       s = l * up;
       g = up * vec2(dot(A, ax), dot(A, ay)) / l - beats * sin(beats * phi) / (1.0 + SET) * round_;

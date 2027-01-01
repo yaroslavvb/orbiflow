@@ -197,6 +197,19 @@ test('over a wall each net goes on where it was: a pixel beside one shows the li
   }
 });
 
+test('where there is no wave at all, before the first ring comes by and at the tip of a cusp, the picture is a number, also on a card to which an angle of nothing is none', () => {
+  // (the card's own language leaves open what atan(0, 0) is. On an M4 it is no number, and the nearest beat of a family was one below nought; that a color was seen there is that chip's own doing. A reader's probe, Fri 1 Jan 2027)
+  const angle = 'float angleOf(float y, float x) { return x == 0.0 && y == 0.0 ? 0.0 / 0.0 : atan(y, x); }\n', text = FIELD_FS.E.replace(FIELD_LOOK_GLSL, () => angle + FIELD_LOOK_GLSL.replace(/\batan\(/g, 'angleOf(')), sh = shader(text), plain = shader(FIELD_FS.E), none = Object.assign(() => [0, 0, 0, 0], { size: [W, H] });
+  assert.ok(text.split('angleOf(').length > 3, 'the looks ask for an angle');
+  for (const [sig, law] of LAWS) for (const { id, look } of EQUATIONS) for (const dark of [true, false]) {
+    const set = setOn(sig, law, id), { piece: P, shows } = set, told = { ...pictureOf(set, dark), uAcross: shows, uCells: [W, H], uGrid: [0, 0, P.size / W, 0], uDark: dark ? 1 : 0, uDpr: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: none, uSlope: none };
+    for (const s of [0.04, 0.29, 0.53, 0.81]) for (const upp of [1e-4, 0.1 * P.size]) {
+      const [got, want] = [sh, plain].map((one) => { one.set({ ...told, uPhase: turnBy(TAU * s) }); return one.call('shown', [0.4 * P.size, 0.5 * P.size], P.N - 1, upp, 1, 1, 1); });
+      assert.ok(got.every((v, e) => Math.abs(v - want[e]) < 1e-6), `${NAMES[look]} on ${sig} ${law || 'without a law'}, ${dark ? 'dark' : 'light'}, at ${s}: ${got} where nothing is, and ${want} on a card that has an angle for it`);
+    }
+  }
+});
+
 test('nothing that makes a pixel dear stands in the picture\'s text again: no list that is written at a place the picture tells, no whole number divided by another for each field, no power for each ink', () => {
   // (float f[8], written at goesTo(…), lay in the slow memory of an Apple card; goesTo divided four times for each field and beat; toLight was asked of each ink at each pixel. With them the Crystal took 5.0 ms of an M4 for his iPad's picture of 3*3, and 2.7 without: Fri 1 Jan 2027)
   const code = FIELD_LOOK_GLSL.replace(/\/\/[^\n]*/g, '');
