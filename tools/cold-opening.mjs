@@ -9,6 +9,7 @@
 //     --links line       the card links in its line, as a phone's does (default); beside: next to it, as a Mac's
 //     --link <ms>, --draw <ms>   what it takes for a thousand signs of a program's texts, to link and at a first draw (6 and 6)
 //     --pass <ms>        and for a pass, a copy or a picture handed over, however small (0.02; a phone's browser: 0.2)
+//     --paint <ms>       and for a fill, a stroke or a wipe of the pane's 2D canvas (0)
 //     --fence <ms>       and the page hears of a fence so long after the card was through (0; a phone's browser: two or three pictures, 40)
 //     --again <ms>       on the visits after the first it has kept the programs, and builds anew what it draws with: so long for a thousand signs (his Pixel 10: a quarter to half a ms)
 //     --seconds <n>      after the first picture (3)
@@ -30,7 +31,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { linksOf, lostIn, openOnCard } from './lib/page-twin/timed.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), KNOWN = ['device', 'address', 'links', 'link', 'draw', 'pass', 'fence', 'again', 'seconds', 'visits', 'first'];
+const HERE = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2), KNOWN = ['device', 'address', 'links', 'link', 'draw', 'pass', 'paint', 'fence', 'again', 'seconds', 'visits', 'first'];
 const given = {}, files = [], acts = [], ACTS = { press: 'tap', hover: 'over', go: 'address' };
 for (let i = 0; i < argv.length; i++) {
   const name = argv[i].replace(/^--/, '');
@@ -55,7 +56,7 @@ function build() {
 }
 const html = files.length ? fs.readFileSync(files[0], 'utf8') : build();
 const visit = {
-  device: given.device, address: given.address, links: given.links, linkMs: Number(given.link ?? 6), drawMs: Number(given.draw ?? 6), passMs: Number(given.pass ?? 0.02), fenceMs: Number(given.fence ?? 0), seconds: Number(given.seconds ?? 3), acts,
+  device: given.device, address: given.address, links: given.links, linkMs: Number(given.link ?? 6), drawMs: Number(given.draw ?? 6), passMs: Number(given.pass ?? 0.02), fenceMs: Number(given.fence ?? 0), paintMs: Number(given.paint ?? 0), seconds: Number(given.seconds ?? 3), acts,
   ...(given.seen && { seenAfter: 50, person: true }),
   beside: (url) => { const [, name] = /\/films\/(\w+\.bin)$/.exec(url) ?? []; try { return name ? fs.readFileSync(path.join(HERE, '../docs/films', name)) : null; } catch { return null; } },
 };

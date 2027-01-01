@@ -331,6 +331,7 @@ export function createPageDraw2Plane(deps, {
     let sc = drawOpts.scene, seedTags = drawPlan.seedTags;
     perf.startSpan(spanDiscDraw);
     try {
+      drawOpts.comesAgain = scenePlan.skippedSceneForDomain;              // (where the folding painter does not draw it: the next line)
       disc.draw(drawOpts);
       if (ask(planFallback(scenePlan), answers).redraw) ({ sc, seedTags } = paintWithScene(f, look, scenePlan, drawPlan, drawOpts, t1));
       if (seedTags && coat.apart !== 'plain') page.pane.tagsSeeded = true;
@@ -349,7 +350,7 @@ export function createPageDraw2Plane(deps, {
     const sc = page.pane.sc;
     recordConesTiming(sc, t1);
     if (redraw.makeMarkUnits) makeMarkUnits(f, look.extraCorners, sc);
-    disc.draw({ ...drawOpts, scene: sc, markUnit: redraw.needMarkUnits ? markUnitsCached : null, sceneR: built.rFade || 0, useDomainGL: redraw.useDomainGL });
+    disc.draw({ ...drawOpts, comesAgain: false, scene: sc, markUnit: redraw.needMarkUnits ? markUnitsCached : null, sceneR: built.rFade || 0, useDomainGL: redraw.useDomainGL });
     return { sc, seedTags: redraw.seedTags };
   }
 

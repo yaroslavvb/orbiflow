@@ -368,6 +368,16 @@ test('a picture that the folding painter is to have goes over to it from the 2D 
   assert.deepEqual(runs, runs.map(([k]) => [k, [], ['2d', 'domain-gl'], ['1.00']]), 'and the widest line has one width in all of the canvas\'s pictures');
 });
 
+// (an older one than those, met beside them in Chrome: the page makes no scene for a picture that is to be folded, and where chain-gl had programs to make for it the canvas painted it without one. The same picture comes again at once, with its scene; but where the empty one had taken 8 ms it stood for four times
+//  as long, and then for as long as the programs took: a black ball in place of the stones, 0.17 s on a Mac and 0.3 on a phone here)
+test('no picture of the canvas is an empty one: as the Pebbles are pressed on Riemann\'s sphere it has all its stones from the first picture on, also where the canvas takes its time', async () => {
+  const runs = await Promise.all([['laptop', 'beside'], ['pixel-10', 'line']].map(async ([device, links]) => { const [visit] = await opened('--device', device, '--links', links, '--paint', '0.1', '--seconds', '2.4', '--address', '#k=442&print=chain&chart=riemann', '--go', '#k=442&print=pebbles&chart=riemann@1200'); return [device, visit]; }));
+  for (const [device, { errors, painted }] of runs) {
+    const first = painted.findIndex((x) => x.at > 1200), laid = painted.slice(first).filter((x) => x.by === '2d').map((x) => x.laid);
+    assert.deepEqual(errors, [], device); assert.ok(laid.length > 2 && Math.min(...laid) > 100, `${device}: ${laid}`); assert.equal(painted.at(-1).by, 'domain-gl', device);
+  }
+});
+
 // (the page's record is each address's own, and the system's is not: what it has kept is what somebody has seen elsewhere. From the time that the Jets' opening took the page had drawn that the rest was kept too: 2345's lost 57 pictures in three seconds, and stood for 0.2 s)
 test('and where the system has what the Jets, or the Clocks, are opened with and nothing of the other prints, these run on as they do without: nothing is drawn with beside them that no visit has made', async () => {
   const runs = await Promise.all(['2345&print=jets', '2222&print=jets', '3333&print=jets', '2345&print=clocks', '632&print=jets'].map(async (k) => [k, await opened('--device', 'laptop', '--links', 'beside', '--visits', '2', '--elsewhere', '--seconds', '3', '--address', `#k=${k}`)]));

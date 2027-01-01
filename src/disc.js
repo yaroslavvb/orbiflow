@@ -171,6 +171,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
   const standIn = createStandIn({ comes: painterComes, ask: () => onShadersReady?.() });
   const paintStandIn = (o, f, draw) => {
     if (aside || apart || f.isFluid || f.over) { draw(false); return; }
+    // (it was to be folded, so the page has made no scene for it, and hands it in again at once, with one: page-draw2-plane.js, paintWithScene. Painted here as well, a ball with nothing on it was the picture that stood, for four times as long as it had taken)
+    if (o.comesAgain) return;
     const chart = o.kind === 'S' ? D.sphereChart : o.kind === 'E' ? D.euclidChart : f.chart;
     standIn.paint([o.kind, chart, o.st?.key, o.print, W, H, dpr, +f.dark, +f.marksOff].join('|'), draw);
   };
