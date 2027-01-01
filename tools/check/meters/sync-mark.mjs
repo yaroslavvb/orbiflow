@@ -528,12 +528,13 @@ section('sync mark', async () => {
 
   if (fake) {
     // the address: sync=screen asks (and is kept for the browser's next visit), sync=noscreen stops it. The helper's
-    // usual address is asked then, where nothing may be listening: the page says so and goes on.
+    // usual address is asked then, where nothing may be listening: the page says so and goes on. (On his laptop his own
+    // helper may be: it watches, and is blind while the display sleeps.)
     const { ctx: ac, page: A } = await open({ viewport: { width: 1280, height: 800 } }, HIS + '&sync=screen', true, true);
     await rest(A);
     await A.waitForTimeout(600);
     const a1 = await A.evaluate(() => { const b = document.getElementById('fps-meter'); b.dispatchEvent(new Event('pointerenter')); return { ...window.orbiflow.sync.get(), title: b.title, kept: localStorage.getItem('orbiflow-sync-screen') }; });
-    ok(a1.screen.asked === true && a1.kept === '1' && a1.screen.url === 'http://127.0.0.1:8949' && (a1.screen.state === 'watching' || (a1.mark.ring === false && (a1.screen.state === 'asking' || /no helper answers on this computer/.test(a1.title)))),
+    ok(a1.screen.asked === true && a1.kept === '1' && a1.screen.url === 'http://127.0.0.1:8949' && (['watching', 'blind'].includes(a1.screen.state) || (a1.mark.ring === false && (a1.screen.state === 'asking' || /no helper answers on this computer/.test(a1.title)))),
       'sync=screen in the address asks the helper at its usual address and is kept for the next visit; with none there the note says so', `(${a1.screen.state})`);
     // (the page keeps its address to its own state, so the word is typed after it, as a visitor would)
     await A.evaluate(() => { location.hash = location.hash.replace(/&?sync=[a-z]+/, '') + '&sync=noscreen'; });

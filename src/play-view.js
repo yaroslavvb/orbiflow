@@ -161,8 +161,8 @@ export function createPlayView({ deps, state, getTcBase = () => ({}) }) {
    * (And where Play waits with the Surface in front and a hand slides the hyperbolic plane there, on what Unfold has laid open, a line is chosen anew once it goes on, play-controller.js, sightChanged, and that is the name's)
    */
   function pathHere() {
-    const q = slideOf(state), { m, gone } = deps.page.view, { held } = state, isSlid = m?.kind === 'H' && !!held?.q && held.gone !== gone;
-    if (q ? q.named || isSlid : !lineStopped(m)) state.path = pathMeant(state);
+    const q = slideOf(state), { held } = state, isSlid = deps.page.view.m?.kind === 'H' && !!held?.q && held.gone !== deps.page.view.gone;
+    if (q ? q.named || isSlid : !lineStopped(deps.page.view.m)) state.path = pathMeant(state);
     return state.path;
   }
 
