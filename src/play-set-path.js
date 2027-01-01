@@ -49,7 +49,8 @@ export function createSetPath({ deps, state, view, pathCtx, seen, lineOfPress, l
       if (turned) view.forgetLegs(q);
     }
     syncGo();
-    if (!quiet) { deps.address(); deps.request(); }
+    // (while Play goes the address waits until the hand has changed nothing for a moment, as it does under every other slider: page-url.js, touch. Until Fri 1 Jan 2027 each step of the pace's slider wrote one, 106 in three seconds of Play, and WebKit takes only so many)
+    if (!quiet) { (q && deps.touchAddress ? deps.touchAddress : deps.address)(); deps.request(); }
     return true;
   }
 
