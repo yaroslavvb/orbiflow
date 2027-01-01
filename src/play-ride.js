@@ -51,6 +51,7 @@
 //   steered, swipeSeq, swipeDir    it turns into the way of a swipe, that one and that way (play-swipe.js)
 //   heads            H and E: its heading, in degrees on the screen, as the number of the path was told; null: a line just taken by that number; false: it has turned since, and the number goes with it (play-carry.js, pathNow)
 //   named            the way of the list that it goes along, by its id, where he chose one; null: its line is another one; undefined: a swipe, a cusp or an address has given it its line, and it is still to be asked whether that is a copy of the way (play-carry.js, dirNow)
+//   isSwiped         a swipe has given it its line since it took one by the path
 //   handledSwipeSeq  the last swipe it has turned into
 //   activeSwipe, measuredSwipeSeq    a swipe that the meter has still to compare with the slide's heading, and the last it has
 //
@@ -90,6 +91,7 @@ export const rideLine = (line) => ({
   legs: line.legs ? { ...line.legs } : null,
   heads: line.heads ?? null,
   named: line.named,
+  isSwiped: !!line.isSwiped,
 });
 
 /** A slide along `line` that sets out now. riemannView: how Riemann's sphere is turned, where the pattern is on it. */

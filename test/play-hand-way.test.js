@@ -130,6 +130,16 @@ test('a way of the list has its name lit for as long as Play goes along it, whic
   assert.ok(seen.rides > 330 && seen.named > 240 && across.H > 20 && across.S > 10 && seen.unknown < 0.05 * seen.rides, JSON.stringify({ ...seen, across }));
 });
 
+test('a way that has no line in this view has its name for as long as Play goes along the page\'s own line for it, and a swipe puts that name out too: round a mirror\'s corner at infinity on the disc, and along the half-plane\'s horocycle there', () => {
+  // (until the evening of Thu 31 Dec 2026 a swipe left that name lit, and a press on it was a dead one: Play went on as the swipe had it)
+  for (const [sig, chart, then] of [['*23i', ''], ['*iii', ''], ['22*i', ''], ['o*i', ''], ['333*i', ''], ['*642', 'uhp', 'disc']]) {
+    const rig = createPlayRig(sig, { chart }), { ctrl } = rig, says = () => ctrl.getPath().dir; go(rig, 'horo'); rig.run(60); if (then) { rig.take(then); rig.run(60); } assert.equal(says(), 'horo', sig); rig.drag({ far: 0.3, way: 1, turn: 0.4 }); rig.run(90); assert.equal(says(), 'horo', `${sig}, after a drag`);
+    rig.flick(aim((goes(rig) ?? 0) + 100)); rig.run(150); const at = goes(rig), lit = litOf(rig); assert.ok(typeof says() === 'number' && lit && apart(lit.angle, at) < 0.76 && apart(says(), at) < 0.76, `${sig}, after a swipe: ${says()}, Play goes at ${at}, and the dot at ${lit?.angle} is lit`);
+    ctrl.stopPlay(); ctrl.goOn(true); rig.run(30); assert.ok(typeof says() === 'number' && apart(goes(rig), at) < 0.2, `${sig}, stopped and set going: ${says()}, ${goes(rig)}`);
+    ctrl.setPath({ rate: 1, dir: 'horo' }); rig.run(200); assert.ok(says() === 'horo' && apart(goes(rig), at) > 5, `${sig}, pressed again: ${says()}, and Play goes at ${goes(rig)}, and went at ${at}`);
+  }
+});
+
 test('a sheet of a ball that slides by an angle turns about nothing, and so it goes along no way of the ball; under the turns of a name it does', () => {
   for (const chart of ['mercator', 'peirce']) {
     const rig = createPlayRig('532', { chart }), ride = (dir) => { rig.ctrl.clearPlay(); return { ...go(rig, dir) }; }, slides = ride(40), five = ride('orbit.5'), three = ride('orbit.3');
