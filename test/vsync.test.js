@@ -1768,7 +1768,7 @@ test('mr-01 canary: 8 ms and 12 ms stalls held across a refresh increment webkit
   }
 });
 
-test('hitches count a late start once across streams and later display evidence', () => {
+test('a late start is told once across streams and is no hitch: later display evidence makes one of it', () => {
   for (const direct of [true, false]) {
     const mon = createSyncMonitor({ late: true, targetHz: 60 });
     const { t, s } = run(mon, 1000, 24);
@@ -1786,18 +1786,18 @@ test('hitches count a late start once across streams and later display evidence'
     const lateSerial = direct ? s + 1 : s;
     assert.equal(mon.stats().webkitBegunLate, 1);
     assert.equal(mon.skips(), 0);
-    assert.equal(mon.hitches(), 1);
-    assert.match(syncTitle(mon.stats()), /1 hitch, 0 skips.*1 late WebKit start/);
+    assert.equal(mon.hitches(), 0, 'its picture had half of the refresh left');
+    assert.match(syncTitle(mon.stats()), /0 hitches, 0 skips.*1 late WebKit start/);
     run(mon, t + 2 * T, 3);
     const after = mon.windowMax(before);
-    assert.equal(after.hitches, 1);
+    assert.deepEqual([after.hitches, after.webkitBegunLate], [0, 1]);
     assert.equal(mon.missedSerial(lateSerial), true);
     assert.equal(mon.missedSerial(lateSerial), false);
-    assert.equal(mon.windowMax(after).hitches, 0, 'the delay already counted before the checkpoint');
+    assert.equal(mon.windowMax(after).hitches, 1, 'the screen says that it had no new picture there');
     assert.equal(mon.stats().hitches, 1);
     assert.equal(syncMark(mon.stats()).skips, '1 skip');
     assert.equal(mon.missedSerial(lateSerial - 1), true);
-    assert.equal(mon.windowMax(after).hitches, 1, 'fresh evidence on an older draw counts on arrival');
+    assert.equal(mon.windowMax(after).hitches, 2, 'fresh evidence on an older draw counts on arrival');
     assert.equal(mon.windowMax(before).hitches, 2);
     assert.equal(mon.cursor().hitches, 2);
     assert.equal(mon.runStats().hitches, 2);
@@ -1810,12 +1810,41 @@ test('a late handover and a skip on the same serial are one hitch in either orde
     const mon = createSyncMonitor({ late: true });
     const { t, s } = run(mon, 1000, 24);
     if (missedFirst) assert.equal(mon.missedSerial(s), true);
-    mon.handed(t + T + 7.5, missedFirst ? 0.8 : 8);
+    mon.handed(t + T + 7.5, missedFirst ? 0.8 : 10);      // (17.5 ms after the refresh that it was for: the next one has gone by)
     const st = mon.stats();
     assert.equal(st.hitches, 1);
     assert.equal(st.webkitBegunLate, 1);
     assert.equal(st.skips, 1);
     assert.match(syncTitle(st), /Hitches count affected frames once.*1 late WebKit start.*1 skip in/);
+  }
+});
+
+test('a picture is in time in WebKit until the next refresh, and in Chrome for a third of a picture\'s time', () => {
+  // His iPad in Low Power Mode, Thu 31 Dec 2026: "56 fps · 823 hitches", with every picture there and 16.7 ms after the last. Each was handed over 5.4 to 8.6 ms after its frame, and the page had Chrome's limit, 5.3 ms, for both.
+  // (The refresh itself is the limit by WebKit's own source and by recordings of his iPad's screen: src/vsync.js, inTimeMs.)
+  const lost = ({ late, hz, div, begun = 0, ms }) => {
+    const mon = createSyncMonitor({ late, targetHz: 60 }), P = 1000 / hz;
+    for (let i = 0; i < 40; i++) {
+      const due = 1000 + i * P * div, over = due + (div - 1) * P + (i === 30 ? begun : 0);      // (the frame that takes the last picture: at 60 Hz the next one's own, at 120 the one between)
+      if (div === 2) { mon.clock(due); mon.frame('pattern', due, hz, div); }
+      mon.clock(over);
+      if (i || div === 2) mon.handed(over, i === 30 ? ms : 2);
+      if (div === 1) mon.frame('pattern', over, hz, div);
+    }
+    const { lostPictures, hitches } = mon.stats();
+    return [+lostPictures.toFixed(2), hitches];
+  };
+  for (const ms of [5.4, 8.6, 13, 16.5]) assert.deepEqual(lost({ late: true, hz: 60, div: 1, ms }), [0, 0], `WebKit at 60 Hz, ${ms} ms`);
+  for (const ms of [17, 25, 33]) assert.deepEqual(lost({ late: true, hz: 60, div: 1, ms }), [1, 1], `WebKit at 60 Hz, ${ms} ms`);
+  assert.deepEqual(lost({ late: true, hz: 60, div: 1, ms: 40 }), [2, 1], 'two refreshes went by');
+  // (told from the refresh that the frame was for: one that was begun 7 ms late has so much less time)
+  assert.deepEqual(lost({ late: true, hz: 60, div: 1, begun: 7, ms: 9 }), [0, 0]);
+  assert.deepEqual(lost({ late: true, hz: 60, div: 1, begun: 7, ms: 10.5 }), [1, 1]);
+  for (const ms of [5.4, 8.2]) assert.deepEqual(lost({ late: true, hz: 120, div: 2, ms }), [0, 0], `WebKit at 120 Hz, ${ms} ms`);
+  for (const ms of [8.5, 15]) assert.deepEqual(lost({ late: true, hz: 120, div: 2, ms }), [0.5, 1], `WebKit at 120 Hz, ${ms} ms: one refresh of two`);
+  for (const [hz, div, one] of [[60, 1, 1], [120, 2, 0.5]]) {
+    assert.deepEqual(lost({ late: false, hz, div, ms: 5.2 }), [0, 0], `Chrome at ${hz} Hz`);
+    assert.deepEqual(lost({ late: false, hz, div, ms: 5.5 }), [one, 1], `Chrome at ${hz} Hz`);
   }
 });
 

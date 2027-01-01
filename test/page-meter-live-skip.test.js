@@ -72,7 +72,7 @@ function play(t, hz, stream) {
   return { meter, frame, expectOneMore, paints, receipts };
 }
 
-test('Safari Play shows late starts as hitches, keeps raw losses separate and clears both on reset', t => {
+test('Safari Play tells of late starts beside the line, and not as hitches on it, and clears them on reset', t => {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vendor: 'Apple Computer, Inc.' } });
   t.after(() => {
@@ -80,6 +80,7 @@ test('Safari Play shows late starts as hitches, keeps raw losses separate and cl
     else delete globalThis.navigator;
   });
   const { meter, paints } = play(t, 60, 'pattern');
+  // (two frames that were begun 9 and 10 ms late, each handed over a ms later: with 6 ms and more to the next refresh)
   let at = 1000;
   for (let i = 0; i < 60; i++) {
     at = i === 36 ? at + 26 : i === 48 ? at + 27 : Math.round(1000 + i * 1000 / 60);
@@ -88,15 +89,15 @@ test('Safari Play shows late starts as hitches, keeps raw losses separate and cl
   }
   meter.paintLatency(true);
   const ink = paints.at(-1).replace(/\s*·\s*/g, ' · ');
-  assert.match(ink, /fps\* · 2 hitches · 0 pops$/);
+  assert.match(ink, /fps\* · 0 hitches · 0 pops$/);
   assert.equal(meter.toplineReading().paintedLine, ink);
   assert.equal(meter.syncApi().get().mark.face, ink);
   assert.equal(meter.toplineReading().lateStarts, 2);
-  assert.equal(meter.toplineReading().hitches, 2);
-  assert.equal(meter.toplineReading().paintedHitches, 2);
+  assert.equal(meter.toplineReading().hitches, 0);
+  assert.equal(meter.toplineReading().paintedHitches, 0);
   assert.equal(meter.getSkipMeter().canvas, 0);
   assert.equal(meter.toplineReading().pageTimingOnly, true);
-  assert.equal(meter.syncApi().get().mark.dot, 'warn');
+  assert.equal(meter.syncApi().get().mark.dot, 'muted');
   const events = meter.fidelity.get().anomalies.filter(a => a.kind === 'webkit-late-start');
   assert.equal(events.length, 1, 'sample one timestamp in a 250 ms burst');
   assert.ok(events[0].score > events[0].thresh);

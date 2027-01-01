@@ -109,7 +109,7 @@ export function createPageMeter(deps) {
   // screen itself can be watched; until then it is the template's short one)
   let fpsDpr = 1, fpsW = FPS_W, lastMeterRefresh = 0, lastMeterKey = '', metaDirty = true, fpsTabW = 0, meterMinPx = 11;
   let meterFit = { px: 11, showGrade: false, slots: true };
-  let paintedLine = '', paintedHitches, lastLateWarning = -Infinity;
+  let paintedLine = '', paintedHitches;
   let meterPal = { ink: '#1a1a1f', muted: '#62615a', faint: '#8a8a93', warn: '#c2500a', bad: '#c82333', ok: '#1f8a4c', screen: '#1d6fd8' };
   let qualityNow = null;
   const qualityName = (q = qualityNow) => (q && QUALITY_NAMES[q.tier] ? QUALITY_NAMES[q.tier] : '');
@@ -170,11 +170,8 @@ export function createPageMeter(deps) {
       });
     },
     onLateStart: (t, startMs, handedMs, limit) => {
+      // (for the note alone: the line does not tell of it, and is not painted for it)
       metaDirty = true;
-      // A recovered handover never calls syncChanged. Show even a lone
-      // warning after the last paint, coalescing repeated late starts.
-      if (!toplineOff) schedulePaintLatency(!loop.isActive() || t - lastLateWarning >= METER_MAX_AGE_MS);
-      lastLateWarning = t;
       // Keep the whole count in the sync monitor. Sample the timing of
       // individual late starts so a recording can be matched to the burst.
       fidelity.recordAnomaly('webkit-late-start', {
@@ -938,7 +935,6 @@ export function createPageMeter(deps) {
     if (clearProbes) probes.reset();
     if (resetLatency) latencyMeter.reset();
     resetSkips();
-    lastLateWarning = -Infinity;
     fidelity.reset();
     screenLink.reset();
     if (resetPerf) perf.reset();
