@@ -71,7 +71,7 @@ function pageAt(run) {
   }
 }
 
-// (each step wrote one until Fri 1 Jan 2027, 106 in three seconds, while the picture moved under Play. WebKit takes only so many in a while, and then the bar stayed at a pace that the slider had gone past)
+// (each step wrote one until Fri 1 Jan 2027, 106 in three seconds, while the picture moved under Play. WebKit takes a hundred in ten seconds and refuses the rest, tried in the mini's own: the bar stayed at a pace that the slider had gone past)
 test('under the slider of Play\'s pace the address waits for the hand to rest while Play goes, and then there is one; at rest it is told at once', () => pageAt(({ url, written, go, change }) => {
   const { ctrl } = createPlayRig('246', { deps: { address: url.address, touchAddress: url.touch } });
   let k = 0;

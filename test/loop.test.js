@@ -342,7 +342,7 @@ test('what one sees change while pictures move goes over with a picture, and nev
   }
 });
 
-// The reading of the day after. With the Swirls at rest the line was still painted in the beat between, 6 times of 17, in Draw as often, in Zip it up 9 times of 15 under a hand: each of these has a loop of its own, and to this one nothing moved. And where the page is so slow that the next beat is at
+// What a fresh reader found the same night. With the Swirls at rest the line was still painted in the beat between, 6 times of 17, in Draw as often, in Zip it up 9 times of 15 under a hand: each of these has a loop of its own, and to this one nothing moved. And where the page is so slow that the next beat is at
 // the door as a picture's task ends, or draws inside the browser's frame, the turn after the picture is the beat between.
 test('and that is the picture\'s own task, whichever loop draws it and however long it takes', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
