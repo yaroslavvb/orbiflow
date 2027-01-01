@@ -121,11 +121,16 @@ export function frameInk() {
   /**
    * What is in B that is not A magnified r times about (cX, cY), or turned about there by `turn` radians, as a clock goes, or A moved by (dx, dy): the mean
    * change of light of each cell of 8 px, as a share of white. { max: the worst cell, x, y: where it is, over: how many change by more than 5 % }
+   * (Of a picture that grows, not the places by its sides whose exposure comes from beyond them: a shutter reads the picture, and there is none. In a pinch by hundredths these are the last 8 px at the sides of his laptop's pane. On an M5 cells there changed by up to 8 %, all others by 2.8 at the
+   * most, Thu 31 Dec 2026)
    */
   K.beyond = (A, B, { r = 1, cX = 0, cY = 0, dx = 0, dy = 0, turn = 0, cell = 8 } = {}) => {
     const { w, h } = B, a = A.o, b = B.o, gw = Math.ceil(w / cell), gh = Math.ceil(h / cell), s = new Float32Array(3 * gw * gh), cnt = new Uint16Array(gw * gh), co = Math.cos(turn), si = Math.sin(turn);
+    const comesFrom = (v, c, most) => r <= 1 || (c + (v - c) * r >= 0 && c + (v - c) * r <= most);
     for (let y = 0; y < h; y++) {
+      if (!comesFrom(y, cY, h - 1)) continue;
       for (let x = 0; x < w; x++) {
+        if (!comesFrom(x, cX, w - 1)) continue;
         const sy = cY + (co * (y - cY) - si * (x - cX)) / r - dy, y0 = Math.floor(sy), fy = sy - y0; if (y0 < 0 || y0 + 1 >= h) continue;
         const sx = cX + (co * (x - cX) + si * (y - cY)) / r - dx, x0 = Math.floor(sx), fx = sx - x0; if (x0 < 0 || x0 + 1 >= w) continue;
         const i = 3 * (y0 * w + x0), j = i + 3 * w, q = 3 * (y * w + x), g = ((y / cell) | 0) * gw + ((x / cell) | 0), p00 = (1 - fx) * (1 - fy), p01 = fx * (1 - fy), p10 = (1 - fx) * fy, p11 = fx * fy;

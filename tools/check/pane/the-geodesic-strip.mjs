@@ -102,8 +102,9 @@ for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx']], ['ipa
       }
       // (a print of lines along the strip is the same at every place of it, and is no witness of the half)
       if (!(r.whole.max <= 0.02 && (r.half > 0.03 || !/pebbles|commas|drops|scrolls|clocks/.test(print)))) rows.push(`${name}: slid by the length of its line the picture is ${pct(r.whole.max)} off itself at (${r.whole.x}, ${r.whole.y}), and by half of it ${pct(r.half)}`);
-      // (at the pane's very side a cell of a pinch is up to 8.8% off on the band too: what comes in there was in no picture before)
-      if (!(r.zoom.max <= 0.09)) rows.push(`${name}: in a pinch to 1.12 a cell changes by ${pct(r.zoom.max)} beyond the zoom, at (${r.zoom.x}, ${r.zoom.y}) and ${r.zoom.at}`);
+      // (as of a slide. Nine in a hundred were let pass until Thu 31 Dec 2026, for the last px at the pane's side, whose exposure has nothing to read beyond it: 8.8% off on the band too, and in the Scrolls 9.2 to 15.8 by the machine's own clock, so that this failed on most of them. Those are not
+      // measured any more, tools/lib/frames.mjs, beyond; all others change by 2.6 at the most)
+      if (!(r.zoom.max <= 0.04)) rows.push(`${name}: in a pinch to 1.12 a cell changes by ${pct(r.zoom.max)} beyond the zoom, at (${r.zoom.x}, ${r.zoom.y}) and ${r.zoom.at}`);
     }
     await ctx.close();
   }
