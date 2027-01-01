@@ -1137,7 +1137,8 @@ test('Riemann zoom strides compose to the previous radius, and a turn in the sam
           assert.ok(Math.abs((u.uSheetMid ?? 0.5 * both.coveredSteps * moments) - 0.5 * both.coveredSteps * moments) < 1e-6, `${device}, ${delta}: the middle of the exposure ${u.uSheetMid} moments back`);
         }
       }
-      // (by less than a hundredth of a px at the ball's edge it is no turn)
+      // (by less than a hundredth of a px at the ball's edge it is no turn, and by a twentieth it is one: a middle that hardly goes)
+      draw(0.08, mul(V, yaw(1e-4)), ox, oy); assert.ok(of('uSheetStep').length > 1 && of('uSheetStep').every(({ u }) => Math.hypot(...u.uBallTurn) > 0 && !(u.uSheetMid <= 0)), 'a turn of a twentieth of a px');
       draw(0.08, mul(V, yaw(4e-6)), ox, oy); assert.ok(of('uSheetStep').length > 1 && of('uSheetStep').every(({ u }) => u.uBallTurn.every((v) => v === 0) && !u.uSheetMid), 'a turn of nothing');
       assert.ok(draw(0, turned).sheet > 0);
       assert.ok(draws.every(d => !d.u.uZoomLogDelta && !d.u.uSheetStepLog), 'no growth leaks into the next turn');
