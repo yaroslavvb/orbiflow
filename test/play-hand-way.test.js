@@ -254,6 +254,19 @@ test('with no hand at all the address is told once, as the name goes out: a mirr
   }
 });
 
+test('on the band too a name goes out where a cusp on its way has bent Play off it, and the dot that is lit then stands where Play goes', () => {
+  // (until Fri 1 Jan 2027 the mirrors of ∗∞∞∞ had their names lit there for as long as Play went, from the first cusp on along other lines: an angle was said on the disc alone)
+  let looks = 0, off = 0;
+  for (const [sig, id] of [['*iii', 'mirror.0'], ['*iii', 'mirror.2'], ['22*i', 'mirror'], ['*iiii', 'mirror.0']]) for (const hand of [null, { far: 0.5, way: 1.3 }]) {
+    const rig = createPlayRig(sig, { chart: 'band' }), { ctrl } = rig; go(rig, id); rig.run(60); if (hand) rig.drag(hand);
+    for (let i = 0; i < 40; i++) {
+      rig.run(45); const { blend, lead, resync } = ctrl.getPlay(), { dir } = ctrl.getPath(), what = `${sig}, ${id}, ${hand ? 'dragged' : 'no hand'}, after ${1 + 0.75 * (i + 1)} s`; if (blend || lead || resync) continue; looks++;
+      if (typeof dir === 'string') assert.notEqual(goesAlong(rig, dir), false, `${what}: ${dir} is lit, and Play goes at ${goes(rig)}`); else { off++; assert.ok(apart(litOf(rig).angle, goes(rig)) < 0.6, `${what}: the dot at ${litOf(rig).angle} is lit, and Play goes at ${goes(rig)}`); assert.equal(ctrl.chosenDir(), id); }
+    }
+  }
+  assert.ok(looks > 200 && off > 80, `${looks} looks, ${off} of them off the way`);
+});
+
 test('while Play waits for the pattern to be in sight, on the Surface say, the card shows the way that it will go on: the dot that is lit stands there, and the arrow', () => {
   // (with the Surface in front the card asked the path which line that was, and by the path it is the way that he chose: a swipe had led oo off o₁ to 114 degrees, and the dot was lit at -152; and the arrow of a line that a hand had carried aside went over to the nearest one)
   let rides = 0;
