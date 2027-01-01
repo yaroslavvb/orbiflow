@@ -1382,6 +1382,8 @@ The layer of five differential equations (`REQUESTS.md`, p-6d07219c-1230-2130).
 
 Met while what a second pass over the live page had found was mended (Hub #664; `REQUESTS.md`, the entries of Wed 30 and Thu 31 Dec 2026, Hub #671 to #685). Nearly all of it is older than that.
 
+- **On the patch of Zip it up a mouse's wheel turns it** (so since Sat 21 Nov; Hub #688), where everywhere else a mouse's wheel zooms (his words of 7 and 24 Dec). And two fingers that twist do nothing there: the patch stands upright, as on a turntable. Done when one hand does one thing in both.
+- **After two taps of a finger the wheel of a cursor that has not moved zooms the shape in proportion**, and not about the cursor (Hub #688): two checks of `test/two-taps-figure.test.js` ask for it. Done when it is about the cursor, or has its reason.
 - **Under Play at twice its pace the picture hops 35 px once as a second finger comes down in Klein's disc** (`oo` in the Weave, the Pixel 10's page in Node). Done when it does not.
 - **Behind the open book and the ⓘ card of a phone the Jets and the Swirls go on**, 30 pictures in 30 steps, though nobody sees them. Done when they rest there, as on a page that is out of sight.
 - **After a Length was slid there and back the middle stands up to 0.22 units aside** on surfaces with funnels or crosscaps. Done when it stands where it stood.

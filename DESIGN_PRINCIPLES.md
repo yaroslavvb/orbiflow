@@ -396,6 +396,7 @@ three), and most of the 19 on sheets: each says "it works there, not here".
   wherever the keyboard is, and a card that has the keyboard still hears it by itself. `test/keys-after-a-press.test.js` asks for Space and for the pinch over all that can be pressed.
 - Today, of a second tap (Wed 30 Dec 2026, Hub #671): tapped twice at one place a key opens and shuts, and nothing else is pressed, by a finger, a mouse or a pencil. One place decides that (`ownPlaces`, `src/float-place.js`), for every key that says whether it is open, so a new key that opens something
   has it with its `aria-expanded`. (A tap that comes more than 0.6 s later is one on what is seen there.) `tools/check/ui/tapped-twice-at-one-place-a-key-opens-and-shuts.mjs` asks it of the page's keys.
+- Today, of the place under a hand (Thu 31 Dec 2026, Hub #688): a pinch, a twist, a wheel and two taps hold it in every pane, the Surface's shape and the patch of Zip it up too. One file decides it, `src/figure-hold.js`, and a new hand asks it (`looks`, `take` or `grip`, `goes`, `lifts`; and two fingers `createPair`, which tells a pinch from a slide).
 - Not built: the one gesture module every pane takes its slide, turn, zoom, fling, tap and swipe from; the one
   sheet behaviour (open, close, back, next, tap outside, pull, Escape, arrows) every sheet uses; the table above
   as a test.
@@ -1240,6 +1241,7 @@ Settled by a later note, and kept here because the earlier one is still in the r
   would flash and stream four times as fast as well, with four steps of the fluid to a picture in place of one, or longer ones, which make another picture; and the print would change its pace with every other speed, and as Play stops. Neither built nor tried.
 - **The ends of the pane, or its middle?** (Thu 31 Dec 2026, Hub #682.) As a link opens Riemann's sphere, or a disc that stands beside the open controls, the Jets are sharpest in the middle of the pane and soft at its ends: some 9 and 8 % of it, five and three times as coarse. A zoom that comes to rest keeps the pane that its window had since that day,
   on the sphere all of it and on a disc all but a twentieth, and its middle is up to 1.3 times as coarse for that. Shall a link open so too?
+- **Shall a shape that two fingers have twisted stay aside of its place?** (Thu 31 Dec 2026, Hub #688.) On the Surface the place between the fingers stays under them, also as they turn. So after a twist a shape stands aside, some 180 px on an iPad in one of ten sessions by lot, and the target puts it back. Or shall it glide home by itself as they lift?
 
 ## How this was counted
 
