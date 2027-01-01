@@ -331,13 +331,29 @@ test('a figure that is framed anew under a hand, for a step of Zip it up, or for
   });
 });
 
-test('a finger that turns the figure, and a second that comes to pinch it: the place that is between them then stays there, and the rest of the turn is made about it', () => {
-  withA(surface, ['ooo'], (F) => {
-    const at = placesOn(F, 5).on[1], P = [at[0] - 140, at[1]]; F.say('pointerdown', 1, P); F.frame(); for (let i = 0; i < 10; i++) { P[0] += 8; F.say('pointermove', 1, P); F.frame(); }
-    const b = [at[0] + 60, at[1]]; F.say('pointerdown', 2, b); F.frame(); let p = null, most = 0;
-    for (let i = 1; i <= 24; i++) { b[0] += 4; P[0] -= 4; const held = F.aside().some(Boolean); F.say('pointermove', 1, P); F.say('pointermove', 2, b); if (!p && !held) { const now = F.under(at); F.frame(); if (F.aside().some(Boolean)) p = now; } else { F.frame(); most = Math.max(most, apart(F.shows(p), at)); } }
-    for (let i = 0; i < 40; i++) F.frame(); assert.ok(p && F.zoom() > 1.8 && most < 1.5 && apart(F.shows(p), at) < 1.5, `${F.zoom()} times, ${most.toFixed(2)} px`);
-  });
+test('a finger that turns the figure, and a second that comes to pinch it, or a trackpad that slides and pinches at once: the rest of the turn goes about its middle, as it began, what is under the hand by then stays there, and as small again it stands where it stood', () => {
+  // (the place that was under the hand as it took hold was held through the rest of the turn, and took the figure aside for good: by 39 px after a slide on a trackpad, and by 118 after a swift one)
+  const PINCHED = {
+    'two fingers': (F, at) => {
+      const P = [at[0] - 60 - 10 * 9, at[1]], b = [at[0] + 60, at[1]]; F.say('pointerdown', 1, P); F.frame(); for (let i = 0; i < 10; i++) { P[0] += 9; F.say('pointermove', 1, P); F.frame(); } F.say('pointerdown', 2, b); F.frame();
+      return (way) => { b[0] += 4 * way; P[0] -= 4 * way; F.say('pointermove', 1, P); F.say('pointermove', 2, b); };
+    },
+    'a trackpad': (F, at) => {
+      F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 14; i++) { F.say('wheel', 0, at, { deltaX: 20, deltaY: 6, deltaMode: 0 }); F.frame(); }
+      return (way) => F.say('wheel', 0, at, { deltaX: 0, deltaY: (-way * Math.log(2.6)) / 24 / 0.012, deltaMode: 0, ctrlKey: true });
+    },
+  };
+  // (a place well inside what is seen of it once the turn is through: the rim of a handle comes before what is seen beside it, from nearer)
+  const isInside = (F, at) => { const p = F.under(at); return [[-20, 0], [20, 0], [0, -20], [0, 20]].every((by) => { const q = F.under(plus(at, by)); return q && far(plus(p, q.map((v) => -v))) < 0.2; }); };
+  for (const sig of ['ooo', '2222']) for (const [name, turnedBy] of Object.entries(PINCHED)) {
+    const pane = [sig, { size: PANES['an iPad'] }], at = withA(surface, pane, (F) => { turnedBy(F, [700, 480]); rests(F); return placesOn(F, 7).on.find((xy) => isInside(F, xy)); });
+    withA(surface, pane, (F) => {
+      // (it is held from the picture on in which the turn is through, some ten after the pinch began: one of those that were under the hand by then)
+      const pinch = turnedBy(F, at), { q } = F.S.camera(), were = []; for (let i = 1; i <= 24; i++) { pinch(1); F.frame(); if (i > 6 && i < 16) were.push(F.under(at)); }
+      for (let i = 0; i < 30; i++) F.frame(); const on = turned(q, F.S.camera().q), larger = F.zoom(), off = Math.min(...were.map((p) => (p ? apart(F.shows(p), at) : Infinity))); for (let i = 0; i < 24; i++) { pinch(-1); F.frame(); } for (let i = 0; i < 40; i++) F.frame();
+      assert.ok(on > 5 && larger > 2.4 && off < 1.5 && Math.abs(F.zoom() - 1) < 0.02 && F.unit * far(F.aside()) < 2, `${sig}, ${name} at ${at}: turned on by ${on.toFixed(1)} degrees, ${larger.toFixed(2)} times, the place ${off.toFixed(2)} px from the hand, and at ${F.zoom().toFixed(2)} times ${(F.unit * far(F.aside())).toFixed(1)} px aside`);
+    });
+  }
 });
 
 /** What an address says of this view, and what a page opened from it takes for the eye. */
@@ -392,6 +408,22 @@ test('a trackpad that pinches it, and goes on at once to turn it, turns it about
     for (let i = 0; i < 20; i++) { F.say('wheel', 0, at, { deltaX: 6.5, deltaY: 2.5, deltaMode: 0 }); F.frame(); } rests(F); const is = F.aside(), beside = (F.unit * Math.abs(was[0] * is[1] - was[1] * is[0])) / far(was);
     // (the rest of the zoom takes it farther aside on its own way, and the turn does not take it off that)
     assert.ok(turned(q, F.S.camera().q) > 20 && F.zoom() > 1.1 * z && far(was) > 0.1 && beside < 0.5, `it goes ${beside.toFixed(1)} px off its way`);
+  });
+});
+
+test('a view that is set while the zoom of a hand still runs, by the target, a key or a link, stands as it was set: what was held is let go of', () => {
+  // (with the hold going on the target would leave the figure 44 px aside, for good, and no test said so)
+  const HANDS = {
+    'a wheel': (F, at) => { F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 3; i++) F.say('wheel', 0, at, { deltaX: 0, deltaY: F.S ? -120 : -20, deltaMode: 0, wheelDeltaY: 120, ctrlKey: !F.S }); F.frame(); F.frame(); },
+    'a flick of a pinch': (F, at) => fingers(F, (k) => two(at, 50 * 2 ** k), 7, () => {}, { rest: 0 }),
+    'two taps': (F, at) => { for (const gap of [110, 0]) { F.say('pointerdown', 1, at); F.wait(45); F.say('pointerup', 1, at); F.wait(gap); } F.frame(); F.frame(); },
+  }, LINK = { zoom: 1.7, lean: [0.2, 0.1, 1] }, SET = {
+    'the target': [(F) => { F.S.view = EYE0; }, 1, [0, 0]], 'a key': [(F) => F.say('keydown', 0, [0, 0], { key: '0' }), 1, [0, 0]],
+    'a link': [(F) => { if (F.S) F.S.view = { ...EYE0, x: 0.2, y: 0.1, ...LINK }; else F.R.setView({ ...F.R.getView(), ...LINK }); }, 1.7, [0.2, 0.1]],
+  };
+  for (const [make, args] of [[surface, ['ooo', { size: PANES['an iPad'] }]], [patch, [{}]]]) for (const [name, hand] of Object.entries(HANDS)) for (const [by, [set, zoom, aside]] of Object.entries(SET)) if (make === surface || by !== 'the target') withA(make, args, (F) => {
+    hand(F, placesOn(F, 5).on[1]); const was = F.zoom(); F.frame(); assert.ok(F.moves() && F.zoom() > was && far(F.aside()) > 1e-3, `${name} still runs`);
+    set(F); for (let i = 0; i < 60; i++) F.frame(); assert.ok(Math.abs(F.zoom() - zoom) < 1e-9 && apart(F.aside(), aside) < 1e-9 && far(F.own()) < 1e-9, `${make === surface ? 'the Surface' : 'the patch'}, ${name}, then ${by}: ${F.zoom()} times, ${F.aside()} aside, ${F.own()}`);
   });
 });
 
