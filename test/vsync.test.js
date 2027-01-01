@@ -1887,6 +1887,14 @@ test('the time that a hand-over has in WebKit is a refresh of the clock there is
   const [told, knew] = [after, before].map((mon) => mon.stats());
   assert.deepEqual([knew.fpsFull, knew.lostPictures, knew.hitches, knew.webkitBegunLate > 20], [50, 6, 12, true]);
   assert.deepEqual([told.fpsFull, told.lostPictures, told.hitches], [50, 6, 12]);
+  // And it is one limit, told from the refresh, for the runs of late frames that the governor's levels go by, for the first pictures of a motion, and in the note
+  const one = (at, begun, ms) => {
+    const mon = createSyncMonitor({ late: true, targetHz: 60 });
+    for (let k = 0; k < 40; k++) { const t = 1000.2 + k * T + (k === at ? begun : 0); mon.clock(t); if (k) mon.handed(t, k === at ? ms : 2.1); mon.frame('pattern', t, 60, 1); }
+    const st = mon.stats();
+    return [st.skipRuns, st.onsetSkips, +st.lateAfterMs.toFixed(2)];
+  };
+  assert.deepEqual([one(30, 5, 13), one(30, 5, 9), one(2, 5, 13), one(2, 5, 9)], [[1, 0, 16.67], [0, 0, 16.67], [0, 1, 16.67], [0, 0, 16.67]]);
 });
 
 test('hitches track affected draws across partial losses, long gaps, ring reuse and reset', () => {
