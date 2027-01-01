@@ -177,7 +177,8 @@ const ON_GLASS = (o, isIPad, far = [30, 60], slides = 0, own = 2) => [...documen
   const by = Element.prototype.scrollBy; Element.prototype.scrollBy = function (to) { went.push([this.id || this.localName, to.top]); };
   for (const type of KINDS) window.addEventListener(type, hear, true);
   const send = (type, more) => { const ev = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { isTrusted: true, clientX: x, clientY: y, ...more }); e.dispatchEvent(ev); return ev.defaultPrevented; };
-  const pointers = (type) => { for (const pointerId of [8, 7].slice(0, own)) window.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: 'touch', clientX: x, clientY: y })); };
+  // (each of the two is on that thing: the page asks what its fingers came down on, for one that slides the picture goes on with it while another one rests on a key)
+  const pointers = (type) => { for (const pointerId of [8, 7].slice(0, own)) e.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: false, pointerId, pointerType: 'touch', clientX: x, clientY: y })); };
   let taken = true; pointers('pointerdown');
   for (let i = 0; i <= 6; i++) {
     const d = far[0] + ((far[1] - far[0]) * i) / 6, down = y - (slides * i) / 6;
@@ -189,14 +190,14 @@ const ON_GLASS = (o, isIPad, far = [30, 60], slides = 0, own = 2) => [...documen
   for (const type of KINDS) window.removeEventListener(type, hear, true); Element.prototype.scrollBy = by;
   return [e.id || `${String(e.className).split(' ')[0]} ${e.getAttribute('aria-label') || ''}`, got, !!e.closest('dialog'), went, getComputedStyle(e).touchAction === 'none' || e.type === 'range', taken];
 });
-test('two fingers on the glass of an iPad or a phone go by the same rule: over all that is no picture they are the picture\'s in front, from the size that it has as soon as they are a pinch, and over the book and the (i) card nobody\'s; and two that slide scroll what is under them', { concurrency: true }, async (t) => {
-  const PLACES = { ...Object.fromEntries(['the page as it opens', 'the long one, with the settings of the Jets', 'Time + Color, its first tab', 'the scissors', 'the board of drawings', 'Unfold', 'Zip it up'].map((name) => [name, STATES[name]])), 'the book': [CLOCKS, click('#famous-key', 0, 20)], 'the (i) card': [CLOCKS, click('#info-btn', 0, 20)] };
+test('two fingers on the glass of an iPad or a phone go by the same rule: over all that is no picture they are the picture\'s in front, from the size that it has as soon as they are a pinch, and over a slider, which a finger has a use for, the book and the (i) card nobody\'s; and two that slide scroll what is under them', { concurrency: true }, async (t) => {
+  const PLACES = { ...Object.fromEntries(['the page as it opens', 'the long one, with the settings of the Jets', 'Time + Color, its first tab', 'the scissors', 'the board of drawings', 'Unfold', 'Zip it up'].map((name) => [name, STATES[name]])), 'Unfold, with the tile open': [SURFACE, [click('#unf-open', 0, 20), run('o.unfold.to(0.6)', 20)]], 'the book': [CLOCKS, click('#famous-key', 0, 20)], 'the (i) card': [CLOCKS, click('#info-btn', 0, 20)] };
   await Promise.all(Object.entries(PLACES).flatMap(([name, [address, opens]]) => ['ipad-chrome', 'pixel-10'].map((device) => t.test(`${name}, ${device}`, async () => {
     const isIPad = device === 'ipad-chrome', front = /tab=surface/.test(address) ? (name === 'Zip it up' ? 'zipc' : 'c3') : 'c2', [apart, near, slid, beside] = await walk(address, [opens, ask(ON_GLASS, isIPad), rest(4), ask(ON_GLASS, isIPad, [60, 63]), rest(4), ask(ON_GLASS, isIPad, [60, 62], 90), rest(4), ask(ON_GLASS, isIPad, [60, 62], 90, 1)], device);
     const wrong = apart.flatMap(([on, got, covers, , hasOwn, taken]) => {
       const kinds = got.map(([id, type, scale]) => `${id} ${type} ${scale}`), first = got[0], last = got.at(-1);
-      if (covers || (hasOwn && !isIPad)) return got.length ? [`${on}: ${kinds.join(', ')}`] : [];
       if (isIPad && !taken) return [`${on}: the browser has it`];
+      if (covers || hasOwn) return got.length ? [`${on}: ${kinds.join(', ')}`] : [];
       return got.length > 3 && first[1] === 'start' && first[2] === 1 && last[1] === 'end' && last[2] > 1.5 && last[2] < 2 && got.every(([id]) => id === front || /^(p2|c2|c3|zipc)$/.test(id)) ? [] : [`${on}: ${kinds.join(', ') || 'nothing'}`];
     });
     assert.ok(apart.length > 4, `${apart.length} places`); assert.deepEqual(wrong, []);
