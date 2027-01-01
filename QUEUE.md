@@ -447,6 +447,7 @@ Offsets in time have a sheet of the fluid's pictures each where their copies do 
 - **An arrow after a click on the 2D or the 3D tab goes to the other tab**, and not through the book as after every other click (Hub #670). A browser section asks for it so (`tools/check/ui/the-scissors-and-the-names.mjs`), so it was left.
 - **The line under the field counts in digits** ("A sphere with 4 cone points", `src/page-words.js`) and the ⓘ card in words (`src/describe.js`). Done when both say it one way.
 - **To measure: what the first event of a scroll waits for since Wed 30 Dec 2026.** The page hears every wheel on its window now and may refuse it, for a pinch over the bar or a card is the picture's (`pinchesBesidePicture`, `src/page-ui-input.js`), so the browser asks it before it scrolls a list or the book.
+- **Before 19 January 2027, when Chrome 161 becomes the stable one, the whole browser suite is to be run in it on the mini.** The test build 161.0.8219.4 lies there in `~/work/orbiflow-a87-chrome161`. On his laptop it has run in it once (31 Dec 2026, the line below). Done when what fails in it alone is mended or has a line here.
 - **In Chrome 161 on an NVIDIA card the rim of a disc can stay as a thin circle over a flat plane**, until the first zoom or drag: after 7 of 8 walks by the arrow through some 25 surfaces, from `632` to `433`, and a link back to `632`, in the Quotient; never in Chrome 158 on an Intel chip (Wed 30 Dec 2026, on the page of before too).
   By the log of its calls the canvas has been wiped (`resetBaseCtx`, `src/disc.js`, from the "rim" branch of the plane's overlay) and nothing was painted on it afterwards, and the old rim is still in it, so the browser seems to drop the wipe. That Chrome keeps the old picture of the Swirls as well, which stand double there, and does not with `--disable-accelerated-2d-canvas`.
   His Chrome is 159. (With the scissors on that Chrome handed out the old picture of such an emptied canvas as it was read, too: the names of the small Pattern stood on the shape. One px that is emptied once more is something drawn, and was the cure there, since Thu 31 Dec 2026: `asItIs`, `src/torus-print.js`, Hub #678. Whether it cures what is on the screen is not tried.)
@@ -501,7 +502,7 @@ At rest a heavy drawing is laid by the graphics card since Sun 27 Dec 2026 (`lay
 
 ### 29. Draw, small ones
 
-- **The eraser takes whole things**, never a part of a line; and the Pencil's pressure is not read.
+- **The eraser takes whole things**, never a part of a line; and the Pencil's pressure is not read. Both are built in the other Draw of 13 Dec 2026, on the branch `claude/draw-print` (`762f23449`: `fills` and `halfWidth` in its `src/draw-view.js`, `pressOf` in its `src/draw-ui.js`), and are to be brought over from there.
 - **Peirce's square and the charts that wind** are painted line by line, so a drawing of many lines costs there what it
   cost everywhere before the tiles.
 - **The hand that holds a pencil.** The rule (a touch while a pencil is down, or within 350 ms of its lifting, makes no
@@ -867,6 +868,8 @@ What level 2 takes off, on the mini's M4 at the iPad's size, by turns:
 
 **Built on Mon 28 Dec 2026** (`REQUESTS.md`, that day, 15:13; `src/plan-late.js`, `src/governor-softer.js`). Not by the share of pictures lost, which a slow script raises too, but by how often the card itself was late: its picture gets softer in four steps before its level is touched. **Left:** to read in the telemetry, on builds from this one on, how far his iPads go down and what they lose there: episodes with a change of the kind `size` and the reason `card-late`. (From the release of Fri 1 Jan 2027 on. Before it the page took a picture of an iPad for late by Chrome's limit, and three such in five seconds, for a quarter of a minute, made it softer: Hub #698.)
 
+- **Two small savings of 25 Dec 2026 that never went out** (the branch `claude/softer-cost`, `4ab1d71dc`). The glow's first pass reads the picture four times up to a ratio of 4.5 between the two sizes, where the page does up to 2.2 (`src/fluid-bloom-gl.js`); and a picture that is exposed along its way begins no empty picture of 13 MB first. On an M4 at an iPad's size a dragged `3333` took 3.40 ms of the card for 3.73, and `2∗32` under the pencil 2.86 for 2.97. With them lies a third change: the meter calls the page busy during a stroke of the pencil, and not all the time the pencil is on (`src/scene-sample.js`). To be done anew on today's source.
+
 ### 43. In WebKit a fence waits for the card
 
 `fenceSync` in the Jets' frame takes 2 to 3 ms at the median on the mini's M4, and up to 13 ms in one frame of twenty (3333 on the band). The page asks for one after each picture to know how long the card's queue is, and the meter for two (`src/gpu-monitor.js`): without those two a picture at rest took 3.4 ms of the page's thread where it takes 5. Set at the start of the next picture, after its script, a fence might wait for nothing. But as WebKit's source was read on Thu 31 Dec 2026, the browser takes the canvas over after the script by a call that waits for the same process (`PrepareForDisplay`), so it may save next to nothing. To measure in WebKit, by turns, before anything is changed.
@@ -975,6 +978,7 @@ Left by the parts of 24 Dec that make everything ahead (Hub #544), each seen in 
 - **The first drag of a stranger's visit is drawn sharp, and on a hyperbolic surface the meter does not hear of it**, where on a flat one the top line says "ghost" (`tellSharp`, `src/fluid-display-hyp-shut.js`). To tell it would raise the ghosts of the builds from then on.
 - **A hyperbolic picture that crawls is drawn in two passes, its places and then its ink**, one of the picture's size more than before Wed 30 Dec 2026, and so is a zoom before the shutter is there. On an M4, at an iPad's size, it takes as long as before: 16.2 and 16.3 ms, 8.7 and 9.0, 16.4 and 16.0, by turns. Not timed: an M1, a phone. If it is dear there, the program of the shutter can draw such a picture by itself once it has been drawn with into both kinds (`planHypPicture`, `src/fluid-display-hyp-shut.js`).
 - **Shorter texts for a plain first picture are built, read and left out** (branch `claude/plain` at `3d354a2f0`, Thu 31 Dec 2026). Told that a piece has no cusps, no turned colours and no zoom, the display's programs take 0.12 s at their first draws for 0.29, and the opening on a newcomer's Mac loses 9 pictures for 18. But the whole texts are met later then, and under the hand: a visit's first zoom ends in stands of 0.2 to 0.4 s, the list of the surfaces loses some 20 pictures as it opens, and a second surface with funnels comes a second late. Over 58 random visits on the played card as many pictures were lost, 14,555 for 14,648. It is worth taking up again where the whole texts can be drawn with while nothing moves.
+- **As the Pebbles are pressed on Riemann's sphere a ball with next to nothing on it stands for 0.17 s on a Mac and 0.3 s on a phone** (the page played in Node, Thu 31 Dec 2026): the canvas paints the picture that is to be folded before its scene is made. The mend is three lines and is on the branch `claude/whole4` (`1748fb631`), with a test that does not tell the fault yet: it fails with the mend and without it. Done when a test does, and it is seen in Chrome.
 - **The other marks of a slow motion** have a height of the smear for each strength too (`heightsOf`, `src/smear.js`). Only the arrows of the cusps had many of them at once (Hub #681).
 - **A stopped print that is zoomed** is drawn into another kind of picture for the shock filter, and the display's first draw into that is made in the picture itself: 0.28 s on the played card, once in a visit.
 - **`23∞` with two inks comes up in one of two ways**, 8 % apart in light, by chance and on every build looked at (24 visits each). Nobody has looked for the reason. (The check of the cusped Jets asks for 0.07 of the light since, and not for 0.08.)
@@ -1455,6 +1459,39 @@ From his ask of that night, *"look at telemetry and fix so that things are faste
 - **The daily page calls the iPad better from that day on, by the rule alone**: its reader does not know that the count has changed (`tools/jerk-daily/README.md` says it). One line beside `POPS_CHANGED` in `tools/jerk-daily/lib/score.mjs` would say it on the page. And it takes one frame that WebKit began late, in a recording with nothing lost, for jerk (`webkit-late`, `tools/jerk-daily/lib/baselines.mjs`; `isZeroSkipSlow`), which the page itself no longer does. All that is device code, and waits for his approval of the lab.
 
 **Done when** each is read, mended, or tried and found right.
+
+### 81. What stands on branches, and is not to be forgotten there
+
+Laid down on Fri 1 Jan 2027, when every old worktree went at his word: *"clean-up the hub and all work trees, make sure needed work is committed"* (Hub #700). All of these are on origin. Each was read then by somebody who had not built it.
+
+| branch | what it is | what is left |
+| --- | --- | --- |
+| `claude/edges` | the Jets keep their edges under Play, a hand and on a phone (Hub #687) | a second reader: on a phone's ball the light is 4.4 % up in the mean, and 3 is allowed |
+| `claude/peirce`, on top of it | on a strong desk a ball on Peirce's square has ink as fine as on the globe (Hub #697, items 33 and 75) | `claude/edges` first; two remarks that tell the old rule; the rest of its proof |
+| `claude/teeth` | where time turns round, the film is shown as fine as it was solved (Hub #695, items 33 and 72) | a second reader; it joins `main` without a clash |
+| `claude/counts` | the page's own meter says what held a lost picture (Hub #693, items 24 and 44) | a second reader; the collector goes out with it |
+| `claude/asks` | the first press of the Surface's tab asks nothing of the card that can wait (Hub #694, item 44) | one test fails since its first commit: on a phone the Scrolls of `∗642` have no drawing context |
+| `claude/referee` | the browser suite tells the truth on his laptop's chip too (Hub #696, item 1) | a second reader |
+| `claude/whole4` | no empty ball as the Pebbles are pressed (item 55) | a test that tells the fault |
+| `claude/plain` | shorter texts for a first plain picture (item 55) | tried and left out |
+| `claude/req26-l-budget-hands` | the budgets' hands (item 69) | never run |
+| `claude/reverse-flow` | the lab of other ways to solve both flows | paused when he chose Orbiflow Mini's way (27 Dec) |
+| `claude/maps-drum`, `claude/klein-prints` | the Drum, a print; six straight-line prints for Klein's disc | paused at his word of 13 Dec; the six wait on his choice (`DESIGN_PRINCIPLES.md`, "His to decide") |
+| `telemetry-audit` | his typed ask of Sat 12 Dec 2026, about 17:00: whether the telemetry holds a few dozen visitors. A collector that sheds load, a page that recovers its sending, a probe | paused at his word of 13 Dec. Part of it is on `main` in another form. Still missing there: fewer reports from strangers' idle tabs, a smaller share as the store fills, no other sites, the probe, and `staleness` in its `tools/lib/notes-telemetry.mjs`, which says that a note was spoken at a build older than the live one (n-1212-174403, item 68). Its `QUEUE.md` has fifteen items, 27 to 41, to be read against `main` first |
+| `claude/draw-print` | the other Draw (item 29) | two things are to be brought over |
+| `claude/softer-cost` | three savings for a picture that is late on an iPad (item 42) | to be done anew on today's source |
+| `claude/wf-safari` | a build of 13 Dec: what the first drag with the marks shown needs is made ahead (item 67, its line on the 123 MB), and a ball's marks go to the card as triangles, so that no canvas is uploaded in a turn (SC9 of [the fixes that wait](docs/reports/fixes-that-wait/scrolls-clocks-script.md)) | a model to work from, not to be merged |
+| `claude/shutter-placement-experiment` | the shutter places the Swirls and the Scrolls between pixels, so that they gain no light as they move (item 33) | an experiment: it costs the card 27 to 35 % more |
+
+Whatever else git held on his three Macs and `main` did not, 600 old branches, loose commits and uncommitted changes, is in one file in his Dropbox, `orbiflow-worktree-backup-2027-01-01/unlanded-git.bundle`, with a list and the way to open it beside it.
+
+**Small ones found as it was read.**
+
+- **Faint bars at the sides of a fast slide, in the pane's own prints on the band and the half-plane:** their shutter still leaves the moments that fall outside the picture out of its mean (`src/chain-gl-shaders.js`, three places), which was mended for the Jets in another way (a branch of 13 Dec 2026). In the Jets the tallest bar was 1.9 of 255. Nobody has looked for one in the pane's prints.
+- **A remark in `src/tc-kernel.js` names a file of Orbiflow Mini that is called `flat.js` now.** To go with the next change of that file.
+- **The public table of orbifolds says "no zips" in 34 rows that have a zip proof since 29 Dec 2026**, and its row for `∗238c` is to go (Hub #600). Its pictures, data and builder are in the archive beside the bundle.
+
+**Done when** no branch stands in the table.
 
 ## Waits on his word
 

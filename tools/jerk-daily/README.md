@@ -788,7 +788,7 @@ boots the agents out and removes them and what `install.sh` staged, and leaves t
 ## Where the data lives
 
 The data root is `~/drive.unsynced/artifacts/orbiflow-jerk-daily/` (`config.json` → `data`). It is private: never in
-git, never in Dropbox. It was copied from the old root (`~/drive.unsynced/artifacts/jerk-daily/`, left as it was): the
+git, never in Dropbox. It was copied from the old root (`~/drive.unsynced/artifacts/jerk-daily/`, which is gone since Fri 1 Jan 2027: it held nothing that is not here): the
 store with its cursor, `sync.json`, `history.json`, `cells.json` and `days/`. So the first sync here reads on from the
 copied cursor, and asks the worker for nothing it already gave.
 
