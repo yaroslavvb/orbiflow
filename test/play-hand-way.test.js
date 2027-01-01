@@ -255,6 +255,15 @@ test('with no hand at all the address is told once, as the name goes out: a mirr
   }
 });
 
+test('a hand slides the hyperbolic plane while Play waits, on what Unfold has laid open say: the card and the address have the name again, for by that Play goes on', () => {
+  // (after a swipe off ∗6 the address said 125 degrees there and no more, and a page opened at it went straight that way, as fast as by a dot, while this one went round ∗6 again)
+  for (const [sig, id] of [['*642', 'orbit.6'], ['oo', 'handle.0'], ['3333', 'orbit.3.0']]) {
+    let isShown = true; const rig = createPlayRig(sig, { deps: { isShown2: () => isShown } }), { ctrl } = rig; go(rig, id); rig.run(40); rig.flick(aim(125)); rig.run(150); const { dir } = ctrl.getPath(); assert.equal(typeof dir, 'number', sig);
+    isShown = false; ctrl.sightChanged(); assert.deepEqual([ctrl.getPath().dir, ctrl.pathTold().dir], [dir, dir], `${sig}, as it waits`); rig.drag({ far: 0.5, way: 1 }); assert.deepEqual([ctrl.getPath().dir, ctrl.pathTold().dir], [id, id], `${sig}, and a hand has slid it`);
+    isShown = true; ctrl.sightChanged(); rig.run(60); assert.equal(ctrl.getPath().dir, id); assert.notEqual(goesAlong(rig, id), false, `${sig}: Play goes along it`);
+  }
+});
+
 test('a drag that presses Play against a cusp is told once more as the bend is over, for the page has written its bar by then', () => {
   // (the bar is written as the picture rests. It had 333 degrees then, and half a second later Play went at 126)
   let bends = 0;
