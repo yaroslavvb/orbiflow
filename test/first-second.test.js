@@ -359,12 +359,13 @@ test('who comes back finds it so too, out of the Jets and the Clocks, and on a b
   assert.deepEqual(said, said.map(([way]) => [way, [], 0, true]));
 });
 
-// (Hub #680. The strands' painter is there sooner than the folding one, and had some ten pictures between the canvas's and that one's, with a few of the canvas's again after them: on Klein's disc with bands half as wide)
+// (Hub #680. The strands' painter is there sooner than the folding one, and had some ten pictures between the canvas's and that one's, with a few of the canvas's again after them: on Klein's disc with bands half as wide. And where the marks are shown, as a page opens, the folding one may be there before the
+//  strands' has made what it lays its cell with: for those pictures the canvas had bands of 11 px again, after some that were as they were to stay, until later on Thu 31 Dec 2026)
 test('a picture that the folding painter is to have goes over to it from the 2D canvas, which lays it as that one will, and to nobody between the two: at a visit, and at a press out of the running Jets', async () => {
   const mac = ['--device', 'laptop', '--links', 'beside'], runs = await Promise.all([
-    ['433&print=chain&chart=klein', ['--seconds', '1']], ['433&print=chain&chart=klein', [...mac, '--seconds', '1']], ['433&print=pebbles', [...mac, '--seconds', '1']], ['433&print=jets&chart=klein', [...mac, '--seconds', '3.8', '--go', '#k=433&print=chain&chart=klein@1500']],
-  ].map(async ([k, more]) => { const [visit] = await opened('--address', `#k=${k}`, ...more), who = visit.painted.map((x) => x.by); return [k, visit.errors, who.filter((x, i) => x !== who[i - 1])]; }));
-  assert.deepEqual(runs, runs.map(([k]) => [k, [], ['2d', 'domain-gl']]));
+    ['3333&print=chain', ['--seconds', '1']], ['3333&print=chain', [...mac, '--seconds', '1']], ['433&print=chain&chart=klein', ['--seconds', '1']], ['433&print=chain&chart=klein', [...mac, '--seconds', '1']], ['433&print=pebbles', [...mac, '--seconds', '1']], ['433&print=jets&chart=klein', [...mac, '--seconds', '3.8', '--go', '#k=433&print=chain&chart=klein@1500'], 1500],
+  ].map(async ([k, more, from = -Infinity]) => { const [visit] = await opened('--address', `#k=${k}`, ...more), who = visit.painted.map((x) => x.by), last = who.lastIndexOf('2d'), wide = visit.painted.filter((x, i) => x.at >= from && i <= last && x.widest > 0).map((x) => x.widest); return [k, visit.errors, who.filter((x, i) => x !== who[i - 1]), [...new Set(wide.map((w) => (w / wide[0]).toFixed(2)))]]; }));
+  assert.deepEqual(runs, runs.map(([k]) => [k, [], ['2d', 'domain-gl'], ['1.00']]), 'and the widest line has one width in all of the canvas\'s pictures');
 });
 
 // (the page's record is each address's own, and the system's is not: what it has kept is what somebody has seen elsewhere. From the time that the Jets' opening took the page had drawn that the rest was kept too: 2345's lost 57 pictures in three seconds, and stood for 0.2 s)
