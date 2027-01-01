@@ -255,6 +255,16 @@ test('with no hand at all the address is told once, as the name goes out: a mirr
   }
 });
 
+test('a drag that presses Play against a cusp is told once more as the bend is over, for the page has written its bar by then', () => {
+  // (the bar is written as the picture rests. It had 333 degrees then, and half a second later Play went at 126)
+  let bends = 0;
+  for (const [to, far, way] of [[40, 1.8, 2.8], [130, 1.8, 2.8], [220, 1.8, 2], [340, 1.3, 4.3], [340, 1.8, 0.5]]) {
+    let told = null, rig = null; rig = createPlayRig('*23i', { deps: { address: () => { told = rig && rig.ctrl.pathTold(); } } }); const { ctrl } = rig; ctrl.setPath({ rate: 1, dir: 'horo' }); ctrl.goOn(true); rig.run(40); rig.flick(aim(to)); rig.run(150); assert.equal(typeof ctrl.getPath().dir, 'number');
+    rig.drag({ far, way }); rig.run(1); if (!ctrl.getPlay().blend) continue; bends++; told = ctrl.pathTold(); rig.run(90); const now = ctrl.pathTold(); assert.ok(!ctrl.getPlay().blend && apart(now.dir, goes(rig)) <= 0.76); assert.deepEqual([told.dir, told.byName], [now.dir, true], `swiped to ${to}, dragged by ${far} the way ${way}`);
+  }
+  assert.ok(bends >= 4, `${bends} bends`);
+});
+
 test('round a point too: with the picture dragged far up a cusp the page refuses the turn, under the hand or some seconds later, Play goes on along a line, and the name is out', () => {
   for (const [way, secs] of [[2.1, 5], [5.2, 8]]) {
     const rig = createPlayRig('23i'), { ctrl } = rig; go(rig, 'orbit.3'); rig.run(30); for (let i = 0; i < 4; i++) rig.drag({ far: 0.8, way }); assert.equal(ctrl.getPath().dir === 'orbit.3', ctrl.getPlay().orbit, `dragged the way ${way}: ${ctrl.getPath().dir}`);
