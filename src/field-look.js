@@ -19,59 +19,66 @@
 
 export const FIELD_LOOK_GLSL = `
 uniform float uGoldless;                 // (1: silver)
-uniform vec3 uEven;                      // (the picture in the mean, over all of a period and all of the inks; and how large the piece is, in the surface's measure)
+uniform vec3 uEven, uMean;               // (the picture in the mean, over all of a period and all of the inks; the Gems' inks in the mean; and how large the piece is, in the surface's measure)
 uniform float uPiece;
 uniform vec2 uExtra;                     // (the Pool: how deep its floor lies. The Quantum: how much there is of its second state; and 0 for the wheel, 1 for inks by the phase, 2 for a field of each ink)
 const float TAU = 6.28318530718, PI = 3.14159265359;
 vec3 toLight(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
 vec3 fromLight(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
-// (what stands up of a field, or of its slope, at this moment)
-float upOf(vec2 b, vec4 k, bool isBack) { return dot(vec2(uPhase.x, -uPhase.y), turned(b, k, isBack)); }
-vec3 mixed(float f[8]) {
-  vec3 sum = vec3(0.0);
-  float high = 0.0;
-  for (int j = 0; j < 8; j++) { if (j >= uInks) break; sum += f[j] * (uDark > 0.5 ? uTone[j] : 1.02 - uTone[j]); high += max(0.0, f[j] - 0.6); }
+// (how much there is of each ink, of the first four and of the others; and so much more of the one with the number j. Why it is no list: field-shaders.js, FIELD_HEAD)
+void give(inout vec4 few, inout vec4 rest, int j, float x) {
+  few += x * vec4(j == 0, j == 1, j == 2, j == 3);
+  if (uInks > 4) rest += x * vec4(j == 4, j == 5, j == 6, j == 7);
+}
+// (all of the inks laid over one another; and how much each has beyond six tenths, which is white)
+vec3 laid(vec3 sum, float high) {
   vec3 gone = exp(-1.5 * sum);
   return uDark > 0.5 ? vec3(0.030, 0.035, 0.050) * gone + (1.0 - gone) + 0.5 * high : vec3(0.975, 0.970, 0.955) * gone;
+}
+vec3 mixed(vec4 few, vec4 rest) {
+  vec3 sum = few.x * uTone[0] + few.y * uTone[1] + few.z * uTone[2] + few.w * uTone[3];
+  vec4 high = max(vec4(0.0), few - 0.6);
+  if (uInks > 4) { sum += rest.x * uTone[4] + rest.y * uTone[5] + rest.z * uTone[6] + rest.w * uTone[7]; high += max(vec4(0.0), rest - 0.6); }
+  return laid(sum, dot(high, vec4(1.0)));
 }
 
 // (what is up of a wave w beyond the part of the round that is its own: so much of what it has at its height as \`gap\` says is another's)
 float aboveOf(vec2 w, float gap) { return max(0.0, (w.x - gap * length(w)) / (1.0 - gap)); }
-vec3 ringsAt(vec2 p, int kind, vec4 k, float upp, float texel) {
-  float f[8], beats = float(uFamilies.y);
-  for (int j = 0; j < 8; j++) f[j] = 0.0;
-  for (int c = 0; c < 16; c++) {
-    if (!isThere(c)) continue;
-    bool isBack = runsBack(c, k);
-    vec4 s = softAt(uField, p, c), d = softAt(uSlope, p, c);
+vec3 ringsAt(vec4 at, vec4 part, vec4 k, float upp, float texel) {
+  vec4 few = vec4(0.0), rest = few;
+  float beats = float(uFamilies.y);
+  for (int n = 0; n < 16; n++) {
+    if (n >= uMany) break;
+    ivec3 it = uFields[n];
+    bool isBack = runsBack(it, k);
+    vec4 s = softAt(uField, at, part, it.x), d = softAt(uSlope, at, part, it.x);
     for (int b = 0; b < 8; b++) {
       if (b >= uFamilies.y) break;
-      vec2 A = by(uPhase, turned(s.xy, later(k, b), isBack));
+      vec2 A = turned(s.xy, later(k, b).xy, isBack);
       // (phi: the phase, 0 at the crest, and the glow longer after it than before; h: how many rounds of it a pixel has)
       float m = dot(A, A), phi = clamp(beats * atan(A.y, A.x), -PI, PI), h = beats * length(vec2(s.x * d.y - s.y * d.x, s.x * d.w - s.y * d.z)) / (m + 1e-3) / TAU * upp / texel;
       phi -= (isBack ? -0.6 : 0.6) * (1.0 - cos(phi));
-      f[goesTo(c, b, kind)] += min(1.0, 1.2 * m) * mix(0.62 * exp(2.6 * (cos(phi) - 1.0)) + 0.5 * exp(40.0 * (cos(phi) - 1.0)), 0.21 / beats, smoothstep(0.25, 0.7, h));
+      give(few, rest, inkOf(it.y, b, k), min(1.0, 1.2 * m) * mix(0.62 * exp(2.6 * (cos(phi) - 1.0)) + 0.5 * exp(40.0 * (cos(phi) - 1.0)), 0.21 / beats, smoothstep(0.25, 0.7, h)));
     }
   }
   // (so many of them cross everywhere: each a little less bright, the more there are. Those of a family never do)
-  float many = 0.0;
-  for (int c = 0; c < 16; c++) if (isThere(c)) many += 1.0;
-  for (int j = 0; j < 8; j++) f[j] *= 1.15 / (1.0 + 0.15 * many);
-  return mixed(f);
+  float less = 1.15 / (1.0 + 0.15 * float(uMany));
+  return mixed(less * few, less * rest);
 }
 
 const float SET = 0.3;                   // (how far down a family's gem reaches toward the next one's: the setting has two fifths of the round)
-vec3 gemsAt(vec2 p, int kind, vec4 k, float upp, float texel) {
+vec3 gemsAt(vec4 at, vec4 part, vec4 k, float upp, float texel) {
   // (s: how high a color stands, and g its slope along the chart; the more it does, the more of the gem is its own. A family's one field has a crest for each of its beats: its height goes by so many times the phase, and the color is that of the
   // nearest, which changes in the setting half way between two)
-  float much = 0.0, x = 0.0, all = 0.0, beats = float(uFamilies.y), wave = uWave / beats, quick = 0.0;
+  float much = 0.0, x = 0.0, beats = float(uFamilies.y), wave = uWave / beats, quick = 0.0;
   vec2 way = vec2(0.0);
-  vec3 ink = vec3(0.0), mean = vec3(0.0);
-  for (int c = 0; c < 16; c++) {
-    if (!isThere(c)) continue;
-    bool isBack = runsBack(c, k);
-    vec4 e = softAt(uSlope, p, c) / texel;
-    vec2 A = by(uPhase, turned(softAt(uField, p, c).xy, k, isBack)), ax = by(uPhase, turned(e.xy, k, isBack)), ay = by(uPhase, turned(e.zw, k, isBack)), g = vec2(ax.x, ay.x);
+  vec3 ink = vec3(0.0);
+  for (int n = 0; n < 16; n++) {
+    if (n >= uMany) break;
+    ivec3 it = uFields[n];
+    bool isBack = runsBack(it, k);
+    vec4 e = softAt(uSlope, at, part, it.x) / texel;
+    vec2 A = turned(softAt(uField, at, part, it.x).xy, k.xy, isBack), ax = turned(e.xy, k.xy, isBack), ay = turned(e.zw, k.xy, isBack), g = vec2(ax.x, ay.x);
     float s = A.x, spin = 0.0;
     int beat = 0;
     if (uFamilies.y > 1) {
@@ -84,11 +91,9 @@ vec3 gemsAt(vec2 p, int kind, vec4 k, float upp, float texel) {
     }
     s *= 1.41421356;
     float w = exp(8.0 * s);
-    vec3 own = toLight(uTone[goesTo(c, beat, kind)]);
-    much += w; x += w * s; way += w * 1.41421356 * g; ink += w * own; quick += w * spin; mean += own; all += 1.0;
-    for (int b = 0; b < 8; b++) { if (b >= uFamilies.y) break; if (b == beat) continue; mean += toLight(uTone[goesTo(c, b, kind)]); all += 1.0; }
+    much += w; x += w * s; way += w * 1.41421356 * g; ink += w * uTone[inkOf(it.y, beat, k)]; quick += w * spin;
   }
-  x /= much; ink = fromLight(ink / much); mean = fromLight(mean / all);
+  x /= much; ink = fromLight(ink / much);
   // (its slope along the surface, a wave as the measure; fine: how much of a wave a pixel is, or of the way on which the colors go round once, where that is less: where the waves stand they do not, and a gem is as large there as without a beat)
   float slope = length(way) / much, G = slope * wave / TAU, fine = upp * max(1.0 / uWave, quick / much), nz = inversesqrt(1.0 + 1.6 * G * G), d = x / max(1e-5, slope), m = smoothstep(-0.6 * upp, 0.6 * upp, d), u = min(1.0, abs(x)), edge = 0.45 + 0.55 * smoothstep(0.0, 0.035 * wave, abs(d)), flat_ = smoothstep(0.12, 0.35, fine);
   vec3 gem = ink * (0.12 + 0.88 * nz) * (0.38 + 0.62 * u), metal = uGoldless > 0.5 ? vec3(0.62, 0.66, 0.74) : vec3(0.98, 0.72, 0.26);
@@ -97,7 +102,7 @@ vec3 gemsAt(vec2 p, int kind, vec4 k, float upp, float texel) {
   if (uDark < 0.5) { gem = ink * (0.45 + 0.55 * (0.12 + 0.88 * nz) * (0.38 + 0.62 * u)) + 0.05; ground = vec3(0.95, 0.90, 0.80) * (0.62 + 0.38 * gl); edge = mix(edge, 1.0, 0.35); }
   vec3 col = mix(mix(ground, gem, m) * edge, mix(vec3(1.0, 0.95, 0.8), vec3(1.0), m), H);
   // (and as light as evenTone has the far copies: with a beat there is less of the setting)
-  return mix(col, uDark > 0.5 ? (uFamilies.y > 1 ? 1.3 : 1.0) * (0.42 * mean + 0.2 * ground) : (uFamilies.y > 1 ? 1.08 : 1.0) * (0.6 * mean + 0.25 * ground), flat_);
+  return mix(col, uDark > 0.5 ? (uFamilies.y > 1 ? 1.3 : 1.0) * (0.42 * uMean + 0.2 * ground) : (uFamilies.y > 1 ? 1.08 : 1.0) * (0.6 * uMean + 0.25 * ground), flat_);
 }
 
 // (turns: does the field go round a place there? Where it is let go out it is nothing as well, and no pearl)
@@ -107,27 +112,36 @@ vec3 twoLights(vec2 A, float turns) {
   return mix(mix(vec3(0.985), a > 0.0 ? mix(vec3(0.95, 0.62, 0.12), vec3(1.0, 0.86, 0.50), 0.75 * h) : mix(vec3(0.08, 0.32, 0.80), vec3(0.47, 0.74, 0.99), 0.75 * h), smoothstep(0.02, 0.7, u)), vec3(0.12, 0.10, 0.20), 0.85 * bead);
 }
 // (a color has as many as four fields, where one mirror costs half a period and another turns time round: they have the light of two. At the full light of each, blue and orange were hardly told apart in the white)
-float shareOf() { float many = 0.0; for (int c = 0; c < 16; c++) if (isThere(c)) many += 1.0; return min(1.0, 2.0 * float(uFamilies.x) / many); }
+float shareOf() { return min(1.0, 2.0 * float(uFamilies.x) / float(uMany)); }
 // (of a family so much of the round is a color's own that the next one comes as it goes)
 float gapOf() { return uFamilies.y > 2 ? cos(0.6 * TAU / float(uFamilies.y)) : 0.0; }
-vec3 stormAt(vec2 p, int kind, vec4 k, float texel) {
-  float f[8], gap = gapOf(), share = shareOf();
+vec3 stormAt(vec4 at, vec4 part, vec4 k, float texel) {
+  float gap = gapOf(), share = shareOf();
+  vec4 few = vec4(0.0), rest = few;
   vec3 sum = vec3(0.0);
-  for (int j = 0; j < 8; j++) f[j] = 0.0;
-  for (int c = 0; c < 16; c++) {
-    if (!isThere(c)) continue;
-    vec2 B = softAt(uField, p, c).xy;
-    if (uInks < 2) { sum += toLight(twoLights(by(uPhase, turned(B, k, runsBack(c, k))), smoothstep(0.03, 0.15, 0.1 * uWave / texel * length(softAt(uSlope, p, c))))) / float(uWays); continue; }
+  for (int n = 0; n < 16; n++) {
+    if (n >= uMany) break;
+    ivec3 it = uFields[n];
+    bool isBack = runsBack(it, k);
+    vec2 B = softAt(uField, at, part, it.x).xy;
+    if (uInks < 2) {
+      vec3 its = twoLights(turned(B, k.xy, isBack), smoothstep(0.03, 0.15, 0.1 * uWave / texel * length(softAt(uSlope, at, part, it.x))));
+      // (one alone is as it is)
+      if (uWays < 2) return its;
+      sum += toLight(its) / float(uWays);
+      continue;
+    }
     for (int b = 0; b < 8; b++) {
       if (b >= uFamilies.y) break;
-      float x = aboveOf(by(uPhase, turned(B, later(k, b), runsBack(c, k))), gap);
-      f[goesTo(c, b, kind)] += share * (0.16 * dot(B, B) / float(uFamilies.y) + 0.85 * x * sqrt(x));
+      float x = aboveOf(turned(B, later(k, b).xy, isBack), gap);
+      give(few, rest, inkOf(it.y, b, k), share * (0.16 * dot(B, B) / float(uFamilies.y) + 0.85 * x * sqrt(x)));
     }
   }
-  return uInks > 1 ? mixed(f) : fromLight(sum);
+  return uInks > 1 ? mixed(few, rest) : fromLight(sum);
 }
 
-// (the wheel of the states, five hues mixed in OKLab: cobalt, violet, coral, straw and sea)
+// (the wheel of the states, five hues mixed in OKLab: cobalt, violet, coral, straw and sea; and the way to each from its middle)
+const vec2 WAYS[5] = vec2[5](vec2(1.0, 0.0), vec2(0.309016994, 0.951056516), vec2(-0.809016994, 0.587785252), vec2(-0.809016994, -0.587785252), vec2(0.309016994, -0.951056516));
 const vec3 HUES[5] = vec3[5](vec3(0.4766, -0.0259, -0.2105), vec3(0.5001, 0.0974, -0.1834), vec3(0.6451, 0.1887, 0.0440), vec3(0.8502, 0.0290, 0.1339), vec3(0.6363, -0.0991, -0.0263));
 vec3 fromLab(vec3 c) {
   vec3 q = vec3(c.x + 0.3963377774 * c.y + 0.2158037573 * c.z, c.x - 0.1055613458 * c.y - 0.0638541728 * c.z, c.x - 0.0894841775 * c.y - 1.2914855480 * c.z);
@@ -136,81 +150,111 @@ vec3 fromLab(vec3 c) {
 }
 // (a state: the first, and the second, which goes round twice in a period, so that an offset turns it twice as far; a step of the colors turns both by as much)
 vec2 stateOf(vec4 f, vec4 k) {
-  vec2 two = by(by(k.xy, k.xy), vec2(f.z, turnsBack(k) ? -f.w : f.w));
-  return (by(uPhase, turned(f.xy, k, turnsBack(k))) + uExtra.x * by(by(uPhase, uPhase), two)) / sqrt(1.0 + uExtra.x * uExtra.x);
+  bool isBack = turnsBack(k);
+  return (turned(f.xy, k.xy, isBack) + uExtra.x * turned(f.zw, by(k.xy, k.xy), isBack)) / sqrt(1.0 + uExtra.x * uExtra.x);
 }
-// (the wheel at the state psi, as light)
+// (the wheel at the state psi, as light. How far its phase is from a hue's is told by the two ways alone, and by no angle: one and five cosines were a tenth of the picture)
 vec3 wheelOf(vec2 psi) {
-  float r2 = 1.4 * dot(psi, psi), ph = atan(psi.y, psi.x), sum = 0.0, s = 1.0 - exp(-r2);
+  float r2 = 1.4 * dot(psi, psi), sum = 0.0, s = 1.0 - exp(-r2);
+  vec2 way = psi / max(1e-6, length(psi));
   vec3 lab = vec3(0.0);
-  for (int j = 0; j < 5; j++) { float w = exp(2.55 * (cos(ph - TAU * float(j) / 5.0) - 1.0)); sum += w; lab += w * HUES[j]; }
+  for (int j = 0; j < 5; j++) { float w = exp(2.55 * (dot(way, WAYS[j]) - 1.0)); sum += w; lab += w * HUES[j]; }
   lab /= sum;
   if (uDark > 0.5) { float hi = 0.25 * smoothstep(1.8, 6.0, r2); return 0.004 + s * fromLab(vec3(mix(1.04 * lab.x, 0.97, hi), lab.yz * (1.0 - hi))); }
   return toLight(vec3(0.965, 0.955, 0.935)) * exp(1.15 * s * log(clamp(fromLab(vec3(0.86 * lab.x, lab.yz)), 0.012, 1.0)));
 }
-vec3 statesAt(vec2 p, int kind, vec4 k) {
+vec3 statesAt(vec4 at, vec4 part, vec4 k) {
   if (uExtra.y > 0.5) {
     // (as many tides as there are inks, each up in its own part of the round: turned over, the tides of one ink or two are what they were. Or each ink has a state of its own)
-    float f[8], n = float(uInks), gap = gapOf(), share = shareOf();
-    vec2 psi = uExtra.y > 1.5 ? vec2(0.0) : by(vec2(cos(TAU * k.w), sin(TAU * k.w)), stateOf(softAt(uField, p, 0), k));
-    for (int j = 0; j < 8; j++) f[j] = 0.0;
-    for (int c = 0; c < 16; c++) {
-      if (!isThere(c)) continue;
-      if (uExtra.y < 1.5) { float x = max(0.0, dot(psi, vec2(cos(TAU * float(c) / n), sin(TAU * float(c) / n)))); f[c] += 0.95 * (1.0 - exp(-1.4 * x * x)); continue; }
-      vec4 its = softAt(uField, p, c);
-      for (int b = 0; b < 8; b++) { if (b >= uFamilies.y) break; float x = aboveOf(stateOf(its, later(k, b)), gap); f[goesTo(c, b, kind)] += 0.95 * share * (1.0 - exp(-1.4 * x * x)); }
+    float n = float(uInks), gap = gapOf(), share = shareOf(), turn = TAU * float(int(k.w) & 7) / n;
+    vec4 few = vec4(0.0), rest = few;
+    vec2 psi = uExtra.y > 1.5 ? vec2(0.0) : by(vec2(cos(turn), sin(turn)), stateOf(softAt(uField, at, part, 0), k));
+    for (int i = 0; i < 16; i++) {
+      if (i >= uMany) break;
+      ivec3 it = uFields[i];
+      if (uExtra.y < 1.5) { float x = max(0.0, dot(psi, vec2(cos(TAU * float(it.y) / n), sin(TAU * float(it.y) / n)))); give(few, rest, it.y, 0.95 * (1.0 - exp(-1.4 * x * x))); continue; }
+      vec4 its = softAt(uField, at, part, it.x);
+      for (int b = 0; b < 8; b++) { if (b >= uFamilies.y) break; float x = aboveOf(stateOf(its, later(k, b)), gap); give(few, rest, inkOf(it.y, b, k), 0.95 * share * (1.0 - exp(-1.4 * x * x))); }
     }
-    return mixed(f);
+    return mixed(few, rest);
   }
   // (of two sides the light of both, half of each)
   vec3 light = vec3(0.0);
-  for (int c = 0; c < uWays; c++) light += wheelOf(stateOf(softAt(uField, p, c), k));
+  for (int c = 0; c < uWays; c++) light += wheelOf(stateOf(softAt(uField, at, part, c), k));
   return fromLight(light / float(uWays));
 }
 
 // (the light where the water spreads it by D: one over the root of D^2 and FINEST^2. Over a pixel D changes evenly, and so the mean of it there has a form of its own: that, over a little more than a pixel, for a line that lies aslant. Told at the
 // pixel's middle, and made dimmer the quicker D changes, a line about as thin as a pixel was a row of dots with a fifth of its light)
 const float FINEST = 0.14, OVER = 0.6;
-float arsh(float x) { return sign(x) * log(abs(x) + sqrt(x * x + 1.0)); }
-float gathered(float D) {
-  float a = abs(D) / FINEST, w = max(0.02, OVER * length(vec2(dFdx(D), dFdy(D)))) / FINEST;
+vec4 arsh(vec4 x) { return sign(x) * log(abs(x) + sqrt(x * x + 1.0)); }
+vec4 gathered(vec4 D) {
+  vec4 x = dFdx(D), y = dFdy(D), a = abs(D) / FINEST, w = max(vec4(0.02), OVER * sqrt(x * x + y * y)) / FINEST;
   return (arsh(a + w) - arsh(a - w)) / (2.0 * FINEST * w);
 }
-vec3 netsAt(vec2 p, int kind, vec4 k) {
-  // (how much the water spreads the light that falls on it, or gathers it: a line where it is nothing. In the inks' own order, so that it goes on over a wall that changes them, and a pixel beside one is told how quickly it changes)
-  // (one water after another, and of two sides each has nets of its own, and which is which goes over at every wall that turns the surface over)
+vec4 netOf(vec4 D) { return pow(max(vec4(0.0), gathered(D) - 0.7), vec4(1.2)); }
+// (how much the water spreads the light that falls on it, or gathers it, where it is up by \`up\`: a line where that is nothing)
+float lensOf(vec4 a, vec4 e, vec2 up) { float x = uExtra.x * dot(up, a.xy), y = uExtra.x * dot(up, a.zw), z = uExtra.x * dot(up, e.xy); return 1.0 + x + y + x * y - z * z; }
+vec3 netsAt(vec4 at, vec4 part, int kind, vec4 k) {
+  // (in the inks' own order, so that a net goes on over a wall that changes them, and a pixel beside one is told how quickly it changes. One water after another, and of two sides each has nets of its own, and which is which goes over at every wall
+  // that turns the surface over. own: how many fields one water has of one side; over: where the other side's begin, and the first one's after them)
+  int own = uFamilies.w, all = uFamilies.x * uWays, over = isOver(k) ? uFamilies.x : 0;
+  bool isBack = turnsBack(k);
+  if (uFamilies.y < 2) {
+    // (without a beat each ink has a field of its own, and they go one by one: with the lists that a family needs, below, the picture took a third longer. from: which color each ink is here)
+    int from = int(texelFetch(uKinds, ivec2(6, kind), 0).r);
+    vec2 up = vec2(k.x, isBack ? k.y : -k.y);
+    vec3 sum = vec3(0.0);
+    float high = 0.0;
+    for (int j = 0; j < 8; j++) {
+      if (j >= uInks) break;
+      float f = 0.0;
+      for (int side = 0; side < 2; side++) {
+        if (side >= uWays) break;
+        int c = ((from >> (3 * j)) & 7) + own * side + over;
+        if (c >= all) c -= all;
+        // (one that is not there is 9: how D changes has to be asked of every pixel)
+        float D = 9.0;
+        if (((uUsed >> c) & 1) > 0) D = lensOf(softAt(uField, at, part, c), softAt(uSlope, at, part, c), up);
+        f += 0.2 * netOf(vec4(D)).x;
+      }
+      sum += f * uTone[j]; high += max(0.0, f - 0.6);
+    }
+    return laid(sum, high);
+  }
   // (and of a family each color has its net from the one water, up for as long as its own beat: with more than two of them the light goes round so much the quicker about each one's crest, and then lies still until it comes again. With all of them
   // up for half of the round, as one alone is, they were one net that stood. On a surface of two sides a color has four nets, of two waters and two sides: they share the light, for at the full light of each the picture was white, and with one
   // water it was a board of cells)
-  float f[8], D[8], quick = max(1.0, 0.5 * float(uFamilies.y)), much = uFamilies.y > 1 ? 0.2 / float(uWays) : 0.2;
-  int own = uInks / uFamilies.y, waters = uFamilies.x / own;
-  bool isBack = turnsBack(k);
-  for (int j = 0; j < 8; j++) f[j] = 0.0;
+  float quick = max(1.0, 0.5 * float(uFamilies.y)), much = 0.2 / float(uWays);
+  vec4 few = vec4(0.0), rest = few;
   for (int g = 0; g < 8; g++) {
-    if (g >= waters * uWays) break;
-    int side = isOver(k) && uWays > 1 ? 1 - g / waters : g / waters;
-    for (int j = 0; j < 8; j++) D[j] = 9.0;
+    if (own * g >= all) break;
+    int first = own * g + over;
+    if (first >= all) first -= all;
+    vec4 D = vec4(9.0), E = D;
     for (int i = 0; i < 8; i++) {
-      int c = i + own * (g % waters) + uFamilies.x * side;
       if (i >= own) break;
-      if (!isThere(c)) continue;
-      vec4 a = softAt(uField, p, c), e = softAt(uSlope, p, c);
+      // (is there such a field?)
+      if (((uUsed >> (first + i)) & 1) < 1) continue;
+      vec4 a = softAt(uField, at, part, first + i), e = softAt(uSlope, at, part, first + i);
       for (int b = 0; b < 8; b++) {
         if (b >= uFamilies.y) break;
-        vec2 up = by(uPhase, later(k, b).xy);
+        vec2 up = later(k, b).xy;
         if (uFamilies.y > 2) {
           vec2 A = by(up, vec2(e.z, isBack ? -e.w : e.w));
           // (water that stands is nought, and an angle of nothing is whatever a card makes of it: no number, on some)
           float phi = atan(A.y, dot(A, A) > 0.0 ? A.x : 1.0), on = (clamp(quick * phi, -PI, PI) - phi) * smoothstep(0.0, 0.35, length(A));
           up = by(up, vec2(cos(on), sin(on)));
         }
-        if (!isBack) up.y = -up.y;
-        float x = uExtra.x * dot(up, a.xy), y = uExtra.x * dot(up, a.zw), z = uExtra.x * dot(up, e.xy);
-        D[goesTo(c, b, kind)] = 1.0 + x + y + x * y - z * z;
+        float d = lensOf(a, e, vec2(up.x, isBack ? up.y : -up.y));
+        int j = inkOf(i, b, k);
+        D = vec4(j == 0 ? d : D.x, j == 1 ? d : D.y, j == 2 ? d : D.z, j == 3 ? d : D.w);
+        E = vec4(j == 4 ? d : E.x, j == 5 ? d : E.y, j == 6 ? d : E.z, j == 7 ? d : E.w);
       }
     }
-    for (int j = 0; j < 8; j++) { if (j >= uInks) break; f[j] += much * pow(max(0.0, gathered(D[j]) - 0.7), 1.2); }
+    few += much * netOf(D);
+    if (uInks > 4) rest += much * netOf(E);
   }
-  return mixed(f);
+  return mixed(few, rest);
 }
 `;

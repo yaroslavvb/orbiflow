@@ -283,13 +283,13 @@ const FAMILY = { dark: { 0: [0.39, 0.53], 2: [0.43, 0.9], 3: [0.57, 0.95], 4: [0
 const BACK = { dark: [0.030, 0.035, 0.050], light: [0.975, 0.970, 0.955] };
 /** How many fields there are, of `used`, a bit for each (fieldsOf). */
 export const manyOf = (used) => { let n = 0; for (let b = used; b; b &= b - 1) n++; return n; };
+/** The inks that there is something of. (A law that leaves the first color alone has inks that nobody sees: field-piece.js, colorsOf. Counted with them the far copies were a light ring at the picture's rim) */
+const inksSeen = ({ inks, seen, families, used, piece: { beats } }) => (beats > 1 ? inks : inks.filter((_, i) => Array.from({ length: seen }, (__, way) => i + way * families).some((tile) => (used >> tile) & 1)));
 /** The picture of a set in the mean, over all of a period and all of its inks: what a place shows where the copies are smaller than its pixels. */
 export function evenTone(set, dark) {
   // (each: how many fields a color has, of those that are there. And families lie over one another, so that several are not as many times as light as one)
-  const { look, K, extra, seen, families, used, piece: { beats, of, n } } = set, theme = dark ? 'dark' : 'light', each = manyOf(used) / families, two = each > 1.5 ? 1 : 0, gems = beats > 1 ? (dark ? 1.3 : 1.08) : 1;
-  // (a law that leaves the first color alone has inks that nobody sees: field-piece.js, colorsOf. Counted with them the far copies were a light ring at the picture's rim)
-  const inks = beats > 1 ? set.inks : set.inks.filter((_, i) => Array.from({ length: seen }, (__, way) => i + way * families).some((tile) => (used >> tile) & 1));
-  const much = look === 1 ? 0 : beats > 1 ? ((FAMILY[theme][look][two] * families) / K) * n ** -0.4 : MUCH[theme][look][two];
+  const { look, K, extra, families, used, piece: { beats, of, n } } = set, theme = dark ? 'dark' : 'light', each = manyOf(used) / families, two = each > 1.5 ? 1 : 0, gems = beats > 1 ? (dark ? 1.3 : 1.08) : 1;
+  const inks = inksSeen(set), much = look === 1 ? 0 : beats > 1 ? ((FAMILY[theme][look][two] * families) / K) * n ** -0.4 : MUCH[theme][look][two];
   return [0, 1, 2].map((i) => {
     if (look === 1) return gems * (dark ? 0.3 * meanOf(inks.map(({ a }) => a[i])) + 0.24 * (of > 3 ? [0.62, 0.66, 0.74] : [0.98, 0.72, 0.26])[i] : 0.55 * meanOf(inks.map(({ a }) => a[i])) + 0.34 * [0.95, 0.9, 0.8][i]);
     if (look === 2 && K < 2) return dark ? 0.35 * [1.2, 1.22, 1.27][i] : 0.35 * [1.15, 1.13, 1.09][i] + 0.29;
@@ -297,4 +297,19 @@ export function evenTone(set, dark) {
     const sum = inks.reduce((s, { a }) => s + much * (dark ? a[i] : 1.02 - a[i]), 0), gone = Math.exp(-1.5 * sum);
     return dark ? BACK.dark[i] * gone + 1 - gone : BACK.light[i] * gone;
   });
+}
+
+/** An ink as the look's shader takes it (field-look.js): the Gems mix theirs as light; the others lay it over the dark as it is, and by day take away what it takes away. */
+export const toneOf = (look, dark, ink) => (look === 1 ? ink.map(toLight) : dark ? ink : ink.map((v) => 1.02 - v));
+/**
+ * What the picture's shader is told of a set, by the names that it has for it (field-shaders.js, FIELD_HEAD; field-look.js). Whatever is the same at every pixel is worked out here, once for a picture, and not by the card at each of them.
+ */
+export function pictureOf(set, dark) {
+  const { piece: { beats, step, size, of }, inks, look, K, families, seen, sides, used, wave, extra } = set, own = K / beats, backs = seen / sides, eight = (make) => Array.from({ length: 8 }, (_, i) => make(i));
+  const list = Array.from({ length: 16 }, (_, tile) => tile).filter((tile) => (used >> tile) & 1).map((tile) => [tile, tile % families % own, Math.floor(tile / families) % backs]);
+  return {
+    uLook: look, uWave: wave, uPiece: size, uExtra: [extra?.[0] ?? 0, extra?.[1] ?? 0], uGoldless: of > 3 ? 1 : 0, uEven: evenTone(set, dark), uMean: look === 1 ? [0, 1, 2].map((e) => meanOf(inksSeen(set).map(({ a }) => a[e]))) : [0, 0, 0],
+    uInks: K, uWays: seen, uUsed: used, uMany: list.length, uFields: list, uFamilies: [families, beats, step, own],
+    uBeats: eight((b) => [Math.cos((TAU * b) / beats), -Math.sin((TAU * b) / beats), (b * step) % K]), uTone: eight((i) => toneOf(look, dark, inks[i % inks.length].a)),
+  };
 }

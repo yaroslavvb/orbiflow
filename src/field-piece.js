@@ -177,16 +177,17 @@ function twoSided(P) {
  *   0      (cos, −sin) of 2π times the part of the period that it is behind; 1 where its time runs backwards, and 2 more where it is turned over; 0
  *   1, 2   where each of the eight colors goes there; where a beat moves the colors on, each family of them
  *   3, 4   by how much more of the period each of those comes later than the first
- *   5      what the picture goes by, where every color is its own: as the first, by the offset itself, and where the first color goes as a part of all
- *   6, 7   where each of the eight colors goes
+ *   5      what the picture goes by, where every color is its own: as the first, by the offset itself, and last where each of the eight colors goes, three digits of two for each, from the first on: twenty-four, as many as the number has
+ *   6      and the way back: which color has come to be each of the eight, in the same digits; 0, 0, 0
  */
-export const KIND_ROW = 8;
+export const KIND_ROW = 7;
 export function kindRows({ N, n, colors, kinds }) {
   const rows = new Float32Array(4 * KIND_ROW * N);
   kinds.forEach(({ t, r, p, f, late, whole }, v) => {
     const o = 4 * KIND_ROW * v, turn = (by) => [Math.cos(TAU * by), -Math.sin(TAU * by), r + 2 * f];
-    rows.set(turn(t), o); rows.set([...turn(whole.t), colors > 1 ? whole.p[0] / colors : 0], o + 20);
-    for (let i = 0; i < 8; i++) { rows[o + 4 + i] = n > 1 ? p[i] ?? i : i; rows[o + 12 + i] = late?.[i] ?? 0; rows[o + 24 + i] = colors > 1 ? whole.p[i] ?? i : i; }
+    let to = 0, from = 0;
+    for (let i = 0; i < 8; i++) { const j = colors > 1 ? whole.p[i] ?? i : i; rows[o + 4 + i] = n > 1 ? p[i] ?? i : i; rows[o + 12 + i] = late?.[i] ?? 0; to += j * 8 ** i; from += i * 8 ** j; }
+    rows.set(turn(t), o); rows.set([...turn(whole.t), to, from], o + 20);
   });
   return rows;
 }
@@ -227,7 +228,7 @@ function measure(P) {
 
 const mod = (a, n) => ((a % n) + n) % n;
 /** So many fours of walls there are at the most. */
-export const WALL_FOURS = MAX_FLUID_WALLS / 4;
+export const WALL_FOURS = Math.ceil(MAX_FLUID_WALLS / 4);
 /**
  * The walls as the picture's shader looks for the one that a place is farthest beyond (field-shaders.js, farthest), four at a time: of each the three numbers whose product with the place, a point of the surface's frame, is how far that is beyond it
  * (`beyond`, below), in three rows of WALL_FOURS times four. Where there is none they are nought, and nothing is beyond that.
