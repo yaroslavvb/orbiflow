@@ -1,4 +1,4 @@
-import { ok, waitFrames, settled, open, state, snap, diff, inked } from '../harness.mjs';
+import { ok, waitFrames, settled, open, state, snap, diff, inked, rest } from '../harness.mjs';
 import { HY } from './hy.mjs';
 import { secondNoteHelpers } from './second-note-helpers.mjs';
 
@@ -9,7 +9,8 @@ export async function runSecondNoteMain(mode) {
   const g = await D.evaluate(() => { const r = document.querySelector('.stage-disc').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, R: Math.max(10, (0.94 * Math.min(r.width, r.height)) / 2) }; });
   const px = (z) => [g.cx + g.R * z[0], g.cy - g.R * z[1]];
   const start = await conesOf(D, 2.4);
-  await snap(D, 'drift0');
+  // (once the print has its programs: a picture of the canvas painter's, which stands in until then, was 5.06 % of the pixels off the one at the end, and by chance on every machine. Until Thu 31 Dec 2026)
+  await rest(D); await snap(D, 'drift0');
   // a stroke round a circle of 0.75 of the disc's radius about its middle, twice, never let go: 4 across, and
   // the first cure began afresh at 2.6
   { const N = 60, at = (i) => [0.75 * Math.cos((2 * Math.PI * i) / N), 0.75 * Math.sin((2 * Math.PI * i) / N)];
