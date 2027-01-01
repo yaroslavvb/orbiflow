@@ -207,10 +207,10 @@ test('a print that goes on at half its pace says so, in no count of skips: until
 test('what stood for a reason was not missed: a tab that was changed, a page out of sight, and a picture that another of the page\'s loops had in the same beat', () => {
   const T2 = 1000 / 120, play = (act) => {
     const mon = createSyncMonitor({ targetHz: 60, late: false });
-    let t = 1000;
-    const beat = (fn) => { t += T2; mon.clock(t); fn(t); };
+    let t = 1000, slept = 0;                                 // (so long no loop of the page has waited for the next beat)
+    const beat = (fn) => { t += T2; mon.clock(t, slept); slept = 0; fn(t); };
     for (let k = 0; k < 30; k++) { beat((at) => mon.frame('surface', at, 120, 2)); beat(mon.paced); }
-    act({ mon, beat, wait: (ms) => { t += ms; } });
+    act({ mon, beat, wait: (ms) => { t += ms; }, sleep: (ms) => { t += ms; slept = ms; } });
     for (let k = 0; k < 30; k++) { beat((at) => mon.frame('surface', at, 120, 2)); beat(mon.paced); }
     return mon.stats().missedPictures;
   };
@@ -220,9 +220,22 @@ test('what stood for a reason was not missed: a tab that was changed, a page out
   assert.equal(play((o) => { stands(o); o.mon.rest(); o.wait(700); }), 0, 'another view was put up: every motion has ended');
   assert.equal(play(({ mon, beat }) => { beat((at) => { mon.idle(at, 'surface'); mon.frame('surface', at, 120, 2); }); beat(mon.paced); }), 0, 'drawn in that beat all the same');
   assert.equal(play(({ mon, beat }) => { beat((at) => { mon.frame('surface', at, 120, 2); mon.idle(at, 'surface'); }); beat(mon.paced); }), 0, 'or before');
+  // (a browser that gives no frame for a while, and what the page says in the beat after it, before that beat's picture or behind it: they were asked for. Such stops stood here at first, in a real Chrome on a busy machine with a hand on the Swirls)
+  const stop = (say, before) => ({ mon, beat, wait }) => {
+    wait(80);
+    beat((at) => { if (before) say(mon, at); mon.frame('surface', at, 120, 2); if (!before) say(mon, at); });
+    beat(mon.paced);
+  };
+  for (const [what, say] of [['nothing to draw', (mon, at) => mon.idle(at, 'surface')], ['the end of a motion', (mon) => mon.rest('surface', true)]]) for (const before of [true, false]) {
+    const tell = `${what}, told ${before ? 'before' : 'behind'} the picture that comes late`;
+    assert.equal(play(stop(say, before)), 0, tell);
+    assert.equal(play((o) => { stands(o); stop(say, before)(o); }), 1, `one that nobody asked for, and then ${tell}`);
+  }
   // (its loops all rest though it goes on: that is told as it comes back, a computer that slept is not)
-  assert.equal(play(({ mon, wait }) => { mon.rest('surface', true); wait(500 - T2); }), 29);
-  assert.equal(play(({ mon, wait }) => { mon.rest('surface', true); wait(60000); }), 0);
+  assert.equal(play(({ mon, sleep }) => { mon.rest('surface', true); sleep(500 - T2); }), 29);
+  assert.equal(play(({ mon, wait }) => { mon.rest('surface', true); wait(500 - T2); }), 0, 'a browser that was asked, and gave no frame in all that time');
+  assert.equal(play(({ mon, beat }) => { mon.rest('surface', true); for (let k = 0; k < 20; k++) beat(() => {}); }), 10, 'frames that the page had for something else');
+  assert.equal(play(({ mon, sleep }) => { mon.rest('surface', true); sleep(60000); }), 0);
 });
 
 test('and its episode has them, in a number of their own', (t) => {

@@ -5,7 +5,8 @@
 // for as long as it stood there, and 60 on a screen of 60 Hz with a mouse. (SHAPE_PAGE: another page, to see this fail)
 //
 // And the page's own meter says so of itself: no count of skips had told of those pictures, for nobody had asked for them (vsync.js, owes). The class: every print that goes on by itself (runsOn), on the Pattern and on the Surface, at rest, under Play and
-// after a hand, on the laptop, the iPad and the phone. Each has a picture in every sixtieth, and the meter none that was missed; and with that fault put back into the page it counts what is left out, to the picture.
+// after a hand, on the laptop, the iPad and the phone. Each has a picture in every sixtieth, and the meter none that was missed, not where the browser gives no frame for a while either; and with that fault put back into the page it counts what is left
+// out, to the picture.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,11 +45,11 @@ for (const [{ prototype }, names] of [[WebGL2RenderingContext, ['drawArrays', 'd
     if (own) prototype[name] = function (...args) { if (!this.target_) drewOn(this.canvas); return own.apply(this, args); };
   }
 }
-/** A sixtieth of a second: one beat of the screen, or two. true: the shape had a picture in it. */
-async function step(act = null) {
+/** A sixtieth of a second: one beat of the screen, or two; the first of them `stop` sixtieths late, where the browser gives no frame for so long. true: the shape had a picture in it. */
+async function step(act = null, stop = 0) {
   const { beats } = world.screen;
   drawn = patternDrawn = false;
-  for (let i = 0; i < beats; i++) await frame(i || !act ? null : () => ACTS[act.act](act), STEP / beats);
+  for (let i = 0; i < beats; i++) await frame(i || !act ? null : () => ACTS[act.act](act), STEP / beats + (i ? 0 : stop * STEP));
   log.lines.length = log.looked.length = 0;
   return drawn;
 }
@@ -157,6 +158,13 @@ test('every print that goes on by itself has one in each pane, and the page says
       says.push(['after it', await steps(40, (i) => (i ? null : { act: 'up', x: 0.582, y: 0.544, type }))]);
       for (const [when, had] of says) if (had.includes('.')) wrong.push(`${kind}, ${pane}${plays ? ' under Play' : ''}, ${device} at ${hz} Hz, ${when}: ${had}`);
       if (missed() !== 0) wrong.push(`${kind}, ${pane}${plays ? ' under Play' : ''}, ${device} at ${hz} Hz: the page says that ${missed()} were missed`);
+      // (a flick, a finger that catches it as it glides, and another, while the browser stops for a while in every third step: what it held had been asked for. In a real Chrome on a busy machine some of these stood here at first)
+      const was = missed(), stops = async (n, act) => { for (let i = 0; i < n; i++) await step(act(i), i % 3 === 1 ? 2 + (7 * i) % 10 : 0); };
+      for (let k = 0; k < 3; k++) {
+        await stops(8, (i) => (i ? { act: 'move', x: 0.45 + 0.03 * i, y: 0.5 + 0.01 * i, type } : { act: 'down', x: 0.45, y: 0.5, type }));
+        await stops(11 + k, (i) => (i ? null : { act: 'up', x: 0.69, y: 0.58, type }));
+      }
+      if (missed() !== was) wrong.push(`${kind}, ${pane}${plays ? ' under Play' : ''}, ${device} at ${hz} Hz: the browser stopped, and the page says that ${missed() - was} were missed`);
       closePage();
     }
   }

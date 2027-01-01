@@ -226,7 +226,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let n = 0, shown = 0, runs = 0, slow = 0, clockSkips = 0, lastSlowAt = -Infinity, worstWork = 0;
   let onsetSkips = 0, onsetWorstMs = 0, webkitBegunLate = 0, freezeStalls = 0, freezeMaxMs = 0;
   let onsetPictures = 0, freezePictures = 0, toldTo = 0;      // (what is in no count of skips, summed: the pictures' times lost among a motion's first, and in stops of over a second)
-  let missedPictures = 0, owedFrom = 0, owedTo = 0, owedIn = '';      // (and the pictures that nobody asked for of a print that goes on by itself: owes)
+  let missedPictures = 0, owedFrom = 0, owedTo = 0, owedWas = 0, owedIn = '';      // (and the pictures that nobody asked for of a print that goes on by itself: owes)
   let inTime = 0, gpuShown = 0, resetSerial = -1;
   // (how often the card was late, noteLateCard, and the picture that it was late with last; and how many pictures were begun while it
   // was at work with the one before: cardBehind)
@@ -243,7 +243,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   // newest loss, and the lost time of the page that waits for the browser's word
   const acc = createSkipAccount({ ring }), wait = new Float64Array(ring), place = new Float64Array(ring), card = createCardPace();
   let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, unasked = false, goneT = 0;
-  let handT = 0, beatA = 0, beatB = 0, stillBeat = 0, pacedBeat = 0;
+  let handT = 0, beatA = 0, beatB = 0, beatFor = 0, beatWas = 0, beatRest = 0, stillBeat = 0, pacedBeat = 0;      // (the refresh that the newest beat is for, and the one before it was for; and how long no loop of the page had waited for it)
   // (of each picture, what else the account was told of it: the last beat before it at which nothing had moved, and the one that handed it over, and how late)
   const stillAt = new Float64Array(ring), handAt = new Float64Array(ring), handOver = new Float64Array(ring);
   // (the refresh that the frame of time `t` is for. The account goes by it, and the clock's rate: a frame that WebKit began
@@ -829,19 +829,21 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
    * What goes on by itself, a flow, the Swirls or what he drew, has a picture in every sixtieth of a second. Here the painter of its pane had nothing to draw at the refresh `to`, or ended its motion (`to` none), while it
    * went on: nobody had asked for that picture. No witness calls such a one late, and to the account it is a rest: until Thu 31 Dec 2026 the Swirls had 30 pictures a second on the Surface on every screen of 120 Hz and on his
    * phone, for four days, and the line at the top said 60 and no skips. They are counted as the next picture of that pane comes, in a number of their own and in no count of skips.
-   * There is no other pace than the pacer's: a card that is late gets fewer pixels, and never fewer pictures (plan-late.js).
+   * The first of them is the picture of that beat, and the last the one of the last such beat before the next picture's own; or, after a motion's end, the one of the last beat, and as many more as no loop of the page waited for. For a browser that
+   * gives no frame for a while has been asked, and what one of the page's loops says in the beat after it, in which another has the picture, is no rest of the print.
+   * And there is no other pace than the pacer's: a card that is late gets fewer pixels, and never fewer pictures (plan-late.js).
    */
   function owes(stream, to = Infinity) {
-    owedTo = to;
+    owedWas = owedTo; owedTo = to;
     if (owedFrom > 0 || !(streamAt[stream] > 0)) return;
     let s = serial;                                    // (since the last picture that this pane had, if it has had any)
     while (has(s) && tRaf[s % ring] > streamAt[stream]) s--;
-    owedFrom = has(s) ? place[s % ring] : 0; owedIn = stream;
+    owedFrom = has(s) ? Math.max(place[s % ring] + acc.place(), beatFor) : 0; owedIn = stream;
   }
   function settleOwed(at) {
-    const T = acc.place(), to = Math.min(owedTo, at - T);
-    if (at - owedFrom <= FREEZE_MAX_MS) missedPictures += Math.max(0, Math.floor((to - owedFrom) / T + 0.25));      // (whole ones: a quarter of one is the clock's jitter)
-    owedFrom = 0;
+    const T = acc.place(), to = owedTo === Infinity ? beatWas + beatRest : owedTo === at ? owedWas : owedTo;
+    if (at - owedFrom <= FREEZE_MAX_MS) missedPictures += Math.max(0, Math.floor((Math.min(to, at - T) - owedFrom) / T + 1.25));      // (whole ones: a quarter of one is the clock's jitter)
+    owedFrom = owedTo = 0;
   }
 
   // Deliberately waiting with work pending is different from idle(). It changes no deadline.
@@ -858,10 +860,10 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       emptyBeats = restedMs > 1 || waitedMs > BUSY_MS || waits || drew ? 0 : emptyBeats + 1;      // (since the picture drawn last, and with the thread and the card free)
       spare = !waits && (!drew || (work[i] > 0 && 3 * work[i] < t - beatA));
       through = drew && !waits && given === serial && work[i] > 0 && work[i] <= THROUGH_MS;
-      beatB = beatA; beatA = t;
+      beatB = beatA; beatA = t; beatWas = beatFor; beatRest = restedMs;
     }
     if (restedMs > REST_MS) unasked = true;      // (the Unfold rests 0.9 s between two tiles: until Sat 12 Dec 2026 a skip of 55 refreshes each time)
-    refreshOf(t);
+    beatFor = refreshOf(t);
     return clockRate.tick(beatOf(t, 1000 / hz), emptyBeats, spare, through);
   }
 
