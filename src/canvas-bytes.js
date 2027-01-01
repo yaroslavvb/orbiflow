@@ -64,7 +64,7 @@ void main() {
  *                  lay    null where worn is the layer itself; else how the layer lies on it (placeOf), and `ground`, [r, g, b] of 0..1, under it
  *                  by     what else the picture goes by: where one of these is not what it was a picture ago, the figure is not to wait
  *                  asGood the one that it wears is right until this one comes, whatever it goes by: the first of a run waits too (torus-print.js, drawnFrom)
- *   ahead(layer)   a figure that wears that layer may be about to come: a step of all that the card is to be shown and asked for it, as a picture begins; true: there is another
+ *   ahead(layer)   a figure that wears that layer may be about to come: a step of all that the card is to be shown and asked for it, as a picture begins; true: there is another to come, once its program is linked
  *   rest()       a frame without a picture: the one on its way is put on
  *   drop(keep)   it is not wanted any more, and what was made for its size goes (keep: it stays, for the next is of that size)
  * What it holds: a texture and a buffer on the card and an array of the tile's size, and one more texture where the layer has to be
@@ -153,7 +153,9 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     return it.wear;
   }
   function refuses() { if (gl && errorOf(gl) !== gl.NO_ERROR) { off = true; leave(); } }
-  const rest = () => landed()?.();
+  function rest() { landed()?.(); }
+  /** No other has followed it for so long: it is put on once the card is through with it. (Until Thu 31 Dec 2026 at once; and as a figure came for the first time, with programs that the card had never drawn with, the page stood for all of them: 0.12 and 0.18 s of the tests' iPad) */
+  const putOn = () => theLine.whenFree(rest, RUN_MS);
 
   /** The ground, and the picture where it lies on it, as a 2D canvas draws them. */
   function laid(lay) {
@@ -201,7 +203,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     // (asked before the figure takes the one before: a question to this context would wait until it has)
     ask(lay);
     coming = { worn, wear };
-    timer = setTimeout(rest, RUN_MS);
+    timer = setTimeout(putOn, RUN_MS);
     wearLast?.();
     return true;
   }
@@ -210,11 +212,11 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
    * (until Thu 31 Dec 2026: 47 ms of the tests' iPad on 3333). Here it is asked as a picture begins.
    */
   function ahead(layer) {
-    if (off || !layer || (isSure && layer.getContext('webgl2') === gl)) return false;
-    if (coming?.worn === TRIAL) { landed(); drop(); return false; }
-    if (coming || !ready(layer, TRIAL)) return !off && !coming;
-    ask(TRIAL); coming = { worn: TRIAL, wear() {} };
-    return true;
+    if (off || coming || !layer || (isSure && layer.getContext('webgl2') === gl)) return false;
+    if (!ready(layer, TRIAL)) return !off;
+    ask(TRIAL); refuses();
+    if (!off) { isSure = true; drop(); }
+    return false;
   }
   return { take, ahead, rest, drop };
 }

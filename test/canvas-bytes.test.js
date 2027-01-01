@@ -195,6 +195,21 @@ test('the last picture of a run comes by itself when no frame follows it', () =>
   } finally { globalThis.setTimeout = own; }
 });
 
+test('and where the card is late with it, once that is through: the page does not stand for it', (t) => {
+  const own = globalThis.setTimeout, due = [];
+  let isLate = true;
+  globalThis.setTimeout = (f) => due.push(f);
+  globalThis.WebGL2RenderingContext = class { drawArrays() {} };
+  t.after(() => { theLine.cameTo(theLine.end()); globalThis.setTimeout = own; delete globalThis.WebGL2RenderingContext; });
+  const pane = new WebGL2RenderingContext(), s = print(), fetched = () => s.c.calls.filter((x) => x === 'getBufferSubData').length;
+  theLine.hears(pane); theLine.isFenced(() => { if (!isLate) theLine.cameTo(theLine.end()); return isLate; });
+  s.next(); s.next(); pane.drawArrays(4, 0, 3);
+  due.at(-1)();
+  for (let k = 0; k < 3; k++) { assert.deepEqual([fetched(), s.say().length], [0, 1], `look ${k}`); due.at(-1)(); }
+  isLate = false; due.at(-1)();
+  assert.deepEqual([fetched(), s.say().at(-1)], [1, '2 at 2 by bytes']);
+});
+
 test('laid on the tile by the card, a picture lies where a 2D canvas draws it, over the same ground', () => {
   // (the two ways a tile is laid: a disc's box fitted to it, and a flat cell sheared, turned and turned over)
   const w = 200, h = 160, spot = (x, y) => [x + 20, y + 20, 200, 255];
@@ -250,7 +265,7 @@ test('before a press that may bring the figure the way is gone once for a pictur
   s.c.over(); units[3] = 'its fourth';
   const was = as();
   for (let k = 0; k < 9 && steps.at(-1) !== false; k++) { steps.push(s.late.ahead(canvas)); assert.equal(as(), was, 'the engine finds its context as it left it'); }
-  assert.ok(steps.length < 6 && steps.at(-1) === false, `${steps}`);
+  assert.deepEqual([steps.length < 4, steps.at(-1)], [true, false], 'a step to begin the program, and one with it');
   assert.deepEqual([calls.filter((x) => x === 'drawArrays').length, s.late.ahead(canvas), bytesOf(s.worn)], [1, false, null], 'once');
   calls.length = 0;
   const picture = () => { theLine.pictureBegins(); pane.drawArrays(4, 0, 3); const is = s.next(); theLine.pictureEnds(); return is; };

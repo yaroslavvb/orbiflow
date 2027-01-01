@@ -59,12 +59,14 @@ export function beginScene(ctx, frame, out, shockPpt) {
   }
 }
 
-/** What the frame is painted into: the scene of its first filter ({ tex, fbo, … }), or null, the canvas. */
-export function sceneOf(out) {
-  return out.shockActive ? out.shockPassRef.sceneFbo() : (out.bloomActive ? out.bloomPassRef.sceneFbo() : null);
+/** What the frame is on in the end: null, the canvas; or a sheet that is laid over that, where it has not the picture's size as yet (fluid-gl-canvas.js). */
+const pageOf = (ctx) => ctx.paper?.fbo ?? null;
+/** What the frame is painted into: the scene of its first filter ({ tex, fbo, … }); or, where none runs, what it is on in the end (null: the canvas). */
+export function sceneOf(ctx, out) {
+  return out.shockActive ? out.shockPassRef.sceneFbo() : (out.bloomActive ? out.bloomPassRef.sceneFbo() : ctx.paper ?? null);
 }
-export function sceneFboOf(out) {
-  const scene = sceneOf(out);
+export function sceneFboOf(ctx, out) {
+  const scene = sceneOf(ctx, out);
   return scene ? scene.fbo : null;
 }
 
@@ -78,7 +80,7 @@ export function beginTwoDBloomScene(ctx, frame, out, clearNoBloom, shockPpt) {
   const gl = ctx.gl;
   beginScene(ctx, frame, out, shockPpt);
   if (!out.shockActive && !out.bloomActive) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pageOf(ctx));
     ctx.syncViewport(wPx, hPx);
     if (clearNoBloom) {
       gl.clearColor(0, 0, 0, 0);
@@ -102,13 +104,13 @@ export function endScene(ctx, frame, out) {
       iters: out.shockPlan.iters,
       maxRadius: out.shockPlan.maxRadius,
       tensorScale: out.shockPlan.tensorScale,
-      targetFbo: out.bloomActive ? undefined : null,
+      targetFbo: out.bloomActive ? undefined : pageOf(ctx),
     });
     ctx.setVp(0, 0);
   }
   if (out.bloomActive && out.bloomPassRef) {
     out.bloomPassRef.endAndComposite({
-      dark: frame.dark, wPx, hPx, levels: frame.bloomLevels, paintShine: ctx.paintShine,
+      targetFbo: pageOf(ctx), dark: frame.dark, wPx, hPx, levels: frame.bloomLevels, paintShine: ctx.paintShine,
       // (the shock filter may carry a colour out past a round picture's rim)
       fast: plan.bloomFast(frame.devNow, frame), box: shockTex ? null : out.box, smear: ctx.smear,
       ...(shockTex ? { sceneTex: shockTex } : null),

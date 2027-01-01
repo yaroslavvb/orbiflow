@@ -25,8 +25,11 @@ import { onPicture } from './ahead.js';
 const STILL_MS = 34, REST_MS = 500;
 /** And where one that was asked as a picture began has waited all the same, for the rest of the picture before, none is asked there for so many times as long. */
 const PATIENCE = 4;
-/** So many pictures from a press on nobody asks who can wait, and after them until the card is free, but no longer than so many ms (hush). And for one that has waited for its programs so long since the press nobody is quiet any more. */
-const HUSHED = 3, HUSH_MS = 250, COMING_MS = 3000;
+/**
+ * So many pictures from a press on nobody asks who can wait, and after them until the card is free, but no longer than so many ms (hush). Nor is anybody quiet for a picture that has waited for its programs so long since the press: by then another print may have been chosen, and what that waits for would be
+ * asked a quarter of a second later (the Scrolls on a phone, test/rooms-page.test.js).
+ */
+const HUSHED = 3, HUSH_MS = 250;
 /** A wait that is told of, ms, and how many of them are kept; and of those before the first picture. */
 const TOLD_MS = 4, KEPT = 3, KEPT_BEFORE = 1;
 
@@ -50,7 +53,7 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
   /** A picture begins some time after a press: what is left of the hush, or null. (None came for a while: that press is long over) */
   function hushAt(at) {
     if (at - Math.max(hushed.from, endedAt) > REST_MS) return null;
-    if (hushed.isComing()) return at - hushed.from > COMING_MS ? null : hushed;
+    if (hushed.isComing()) return at - hushed.from > HUSH_MS ? null : hushed;
     if (--hushed.left === -1) hushed.till = at + HUSH_MS;
     return hushed.left < 0 && (at >= hushed.till || isThrough()) ? null : hushed;
   }

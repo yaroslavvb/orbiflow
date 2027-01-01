@@ -71,6 +71,7 @@ export function installContext(ctx) {
     ctx.clearPendingPrograms();
     ctx.lastSceneTex = null;
     ctx.forgetPictures(all);
+    ctx.losePaper(true);
     ctx.gpuHot = false;
   }
 

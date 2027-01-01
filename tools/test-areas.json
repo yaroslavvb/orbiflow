@@ -269,6 +269,7 @@
     "src/fluid-feed.js": "fluid",
     "src/fluid-flags.js": "fluid",
     "src/fluid-flat-zoom-shaders.js": "fluid",
+    "src/fluid-gl-canvas.js": "fluid",
     "src/fluid-gl-child-step.js": "fluid",
     "src/fluid-gl-children.js": "fluid",
     "src/fluid-gl-compile.js": "fluid",

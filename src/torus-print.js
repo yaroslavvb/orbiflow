@@ -1483,10 +1483,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     /** How the figure opens has been made (page-print.js, makeOpening): it is to be read off them too. */
     // (and the edges that go over the Pattern are of it, where the surface came with the end of Unfold: they are laid now)
     openingMade: () => { if (page.print.torusMode === 'tiled' && met && !lined && !going) edgesOver(true, false); fine.again(); },
-    /** A hand is at the key that brings the figure: the card is shown the way that the picture of a flow is to come to it in WebKit, a step as each picture begins (canvas-bytes.js, ahead). */
+    /** A hand is at the key that brings the figure: the card is shown the way that the picture of a flow is to come to it in WebKit, a step as a picture begins (canvas-bytes.js, ahead). */
     near() {
       const flow = () => (isFlow(page.print.kind) ? [...stage2.querySelectorAll('canvas')].find((c) => drawnInGl(c) && !c.classList.contains('chain-gl') && !c.hidden && c.width > 2) : null);
-      const step = () => { if (late.ahead(flow())) theLine.early(step); };
+      const step = () => { if (late.ahead(flow())) setTimeout(() => theLine.early(step), 16); };
       theLine.early(step);
     },
     /** The print has been stopped: the figure takes its last picture now, and not a tenth of a second after (canvas-bytes.js). (And scrolls that it works out for itself stand, with their fronts as sharp as the rest of them) */

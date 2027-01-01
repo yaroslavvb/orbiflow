@@ -45,6 +45,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     onShadersReady: opts && typeof opts.onReady === 'function' ? opts.onReady : null,
     holdOff: opts && typeof opts.holdOff === 'function' ? opts.holdOff : null,   // (whether the programs' first draws wait, though the card is free: first-draw.js)
     pictureNow: opts && typeof opts.pictureNow === 'function' ? opts.pictureNow : null,   // (how large the picture is that comes: fluid-gl-frame.js, sizeAhead)
+    askPicture: opts && typeof opts.askPicture === 'function' ? opts.askPicture : () => {},   // (one more picture is to be drawn, though nothing in it is another: fluid-gl-canvas.js)
     // (whether a hand is where one press asks for what no picture needs yet: at the 'surfaces' to choose from, at the 'views', at the 'sliders', or at the tab of the 'figure'; and whether it is at anything 'else' than the picture)
     handNear: opts && typeof opts.handNear === 'function' ? opts.handNear : () => false,
     onGlChange: opts && typeof opts.onGl === 'function' ? opts.onGl : null,
@@ -120,7 +121,8 @@ export function createFluidRecord(overlayCanvas, opts) {
     longInParts: false,                                  // (the card has the time for a long frame in parts)
 
     // ---- the frame (fluid-gl-frame.js, fluid-gl-render.js)
-    lastCanvasW: 0, lastCanvasH: 0,
+    lastCanvasW: 0, lastCanvasH: 0,                         // (the picture's: the canvas may have those of another for some pictures more, fluid-gl-canvas.js)
+    paper: null,                                            // (… and what it is painted on then, { fbo, tex, w, h }; null: its canvas)
     softer: SOFTER[0],                                      // (how much softer the page has made the picture for a card that is late: { size, ink }, plan-late.js)
     inkPart: 1,                                             // (what the ink's grid has of its side by that: it is given to it while the picture rests)
     isLaid: false,                                          // (is it a picture that is laid over what a closed figure reads of it, as long and as high as that? torus-print.js, overSheet)

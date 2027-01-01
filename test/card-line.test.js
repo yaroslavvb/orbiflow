@@ -149,8 +149,8 @@ test('while what the press brings waits for its programs all is asked as ever, a
   const late = [];
   picture(3); line.hush(); line.early(() => late.push('early')); line.whenFree(() => late.push('free'));
   go(41); assert.deepEqual(late, ['early', 'free']);
-  // (nor is anybody quiet for one that has been waited for so long that another press may have come since)
-  isComing = true; line.hush(() => isComing); for (let i = 0; i < 200; i++) next();
+  // (nor is anybody quiet for one that has been waited for so long that another print may have been chosen since)
+  isComing = true; line.hush(() => isComing); for (let i = 0; i < 16; i++) next();
   isComing = false; asked.length = n = 0; for (let i = 0; i < 3; i++) next(); assert.deepEqual(asked, [1, 2, 3]);
   // (and the pictures of a hand that comes a second later are no first ones)
   go(1000); asked.length = 0; n = 0; next(); assert.deepEqual(asked, [1]);
