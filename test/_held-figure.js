@@ -4,6 +4,7 @@
 //     say(type, id, [x, y], more)   an event, px of the window;   frame(), wait(ms), moves()   the next picture, so long within one, is anything of it still to come;   end()
 //     under([x, y])   the place of the figure that is seen there, told by its triangles as they stand on the screen, and not by a line of sight as the page does it;   shows(p)   where it stands in the window
 //     stands(model, atOnce)    another drawing comes in the figure's place, framed at once or by and by (the closed figure alone)
+//     taps, pose(), mesh       how many taps the closed figure has told the page of;   what the stage was given to draw, and its mesh (gl3-figure.js)
 //     zoom(), aside(), own()   how near, and how far aside for a place that is held, and where a hand has put it, in the measure of a figure's place
 import { createStage3 } from '../src/gl3.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
@@ -20,7 +21,6 @@ import { createPatchHand } from '../src/zipview-hand.js';
 import { makeCamera } from '../src/vendor/zipper/render3d-camera.js';
 import { installHand } from '../src/vendor/zipper/render3d-hand.js';
 import { createCameraMotion, restingCamera } from '../src/vendor/zipper/render3d-motion.js';
-import { createTurning } from '../src/vendor/zipper/turning.js';
 import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { fakeClock } from './_clock.js';
 import { swapGlobals } from './_dom.js';
@@ -48,11 +48,11 @@ export function surface(sig, { size = [800, 600], calm = false, model = '' } = {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: calm, addEventListener() {} }) } });
   const heard = {}, gl = createProxyMockGl(), rect = { left: CORNER[0], top: CORNER[1], width: size[0], height: size[1] };
   const canvas = gl.canvas = { width: 0, height: 0, style: {}, clientWidth: size[0], clientHeight: size[1], getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener(type, fn) { (heard[type] ??= []).push(fn); }, setAttribute() {}, setPointerCapture() {}, getBoundingClientRect: () => rect };
-  const S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), onTap: () => null }), m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, mesh = createFigureMesh(); let P, beat = clock.now();
+  const S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), onTap: () => { F.taps++; return null; } }), m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }, mesh = createFigureMesh(); let P, beat = clock.now();
   const stands = (drawing, atOnce) => { P = drawing ? modelPose(drawing, madeOf(SHAPES[drawing])) : pose(build(v), v); S.setPose(P, DECO); S.frame(P.centre, P.radius, atOnce); mesh.clear(); mesh.lay(P, { ...DECO, openCusps: true }, S.theme, { cuff: 0, coarse: false, printed: null, bare: null, tubeLines: [] }); };
   S.setCuff(false, true); stands(model, true);
   const F = {
-    S, stands, size, corner: CORNER, unit: 0.47 * Math.min(...size), end() { page.restore(); clock.uninstall(); }, wait(ms) { clock.tick(ms); },
+    S, stands, size, taps: 0, pose: () => P, mesh, corner: CORNER, unit: 0.47 * Math.min(...size), end() { page.restore(); clock.uninstall(); }, wait(ms) { clock.tick(ms); },
     say(type, pointerId, [clientX, clientY], more = {}) { for (const fn of heard[type] || []) fn({ type, target: canvas, pointerId, pointerType: 'touch', isPrimary: pointerId === 1, clientX, clientY, button: 0, buttons: /up|cancel/.test(type) ? 0 : 1, timeStamp: clock.now(), preventDefault() {}, stopPropagation() {}, ...more }); },
     frame() { const to = Math.max(beat + FRAME, clock.now()); clock.tick(to - clock.now()); beat = to; S.tick(clock.now(), { draw: true, stepSec: 1 / 60 }); },
     moves: () => S.wheeling() || !!S.loopState(clock.now()).wantTick,
@@ -79,7 +79,7 @@ export function patch({ size = [800, 600], calm = false, view = null } = {}) {
   const pos = [], tri = [], N = 24; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const x = (1.6 * i) / N - 0.8, y = (1.6 * j) / N - 0.8; pos.push(x, y, 0.35 * (x * x - y * y)); if (i < N && j < N) { const o = i * (N + 1) + j; tri.push(o, o + N + 1, o + 1, o + 1, o + N + 1, o + N + 2); } }
   const pane = { canvas, surf: { pos: Float32Array.from(pos), tri: Uint32Array.from(tri), n: pos.length / 3, m: tri.length / 3 }, cam: restingCamera(), M: makeCamera(), expo: {}, input: { pointers: new Map(), hist: [], dragging: false }, cssW: size[0], cssH: size[1], openW: size[0], shiftX: 0, camVersion: 0, lastAdvance: now };
   const R = { ...createCameraMotion(pane, { schedule() {}, invalidate() {}, settleLabels() {} }), render() {}, reducedMotion: calm }; let told = 0;
-  installHand(pane, { ...R, schedule() {}, invalidate() {} }); createTurning(R, stage, canvas); R.setFrame({ center: [0, 0, 0], radius: 1.2 }, true);
+  installHand(pane, { ...R, schedule() {}, invalidate() {} }); R.setFrame({ center: [0, 0, 0], radius: 1.2 }, true);
   const hand = createPatchHand({ canvas, root: listener('root') }, { stageNow: () => ({ R }), isOpen: () => true, isBusy: () => false, figurePlace: { now: () => put, put: (v) => { put = v; } } }, { onFrame() { told++; }, onStill() {}, onIdle() {} }); hand.listen(); hand.firstView(!view, view);
   const F = {
     R, hand, pane, size, corner: CORNER, unit: 0.47 * Math.min(...size), told: () => told, end() { performance.now = own; setFramesAhead(true); was.restore(); }, wait(ms) { now += ms; },

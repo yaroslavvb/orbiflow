@@ -94,9 +94,9 @@ test('all of an exposure is on the side of the picture\'s own eye: where the fig
     const shape = surface(name), { pos } = shape.mesh.at(0.6), points = [0, 0.2, 0.45, 0.7, 0.95].map((k) => { const i = 3 * Math.floor((k * pos.length) / 3); return pos.slice(i, i + 3); }), f = (eye) => printFrame({ shape, t: 0.6, tile: 0, zoom: 1, cell: null, eye }, 600, 600);
     const N = 120, eyes = Array.from({ length: N + 1 }, (_, i) => eyeAt(0, [0, 0], 9, (2 * Math.PI * i) / N)), at = (eye, own) => points.map((p) => px(printedHullCamera(f(own), eye, slot()), p)), far = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
     // (from each eye to the next, each picture as it is drawn; and the way that the shutter has it come)
-    const goes = eyes.slice(1).map((e, i) => far(at(eyes[i], eyes[i].q), at(e, e.q))), way = eyes.slice(1).map((e, i) => far(at(eyes[i], e.q), at(e, e.q))), leap = Math.max(...goes), usual = goes.slice().sort((a, b) => a - b)[N >> 1];
+    const goes = eyes.slice(1).map((e, i) => far(at(eyes[i], eyes[i]), at(e, e))), way = eyes.slice(1).map((e, i) => far(at(eyes[i], e), at(e, e))), leap = Math.max(...goes), usual = goes.slice().sort((a, b) => a - b)[N >> 1];
     assert.ok(leap > 6 * usual, `${name}: it leaps by ${leap.toFixed(1)} px, where it goes ${usual.toFixed(1)}`);
     assert.ok(Math.max(...way) < 2.5 * usual, `${name}: and no picture is smeared along more than ${Math.max(...way).toFixed(1)} px`);
-    assert.deepEqual(at(eyes[7], eyes[7].q), at(eyes[7], null), name);
+    assert.deepEqual(at(eyes[7], eyes[7]), at(eyes[7], null), name);
   }
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHEEL, wheelLooks, wheelNotches, wheelZoom, wheelTurn, createWheelKind } from '../src/wheel-kind.js';
+import { WHEEL, slideTurn, wheelLooks, wheelNotches, wheelZoom, wheelTurn, createWheelKind } from '../src/wheel-kind.js';
 
 const ev = (deltaY, wheelDeltaY, more = {}) => ({ deltaX: 0, deltaY, deltaMode: 0, wheelDeltaY, ...more });
 
@@ -156,4 +156,11 @@ test('Shift+mouse wheel (including Shift-swapped deltaX/wheelDeltaX) classifies 
   // Two-finger trackpad slide with Shift still classifies as pad (3:1 ratio or diagonal)
   assert.equal(wheelLooks({ shiftKey: true, deltaMode: 0, deltaX: 12, deltaY: 0, wheelDeltaX: -36, wheelDeltaY: 0 }), 'pad');
   assert.equal(wheelLooks({ shiftKey: true, deltaMode: 0, deltaX: 12, deltaY: 4, wheelDeltaX: -36, wheelDeltaY: -12 }), 'pad');
+});
+
+test('two fingers that slide with Shift turn a picture a quarter round in 260 px, clockwise as they go right or down, by the larger of the two ways that an event tells of, and no event by more than 240 px of it', () => {
+  const quarter = (ev, n) => (n * slideTurn({ deltaMode: 0, deltaX: 0, deltaY: 0, ...ev })) / (Math.PI / 2);
+  // (fingers that go right, or down, scroll the page to the left, or up: the event tells of less than nothing)
+  for (const [ev, by] of [[{ deltaX: -10 }, -1], [{ deltaY: -10 }, -1], [{ deltaX: 10, deltaY: -3 }, 1], [{ deltaX: 2, deltaY: 10 }, 1]]) assert.ok(Math.abs(quarter(ev, 26) - by) < 1e-12, `${JSON.stringify(ev)}: ${quarter(ev, 26)} quarters in 260 px`);
+  assert.equal(slideTurn({ deltaMode: 0, deltaX: 900, deltaY: 0 }), slideTurn({ deltaMode: 0, deltaX: 240, deltaY: 0 })); assert.equal(slideTurn({ deltaMode: 0, deltaX: 0, deltaY: 0 }), 0);
 });

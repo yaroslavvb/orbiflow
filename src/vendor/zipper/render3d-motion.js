@@ -164,7 +164,7 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   }
   /** The picture's middle goes aside by as much as keeps the place where the hand has it. */
   function keepHold() {
-    // (turned by a hand it holds no other place. A pinch turns it and back again between two pictures: turning.js. And of two fingers that let go in a flick the last goes on for a moment, and turns it by that: what they had is held through the run)
+    // (turned by a hand it holds no other place, but for what turns it about the one that it holds: rollBy. And of two fingers that let go in a flick the last goes on for a moment, and turns it by that: what they had is held through the run)
     if (qAngle(cam.q, heldBy) > 1e-6) { if (performance.now() - (input.pairLeft ?? -Infinity) < TWIN_LIFT) heldBy = cam.q.slice(); else hold.drop(); }
     if (!(placeUnit(...clear()) > 0)) hold.drop();
     if (!hold.isOn()) return;
@@ -260,6 +260,18 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
     const [wide, high] = clear(), [x, y] = c.lean ?? [0, 0];
     return placePx([c.put[0] + x, c.put[1] + y], 1, [wide / 2, high / 2], [wide, high], [pane.cssW, pane.cssH], Math.hypot(x, y) * placeUnit(wide, high));
   }
+  /** Where the picture's middle stands in the pane, css px. */
+  const middle = () => { const at = putPx(cam); return clear().map((v, i) => v / 2 + at[i]); };
+  /** A hand turns the picture by g about the line of sight, radians anticlockwise: about the place that it holds, or, where it holds none, about the picture's middle. at: where that is that holds one, [x, y] of the window, and has not been told of yet (a wheel's cursor) */
+  function rollBy(g, at = null) {
+    if (!g) return;
+    if (at) gripAt(...at);
+    stopMotion();
+    rotateBy(0, 0, g);
+    if (hold.isOn()) heldBy = cam.q.slice();
+    expo.move = true;
+    invalidate();
+  }
   /** The picture goes (dx, dy) css px along with a hand. -> how far it went */
   function putBy(dx, dy) {
     const was = putPx(cam), unit = placeUnit(...clear());
@@ -302,6 +314,6 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
 
   return {
     touchCamera, matricesOf, updateMatrices, frameMatrices, rotateBy, zoomTarget, isAnimating, followMotionPreference, advance,
-    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, clear,
+    setFrame, stopMotion, getView, setView, putBy, rollBy, middle, resetView, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, clear,
   };
 }

@@ -19,8 +19,6 @@ const far = (v) => Math.hypot(...v), plus = (a, b) => a.map((v, i) => v + b[i]);
 /** A closed figure of each kind: a ball with cone points, mirrors, funnels, handles, crosscaps, cusps, a pillow, a plate. */
 const FIGURES = ['332', '*532', '2222', 'ooo', '3*3', '22x', 'xx', '23i', 'ff', '3333', '*642', '22*'], PANES = { 'an iPad': [1376, 894], 'a laptop': [1728, 960], 'a phone': [443, 771] };
 const withA = (make, args, act) => { const F = make(...args); try { return act(F); } finally { F.end(); } };
-/** On the patch a twist is taken out again, and a mouse's wheel turns it: turning.js. */
-const onPatch = (hands) => Object.entries(hands).filter(([name]) => !/^(?:a twist of|a flick of a twist|Safari's twist|a mouse's wheel)/.test(name));
 
 // ---- the law
 /** A place of a figure as an eye sees it: some way right and up of the middle, and near to the eye or far from it. */
@@ -138,7 +136,7 @@ test('and another drawing of a surface, which stands there in its place, is held
 
 test('the patch of Zip it up has the same, under every hand that brings it nearer there', () => {
   const said = [];
-  for (const [pane, size] of Object.entries(PANES)) for (const [name, hand] of [...onPatch(NEARER), ...onPatch(ALONG)]) for (const at of withA(patch, [{ size }], (F) => placesOn(F, 4).on)) withA(patch, [{ size }], (F) => {
+  for (const [pane, size] of Object.entries(PANES)) for (const [name, hand] of Object.entries({ ...NEARER, ...ALONG })) for (const at of withA(patch, [{ size }], (F) => placesOn(F, 4).on)) withA(patch, [{ size }], (F) => {
     const p = F.under(at); let most = 0, top = 1; const to = hand(F, at, (where) => { top = Math.max(top, F.zoom()); if (where && F.zoom() >= 1) most = Math.max(most, apart(F.shows(p), where)); }), s = `${pane}, ${name} at ${at.map(Math.round)}`;
     if (!(top > 1.9)) said.push(`${s}: ${top.toFixed(2)} times`); if (!(most < 0.2 && apart(F.shows(p), to || at) < 0.2)) said.push(`${s}: ${most.toFixed(1)} px from the hand, ${apart(F.shows(p), to || at).toFixed(1)} at the end`);
     if (!to && !(Math.abs(F.zoom() - 1) < 0.01 && far(F.aside()) < 1e-3)) said.push(`${s}: at ${F.zoom().toFixed(3)} times it stands ${F.aside()} aside`);
@@ -295,7 +293,7 @@ test('and a walk of hands by lot: each that brings it nearer, or turns its pictu
     for (let n = 0; n < 8; n++) {
       // (two of three come where the last one was)
       const { on } = placesOn(F); if (!on.length) break; if (!at || r() < 0.33 || !F.under(at)) at = on[Math.floor(on.length * r())];
-      const lot = Math.floor(8 * r()), k = lot === 6 && !F.S ? 7 : lot, by = 1.2 + 0.5 * r(), p = F.under(at), z = F.zoom(), was = F.aside();
+      const k = Math.floor(8 * r()), by = 1.2 + 0.5 * r(), p = F.under(at), z = F.zoom(), was = F.aside();
       if (k < 2) pinches(F, at, by); else if (k === 2) pinches(F, at, 1 / by); else if (k === 3) pads(F, at, by); else if (k === 4) pads(F, at, 1 / by); else if (k === 5) taps(F, at, n % 2 ? 'mouse' : 'touch'); else if (k === 6) pinches(F, at, 1, 0.9);
       else { F.say('pointerdown', 1, at); for (let i = 1; i < 10; i++) { F.say('pointermove', 1, [at[0] + 8 * i, at[1] + 3 * i]); F.frame(); } F.wait(80); F.say('pointerup', 1, [at[0] + 72, at[1] + 27]); stops(F); if (apart(was, F.aside()) > 1e-9) said.push(`${story}, a turn: ${was} to ${F.aside()}`); }
       story += ` ${['in', 'in', 'out', 'pad in', 'pad out', 'taps', 'twist', 'turn'][k]} ${F.zoom().toFixed(2)}`;
@@ -325,7 +323,7 @@ test('a figure that is framed anew under a hand, for a step of Zip it up, or for
     // (of another drawing the place is that which is under the hand as it stands there: a picture or two later)
     const each = () => { n++; if (n === 8) { if (!isOther) p = F.under(at); act(F); } if (isOther && n === 11) p = F.under(at); if (p) most = Math.max(most, apart(F.shows(p), at)); };
     if (hand === 'a trackpad') for (let i = 0; i < 40; i++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: -Math.log(2.2) / 40 / 0.012, deltaMode: 0, ctrlKey: true }); F.frame(); each(); } else fingers(F, (k) => two(at, 70 * 2.2 ** k, hand === 'two fingers' ? 0 : 0.8 * k), 40, each);
-    stops(F); const s = `${name}, ${hand}`, turns = hand === 'two that turn it too' && F.S; assert.ok(p && F.zoom() > 1.9 && most < (turns && isOther ? 2 : 0.5), `${s}: ${most.toFixed(2)} px at ${F.zoom().toFixed(2)} times`);
+    stops(F); const s = `${name}, ${hand}`, turns = hand === 'two that turn it too'; assert.ok(p && F.zoom() > 1.9 && most < (turns && isOther ? 2 : 0.5), `${s}: ${most.toFixed(2)} px at ${F.zoom().toFixed(2)} times`);
     // (what a twist has carried it along by is gone at half the size, and nothing else is left)
     pads(F, at, turns ? 0.17 : 0.35); assert.ok(F.zoom() < 1 && far(F.aside()) * F.unit < 0.5, `${s}: made smaller, ${F.zoom().toFixed(2)} times, it stands ${(far(F.aside()) * F.unit).toFixed(1)} px aside`);
   });

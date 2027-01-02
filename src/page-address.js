@@ -208,9 +208,9 @@ const WENT_MOST = 400;
 function figureWords({ m, stageView: e, eye0, unpainted, sv, L }, tok, home) {
   const words = [], wound = woundWord(m), went = wentWord(m);
   // (the eye's azimuth, its elevation, the zoom; and a fourth number when the picture is turned about the line of
-  // sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
-  const rolled = e && Math.abs(e.roll || 0) > 5e-4;
-  if (e && (rolled || Math.abs(e.az - eye0.az) > 5e-4 || Math.abs(e.el - eye0.el) > 5e-4 || Math.abs(e.zoom - eye0.zoom) > 5e-4)) words.push('eye=' + (rolled ? [e.az, e.el, e.zoom, e.roll] : [e.az, e.el, e.zoom]).map(r3).join('_'));
+  // sight, which it could not be before 3 Dec 2026: gl3.js, S.view. Behind that how much of it a hand has given a figure that stands part of the way open)
+  const open = e && Math.abs(e.rolled || 0) > 5e-4, rolled = open || (e && Math.abs(e.roll || 0) > 5e-4);
+  if (e && (rolled || Math.abs(e.az - eye0.az) > 5e-4 || Math.abs(e.el - eye0.el) > 5e-4 || Math.abs(e.zoom - eye0.zoom) > 5e-4)) words.push('eye=' + [e.az, e.el, e.zoom, ...(rolled ? [e.roll || 0] : []), ...(open ? [e.rolled] : [])].map(r3).join('_'));
   // (and where a hand has put the figure in its pane, right and down, in the measure of the pattern's own `pan`: place-hand.js, placeUnit. Behind that what of it is for a place that a hand has held as it brought it nearer: gl3.js, S.view)
   const lean = leansBy(e?.lean);
   if (e && (Math.abs(e.x || 0) > 5e-4 || Math.abs(e.y || 0) > 5e-4 || lean.length)) words.push('put=' + [e.x, e.y, ...lean].map(r3).join('_'));
@@ -348,7 +348,7 @@ export function lookOf(hash, model, opts) {
     print,
     scrollFrame: model.kind === 'H' || (model.kind === 'E' && !model.euclid) ? readScrollFrame(q.get('sf')) : null,
     theta: Array.from({ length: n }, (_, f) => (Number.isFinite(a[f]) ? a[f] : 0)),
-    eye: (eye.length === 3 || eye.length === 4) && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye.length === 4 ? eye[3] : 0, ...stands } : { ...eye0, ...stands },
+    eye: eye.length >= 3 && eye.length <= 5 && eye.every(Number.isFinite) ? { az: eye[0], el: clamp(eye[1], -Math.PI / 2, Math.PI / 2), zoom: clamp(eye[2], 0.45, 3.5), roll: eye[3] ?? 0, ...(eye[4] ? { rolled: eye[4] } : null), ...stands } : { ...eye0, ...stands },
     // (a surface that is cut another way than it opens has its shape only when that is made, page-body.js: it is asked for the one it opens with. Till Thu 24 Dec 2026 333∗ and oo, cut and in Plain, came back in their print)
     unpainted: !!(printedShape(model) || homeShape(model)) && (q.get('coat') === 'plane' || q.get('coat') === 'plain' || q.get('print') === 'plane' || q.get('print') === 'plain'),
     sv: /^[a-z][a-z0-9_-]{0,23}$/.test(q.get('sv') || '') ? q.get('sv') : '',

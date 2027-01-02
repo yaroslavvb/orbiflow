@@ -9,7 +9,6 @@
 
 import { createRenderer } from './render3d.js';
 import { THEME, setDark } from './theme.js';
-import { createTurning } from './turning.js';
 
 export function createStage(canvas, labelLayer, isUsed) {
   const R = createRenderer(canvas, { labelLayer, cuts: true, isUsed });
@@ -37,7 +36,6 @@ export function createStage(canvas, labelLayer, isUsed) {
     R.updatePositions(stage.scene.update());
     draw();
   };
-  createTurning(R, canvas.parentElement, canvas);       // how a drag turns the view: a turntable
   if (mq) { const on = () => { applyTheme(); stage.refresh(); }; if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on); }
   applyTheme();
   return stage;

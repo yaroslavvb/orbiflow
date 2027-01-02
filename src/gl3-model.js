@@ -17,6 +17,9 @@
 
 import { movingShapes } from './printed-shapes.js';
 import { homeEye, meshOf } from './surface-mesh.js';
+import { facingUp } from './gl3-printed.js';
+import { tubePlace } from './rim.js';
+import { plateToWorld } from './figure-plate.js';
 import { TORUS } from './torus-shape.js';
 import { extrudeCurve, mirrorCol, roundOff } from './gl3-mesh.js';
 import { CORD, LINE, RAIL, SEAM, SEAM_BEAD, cordCol, lineCol } from './drawing-lines.js';
@@ -34,15 +37,23 @@ const _p = [0, 0, 0], _n = [0, 0, 0];
 /** The pose of a drawing alone. made: its mesh and lines (a printed shape has none: the page's own sheet is drawn there; the donut is the page's own). cords: its rims are ends that run on for ever, not mirrors. */
 export function modelPose(id, made = id === 'torus' ? meshOf(TORUS) : null, cords) {
   if (!made && !movingShapes[id]) return null;
-  if (!made) return posedAs(id, [0, 0, 0], ROOM);
+  if (!made) return posedAs(id, [0, 0, 0], ROOM, { up: facingUp });
   // (the donut opens under Unfold and is cut where it stands: it keeps to the middle)
   const { up } = homeEye(), above = id === 'torus' ? 0 : ABOVE * made.radius;
-  return posedAs(id, made.centre.map((c, i) => c + above * up[i]), made.radius * (id === 'torus' ? ROOM : BESIDE), { made, cords });
+  return posedAs(id, made.centre.map((c, i) => c + above * up[i]), made.radius * (id === 'torus' ? ROOM : BESIDE), { made, cords, up: made.up });
 }
 /** A pose of one piece that is the drawing `id`, framed by a ball. */
 export function posedAs(id, centre, radius, more = null) {
   const piece = { id: 0, shape: 'model', model: id, c: [0, 0, 0], R: 0, ends: [], ...more };
   return { pieces: [piece], byId: { 0: piece }, centre, radius, tubes: [], model: id };
+}
+/**
+ * What goes up the picture where the figure of a pose stands upright, as it does at home, in the stage's axes. That is the stage's own up, for a ball, a plate and all that is made of them. But some lean to the eye at home, or from it, to be seen from where they are best seen: of a
+ * tube it is the axis, of the dome of ∗ the pole, and of a drawing and a printed shape what is up in the drawing and in the shape's own plane. (By the stage's own a donut that was seen from the side stood upright where it lay 30 degrees aslant)
+ */
+export function upOf(pose) {
+  const [p] = pose?.pieces ?? [], [own = p] = pose?.named?.pieces ?? [], plate = own?.plate;
+  return p?.up ?? (own?.shape === 'tube' ? tubePlace(own).turn([0, 0, 1]) : plate?.round && !plate.corners.length ? plateToWorld(...plate.round.mid) : [0, 0, 1]);
 }
 
 /** The point of a drawing's mesh that begins at o in its lists, laid into the stage's. */

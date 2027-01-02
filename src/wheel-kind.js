@@ -57,6 +57,11 @@ export function wheelZoom(ev) {
 export function wheelTurn(ev) {
   return -Math.max(-WHEEL.turnMost, Math.min(WHEEL.turnMost, wheelNotches(ev))) * WHEEL.turn;
 }
+/**
+ * And the one that two fingers ask for which slide on a trackpad with Shift held, radians anticlockwise: a slide of 260 px is a quarter turn, and fingers going right, or down, turn a picture clockwise. With Shift a browser may tell of an up and down slide as a
+ * sideways one, so the larger of the two is taken.
+ */
+export const slideTurn = (ev) => Math.max(-240, Math.min(240, (Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) * wheelUnit(ev))) * (Math.PI / 520);
 
 /**
  * A reader of a stream of wheel events: `kind(ev, t)` says 'mouse' or 'pad' for each.
