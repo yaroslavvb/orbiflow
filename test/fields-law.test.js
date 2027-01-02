@@ -109,7 +109,7 @@ test('in the picture a copy shows what the piece shows, in its own colors, as mu
     for (const dark of [1, 0]) {
       sh.set({
         ...toldOf(set, !!dark), uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5],
-        uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2),
+        uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2), uSpread: () => [0.35, 0.3, 0.35, 0.8],
       });
       const shown = (z, kind, phase, p = null) => { sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)], uTone: tones(!!dark, p) }); return sh.call('shown', z, kind, 1e-4, 1, 1, 1); };
       let off = 0, lit = 0, late = 0;
@@ -145,7 +145,7 @@ test('the Quantum as it comes out: its picture goes on over every wall at every 
     const states = set.states(set.grid);
     while (!states.run(100));
     const tex = pictureOf(states.picture(), w * shows, h);
-    sh.set({ ...toldOf(set, true), uAcross: shows, uCells: [w, h], uGrid: [x0, y0, dx, 0], uDark: 1, uDpr: 1, uEven: [0, 0, 0], uKinds: kindsOf(P), uKindCount: P.N, uField: tex, uSlope: tex });
+    sh.set({ ...toldOf(set, true), uAcross: shows, uCells: [w, h], uGrid: [x0, y0, dx, 0], uDark: 1, uDpr: 1, uEven: [0, 0, 0], uKinds: kindsOf(P), uKindCount: P.N, uField: tex, uSlope: tex, uSpread: tex });
     let cut = 0, within = 0, seenAt = 0, white = 0, all = 0;
     for (const phase of [0.4, 1.9, 3.3, 5.2]) {
       sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)] });
@@ -169,7 +169,7 @@ test('the water that the Pool\'s light comes of stands as high in the middle of 
   // a few white blots. Seen on the sheets of the calm Pool, Sat 2 Jan 2027. Here waves that are as high everywhere, and in a funnel as low as what spreads out is)
   const power = shader(READ_FS.power), crest = shader(READ_FS.crest), stands = (sig) => {
     const { model, base } = on(sig, ''), set = buildFields(model, base, null, { equation: 'pool', size: 1, shape: null }), { w, h, x0, y0, dx, map } = set.grid, hasFunnel = sig.includes('f'), far = (i, j) => { const r = Math.hypot(x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx); return set.kind === 'H' ? 2 * Math.atanh(Math.min(0.9999, r)) : 0; };
-    const state = Object.assign(([i, j]) => { const a = 0.9 * i + 0.4 * j, much = hasFunnel ? Math.exp(-0.5 * Math.max(0, far(i % w, j) - 1)) : 1; return [much * Math.cos(a), much * Math.sin(a), 0, 0]; }, { size: [w * set.tiles, h] }), told = { uMap: Object.assign(([i, j]) => map.slice(4 * (j * w + i), 4 * (j * w + i) + 4), { size: [w, h] }), uState: state, uGrid: [x0, y0, dx, set.kind === 'H' ? -1 : set.kind === 'S' ? 1 : 0], uTiles: [w, set.tiles, 1], uBacks: 1, uWaters: 1, uWaves: 1 }, mean = [0, 0, 0, 0];
+    const state = Object.assign(([i, j]) => { const a = 0.9 * i + 0.4 * j, much = hasFunnel ? Math.exp(-0.5 * Math.max(0, far(i % w, j) - 1)) : 1; return [much * Math.cos(a), much * Math.sin(a), 0, 0]; }, { size: [w * set.tiles, h] }), told = { uMap: Object.assign(([i, j]) => map.slice(4 * (j * w + i), 4 * (j * w + i) + 4), { size: [w, h] }), uState: state, uGrid: [x0, y0, dx, set.kind === 'H' ? -1 : set.kind === 'S' ? 1 : 0], uTiles: [w, set.tiles, 1], uBacks: 1, uWaters: 1, uWaves: 1, uNum: [0, 0, 0, 0].map(() => [0, 0, 0, 0]) }, mean = [0, 0, 0, 0];
     power.set(told);
     for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) power.run({ gl_FragCoord: [i + 0.5, j + 0.5, 0, 1] }).o.forEach((v, e) => { mean[e] += v; });
     crest.set({ ...told, uPower: () => mean, uSquares: () => [0, 0, 0, 0] });
@@ -186,7 +186,7 @@ test('of a family\'s two waters the second is up as the first goes down, each as
   const w = 20, h = 20, TILES = 2, W = w * TILES, power = shader(READ_FS.power), crest = shader(READ_FS.crest), wave = (i, j, k, turn, much) => { const a = Math.cos(k * i + 0.3) * Math.cos(0.7 * k * j), b = 0.1 * Math.sin(k * i) * Math.cos(0.5 * k * j), c = Math.cos(turn), s = Math.sin(turn); return [much * (c * a - s * b), much * (s * a + c * b), 0, 0]; };
   const square = (list) => list.reduce(([x, y, p], [a, b]) => [x + (a * a - b * b) / list.length, y + (2 * a * b) / list.length, p + (a * a + b * b) / list.length], [0, 0, 0]);
   for (const [first, second, much] of [[0, 0, 1], [0.4, 0.37, 3], [2.1, -0.9, 0.2], [-1.2, 1.5, 1], [0.1, 1.67, 0.6]]) {
-    const state = Object.assign(([i, j]) => (i < w ? wave(i, j, 0.62, first, 1) : wave(i - w, j, 0.45, second, much)), { size: [W, h] }), told = { uMap: Object.assign(() => [0, 0, 0, 1], { size: [w, h] }), uState: state, uGrid: [0, 0, 0.1, 0], uTiles: [w, TILES, 1], uBacks: 1, uWaters: 2, uWaves: 1 };
+    const state = Object.assign(([i, j]) => (i < w ? wave(i, j, 0.62, first, 1) : wave(i - w, j, 0.45, second, much)), { size: [W, h] }), told = { uMap: Object.assign(() => [0, 0, 0, 1], { size: [w, h] }), uState: state, uGrid: [0, 0, 0.1, 0], uTiles: [w, TILES, 1], uBacks: 1, uWaters: 2, uWaves: 1, uNum: [0, 0, 0, 0].map(() => [0, 0, 0, 0]) };
     power.set(told);
     const mean = [[0, 0, 0, 0], [0, 0, 0, 0]];
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const r = power.run({ gl_FragCoord: [i + 0.5, j + 0.5, 0, 1] }); [r.o, r.oSquares].forEach((v, k) => { for (let e = 0; e < 4; e++) mean[k][e] += v[e] / (w * h); }); }
@@ -199,10 +199,44 @@ test('of a family\'s two waters the second is up as the first goes down, each as
   }
 });
 
+test('water that goes up and down all at once never leaves the Pool flat: a part of it is a quarter of a round behind, and what comes out keeps to the law', () => {
+  // (∗237 with two colors over its mirrors: its water stands, and is flat twice in a round. There the picture went out from a full net to an almost even disc, and came back. A reader's find, Sat 2 Jan 2027. Here a wave that stands, but for a fifth of it)
+  const crest = shader(READ_FS.crest), N = 40, water = Array.from({ length: N }, (_, n) => { const a = Math.cos(2.4 * n), b = 0.2 * Math.sin(1.7 * n + 0.4), c = Math.cos(0.9), s = Math.sin(0.9); return [c * a - s * b, s * a + c * b]; }), times = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
+  let evened = 0, left = 0;
+  for (const [sig, law] of [['*237', 'c2.1.1.1'], ['632', 'c2.1.0'], ['*442', 't2.r0.r0.r0'], ['*442', 'c2.1.0.0_t2.r0.1.0'], ['*442', 't2.1.r0.r1'], ['632', ''], ['333', 'c3.1.1_t3.1.1'], ['632', 'c6.1.2_t6.1.2'], ['632', 'g0.1_c2'], ['333', 'g0.1_c3.1.1']]) {
+    const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: 'pool', size: 1, shape: null }), P = set.its ?? set.piece, num = [0, 1, 2, 3].map((i) => set.num.slice(4 * i, 4 * i + 4));
+    // (a copy has the water of the piece at home, so much later, and turned over where its time runs back; and the card is told the means of what the piece has)
+    const inCopy = ([a, b], { t, r }) => times([Math.cos(TAU * t), -Math.sin(TAU * t)], [a, r ? -b : b]), high = water.reduce((s, [a, b]) => s + (a * a + b * b) / N, 0), square = water.reduce(([x, y], [a, b]) => [x + (a * a - b * b) / N, y + (2 * a * b) / N], [0, 0]);
+    const read = (b) => { crest.set({ uTiles: [1, 1, 1], uBacks: 1, uWaters: 1, uNum: num, uPower: () => [high, 1, high, 1], uSquares: () => [...square, ...square], uState: Object.assign(() => [...b, 0, 0], { size: [1, 1] }) }); return crest.run({ gl_FragCoord: [0.5, 0.5, 0, 1] }).o.slice(0, 2); };
+    let off = 0; const strong = Array.from({ length: 24 }, () => 0);
+    for (const k of P.kinds) for (const b of water.slice(0, 12)) { const there = read(inCopy(b, k)), want = inCopy(read(b), k); off = Math.max(off, Math.hypot(there[0] - want[0], there[1] - want[1])); }
+    assert.ok(off < 1e-4, `${sig} ${law}: in a copy the water is ${off.toExponential(1)} from the copy of the water`);
+    // (how high it stands in the whole picture, at each moment)
+    for (const k of P.kinds) for (const b of water) { const c = read(inCopy(b, k)); strong.forEach((_, m) => { strong[m] += times(c, [Math.cos(TAU * m / 24), Math.sin(TAU * m / 24)])[0] ** 2; }); }
+    const least = Math.sqrt(Math.min(...strong) / Math.max(...strong));
+    if (P.beats < 2) { assert.ok(least > 0.45, `${sig} ${law}: at its lowest the water is ${least.toFixed(2)} of its highest`); evened++; }
+    else { const c = read(water[3]), l = Math.hypot(...water[3]); assert.ok(Math.abs(times(c, [water[3][0] / l, -water[3][1] / l])[1]) < 1e-6, `${sig} ${law}: where a beat moves the colors on it is left as it is`); left++; }
+  }
+  assert.ok(evened === 8 && left === 2);
+});
+
+test('over a center that the crests go round about the Pool\'s light goes out, in every copy alike, and it goes out at no other', () => {
+  // (what stirs the water there bends it far more than any wave does: where a beat moves the colors on each such center was a white star with a dark hole in every petal. A reader's find, Sat 2 Jan 2027)
+  for (const [sig, law, out] of [['333', 'g0.1_c3.1.1', 3], ['442', 'g0.1_c4.1.1', 3], ['332', 'g0.1_c3.1.2', 2], ['3333', 'g0.1_c3.1.1.1', 3], ['632', 'g0.2_c6.1.2', 3], ['632', 'g0.1_c6.1.2', 3], ['333', 't3.1.1', 3], ['23i', 'g0.1_c3.1.0', 1], ['2222', 'g0.1_c4', 0], ['632', 'g0.1_c6', 0], ['632', 'c2.1.0', 0], ['*442', 'c2.1.1.1', 0], ['oo', '', 0]]) {
+    const { model, base, tc } = on(sig, law), set = carryFields(null, buildFields(model, base, tc, { equation: 'pool', size: 1, shape: null })), { piece: P, sources, wave, grid: { w, h, x0, y0, dx, map }, begin: { pins }, tiles, ways } = set, W = w * tiles * ways, dimAt = (i, j) => pins[4 * (j * W + i) + 3];
+    const centers = sources.filter((s) => s.kind === 'cone' && !s.tip), dims = centers.map(({ x }) => { const [a, b] = placeOf(P.kind, x); let most = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (map[4 * (j * w + i) + 3] > 0.5 && Math.hypot(x0 + (i + 0.5) * dx - a, y0 + (j + 0.5) * dx - b) < 1.5 * dx) most = Math.max(most, dimAt(i, j)); return most; });
+    assert.equal(dims.filter((v) => v > 0.9).length, out, `${sig} ${law}: ${dims.map((v) => v.toFixed(2)).join()} of the light is out over its centers`);
+    assert.ok(dims.every((v) => v > 0.9 || v < 0.05), `${sig} ${law}: ${dims}`);
+    // (and a texel beside the piece has as much of it as its home; no wider than half a wave all told)
+    let off = 0, dark = 0, all = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = 4 * (j * w + i), c = map[o + 3]; if (c > 0.5) { all++; if (dimAt(i, j) > 0.5) dark++; } else if (c > -0.5) { const p = Math.round(map[o]), q = Math.round(map[o + 1]); if (map[4 * (q * w + p) + 3] > 0.5) off = Math.max(off, Math.abs(dimAt(i, j) - dimAt(p, q))); } }
+    assert.ok(off < 0.12, `${sig} ${law}: beside the piece ${off.toFixed(2)} more or less than at home`); assert.ok(out || sig === '23i' || dark === 0); assert.ok(dark / all < 0.35, `${sig} ${law}: ${(100 * dark / all).toFixed(0)} % of the piece`); assert.ok(wave > 0);
+  }
+});
+
 test('a line of the Pool\'s light has all of its light on the pixels about it, however thin it is and wherever it lies between two of them', () => {
   // (made dimmer the quicker the water's lens changes, a line as thin as a pixel had a fifth of its light, and was a row of dots where it ran aslant: seen on the rims of the rings, Thu 31 Dec 2026)
   let D = 0;
-  const [SUN, OVER] = /const float SUN = ([\d.]+), OVER = ([\d.]+);/.exec(FIELD_FS.E).slice(1).map(Number), light = glsl(FIELD_FS.E, { SUN, OVER }), of = 12;
+  const [SUN, OVER] = ['SUN', 'OVER'].map((name) => Number(new RegExp(`const float ${name} = ([\\d.]+);`).exec(FIELD_FS.E)[1])), light = glsl(FIELD_FS.E, { SUN, OVER }), of = 12;
   for (const quick of [0.05, 0.3, 1, 3]) {
     // (the lens goes through nothing at a place between two pixels, and changes by `quick` from each to the next; the other way the water does not bend. Still water has a light of 1)
     const soft = SUN * Math.hypot(1, SUN), whole = ((1 + SUN * SUN) * 2 * Math.asinh((40.5 * quick) / soft)) / quick, sums = Array.from({ length: of }, (_, k) => {

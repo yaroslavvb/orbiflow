@@ -10,7 +10,7 @@ import { baseFluidDomain, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
 import { KIND_ROW, kindRows } from '../src/field-piece.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { FIELD_FS, READ_FS } from '../src/field-shaders.js';
-import { FIELD_LOOK_GLSL, POOL } from '../src/field-look.js';
+import { FIELD_LOOK_GLSL, OWN, POOL } from '../src/field-look.js';
 import { labOf, rgbOfLab } from '../src/gl-math.js';
 import { JET_INKS, swatchOf } from '../src/ink-palette.js';
 import { EQUATIONS, buildFields, pictureOf } from '../src/fields.js';
@@ -132,41 +132,40 @@ const LOOKS = [
     }
     return sum.map(fromLight);
   },
-  function nets({ set, fields, phase, field, slope, dark }) {
-    const { beats } = set.piece, [deep] = set.extra, SUN = 0.34, { deep: low, pale, tint } = POOL[dark ? 'dark' : 'light'], hue = [0, 0];
+  function nets({ set, fields, phase, field, slope, dark, spread }) {
+    const { beats } = set.piece, [deep] = set.extra, SUN = 0.34, { deep: low, pale, tint, still, much: strong } = POOL[dark ? 'dark' : 'light'], hue = [0, 0];
+    // (how strong the light is, by how far all of it is spread; and light and shade come to nothing in the mean, or a little less)
+    const [squares, adds, takes] = spread.map((v) => v / spread[3]), far = Math.sqrt(squares - (adds - takes) ** 2), high = strong * (deep / 0.45) ** 0.8 / far, shade = (adds + 0.2 * far) / takes;
     let light = 0, much = 0;
     for (const { tile, isBack, inks: its } of fields) {
       const a = field(tile), e = slope(tile), over = ([x, y]) => [x, isBack ? -y : y];
       for (const { ink, late } of its) {
         let up = turnBy(phase - TAU * late);
-        // (of more colors than two each has its net for as long as its own beat: by how high the water itself stands there, which is the last of its numbers. Up at its crest, and down by a part of that for as long as the others have theirs)
-        if (beats > 2) {
-          const A = times(up, over([e[2], e[3]])), l = len(A), phi = Math.abs(Math.atan2(A[1], A[0])), on = 1 - smooth(0, 1, beats * phi / TAU), high = mix(-0.6 / (beats - 1), 1, on) * smooth(0, 1.1, l);
-          up = times(up, [high * A[0] / l, -high * A[1] / l]);
-        }
+        // (of more colors than two each has its net for as long as its own beat: by which way the water itself stands there, and how whole the nets are, the last of its numbers. Up at its crest, and down by a part of that for as long as the others have theirs)
+        if (beats > 2) { const A = times(up, over([e[2], e[3]])), on = 1 - smooth(0, 1, beats * Math.abs(Math.atan2(A[1], A[0])) / TAU), how = mix(-0.6 / (beats - 1), 1, on); up = times(up, [how * A[0], -how * A[1]]); }
         const bend = (x, y) => deep * times(up, over([x, y]))[0], x = 1 + bend(a[0], a[1]), y = 1 + bend(a[2], a[3]), z = bend(e[0], e[1]), soft = SUN * Math.sqrt(x * x + y * y + 2 * z * z + SUN * SUN), D = Math.abs(x * y - z * z) / soft, w = 0.02 / soft;
-        // (how much more light there is than on the floor of still water, or how much less)
-        const more = (1 + SUN * SUN) * (Math.asinh(D + w) - Math.asinh(D - w)) / (2 * soft * w) - 1, h = more > 0 ? more ** 2 / (more + 2) : 0, [, p, q] = intoLab(swatchOf(set.inks[ink % set.inks.length])), strong = Math.min(1, tint / Math.hypot(p, q));
-        light += more > 0 ? h : more; much += h; [p, q].forEach((v, k) => { hue[k] += h * (strong * v - 0.8 * mix(low[k + 1], pale[k + 1], 0.5)); });
+        // (how much more light there is than on the floor of still water, or how much less; and the net's tint, in its lines)
+        const more = (1 + SUN * SUN) * (Math.asinh(D + w) - Math.asinh(D - w)) / (2 * soft * w) - 1, its_ = high * (more > 0 ? more ** 2 / (more + 1) : shade * more), line = Math.max(0, 4 * Math.sqrt(fields.length / 2) * its_), h = line ** 3 / (line ** 2 + 6.25), [, p, q] = intoLab(swatchOf(set.inks[ink % set.inks.length])), all = Math.min(1, tint / Math.hypot(p, q));
+        light += its_; much += h; [p, q].forEach((v, k) => { hue[k] += h * all * v; });
       }
     }
-    const l = 1 / (1 + 4 * Math.exp(-2.8 * light / Math.sqrt(fields.length))), water = all3((k) => mix(low[k], pale[k], l)), paler = 1 - 0.65 * (l - 0.2) ** 2;
-    return fromLab([water[0], ...hue.map((v, k) => paler * (0.8 * water[k + 1] + v) / (0.8 + much))]).map(fromLight);
+    const l = light > 0 ? 1 - (1 - still) * Math.exp(-light / (1 - still)) : still * Math.exp(light / still), water = all3((k) => mix(low[k], pale[k], l)), paler = 1 - 0.65 * (l - still) ** 2;
+    return fromLab([water[0], ...hue.map((v, k) => paler * (OWN / (1 + much * much) * water[k + 1] + v) / (OWN + much))]).map(fromLight);
   },
 ];
 
 test('the card\'s picture is what the fields say, worked out the long way: every look, under laws of every kind, in every copy, by night and by day, near and far', () => {
-  const sh = shader(FIELD_FS.E), worst = NAMES.map(() => 0), lit = NAMES.map(() => 0);
+  const sh = shader(FIELD_FS.E), worst = NAMES.map(() => 0), lit = NAMES.map(() => 0), spread = [0.42, 0.31, 0.38, 0.9];
   for (const [sig, law] of LAWS) for (const { id, look } of EQUATIONS) {
     const set = setOn(sig, law, id), { piece: P, shows } = set, field = anyPicture(shows, 1, look === 4 ? 1.6 : 0.75), slope = anyPicture(shows, 2, 0.5), inks = Array.from({ length: set.K }, (_, i) => set.inks[i % set.inks.length].a), dx = P.size / W;
     for (const dark of [true, false]) {
-      sh.set({ ...pictureOf(set, dark), uAcross: shows, uCells: [W, H], uGrid: [0, 0, dx, 0], uDark: dark ? 1 : 0, uDpr: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: field.card, uSlope: slope.card });
+      sh.set({ ...pictureOf(set, dark), uAcross: shows, uCells: [W, H], uGrid: [0, 0, dx, 0], uDark: dark ? 1 : 0, uDpr: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: field.card, uSlope: slope.card, uSpread: () => spread });
       P.kinds.forEach((kind, vi) => [[5.31, 12.62, 0.13], [14.74, 4.22, 0.71], [9.5, 9.03, 0.38]].forEach(([x, y, s], n) => {
         // (upp: how much of the surface a pixel has. Near by next to nothing, and then a fifth of a wave, where the Gems and the Rings go over into their mean; short of where the copies do: that is uEven's)
         const upp = Math.min(0.17 * P.size, [1e-4, 0.2 * set.wave / P.beats, 0.02 * set.wave][n]), phase = TAU * s;
         sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)] });
         const got = sh.call('shown', [(x + 0.5) * dx, (y + 0.5) * dx], vi, upp, 1, 1, 1);
-        const want = LOOKS[look]({ set, fields: fieldsIn(set, vi), phase, kind, field: (tile) => field.soft(tile, [x, y]), slope: (tile) => slope.soft(tile, [x, y]), upp, texel: dx, inks, dark }).map((v) => clamp(v, 0, 1));
+        const want = LOOKS[look]({ set, fields: fieldsIn(set, vi), phase, kind, field: (tile) => field.soft(tile, [x, y]), slope: (tile) => slope.soft(tile, [x, y]), upp, texel: dx, inks, dark, spread }).map((v) => clamp(v, 0, 1));
         const off = Math.max(...want.map((v, e) => Math.abs(v - got[e])));
         worst[look] = Math.max(worst[look], off); lit[look] = Math.max(lit[look], ...want);
         assert.ok(off < 1 / 510, `${NAMES[look]} on ${sig} ${law || 'without a law'}, ${dark ? 'dark' : 'light'}, copy ${vi}, place ${n}: ${got.slice(0, 3).map((v) => v.toFixed(4))} and not ${want.map((v) => v.toFixed(4))}`);
@@ -178,18 +177,30 @@ test('the card\'s picture is what the fields say, worked out the long way: every
 
 // ---- the Pool, one water and calm. His spoken note of Fri 1 Jan 2027, 14:00, on 23∞ with a beat of four colors: "I'm looking at pool and it's looking kind of ugly. The colors are jarring to the eye"
 
-/** A picture of the Pool whose card reads the same everywhere: of each tile what `of` says, its bends and then the one between them with its height. */
-function poolAs(set, dark, of) {
+/** A picture of the Pool whose card reads the same everywhere: of each tile what `of` says, its bends and then the one between them with which way it stands. `spread`: how far its light is spread (spreadOf). */
+function poolAs(set, dark, of, spread) {
   const { piece: P, shows } = set, sh = shader(FIELD_FS.E), read = (n) => Object.assign(([u]) => of(Math.min(shows - 1, Math.max(0, Math.floor(u * shows))))[n], { size: [W * shows, H] });
-  sh.set({ ...pictureOf(set, dark), uAcross: shows, uCells: [W, H], uGrid: [0, 0, 1 / W, 0], uDark: dark ? 1 : 0, uDpr: 1, uPiece: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: read(0), uSlope: read(1) });
+  sh.set({ ...pictureOf(set, dark), uAcross: shows, uCells: [W, H], uGrid: [0, 0, 1 / W, 0], uDark: dark ? 1 : 0, uDpr: 1, uPiece: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: read(0), uSlope: read(1), uSpread: () => spread });
   return (s, vi = 0, upp = 1e-4) => { sh.set({ uPhase: turnBy(TAU * s) }); return sh.call('shown', [0.4, 0.5], vi, upp, 1, 1, 1).slice(0, 3); };
 }
-/** Water as the Pool's comes out, at any place: waves of one length from nine sides, as high as they are there, with its crests as flat as they are read (field-shaders.js, CREST). -> of that place the two pictures, each bend in a wave's own measure. */
+/** Water as the Pool's comes out, at any place: waves of one length from nine sides, as high as they are there, with its crests as flat as they are read (field-shaders.js, CREST). -> of that place the two pictures, each bend in a wave's own measure, and which way it stands, as long as the nets are whole (BEND). */
 function waterAt(seed) {
   const flat = Number(/FLAT = ([\d.]+)/.exec(READ_FS.crest)[1]), of = (...k) => { const s = Math.sin(k.reduce((a, v, i) => a + v * [12.9898, 78.233, 37.719][i], seed)) * 43758.5453; return s - Math.floor(s); }, waves = Array.from({ length: 9 }, (_, i) => [TAU * of(i, 1, 0), TAU * of(i, 2, 0), 0.5 + of(i, 3, 0)]), all = Math.sqrt(2 / waves.reduce((a, [, , m]) => a + m * m, 0));
   const high = (x, y) => { let p = 0, q = 0; for (const [way, at, much] of waves) { const a = x * Math.cos(way) + y * Math.sin(way) + at; p += all * much * Math.cos(a); q += all * much * Math.sin(a); } const f = (0.5 * (p * p + q * q) + flat) ** -0.3; return [p * f, q * f]; }, d = 0.02;
-  return (x, y) => { const c = high(x, y), [e, w, n, s, a, b, g, h] = [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]].map(([p, q]) => high(x + p, y + q)), two = (p, q) => c.map((v, k) => (p[k] - 2 * v + q[k]) / (d * d)); return [[...two(e, w), ...two(n, s)], [...c.map((_, k) => (a[k] + b[k] - g[k] - h[k]) / (4 * d * d)), ...c]]; };
+  return (x, y) => {
+    const c = high(x, y), [e, w, n, s, a, b, g, h] = [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]].map(([p, q]) => high(x + p, y + q)), two = (p, q) => c.map((v, k) => (p[k] - 2 * v + q[k]) / (d * d)), l = len(c), round_ = len([[e, w], [n, s]].map(([p, q]) => (c[0] * (p[1] - q[1]) - c[1] * (p[0] - q[0])) / (2 * d))), whole = l ** 2 / Math.hypot(l ** 2, 0.7 * round_);
+    return [[...two(e, w), ...two(n, s)], [...c.map((_, k) => (a[k] + b[k] - g[k] - h[k]) / (4 * d * d)), ...c.map((v) => v * whole / l)]];
+  };
 }
+/** How far the light of the nets is spread, as the card's own pass tells it from the same water: the mean of it over so many places. */
+function spreadOf(set, waters, N = 90) {
+  const sh = shader(READ_FS.spread), { shows } = set, sum = [0, 0, 0, 0]; let now = null;
+  sh.set({ uMap: Object.assign(() => [0, 0, 0, 1], { size: [1, 1] }), uState: Object.assign(([i]) => now[i][0], { size: [shows, 1] }), uOther: Object.assign(([i]) => now[i][1], { size: [shows, 1] }), uTiles: [1, set.tiles, set.ways], uLit: [set.used, set.piece.beats], uExtra: [set.extra[0], 0] });
+  for (let i = 0; i < N; i++) { now = waters.map((w) => w(41 * ((i * 0.754877) % 1), 41 * ((i * 0.569840) % 1))); sh.run({ gl_FragCoord: [0.5, 0.5, 0, 1] }).o.forEach((v, e) => { sum[e] += v / N; }); }
+  assert.ok(Math.abs(sum[3] - 1) < 1e-6, 'of each place the four moments of a round, each a quarter of it');
+  return sum;
+}
+const watersOf = (set, seed = 3) => Array.from({ length: set.shows }, (_, tile) => waterAt(seed + 5 * tile));
 const CALM = [...LAWS, ['632', 'g0.2_c6.1.2'], ['o', 'c8.1.0'], ['o', 'g0.1_c4'], ['*532', ''], ['*532', 'g0.1_c3']];
 
 test('a color is the same in OKLab to the page, to the card and to these tests, and is itself again on the way back; and one that no screen has is cut off', () => {
@@ -203,17 +214,16 @@ test('a color is the same in OKLab to the page, to the card and to these tests, 
 test('the Pool is calm: whatever its water does, no pixel of it is white or black, and none has the strength of an ink; under no law and under laws of every kind, in every copy, by night and by day', () => {
   // (each net had its ink at full strength on near black and a white core, and between the lines lay blotches of them: a pixel in eight was all but white, and one in four all but black)
   for (const [sig, law] of CALM) for (const dark of [true, false]) {
-    const set = setOn(sig, law, 'pool'), { piece: P, shows } = set, waters = Array.from({ length: shows }, (_, tile) => waterAt(3 + 5 * tile)), lab = [];
-    let now = null; const at = poolAs(set, dark, (tile) => now[tile]);
+    const set = setOn(sig, law, 'pool'), { piece: P } = set, waters = watersOf(set), lab = [];
     // (as it comes out, half as rough, and six times)
-    for (const much of [0.5, 1, 6]) for (let i = 0; i < 12; i++) { now = waters.map((w) => w(3.1 * i, 1.7 * i).map((v, k) => v.map((x, e) => (k && e > 1 ? x : much * x)))); P.kinds.forEach((_, vi) => lab.push(intoLab(at(i / 12, vi)))); }
+    for (const much of [0.5, 1, 6]) { const rough = waters.map((w) => (x, y) => w(x, y).map((v, k) => v.map((q, e) => (k && e > 1 ? q : much * q)))); let now = null; const at = poolAs(set, dark, (tile) => now[tile], spreadOf(set, rough, 30)); for (let i = 0; i < 12; i++) { now = rough.map((w) => w(3.1 * i, 1.7 * i)); P.kinds.forEach((_, vi) => lab.push(intoLab(at(i / 12, vi)))); } }
     const light = lab.map(([L]) => L), strong = Math.max(...lab.map(([, a, b]) => Math.hypot(a, b))), says = `${sig} ${law || 'without a law'}, ${dark ? 'night' : 'day'}: as dark as ${Math.min(...light).toFixed(2)}, as light as ${Math.max(...light).toFixed(2)}, its hues as strong as ${strong.toFixed(3)}`;
-    assert.ok(Math.min(...light) > (dark ? 0.35 : 0.7) && Math.max(...light) < (dark ? 0.97 : 0.995), says);
+    assert.ok(Math.min(...light) > (dark ? 0.35 : 0.64) && Math.max(...light) < (dark ? 0.97 : 0.995), says);
     assert.ok(strong < 0.16, says);
     assert.ok(Math.max(...light) - Math.min(...light) > (dark ? 0.15 : 0.07), `${says}: it is a picture`);
   }
   // (and where a wave is low, about its nodes, it is hardly steeper to the light than where it is high: at twice as much every node was a bright knot of all the colors)
-  const crest = shader(READ_FS.crest), steep = (b) => { crest.set({ uTiles: [1, 1, 1], uBacks: 1, uWaters: 1, uPower: () => [2, 1, 2, 1], uSquares: () => [0, 0, 0, 0], uState: Object.assign(() => [b, 0, 0, 0], { size: [1, 1] }) }); return crest.run({ gl_FragCoord: [0.5, 0.5, 0, 1] }).o[0] / b; };
+  const crest = shader(READ_FS.crest), steep = (b) => { crest.set({ uTiles: [1, 1, 1], uBacks: 1, uWaters: 1, uNum: [0, 0, 0, 0].map(() => [0, 0, 0, 0]), uPower: () => [2, 1, 2, 1], uSquares: () => [0, 0, 0, 0], uState: Object.assign(() => [b, 0, 0, 0], { size: [1, 1] }) }); return crest.run({ gl_FragCoord: [0.5, 0.5, 0, 1] }).o[0] / b; };
   assert.ok(steep(0.02) / steep(Math.SQRT2) > 1.2 && steep(0.02) / steep(Math.SQRT2) < 1.7, `a low wave is ${(steep(0.02) / steep(Math.SQRT2)).toFixed(2)} times as steep as a high one`);
 });
 
@@ -223,9 +233,9 @@ test('a net of the Pool is found again in the card of "Time + Color": where its 
     const set = setOn('o', `c${n}.1.0`, 'pool'), chips = set.inks.map((ink) => hueOf(swatchOf(ink))[0]), deep = set.extra[0];
     assert.equal(set.K, n);
     // (the net of one color has a line there, where the water bends one way by so much that its light is gathered, and the water of the others is still)
-    const lines = chips.map((_, j) => hueOf(poolAs(set, dark, (tile) => [[tile === j ? -1 / deep : 0, 0, 0, 0], [0, 0, 0, 0]])(0)));
+    const spread = spreadOf(set, watersOf(set), 30), lines = chips.map((_, j) => hueOf(poolAs(set, dark, (tile) => [[tile === j ? -1 / deep : 0, 0, 0, 0], [0, 0, 0, 0]], spread)(0)));
     lines.forEach(([hue, strong], j) => {
-      assert.ok(between(hue, chips[j]) < 0.12, `${n} colors, ${dark ? 'night' : 'day'}: the net of ${set.inks[j].name} is ${(between(hue, chips[j]) * 360 / TAU).toFixed(0)}° from its swatch`);
+      assert.ok(between(hue, chips[j]) < 0.16, `${n} colors, ${dark ? 'night' : 'day'}: the net of ${set.inks[j].name} is ${(between(hue, chips[j]) * 360 / TAU).toFixed(0)}° from its swatch`);
       assert.ok(chips.every((c, i) => i === j || between(hue, c) > between(hue, chips[j])), `${n} colors: ${set.inks[j].name} is taken for another`);
       assert.ok(strong > 0.04 && strong < 0.12 && Math.abs(strong / lines[0][1] - 1) < 0.25, `${n} colors, ${dark ? 'night' : 'day'}: ${set.inks[j].name} at ${strong.toFixed(3)}, and ${set.inks[0].name} at ${lines[0][1].toFixed(3)}`);
     });
@@ -235,17 +245,50 @@ test('a net of the Pool is found again in the card of "Time + Color": where its 
 test('the Pool\'s still water has the tone that its far copies have, and so has the whole of it in the mean: a cusp, a rim and a point at infinity lie in the picture without an edge', () => {
   const light = (c) => c.map(toLight), off = (a, b) => len(intoLab(a).map((v, e) => v - intoLab(b)[e]));
   for (const [sig, law] of CALM) {
-    const set = setOn(sig, law, 'pool'), { piece: P, period } = set, waters = Array.from({ length: set.shows }, (_, tile) => waterAt(1 + 7 * tile));
+    const set = setOn(sig, law, 'pool'), { piece: P, period } = set, waters = watersOf(set, 1), spread = spreadOf(set, waters, 200);
     for (const dark of [true, false]) {
       // (down a cusp the water comes to rest, and far out the copies are smaller than a pixel: the two meet there)
-      const far = pictureOf(set, dark).uEven, still = poolAs(set, dark, () => [[0, 0, 0, 0], [0, 0, 0, 0]]);
+      const far = pictureOf(set, dark).uEven, still = poolAs(set, dark, () => [[0, 0, 0, 0], [0, 0, 0, 0]], spread);
       P.kinds.forEach((_, vi) => { for (const upp of [1e-4, 0.3, 2]) assert.ok(off(still(0.3, vi, upp), far) < 0.004, `${sig} ${law}: still water is ${still(0.3, vi, upp).map((v) => v.toFixed(3))}, and a far copy ${far.map((v) => v.toFixed(3))}`); });
-      const mean = [0, 0, 0], N = 200; let now = null; const at = poolAs(set, dark, (tile) => now[tile]);
+      const mean = [0, 0, 0], N = 200; let now = null; const at = poolAs(set, dark, (tile) => now[tile], spread);
       for (let i = 0; i < N; i++) { const x = 41 * ((i * 0.754877) % 1), y = 41 * ((i * 0.569840) % 1); now = waters.map((w) => w(x, y)); light(at((i * 0.618034) % 1)).forEach((v, e) => { mean[e] += v / N; }); }
       // (in how light it is above all, for that would be seen as a ring. Its hue goes a little toward gray where many nets lie over one another)
       const at_ = intoLab(mean.map(fromLight)), is = intoLab(far), says = `${sig} ${law || 'without a law'}, ${dark ? 'night' : 'day'}, a round of ${period} s: ${at_.map((v) => v.toFixed(3))} in the mean, and ${is.map((v) => v.toFixed(3))} far out`;
       assert.ok(Math.abs(at_[0] - is[0]) < (dark ? 0.055 : 0.02), says); assert.ok(len(at_.map((v, e) => v - is[e])) < (dark ? 0.085 : 0.06), says);
     }
+  }
+});
+
+test('there is as much of a picture on every surface, under every law and at every moment; and the Depth goes from soft to strong, and not from nothing', () => {
+  // (by one strength for all there was a picture in the middle of the catalog, and next to nothing where three nets of one water lie a third of a round apart and make up for one another, as on a hemisphere, or where a beat has one net of many up. A reader's
+  // find, Sat 2 Jan 2027. How far the lightness of the picture is spread, over places and moments; `as`: what the tiles' waters are to one another)
+  const one = (waters) => waters.map((_, tile) => (x, y) => { const t = turnBy(-TAU * tile / 3), [a, e] = waters[0](x, y); return [a, e].map((v) => [...times(t, v.slice(0, 2)), ...times(t, v.slice(2))]); }), low = (waters) => waters.map((w) => (x, y) => { const [a, e] = w(x, y), much = Math.exp(-0.12 * x); return [a.map((v) => v * much), [much * e[0], much * e[1], e[2], e[3]]]; });
+  const spreadAt = (sig, law, dark, as, shape) => {
+    const model = makeModel(parseSignature(sig)), base = baseFluidDomain(model); tcClear(); if (law) tcSet({ ...tcParse(law), sig: tcSigOf(model) });
+    const set = buildFields(model, base, law ? tcPlanOn(model, base).tc : null, { equation: 'pool', size: 1, shape }), waters = as(watersOf(set)), N = 300, M = 3; let now = null; const at = poolAs(set, dark, (tile) => now[tile], spreadOf(set, waters, N)), of = (list) => { const m = list.reduce((a, v) => a + v, 0) / list.length; return Math.sqrt(list.reduce((a, v) => a + (v - m) ** 2, 0) / list.length); };
+    const each = Array.from({ length: M }, (_, m) => of(Array.from({ length: N }, (__, i) => { now = waters.map((w) => w(41 * ((i * 0.754877) % 1), 41 * ((i * 0.569840) % 1))); return intoLab(at((m + 0.3) / M))[0]; })));
+    return [Math.min(...each), Math.sqrt(each.reduce((a, v) => a + v * v, 0) / M)];
+  };
+  for (const [says, sig, law, as] of [['three waters', '632', '', (w) => w], ['one water for all three nets', 'o', '', one], ['a water that runs out from one place', '632', '', low], ['two colors', '632', 'c2.1.0', (w) => w], ['a beat of two', '632', 'g0.1_c2', (w) => w], ['a beat of four', '2222', 'g0.1_c4', (w) => w], ['a beat of eight', '333', 'g0.1_c8', (w) => w], ['a beat and mirrors that cost half of it', '*442', 'g0.1_c3_t2.1.1.1', (w) => w]]) for (const dark of [true, false]) {
+    const [least, much] = spreadAt(sig, law, dark, as, 0.45), word = `${says}, ${dark ? 'night' : 'day'}: ${much.toFixed(3)}, and ${least.toFixed(3)} at the least`;
+    assert.ok(much > (dark ? 0.07 : 0.045) && much < (dark ? 0.14 : 0.09) && least > (dark ? 0.055 : 0.035), word);
+    if (!dark) continue;
+    const [soft, strong] = [0.25, 0.7].map((shape) => spreadAt(sig, law, dark, as, shape)[1]); assert.ok(soft > 0.04 && soft < 0.95 * much && strong > much, `${word}; ${soft.toFixed(3)} at the least Depth and ${strong.toFixed(3)} at the most`);
+  }
+});
+
+test('about a place where the water always stands still the nets go out in no wider a place than it takes, and a place where it is low, or turns over from one side to the other, has them', () => {
+  // (the crests go round about such a place, and each was a knot of bright dots in all the colors. By how low the water is the nets went out between the crests as well, and 2222 was a board of cells: readers' finds, Sat 2 Jan 2027)
+  const bend = shader(READ_FS.bend), N = 41, dx = 0.02, whole = (of, i, j) => { bend.set({ uGrid: [-0.5 * N * dx, -0.5 * N * dx, dx, 0], uTiles: [N, 1, 1], uWaves: 1 / TAU, uPins: Object.assign(() => [0, 0, 0, 0], { size: [N, N] }), uState: Object.assign(([p, q]) => [...of((p - 20) * dx, (q - 20) * dx), 0, 1], { size: [N, N] }) }); return len(bend.run({ gl_FragCoord: [i + 0.5, j + 0.5, 0, 1] }).oSlope.slice(2)); };
+  const round_ = (x, y) => [x, y], low = (x) => [0.1 + 0.001 * x, 0.05], over = (x) => [0.6 * x, 0.3 * x], runs = (x) => [Math.cos(x), Math.sin(x)];
+  assert.ok(whole(round_, 20, 20) < 0.01 && whole(round_, 22, 20) < 0.1, 'about a place that the phase goes round'); assert.ok(whole(round_, 40, 20) > 0.45 && whole(round_, 40, 20) < 0.6, `${whole(round_, 40, 20)} at .4 of a wave's own measure from it`);
+  assert.ok(whole(low, 20, 20) > 0.99, 'where the water is low'); assert.ok(whole(over, 22, 20) > 0.99 && whole(over, 18, 20) > 0.99, 'on either side of a line where it stands still'); assert.ok(whole(runs, 20, 20) > 0.8, 'where waves run');
+});
+
+test('the three nets of the Pool without a coloring are three tints of sunlight: each has a hue of its own, and the light is one', () => {
+  for (const dark of [true, false]) {
+    const set = setOn('o', '', 'pool'), deep = set.extra[0], spread = spreadOf(set, watersOf(set), 30), lines = [0, 1, 2].map((j) => intoLab(poolAs(set, dark, (tile) => [[tile === j ? -1 / deep : 0, 0, 0, 0], [0, 0, 0, 0]], spread)([0, 1, 2].map(() => 0)[j])));
+    for (const [i, j] of [[0, 1], [1, 2], [0, 2]]) { const off = len([1, 2].map((e) => lines[i][e] - lines[j][e])); assert.ok(off > 0.02 && off < 0.12, `${dark ? 'night' : 'day'}: the nets ${i} and ${j} are ${off.toFixed(3)} apart`); assert.ok(Math.abs(lines[i][0] - lines[j][0]) < 1e-3, 'as light as one another'); }
   }
 });
 
@@ -268,7 +311,7 @@ test('over a wall each net goes on where it was: a pixel beside one shows the li
     const met = new Set([0]); for (const v of met) for (const { vi } of P.walls) met.add(P.mul[v * P.N + vi]);
     for (let c = 0; c < (P.n > 1 ? 1 : families); c++) for (const { t, p, f, late } of [...met].map((v) => P.kinds[v])) { const first = c % P.n, turn = turnBy(-TAU * (t + (late?.[first] ?? 0))); its.set((p[first] ?? first) + (c - first) + families * (seen > 1 && f ? 1 : 0), [[1.9, 0.4 + 0.7 * c], [-0.6, 1.1 - c]].flatMap((b) => times(turn, b))); }
     const water = Object.assign(([u]) => its.get(Math.min(shows - 1, Math.floor(u * shows))) ?? [0, 0, 0, 0], { size: [W * shows, H] }), bend = Object.assign(([u]) => [0, 0, ...(water([u]).slice(0, 2).map((v) => 0.4 * v))], { size: [W * shows, H] });
-    sh.set({ ...pictureOf(set, true), uAcross: shows, uCells: [W, H], uGrid: [0, 0, 1 / W, 0], uDark: 1, uDpr: 1, uEven: [0, 0, 0], uPiece: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: water, uSlope: bend });
+    sh.set({ ...pictureOf(set, true), uAcross: shows, uCells: [W, H], uGrid: [0, 0, 1 / W, 0], uDark: 1, uDpr: 1, uEven: [0, 0, 0], uPiece: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: water, uSlope: bend, uSpread: () => [0.42, 0.31, 0.38, 0.9] });
     let lit = 0;
     for (const { vi } of P.walls) for (const s of [0.05, 0.3, 0.55, 0.8]) {
       sh.set({ uPhase: turnBy(TAU * s) });
@@ -286,7 +329,7 @@ test('where there is no wave at all, before the first ring comes by and at the t
   const angle = 'float angleOf(float y, float x) { return x == 0.0 && y == 0.0 ? 0.0 / 0.0 : atan(y, x); }\n', text = FIELD_FS.E.replace(FIELD_LOOK_GLSL, () => angle + FIELD_LOOK_GLSL.replace(/\batan\(/g, 'angleOf(')), sh = shader(text), plain = shader(FIELD_FS.E), none = Object.assign(() => [0, 0, 0, 0], { size: [W, H] });
   assert.ok(text.split('angleOf(').length > 3, 'the looks ask for an angle');
   for (const [sig, law] of LAWS) for (const { id, look } of EQUATIONS) for (const dark of [true, false]) {
-    const set = setOn(sig, law, id), { piece: P, shows } = set, told = { ...pictureOf(set, dark), uAcross: shows, uCells: [W, H], uGrid: [0, 0, P.size / W, 0], uDark: dark ? 1 : 0, uDpr: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: none, uSlope: none };
+    const set = setOn(sig, law, id), { piece: P, shows } = set, told = { ...pictureOf(set, dark), uAcross: shows, uCells: [W, H], uGrid: [0, 0, P.size / W, 0], uDark: dark ? 1 : 0, uDpr: 1, uKinds: kindsOf(P), uKindCount: P.N, uField: none, uSlope: none, uSpread: () => [0.42, 0.31, 0.38, 0.9] };
     for (const s of [0.04, 0.29, 0.53, 0.81]) for (const upp of [1e-4, 0.1 * P.size]) {
       const [got, want] = [sh, plain].map((one) => { one.set({ ...told, uPhase: turnBy(TAU * s) }); return one.call('shown', [0.4 * P.size, 0.5 * P.size], P.N - 1, upp, 1, 1, 1); });
       assert.ok(got.every((v, e) => Math.abs(v - want[e]) < 1e-6), `${NAMES[look]} on ${sig} ${law || 'without a law'}, ${dark ? 'dark' : 'light'}, at ${s}: ${got} where nothing is, and ${want} on a card that has an angle for it`);

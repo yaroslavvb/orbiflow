@@ -29,7 +29,7 @@ function card() {
 const stepsOf = (set) => { const { field, give } = card(); give(set); field.take(set); return field.told().left; };
 const count = (list, name) => list.filter((n) => n === name).length;
 /** The passes that only read the state for the picture. */
-const READS = ['soft', 'power', 'crest', 'bend'];
+const READS = ['soft', 'power', 'crest', 'bend', 'spread'];
 
 test('the programs of an equation can be asked for before anybody has pressed the print, and are asked for once', () => {
   for (const id of EQUATION_IDS) {
@@ -142,8 +142,11 @@ test('a slider goes on from what is there: another size lays the state over, a n
   assert.equal(field.told().left, tighter.heals);
   const pool = setOf('pool');
   give(pool); field.take(pool); field.step({ whole: true }); did();
+  // (how deep the pool is, is the picture's to say; but how far its light is spread at that Depth is asked anew, once, and the water is as it was)
   field.take(setOf('pool', { shape: 0.7 }, pool)); field.step({ goesOn: true });
-  assert.deepEqual(did(), [], 'how deep the pool is, is the picture\'s to say');
+  assert.deepEqual(did(), ['spread']);
+  field.step({ goesOn: true }); field.step({});
+  assert.deepEqual(did(), []);
   assert.equal(field.isForming(), false);
 });
 
@@ -152,7 +155,7 @@ test('what is read off the state is read once for each state', () => {
   give(set); field.take(set); did();
   field.step({ goesOn: true });
   const first = did();
-  for (const name of ['power', 'crest', 'bend']) assert.equal(count(first, name), 1);
+  for (const name of ['power', 'crest', 'bend', 'spread']) assert.equal(count(first, name), 1);
   field.step({}); field.step({});
   assert.deepEqual(did().filter((n) => READS.includes(n)), []);
 });

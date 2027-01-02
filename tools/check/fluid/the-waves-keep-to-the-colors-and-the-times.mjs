@@ -2,7 +2,7 @@ import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, errors, openBare, pickPrint, state } from '../harness.mjs';
 import { carriedTo, onTurnsRow } from '../helpers/turn-law.mjs';
 import { EQUATION_IDS, toneOf } from '../../../src/fields.js';
-import { POOL, STILL } from '../../../src/field-look.js';
+import { OWN, POOL } from '../../../src/field-look.js';
 import { tcImages, tcParse } from '../../../src/tc-store.js';
 import { tcInk } from '../../../src/ink-palette.js';
 
@@ -30,7 +30,7 @@ async function lawOn(page, which, eq) {
   return readLaw(page, { pts, to, tau: gen.time / card.m, back: !!gen.back, ...(swaps ? inksOf(eq) : { inks: null }) });
 }
 /** The two inks of a law as the equation's look has them, and for the Pool the water that they are tints of. */
-const inksOf = (eq) => (eq === 'pool' ? { inks: [0, 1].map((c) => toneOf(4, true, tcInk(2, c))), water: { ...POOL.dark, still: STILL } } : { inks: [0, 1].map((c) => tcInk(2, c).a), water: null });
+const inksOf = (eq) => (eq === 'pool' ? { inks: [0, 1].map((c) => toneOf(4, true, tcInk(2, c))), water: { ...POOL.dark, weight: OWN } } : { inks: [0, 1].map((c) => tcInk(2, c).a), water: null });
 /** What a beat does by itself ("Coupled"): a place shows what it showed a beat ago, in the other color. */
 async function beatOn(page, eq) {
   const { width, height } = await page.evaluate(() => { const b = document.getElementById('stage2').getBoundingClientRect(); return { width: b.width, height: b.height }; }), pts = [];
@@ -50,12 +50,13 @@ const readLaw = (page, asked) => page.evaluate(async ({ pts, to, tau, back, inks
         return c;
       };
     };
-    // (of a color of the Pool: how much there is of either tint beside the water, which is three things that two ways out of gray tell, for one of them is 0.8; and the two exchanged)
+    // (of a color of the Pool: how much there is of either tint beside the water, which is three things that two ways out of gray tell, for the water's weight goes by that of the two, and so is found a little nearer each time; and the two exchanged)
     const light = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), stored = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055), by = (m, v) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
     const inWater = (c) => {
-      const { deep, pale, still } = water, q = by([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]], c.map((v) => light(v / 255))).map(Math.cbrt), [L, g, b] = by([[0.2104542553, 0.793617785, -0.0040720468], [1.9779984951, -2.428592205, 0.4505937099], [0.0259040371, 0.7827717662, -0.808675766]], q);
-      const l = Math.min(1, Math.max(0, (L - deep[0]) / (pale[0] - deep[0]))), paler = 1 - 0.65 * (l - still) ** 2, at = [g / paler, b / paler], own = [1, 2].map((k) => deep[k] + l * (pale[k] - deep[k])), [u, v] = inks.map((ink) => [ink[0] - at[0], ink[1] - at[1]]), r = [0, 1].map((k) => 0.8 * (at[k] - own[k])), D = u[0] * v[1] - u[1] * v[0];
-      const x = Math.max(0, (r[0] * v[1] - r[1] * v[0]) / D), y = Math.max(0, (u[0] * r[1] - u[1] * r[0]) / D), now = [L, ...[0, 1].map((k) => paler * (0.8 * own[k] + y * inks[0][k] + x * inks[1][k]) / (0.8 + x + y))];
+      const { deep, pale, still, weight } = water, q = by([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]], c.map((v) => light(v / 255))).map(Math.cbrt), [L, g, b] = by([[0.2104542553, 0.793617785, -0.0040720468], [1.9779984951, -2.428592205, 0.4505937099], [0.0259040371, 0.7827717662, -0.808675766]], q);
+      const l = Math.min(1, Math.max(0, (L - deep[0]) / (pale[0] - deep[0]))), paler = 1 - 0.65 * (l - still) ** 2, at = [g / paler, b / paler], own = [1, 2].map((k) => deep[k] + l * (pale[k] - deep[k])), [u, v] = inks.map((ink) => [ink[0] - at[0], ink[1] - at[1]]), D = u[0] * v[1] - u[1] * v[0]; let x = 0, y = 0;
+      for (let i = 0, all = 0; i < 40; i++) { const r = [0, 1].map((k) => weight * (at[k] - own[k] / (1 + all * all))); x = Math.max(0, (r[0] * v[1] - r[1] * v[0]) / D); y = Math.max(0, (u[0] * r[1] - u[1] * r[0]) / D); all += 0.5 * (x + y - all); }
+      const left = weight / (1 + (x + y) ** 2), now = [L, ...[0, 1].map((k) => paler * (left * own[k] + y * inks[0][k] + x * inks[1][k]) / (weight + x + y))];
       return by([[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.707614701]], by([[1, 0.3963377774, 0.2158037573], [1, -0.1055613458, -0.0638541728], [1, -0.0894841775, -1.291485548]], now).map((v) => v ** 3)).map((v) => 255 * stored(Math.min(1, Math.max(0, v))));
     };
     const BACK = [0.030, 0.035, 0.050], exchanged = (c) => {

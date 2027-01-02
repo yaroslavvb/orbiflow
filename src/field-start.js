@@ -9,7 +9,7 @@ const TAU = 2 * Math.PI, I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** So far from a center a place beside it lies: a part of a wave, of the way to the next center, and of that to the piece's middle. */
 const BESIDE = { wave: 0.35, next: 0.45, middle: 0.6 };
 /**
- * Where the waves begin, one place for each source of the surface (sourcesOf), at home: { x, tip (a cusp's), color (`colorOf`), arms, f (the source's number) }. A center whose turn costs nothing sends rings, and one whose turn costs
+ * Where the waves begin, one place for each source of the surface (sourcesOf), at home: { x, tip (a cusp's), color (`colorOf`), arms, f (the source's number), about (the center that the place is beside) }. A center whose turn costs nothing sends rings, and one whose turn costs
  * time alone a spiral with so many `arms`, about itself. About a center that changes the colors, or turns time round, each copy has a place of its own beside it, toward its middle: from the center itself the waves of two
  * colors would be alike everywhere, and no color would show. `bySide`: and so has one about which copies are turned over, where the surface has two sides (field-piece.js, twoSided). At the center itself the Pool's stir was given to the
  * one side alone and ended at the center's own mirrors: a small star on them. (The Rings begin on both sides there, and keep the center.)
@@ -23,7 +23,7 @@ export function stirsOf(P, sources, { wave, colorOf, bySide = false }) {
     if (s.tip) return base;                                              // (a place down the cusp)
     const T = toMiddle(kind, s.x), y = apply3(T, middle), a = Math.atan2(y[1], y[0]), next = Math.min(...sources.map((o) => (o === s || o.tip ? Infinity : farOf(kind, s.x, o.x))));
     const d = Math.min(BESIDE.wave * wave, BESIDE.next * next, BESIDE.middle * farOf(kind, s.x, middle)), r = kind === 'E' ? d : kind === 'H' ? Math.tanh(0.5 * d) : Math.tan(0.5 * d);
-    return { ...base, x: apply3(invIso(kind, T), pointOf(kind, r * Math.cos(a), r * Math.sin(a))) };
+    return { ...base, about: s.x, x: apply3(invIso(kind, T), pointOf(kind, r * Math.cos(a), r * Math.sin(a))) };
   });
 }
 
@@ -220,6 +220,8 @@ function straitsOf({ kind, walls }, dx) {
  * grew by up to three in a hundred a step, as the grid happened to lie: *632 with a mirror of half a period rose a billion times on one grid and stood on the next. The waves are twenty texels long and more, and feel nothing of it.
  */
 const CALM = 0.1;
+/** So far about a center that the crests go round about the Pool's light is out, in a stir's own width. */
+const ROUND = 1.5;
 /** `each(n, much)` for every texel about such a tip: its number, and how far into it that is, 0 to 1. (A sharp tip's water runs out: tipsOf.) */
 function aboutTips(P, sources, { w, h, x0, y0, dx }, each) {
   const { kind } = P;
@@ -240,7 +242,8 @@ function aboutTips(P, sources, { w, h, x0, y0, dx }, each) {
  * The Pool's stir on the grid, a tile for each color and way, and still water. At each place a drop, `wide` in the surface's measure, or a paddle that turns about it, with as many arms; `late` by a part of the period. The waves of a
  * copy whose time runs backwards are of the other way (field-equations.js). `much`: how strong a stir is, 1 where it does not say. `pins`: the stir, and how much more than elsewhere the water loses there at a step (or, below nothing, how much it is smoothed: aboutTips): down a cusp or a funnel, where the texels are too few for a wave, or the
  * piece is one or two of them wide and they tell one another, it runs out as on a beach; and how much its light is dimmed there, for by its second slope so few texels tell a wave badly, and the walls
- * showed as spokes. (Without the first the water of a cusp between two mirrors rose without end.)
+ * showed as spokes. (Without the first the water of a cusp between two mirrors rose without end.) And its light goes out over a center that the crests go round about, ROUND: what stirs the water there bends it far more than any wave does, and where a beat
+ * moves the colors on each such center was a white star with a dark hole in every petal.
  */
 export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, sources }) {
   const { w, h, x0, y0, dx, map } = G, { kind, kinds } = P, W = w * tiles * ways, pins = new Float32Array(4 * W * h), seen = [];
@@ -258,11 +261,17 @@ export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, source
       pins[o] += much * Math.cos(a); pins[o + 1] += much * Math.sin(a);
     }
   }
+  // (a paddle's, and where a beat moves more than two colors on that of every turn which moves them)
+  const out = new Float32Array(w * h), rounds = stirs.filter((s) => s.arms || (s.about && P.beats > 2)).map((s) => ({ ...s, x: s.about ?? s.x }));
+  for (const { x } of imagesOf(P, rounds, reachOf(P))) {
+    const z = placeOf(kind, x), far = ((3 * ROUND * wide) / unitAt(kind, z[0] ** 2 + z[1] ** 2)) * (kind === 'E' ? 1 : 1.6), from = (c, o) => Math.max(0, Math.floor((c - far - o) / dx)), to = (c, o, most) => Math.min(most, Math.ceil((c + far - o) / dx));
+    for (let j = from(z[1], y0); j < to(z[1], y0, h); j++) for (let i = from(z[0], x0); i < to(z[0], x0, w); i++) { const q = pointOf(kind, x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx), d = q ? farOf(kind, q, x) / (ROUND * wide) : 9; if (d < 3) out[j * w + i] = Math.max(out[j * w + i], Math.exp(-0.5 * d * d)); }
+  }
   const upHorn = P.hasIdeal ? hornsOf(P, sources, dx) : null, inTip = tipsOf(P, sources, dx), inStrait = straitsOf(P, dx);
-  if (upHorn || inTip || inStrait) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  if (upHorn || inTip || inStrait || rounds.length) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const a = x0 + (i + 0.5) * dx, b = y0 + (j + 0.5) * dx, x = map[4 * (j * w + i) + 3] < 0 ? null : pointOf(kind, a, b);
     if (!x) continue;
-    const up = Math.max(upHorn?.(x) ?? 0, inTip?.(x) ?? 0, inStrait?.(x, unitAt(kind, a * a + b * b) * dx) ?? 0), many = wave / (unitAt(kind, a * a + b * b) * dx), lost = 0.02 * clamp(9 - many, 0, 8) + 0.05 * up, dim = Math.max(clamp((10 - many) / 5, 0, 1), up);
+    const up = Math.max(upHorn?.(x) ?? 0, inTip?.(x) ?? 0, inStrait?.(x, unitAt(kind, a * a + b * b) * dx) ?? 0), many = wave / (unitAt(kind, a * a + b * b) * dx), lost = 0.02 * clamp(9 - many, 0, 8) + 0.05 * up, dim = Math.max(clamp((10 - many) / 5, 0, 1), up, out[j * w + i]);
     if (lost || dim) for (let t = 0; t < tiles * ways; t++) { const o = 4 * (j * W + t * w + i); pins[o + 2] = lost; pins[o + 3] = dim; }
   }
   aboutTips(P, sources, G, (n, much) => {

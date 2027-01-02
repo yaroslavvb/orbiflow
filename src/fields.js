@@ -15,7 +15,7 @@
 
 import { TC_PERIOD } from './tc-store.js';
 import { JET_INKS, swatchOf, tcInk } from './ink-palette.js';
-import { POOL, STILL } from './field-look.js';
+import { POOL } from './field-look.js';
 import { fieldPiece, gridOf, isSamePiece, sourcesOf } from './field-piece.js';
 import { besideOf, patchesOf, ringsOf, startOf, stirOf, stirsOf, tileOf } from './field-start.js';
 import { createStates, quantumGrid, quantumKeeps } from './field-quantum.js';
@@ -102,6 +102,15 @@ function watersOf(P) {
     return { waters, its: { ...P, n: all.length, kinds: P.kinds.map((k) => ({ ...k, p: all.map((i) => k.p[i % P.n] + P.n * Math.floor(i / P.n)), late: k.late && all.map((i) => k.late[i % P.n]) })) } };
   })();
 }
+/**
+ * What all the copies of the piece together make of the square of a wave that stands in it, x, and of that of one that is turned over, y: two numbers each. A copy that is later by a part of the round turns it by twice as much, so that nothing of it is left
+ * where a wall costs other than half a round. And nothing where a beat moves the colors on. (By it the card knows how much of the Pool's water stands in the whole picture, and in which phase: field-shaders.js, CREST.)
+ */
+function squaresOf({ N, kinds, beats }) {
+  const out = [0, 0, 0, 0];
+  if (beats < 2) for (const { t, r } of kinds) { const o = r ? 2 : 0; out[o] += Math.cos(2 * TAU * t) / N; out[o + 1] -= Math.sin(2 * TAU * t) / N; }
+  return out.map((v) => Math.round(1e6 * v) / 1e6);
+}
 const numbersOf = (list) => { const out = new Array(16).fill(0); list.forEach((four, i) => four.forEach((v, j) => { out[4 * i + j] = v; })); return out; };
 
 /**
@@ -133,7 +142,7 @@ export const EQUATIONS = [
       const list = (isTurned && kinds < 3) || (P.beats > 1 && kinds < 2) ? first.flatMap((s, i) => [s, besideOf(P, s, i)]) : first;
       return {
         wave, dx, dt: 1, ways, sides, tiles, its, waters, extra: [shape, 0], forms: Math.ceil((17.5 * wave) / way), lives: 0, rounds: TAU / turn,
-        num: numbersOf([[lost * Math.cos(turn), -lost * Math.sin(turn), lost * lost * Math.cos(2 * turn), -lost * lost * Math.sin(2 * turn)], [(way / dx) ** 2, 0.00625, (1.42 * way * way) / (wide * wide), 0.25], [held]]),
+        num: numbersOf([[lost * Math.cos(turn), -lost * Math.sin(turn), lost * lost * Math.cos(2 * turn), -lost * lost * Math.sin(2 * turn)], [(way / dx) ** 2, 0.00625, (1.42 * way * way) / (wide * wide), 0.25], [held], squaresOf(P)]),
         begin: (G) => stirOf(its, list, G, { wave, wide, tiles, ways, sides, sources }),
       };
     },
@@ -292,7 +301,7 @@ const inksSeen = ({ inks, seen, families, used, piece: { beats } }) => (beats > 
 const waterAt = (l, dark) => { const { deep, pale } = POOL[dark ? 'dark' : 'light']; return deep.map((v, i) => v + l * (pale[i] - v)); };
 /** The picture of a set in the mean, over all of a period and all of its inks: what a place shows where the copies are smaller than its pixels. The Pool's is that of still water, whatever its colors (field-look.js, netOf: what it gathers here it spreads there). */
 export function evenTone(set, dark) {
-  if (set.look === 4) return rgbOfLab(waterAt(STILL, dark));
+  if (set.look === 4) return rgbOfLab(waterAt(POOL[dark ? 'dark' : 'light'].still, dark));
   // (each: how many fields a color has, of those that are there. And families lie over one another, so that several are not as many times as light as one)
   const { look, K, extra, families, used, piece: { beats, of, n } } = set, theme = dark ? 'dark' : 'light', each = manyOf(used) / families, two = each > 1.5 ? 1 : 0, gems = beats > 1 ? (dark ? 1.3 : 1.08) : 1;
   const inks = inksSeen(set), much = look === 1 ? 0 : beats > 1 ? ((FAMILY[theme][look][two] * families) / K) * n ** -0.4 : MUCH[theme][look][two];
@@ -306,11 +315,11 @@ export function evenTone(set, dark) {
 }
 
 /**
- * An ink as the look's shader takes it (field-look.js): the Gems mix theirs as light; the Nets have its hue alone, that of its swatch in the card of "Time + Color", as strong as the water lets a tint be, and counted from the water's own: so a
- * line has just that hue, and every color is as strong as another (the water weighs 0.8 there, and a line about 1: pooled); the others lay it over the dark as it is, and by day take away what it takes away.
+ * An ink as the look's shader takes it (field-look.js): the Gems mix theirs as light; the Nets have its hue alone, that of its swatch in the card of "Time + Color", as strong as the water lets a tint be; the
+ * others lay it over the dark as it is, and by day take away what it takes away.
  */
 export function toneOf(look, dark, ink) {
-  if (look === 4) { const [, a, b] = labOf(swatchOf(ink)), [, p, q] = waterAt(0.5, dark), k = Math.min(1, POOL[dark ? 'dark' : 'light'].tint / Math.max(1e-6, Math.hypot(a, b))); return [k * a - 0.8 * p, k * b - 0.8 * q, 0]; }
+  if (look === 4) { const [, a, b] = labOf(swatchOf(ink)), k = Math.min(1, POOL[dark ? 'dark' : 'light'].tint / Math.max(1e-6, Math.hypot(a, b))); return [k * a, k * b, 0]; }
   return look === 1 ? ink.a.map(toLight) : dark ? ink.a : ink.a.map((v) => 1.02 - v);
 }
 /**
@@ -320,7 +329,7 @@ export function pictureOf(set, dark) {
   const { piece: { beats, step, size, of }, inks, look, K, families, seen, sides, used, wave, extra } = set, own = K / beats, backs = seen / sides, eight = (make) => Array.from({ length: 8 }, (_, i) => make(i));
   const list = Array.from({ length: 16 }, (_, tile) => tile).filter((tile) => (used >> tile) & 1).map((tile) => [tile, tile % families % own, Math.floor(tile / families) % backs]);
   return {
-    uLook: look, uWave: wave, uPiece: size, uExtra: [extra?.[0] ?? 0, extra?.[1] ?? 0], uGoldless: of > 3 ? 1 : 0, uEven: evenTone(set, dark), uMean: look === 1 ? [0, 1, 2].map((e) => meanOf(inksSeen(set).map(({ a }) => a[e]))) : [0, 0, 0],
+    uLook: look, uWave: wave, uPiece: size, uExtra: look === 4 ? [extra[0], POOL[dark ? 'dark' : 'light'].much * (extra[0] / equationOf('pool').shape.value) ** 0.8] : [extra?.[0] ?? 0, extra?.[1] ?? 0], uGoldless: of > 3 ? 1 : 0, uEven: evenTone(set, dark), uMean: look === 1 ? [0, 1, 2].map((e) => meanOf(inksSeen(set).map(({ a }) => a[e]))) : [0, 0, 0],
     uInks: K, uWays: seen, uUsed: used, uMany: list.length, uFields: list, uFamilies: [families, beats, step, own],
     uBeats: eight((b) => [Math.cos((TAU * b) / beats), -Math.sin((TAU * b) / beats), (b * step) % K]), uTone: eight((i) => toneOf(look, dark, inks[i % inks.length])),
   };
