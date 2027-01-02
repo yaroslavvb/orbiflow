@@ -56,8 +56,8 @@
   "made": {
     "flow": 1,
     "solver": {
-      "src/fluid-shaders-sim.js": "f5c7d2871d",
-      "src/fluid-shaders-common.js": "6ceaef60ae",
+      "src/fluid-shaders-sim.js": "d8e8b552fa",
+      "src/fluid-shaders-common.js": "c2cfdf010d",
       "src/fluid-shaders-fold.js": "521315cff9",
       "src/fluid-shaders-parts-h.js": "87db5eef3c",
       "src/fluid-shaders-flow-h.js": "ffce37e6ae",
@@ -65,17 +65,17 @@
       "src/fluid-far-gl.js": "b8d949bbdd",
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
-      "src/fluid-gl-step.js": "224de7642b",
+      "src/fluid-gl-step.js": "d03af6fedc",
       "src/fluid-substeps.js": "5bbf50d2cb",
       "src/fluid-quality.js": "7a9e86e845",
       "src/fluid-cusp-gl.js": "692c564fda",
-      "src/fluid-cusp-shaders.js": "8597b95e62",
+      "src/fluid-cusp-shaders.js": "2ecaa1aa3d",
       "src/fluid-cusp-splats.js": "d5726b211f",
-      "src/fluid-cusp-step.js": "93721e9a22",
-      "src/fluid-gl-splats.js": "17b6cf3d8a",
+      "src/fluid-cusp-step.js": "5b743d96b4",
+      "src/fluid-gl-splats.js": "4a73683b41",
       "src/fluid-hold-gl.js": "02d532ed68",
       "src/fluid-hold-shaders.js": "5118eac084",
-      "src/plan-fluid-step.js": "123138149d",
+      "src/plan-fluid-step.js": "886e2d43ac",
       "src/fluid-turn-film.js": "c995d78077",
       "src/fluid-turn-gl.js": "f8c156696d",
       "src/fluid-turn-shaders.js": "4a0c535708",
@@ -801,6 +801,6 @@
         "change": 0.004
       }
     },
-    "same": "the eighth release (Hub #680 to #691, #698): what the fluid lays and carries beside a film, a step in every picture on a phone, and no flow. All 102 solved once by the page before and by this one on an M5, and they are the same to the byte"
+    "same": "the ink alone is read otherwise (Hub #687, Fri 1 Jan 2027): in one pass that reads it sharp, in place of two soft ones. The flow is the same: two of the flows, solved twice by the page before and twice by this one, lie 2 to 33 % apart between the pages, 13 on the average, and 4 to 29 % between two solves of one page, 16 on the average"
   }
 }
