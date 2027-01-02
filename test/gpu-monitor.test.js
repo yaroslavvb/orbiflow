@@ -117,6 +117,18 @@ test('a fence that the card has passed tells the page\'s line how far that is, a
   given = 30; its.push(); other._signalAll(); assert.deepEqual([looks.size, told], [0, []]); its.poll(clock); assert.deepEqual(told, [30]);
 });
 
+// (each such look is a question to the process that draws, and the page stands until that has come to it: 4 ms each on a tab's first press. rhythm.js, begunLate)
+test('by itself a tracker has its fences looked at between two pictures in Chrome, and never in WebKit', () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  try {
+    for (const [vendor, asked] of [['Google Inc.', 1], ['Apple Computer, Inc.', 0]]) {
+      Object.defineProperty(globalThis, 'navigator', { value: { vendor }, configurable: true });
+      const looks = new Set(), line = { end: () => 1, cameTo: () => {}, isFenced: (look) => looks.add(look) }, tracker = createGpuFenceTracker(makeMockGl(), { line });
+      tracker.push(); assert.equal(looks.size, asked, vendor);
+    }
+  } finally { if (was) Object.defineProperty(globalThis, 'navigator', was); else delete globalThis.navigator; }
+});
+
 test('createGpuFenceTracker: tracks inFlight & age non-blockingly, flushes once per push, evicts overflow & stale fences', () => {
   let clock = 1000;
   const gl = makeMockGl();
