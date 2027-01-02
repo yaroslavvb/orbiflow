@@ -55,8 +55,9 @@ export function monitorOnBeats(mon, { hz = 60, div = 1, direct = false } = {}) {
  * page would send: sent(reason), or hide(ms), which says 'hidden' so long after the last beat; show(ms): it is in sight again.
  * byHand(ms): a picture that the hand draws at its own event, so long after the last beat (the scrubber of the Unfold).
  * asked(): how many frames the meter itself waits for; they come with the beats.
+ * The beats begin a second after the page has opened. `hand`: when the last hand before them was on it (long ago, if it is not said; 0: none since it opened).
  */
-export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.', inFocus = true, hidden = false, hz = 60, div = 1 } = {}) {
+export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.', inFocus = true, hidden = false, hz = 60, div = 1, hand = -Infinity } = {}) {
   let now = 1000, handover, clock, draw, end, frames = [];
   const heard = {}, stubs = {
     navigator: { userAgent, vendor, maxTouchPoints: 0 },
@@ -79,7 +80,7 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
     createFrameEndClock: (ended) => ({ arm(n) { end = () => ended(n, now); }, after(fn) { fn(); }, close() {} }),
   });
   const ink = { setTransform() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, measureText: (s) => ({ width: 6 * s.length }), clearRect() {}, fillText() {} };
-  let logger = null, stream = 'pattern', drawn = {}, fenced = 0, handT = 0;
+  let logger = null, stream = 'pattern', drawn = {}, fenced = 0, handT = hand;
   const meter = createPageMeter({
     host: 'localhost', fpsCanvas: { getContext: () => ink, clientWidth: 412 }, getMotionPacer: () => pacer, isDark: () => false, getTimes: () => null, getSkipLog: () => logger,
     onEndPatternStreak() {}, handAt: () => handT,

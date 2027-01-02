@@ -7,16 +7,18 @@
 // hotspot. Nobody saw one of them. Every such stretch was without the focus, its beats 80 to 135 ms apart, and the script
 // under 8 ms.
 //
-// So from the first beat like that on, what the monitor would be told waits here, in its order. If the page then hears that
-// it is hidden, it was the covered clock, and the monitor is told no more of those pictures than their numbers. If none comes
-// for a second, it was something else, a page that was stuck, and the monitor hears all of it as it was, that much later. What
-// was lost before the clock slowed is told at once, as ever.
+// So from the first beat on that comes so late with nothing of the page's own in its way, what the monitor would be told waits
+// here, in its order. If the page then hears that it is hidden, it was the covered clock, and the monitor is told no more of
+// those pictures than their numbers. If none comes for a second, it was something else, and the monitor hears all of it as it
+// was, that much later. What was lost before the clock slowed is told at once, as ever. And a page that is stuck says so: it is
+// called late, or is long at its picture, and the beat after that is no covered clock's.
 //
-// And if a beat comes at its usual pace the window came free again, or the page was stuck. Until Thu 31 Dec 2026 all of it was
-// told then as lost: 113 stretches and 3,050 pictures of his laptop's week, and not one with him there. Now three such beats on
-// end and more, each within the 140 ms, are the covered clock's too, unless the card was two pictures behind in one of them.
-// One and two are not known from a stop of the page's own, which comes with the focus too, and stay counted. And so does
-// whatever a hand was on: a wheel needs no focus, and what it turns is in sight.
+// And if a beat comes at its usual pace the window came free again, and nobody tells the page so. Until Thu 31 Dec 2026 all of it
+// was told then as lost: 113 stretches and 3,050 pictures of his laptop's week. Now three such beats on end and more, each within
+// the 140 ms and with the card not two pictures behind, are the covered clock's too, where nobody is there: the page has no focus,
+// and no hand has been on it for a minute. (So far the daily tracker goes too. A wheel needs no focus, and what it has turned he
+// looks at. Somebody may look without a hand, which no page can know: the same beats came three times in 4.8 hours with the focus,
+// and 45 times in 6.8 hours without it and without a hand, 23 to 30 Dec.) One and two stay counted.
 
 import { REST_MS } from './vsync.js';
 import { SIXTIETH } from './meter-words.js';
@@ -24,6 +26,7 @@ import { SIXTIETH } from './meter-words.js';
 const SLOW_MS = 75, SLOW_FIRST_MS = 140;  // between two beats of the covered clock; the first gap of a stretch is no longer than the second of them
 const DELAY_MS = 1050;                    // Chrome's second between the cover and its word for it, and a frame
 const MANY = 3;
+const THERE_MS = 60000;                   // for so long after a press or a wheel, and after the page has opened, he is there still
 
 /** Chrome's engine on a Mac: only there has the telemetry shown such a clock. */
 export function slowsWhenCovered(nav = typeof navigator !== 'undefined' ? navigator : null) {
@@ -33,7 +36,7 @@ export function slowsWhenCovered(nav = typeof navigator !== 'undefined' ? naviga
 
 /**
  * The monitor `mon` with those beats kept from it, where the browser has such a clock (`on`; elsewhere the monitor as it is).
- * `inFocus()`: has the page the focus; `handAt()`: when a hand last pressed or wheeled on it. And three words more than the monitor's:
+ * `inFocus()`: has the page the focus; `handAt()`: when a hand last pressed or wheeled on it (0, the page's opening, until one has). And three words more than the monitor's:
  * holding(), whether something waits; inTurn(fn, lineMs), which calls fn at once, or with what waits, in its place (`lineMs`: so long a
  * picture has stood in the card's line by now); and away(now), which lets go of what waits. onTold() is called when what waited has been
  * told, and onFree() when it was let go because the window came free.
@@ -41,10 +44,11 @@ export function slowsWhenCovered(nav = typeof navigator !== 'undefined' ? naviga
 export function createCoveredClock(mon, { on = slowsWhenCovered(), inFocus = () => document.hasFocus(), handAt = () => 0, onTold = () => {}, onFree = () => {} } = {}) {
   if (!on) return { ...mon, holding: () => false, inTurn: (fn) => fn() };
   const held = [];                                    // the beats that wait, the oldest first: { t, calls, pictures }
-  let telling = false, timer = 0, beatT = 0;
+  let telling = false, timer = 0;
+  let beatT = 0, busyMs = 0;                          // the newest beat, and how long after its time the page was at it, called late or long at its picture (Infinity: it is not through with that yet)
   let since = 0, line = 0;                            // of the stretch that waits: the time of its first beat, told or not, and the card's line in it at the longest
   let letGo = 0;                                      // the pictures' times that nobody saw go by
-  let drawn = -1, drawnT = 0, scriptMs = Infinity;    // the picture drawn last: its number, its time, and how long its script took (Infinity: not known yet)
+  let drawn = -1, drawnT = 0;                         // the picture drawn last: its number and its time
   const holding = () => held.length > 0 && !telling;
   const inTurn = (fn, lineMs = 0) => (holding() ? (line = Math.max(line, lineMs), held[held.length - 1].calls.push(fn), false) : fn());
 
@@ -66,15 +70,15 @@ export function createCoveredClock(mon, { on = slowsWhenCovered(), inFocus = () 
     }
     mon.away(now);
   }
-  /** Was it a covered window that has come free, what waited until a beat at the usual pace came? */
-  const wasCovered = () => held.length >= MANY && held[held.length - 1].t - since <= DELAY_MS && line < 2 * SIXTIETH && held.every((beat) => beat.gap <= SLOW_FIRST_MS);
+  /** Was it a covered window that has come free, what waited until the beat of time `t` came at the usual pace? */
+  const wasCovered = (t) => held.length >= MANY && held[held.length - 1].t - since <= DELAY_MS && line < 2 * SIXTIETH && held.every((beat) => beat.gap <= SLOW_FIRST_MS) && t - handAt() > THERE_MS;
 
   function clock(t, restedMs = 0, waitedMs = 0) {
-    const gap = t - beatT, slow = beatT > 0 && gap >= SLOW_MS && scriptMs < SIXTIETH && !(restedMs > REST_MS) && !inFocus() && !(handAt() > beatT);
-    beatT = t;
+    const gap = t - beatT, slow = beatT > 0 && gap >= SLOW_MS && busyMs < SIXTIETH && !(restedMs > REST_MS) && !inFocus() && !(handAt() > beatT);
+    beatT = t; busyMs = waitedMs;
     clearTimeout(timer);
     if (held.length) {
-      if (gap < SLOW_MS && wasCovered()) { letGoOf(t); onFree(); }
+      if (gap < SLOW_MS && wasCovered(t)) { letGoOf(t); onFree(); }
       else tell(slow ? t - DELAY_MS : Infinity);      // (what has waited for longer than Chrome's second was slow for another reason)
     }
     if (!slow || (!held.length && gap > SLOW_FIRST_MS)) return mon.clock(t, restedMs, waitedMs);
@@ -92,12 +96,12 @@ export function createCoveredClock(mon, { on = slowsWhenCovered(), inFocus = () 
       held[held.length - 1].pictures.push([stream, t, hz, every, direct]);
       inTurn(() => mon.frame(stream, t, hz, every, direct));
     } else s = mon.frame(stream, t, hz, every, direct);
-    if (s !== drawn) { drawn = s; drawnT = t; scriptMs = Infinity; }
+    if (s !== drawn) { drawn = s; drawnT = t; busyMs = Infinity; }
     return s;
   }
 
   function ended(s, at, note, drawT, start, end) {
-    if (s === drawn) scriptMs = drawT === drawnT && start <= end ? end - start : at - drawnT;
+    if (s === drawn) busyMs = at - beatT;
     if (!holding()) return mon.ended(s, at, note, drawT, start, end);
     const words = note ? note() : '';                 // (what the page was doing then)
     return inTurn(() => mon.ended(s, at, () => words, drawT, start, end));
