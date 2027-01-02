@@ -274,8 +274,8 @@ function card(S, { w = 2048, h = 1536, alpha = true, antialias = true } = {}) {
     },
     fenceSync: () => made({}), clientWaitSync: (f, flags, wait) => { assert.equal(wait, 0); return gl.ready ? 'is' : 'not yet'; },
     getBufferSubData(k, at, bytes) {
-      const { strip } = gl.bound.pack; S.reads.push({ at: S.at, gray: strip[0], looks: bytes.length / gl.each });
-      for (let i = 0; i < bytes.length; i++) bytes[i] = i % 4 === 3 ? 255 : strip[Math.floor(i / gl.each)];
+      const { strip = [0] } = gl.bound.pack; S.reads.push({ at: S.at, gray: strip[0], looks: bytes.length / gl.each });      // (a buffer that nothing was read into is empty)
+      for (let i = 0; i < bytes.length; i++) bytes[i] = i % 4 === 3 ? 255 : strip[Math.floor(i / gl.each) || 0];
     },
   };
   const made = (o) => { gl.alive.add(o); return o; }, gone = (o) => gl.alive.delete(o);
@@ -291,12 +291,11 @@ test('the card\'s own copy of a WebGL picture comes some frames later, and leave
   frames(1); assert.deepEqual(seen, [[4096, 30]], 'the picture of its own frame');
   // the least of the mips that has 32 px each way: 1536 halved five times is 48
   assert.deepEqual(gl.sizes, [[6, 'rgba8', 2048, 1536]]);
-  const asked = gl.asked;
   for (let i = 0; i < 5; i++) { look.look((p) => seen.push(p[0])); frames(4); }
-  assert.equal(gl.asked, asked, 'getError waits for the card: once for a size');
   assert.equal(gl.sizes.length, 1); assert.equal(seen.length, 6);
   gl.drawingBufferWidth = 1376; gl.drawingBufferHeight = 1032; look.look((p) => seen.push(p[0])); frames(4);
-  assert.deepEqual(gl.sizes[1], [6, 'rgba8', 1376, 1032]); assert.ok(gl.asked > asked); assert.equal(seen.length, 7);
+  assert.deepEqual(gl.sizes[1], [6, 'rgba8', 1376, 1032]); assert.equal(seen.length, 7);
+  assert.equal(gl.asked, 0, 'getError waits for the card: it is never asked for a picture that has come');
   assert.equal(gl.alive.size, 3, 'one texture, one framebuffer and one buffer: what the old size had is given back');
   assert.equal(createCardLook(card(S, { w: 31, h: 900 })).look(assert.fail), false, 'too small to look at');
   const solid = card(S, { alpha: false }); createCardLook(solid).look(() => {}); assert.equal(solid.sizes[0][1], 'rgb8', 'a canvas with no alpha is copied to a texture with none');
@@ -313,22 +312,31 @@ test('what a look at a new size needs is made as the next picture begins, and no
   const see = (look) => () => assert.ok(look.look((p) => seen.push(p[0])));
   for (const antialias of [true, false]) {
     const gl = card(S, { antialias }), look = createCardLook(gl); seen.length = 0; gl.gray = 40; gl.errors = ['left by others'];
-    picture(see(look)); assert.deepEqual([gl.sizes.length, gl.asked], [0, 0], 'in the middle of a picture nothing is asked, and the look is let go');
+    picture(see(look)); assert.equal(gl.sizes.length, 0, 'in the middle of a picture the look is let go');
     picture(); assert.deepEqual([gl.sizes.length, gl.bound], [1, THEIRS], 'the next begins with it');
-    const asked = gl.asked, alive = gl.alive.size;
+    const alive = gl.alive.size;
     for (let i = 0; i < 30; i++) picture();
-    picture(see(look)); picture(see(look)); assert.deepEqual([gl.sizes.length, gl.asked], [1, asked + 1], 'the hand finds it there; whether the card took the first look is asked once, as the picture after that begins');
+    picture(see(look)); picture(see(look)); assert.equal(gl.sizes.length, 1, 'the hand finds it there');
     for (let i = 0; i < 4; i++) picture();
-    assert.deepEqual([seen, gl.asked], [[40, 40], asked + 1]); assert.ok(gl.alive.size > alive, 'a buffer for the strips');
+    assert.deepEqual([seen, gl.asked], [[40, 40], 0], 'and the card is asked nothing: what others have left wrong is none of its business'); assert.ok(gl.alive.size > alive, 'a buffer for the strips');
     // another size, and one more before the next picture has begun: made once, for the picture as large as it is by then
     gl.drawingBufferWidth = 1376; gl.drawingBufferHeight = 1032;
     picture(() => { see(look)(); gl.drawingBufferWidth = 1032; gl.drawingBufferHeight = 1376; see(look)(); });
     picture(); assert.deepEqual(gl.sizes.slice(1), antialias ? [[6, 'rgba8', 1032, 1376]] : [], 'the small picture is as large as before');
   }
-  // one that the card refuses is known at the next picture's beginning, and that canvas is looked at the old way from then on
-  const no = card(S), refused = createCardLook(no);
-  picture(see(refused)); picture(() => { no.errors = ['INVALID_OPERATION']; see(refused)(); }); picture();
-  assert.equal(refused.look(assert.fail), false); assert.equal(no.alive.size, 0);
+});
+
+// (the page stands for that question behind all that the card was given before it, and after the press of a tab that is the dearest pictures there are: 0.1 s on the mini's M4, Sat 2 Jan 2027)
+test('whether the card refused a look is asked where the first one into a new texture comes back black, and never else: such a canvas is looked at the old way from then on', (t) => {
+  const S = screen(t), seen = [], frames = (n) => { for (let i = 0; i < n; i++) S.frame(); };
+  // a picture may be black: it is believed, and asked about once
+  const night = card(S), look = createCardLook(night);
+  for (let i = 0; i < 3; i++) { look.look((p) => seen.push(p[0])); frames(4); } assert.deepEqual([seen, night.asked], [[0, 0, 0], 1]);
+  // a card that will not copy a picture so large leaves the buffer as it was. It never goes into one that has an older picture in it, though that is as large
+  const no = card(S), refused = createCardLook(no); no.gray = 50; refused.look((p) => seen.push(p[0])); frames(4); assert.deepEqual([seen.length, seen.at(-1), no.asked], [4, 50, 0]);
+  no.drawingBufferWidth = 2050; no.errors = ['OUT_OF_MEMORY']; no.readPixels = () => {};
+  assert.ok(refused.look(assert.fail)); assert.deepEqual(no.sizes.map(([levels, , w]) => [levels, w]), [[6, 2048], [6, 2050]]); frames(4);
+  assert.deepEqual([no.asked, no.alive.size, refused.look(assert.fail)], [1, 0, false], 'nothing of it is handed on, and all that it held is given back');
 });
 
 test('a picture that is not antialiased is made small as it is copied, and the painter has all of its state again', (t) => {
@@ -367,7 +375,8 @@ test('a card that is taken away and given back is looked at again; one that cann
   gl.lost = false; gl.gray = 12; assert.ok(look.look((p) => seen.push(p[0]))); for (let i = 0; i < 4; i++) S.frame();
   assert.deepEqual(seen, [12]); assert.equal(gl.sizes.length, 2);
   const no = card(S), refused = createCardLook(no);
-  no.errors = [0, 'INVALID_OPERATION'];      // (nothing left by others, then its own)
+  no.errors = ['INVALID_OPERATION']; no.readPixels = () => {};
+  assert.ok(refused.look(assert.fail)); for (let i = 0; i < 4; i++) S.frame();
   assert.equal(refused.look(assert.fail), false); assert.equal(no.alive.size, 0);
   const asked = no.asked; assert.equal(refused.look(assert.fail), false); assert.equal(no.asked, asked);
   for (let i = 0; i < 5; i++) S.frame();

@@ -256,6 +256,9 @@ export function createCardLook(gl) {
     if (is === gl.ALREADY_SIGNALED || is === gl.CONDITION_SATISFIED) {
       const own = s.w * s.h * 4, bytes = new Uint8Array(own * s.looks.length);
       keeping(() => { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, s.buffer); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes); });
+      // (a card that refused a step of it has left the buffer as empty as it was, and the meter would go by a black picture. So it is asked for an error where the first look into a new texture comes back black, and never else: until Fri 1 Jan 2027 twice for each size, as the next pictures began. After the press
+      //  of a tab that is behind the dearest pictures there are, and the page stood for it for up to 0.1 s on an M4)
+      if (s.isFirst && isBlack(bytes.subarray(0, own)) && errorOf(gl) !== gl.NO_ERROR) { stop(); return false; }
       s.looks.forEach(({ done, ground }, k) => done(shrink(bytes.subarray(k * own, (k + 1) * own), s.w, s.h, { ground })));
     }
     return waiting.length > 0;
@@ -267,9 +270,8 @@ export function createCardLook(gl) {
     open = null;
     ask();
   }
-  // (isTried: a look has been taken into the texture of now, and whether the card refused it has been asked for)
-  let isTried = true;
-  function refuses() { if (!off && !gl.isContextLost() && errorOf(gl) !== gl.NO_ERROR) stop(); }
+  let isTried = true;                                        // (a look has been taken into the texture of now)
+  const isBlack = (bytes) => bytes.every((v, i) => i % 4 === 3 || v === 0);
   /** The texture for a picture of cw by ch px: as large as that where it is antialiased, for WebGL gives such a one in no other size, or else FIRST px whatever its size. */
   const textureFor = (cw, ch) => (antialias || Math.min(cw, ch) < FIRST ? { all: true, a: cw, b: ch } : { all: false, a: FIRST, b: FIRST });
   function fit({ all, a, b }) {
@@ -290,15 +292,11 @@ export function createCardLook(gl) {
     if (!whole) into = attach(gl.DRAW_FRAMEBUFFER, into || gl.createFramebuffer(), 0);
   }
   const isFitting = ({ a, b }) => !!tex && tw === a && th === b;
-  /**
-   * The texture for the picture as large as it is now, behind what others have left wrong on this context: what is wrong from there on is wrong with a look. Both are for a quiet moment (card-line.js, early): a question in the middle of a picture stands
-   * for all that the card was given before it, and a texture that is left for the look after this one is made in a hand's stroke.
-   */
+  /** The texture for the picture as large as it is now. It is for a quiet moment (card-line.js, early): one that is left for the look after this one is made in a hand's stroke. */
   function ready() {
     if (off || gl.isContextLost()) return;
     const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight, its = textureFor(cw, ch);
     if (!(Math.min(cw, ch) >= SIZE) || isFitting(its)) return;
-    while (!gl.isContextLost() && errorOf(gl) !== gl.NO_ERROR) { /* what others left */ }
     close();
     keeping(() => fit(its));
     isTried = false;
@@ -318,9 +316,10 @@ export function createCardLook(gl) {
       keeping(() => {
         W = cw; H = ch;
         if (!open) {
-          open = spare.find((x) => x.w === w && x.h === h) || { buffer: null, w, h };
+          // (the first has a buffer of its own, which is empty: isBlack)
+          open = (isTried && spare.find((x) => x.w === w && x.h === h)) || { buffer: null, w, h };
           if (open.buffer) spare.splice(spare.indexOf(open), 1);
-          open.looks = [];
+          open.looks = []; open.isFirst = !isTried; isTried = true;
         }
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
@@ -336,8 +335,6 @@ export function createCardLook(gl) {
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, open.looks.length * w * h * 4);
         open.looks.push({ done, ground });
       });
-      // (once for each size. A card that refused a step would show the meter a black picture)
-      if (!isTried) { isTried = true; theLine.early(refuses); if (off) return false; }
       for (let i = spare.length - 1; i >= 0; i--) if (spare[i].w !== w || spare[i].h !== h) gl.deleteBuffer(spare.splice(i, 1)[0].buffer);
       if (last || open.looks.length === STRIP) close();
       return true;
