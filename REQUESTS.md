@@ -38981,6 +38981,7 @@ His answer to the question under "Drawn flat, worn anywhere" (the entry of 00:10
 - *7:* eight of them in steps of .02 and .05, three under a Twist: nothing leaps, also where an arm becomes two. A Cut moves nothing on `2345`, `3333`, `22222` and `223∞`. Where eyes stand in the middles of hexagons (`oo`, `o2`) a Cut does move them.
 - *4 and 6:* on strips, rosettes and the roundest balls too. *5:* `print=triskele`. *9:* a name and nothing else. The list of prints fits a phone upright and on its side.
 - In Chromium with a software renderer: some forty views (seven charts, the Surface of `632`, both themes, `442` and `3333` under a drag): no pop and no ghost on `3333`.
+- The browser's sections "the page opens in the Jets, the Jets head the list" (12 of 12) and "the print is chosen from a list: prints and cuts" (22 of 22, the Pinwheels' among them), and the 11 checks of the rosettes' own section.
 - *8 and 10:* one budget. It goes through the exposure and the meters of every print of strands.
 
 **Not tried.** His devices, Safari, a real graphics card: nothing is known of its speed there. What is left is `QUEUE.md`, item 83.
