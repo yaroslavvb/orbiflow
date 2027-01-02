@@ -89,16 +89,20 @@ for (const pointerType of ['mouse', 'touch', 'pen']) test(`under a ${pointerType
   held(turns(600), 'and comes to rest');
 });
 
-// (a figure opens on the side that the eye sees, and what there is to make for its other side takes 2.5 million lines of script: under the hand that was some in each of its pictures, for seventy thousand)
-test('turned round by a hand, the figure has its other side made once it rests, and nothing of that while the hand turns it', (t) => {
-  const { parts, fire, turns } = openSurface(t), n = { asked: 0, made: 0 }, at = (x) => ({ clientX: x, clientY: 300 }); let isRound = false;
-  parts.loop.torusPrint = { looksRound: () => { n.asked++; const was = isRound; isRound = false; return was; } }; parts.print = { makeOpening: () => { n.made++; } };
-  turns(40); n.asked = 0;
-  fire('pointerdown', at(400)); turns(1, () => fire('pointermove', at(410)));
-  turns(30, (k) => { isRound ||= k === 9; fire('pointermove', at(420 + 9 * k)); });
+// (a figure opens on the side that the eye sees, and what there is to make for its other side takes 2.5 million lines of script: under the hand that was some in each of its pictures, for seventy thousand. With a print that runs every turn is a picture, and the stage
+// is never idle: until Sat 2 Jan 2027, before it was live, nothing was made there. That the page itself has it by then: test/open-side-page.test.js)
+for (const [print, runs] of [['a print that stands', false], ['a print that runs', true]]) test(`turned round by a hand, the figure in ${print} has its other side made once it rests, and nothing of that while the hand turns it, or holds it still`, (t) => {
+  const { page, parts, stage, fire, turns } = openSurface(t), n = { asked: 0, made: 0 }, at = (x) => ({ clientX: x, clientY: 300 }), go = (k, hand = () => {}) => turns(k, (i) => { if (runs) page.pane.dirty3 = true; hand(i); }); let isRound = false;
+  parts.loop.torusPrint = { looksRound: () => { n.asked++; return isRound; } }; parts.print = { makeOpening: () => { n.made++; } };
+  go(40); n.asked = 0;
+  fire('pointerdown', at(400)); go(1, () => fire('pointermove', at(410)));
+  go(30, (k) => { isRound ||= k === 9; fire('pointermove', at(420 + 9 * k)); }); go(40);
   assert.deepEqual(n, { asked: 0, made: 0 }, 'under the hand');
-  fire('pointerup', at(690)); turns(400);
-  assert.ok(n.asked > 0 && n.made === 1, `and once it rests: ${JSON.stringify(n)}`);
+  fire('pointerup', at(681)); go(400);
+  assert.deepEqual(n, { asked: 1, made: 1 }, 'once it rests, and once');
+  // (an eye that is set, by a key or a link, has turned it too; and where it is the same side there is nothing to make)
+  isRound = false; stage.view = { ...stage.view, az: 1 }; stage.request(); go(20);
+  assert.deepEqual(n, { asked: 2, made: 1 });
 });
 
 test('a wheel over the figure, and a figure made anew in one turn or in every turn', (t) => {
