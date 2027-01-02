@@ -342,6 +342,22 @@ test('a snapshot is as fine as the highest level has it, however far its card is
   } finally { theLine.cameTo(theLine.end()); delete globalThis.WebGL2RenderingContext; S.restore(); }
 });
 
+// (the size of a canvas is a question to the card, and the page stands behind all that the card was given before: fluid-gl-canvas.js)
+test('a picture that another level makes coarser has its size before the card is given anything of it, at rest and while a slider has the piece of another shape', () => {
+  for (const isSlid of [false, true]) {
+    const S = jetsOn('oo', { geom: () => chartGeom('disc', 1600, 900) }), canvas = document.createElement('canvas'), told = [], { drawArrays } = S.gl;
+    try {
+      for (let i = 0; i < 4; i++) S.picture();
+      const wide = canvas.width; let width = wide;
+      Object.defineProperty(canvas, 'width', { configurable: true, get: () => width, set(px) { if (px !== width) told.push('size'); width = px; } });
+      S.gl.drawArrays = (...a) => { if (told.at(-1) !== 'passes') told.push('passes'); drawArrays.call(S.gl, ...a); };
+      S.at.level = 1; if (isSlid) S.slide('Length', S.c.len * 1.03);
+      assert.equal(S.picture().shows, isSlid ? 1 : 0);
+      assert.deepEqual([width < wide, told], [true, ['size', 'passes']], isSlid ? 'under a slider' : 'at rest');
+    } finally { S.restore(); }
+  }
+});
+
 test('what cannot be shown so keeps the old way: the lowest level of quality, the ink over Swirls, the Ripples, the Waves; and a machine that has no room for it', () => {
   for (const [says, sig, how] of [['the lowest level', 'oo', { level: 2 }], ['the Ripples', 'oo', { programme: 'waves' }], ['the Waves', 'oo', { programme: 'fields' }], ['the ink over Swirls', 'oo', { print: 'clocks' }], ['the flag', 'oo', { flag: false }]]) {
     if (how.flag === false) setFlags({ 'fluid.slideShown': false });

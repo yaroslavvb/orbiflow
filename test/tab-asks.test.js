@@ -41,6 +41,8 @@ test('from the press of the Surface\'s tab to the third picture after it the car
   const LIST = [
     ['laptop', '#k=3333&print=jets', SIZE('fluid-gl')], ['laptop', '#k=2222&print=jets', SIZE('fluid-gl')], ['laptop', '#k=432&print=jets', SIZE('fluid-gl')], ['laptop', '#k=*442&print=fields', SIZE('fields-gl')],
     ['laptop', '#k=23∞&print=weave', SIZE('chain-gl')], ['laptop', '#k=432&print=clocks', []], ['laptop', '#k=23∞&print=quotient', []],
+    // (a torus wears its picture as a strip, which has a size of its own: torus-raster.js, rasterBox)
+    ['laptop', '#k=o&print=jets', SIZE('fluid-gl')],
     // (behind the figure the Pattern's own painter was made ready for a hand, and had its canvas's size with the third picture: page-draw2.js, isCardTaken)
     ['laptop', '#k=3333&print=clocks', SIZE('clocks')],
     ['pixel-10', '#k=2222&print=jets', SIZE('fluid-gl')], ['pixel-10', '#k=432&print=clocks', []],

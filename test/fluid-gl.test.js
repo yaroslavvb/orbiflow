@@ -30,7 +30,8 @@ import { readCuspCadence } from '../src/fluid-gl-cusps.js';
 import { createFluidBloomPass, BLOOM_SHADERS } from '../src/fluid-bloom-gl.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
-import { INK_H_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { INK_H_FS, INK_H_RIBBON_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { ADVECT_DYE_MIDWAY_FS, MACCORMACK_DYE_MIDWAY_FS } from '../src/fluid-shaders-sim.js';
 import { jetWellPresets } from '../src/jet-wells.js';
 import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, doCut, doJoin, setLen, setTw, refresh, shift, settle } from '../src/model.js';
@@ -2852,6 +2853,23 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     clearForcedKnobs();
     env.restore();
   }
+});
+
+// (his first press of the Surface's tab in a visit had them begun among the dearest pictures there are: src/fluid-gl-compile.js, canBeWorn)
+test('what lays and carries the finer ink of a closed figure is made while the page rests, where the card has such ink to give, and for a piece of the hyperbolic plane alone', async (t) => {
+  t.mock.method((await import('../src/card-programs.js')).theLinks, 'isFull', () => false);
+  const made = (gpuClass, sig) => {
+    const env = createMockWebGL2Env({ fboFloatComplete: true }), seen = new Set(), own = env.gl.shaderSource.bind(env.gl), worn = [INK_H_RIBBON_FS, ADVECT_DYE_MIDWAY_FS, MACCORMACK_DYE_MIDWAY_FS];
+    env.gl.shaderSource = (s, src) => { const whole = wholeText(src); if (worn.includes(whole)) seen.add(whole); return own(s, src); };
+    try {
+      const f = createFluidGL(env.overlayCanvas, { gpuClass }), m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), chart = d.kind === 'H' ? 'disc' : 'plane';
+      f.setVisible(true); f.setDomain(d, { preserve: false, burst: false });
+      for (let i = 0; i < 60; i++) f.render({ W: 600, H: 450, dpr: 1, chart, picToDom: picToDomMatrix(m, d) });
+      return seen.size;
+    } finally { env.restore(); }
+  };
+  assert.deepEqual(['desktop_high', 'desktop_igpu', 'tablet_high', 'mobile_mid'].map((gpuClass) => made(gpuClass, '3333')), [3, 0, 0, 0]);
+  assert.equal(made('desktop_high', '2222'), 0, 'a flat figure wears the ink that the Pattern has');
 });
 
 test('Tier 2 displayFilter:bilinear under perf.governor keeps zoomGL and DYE_RES stable on 3*3', () => {
