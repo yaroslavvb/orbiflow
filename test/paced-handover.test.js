@@ -212,7 +212,7 @@ test('native lag counts only prior draw and queue time inside the wait, excludin
   b.beat(124, 12);
   b.drain();
   loop.close();
-  assert.deepEqual(times, [[100, 0, 0], [108, 11, 9, 4, 3], [124, 12, 12, 0, 0]]);
+  assert.deepEqual(times, [[100, 0, 0], [108, 11, 9, 4, 3, 11], [124, 12, 12, 0, 0, 12]], 'and how late the frame was in all');
 });
 
 test('a picture of another loop than the page\'s own is timed as well, and the frame that waits for it says so: the Swirls and Draw at rest', t => {
@@ -231,13 +231,11 @@ test('a picture of another loop than the page\'s own is timed as well, and the f
   loop.request('drag'); b.beat(140); b.drain(); loop.armFrameEnd(n++, 140); end();
   loop.close();
   assert.deepEqual(ended, [[0, 104, 100, 101, 104], [1, 111, 108, 108, 111], [2, 129, 116, 116, 129], [3, 132, 124, 129, 132], [4, 135, 132, 132, 135], [5, 140, 140, 140, 140]], 'each with its frame, and from when to when it was drawn');
-  assert.deepEqual(times, [[100, 1, 1], [108, 0, 0], [116, 0, 0], [124, 5, 5, 5, 0], [132, 0, 0], [140, 0, 0]], 'the long one was at work for 5 ms of the next');
+  assert.deepEqual(times, [[100, 1, 1], [108, 0, 0], [116, 0, 0], [124, 5, 5, 5, 0, 5], [132, 0, 0], [140, 0, 0]], 'the long one was at work for 5 ms of the next');
 });
 
-test('in WebKit, where a frame has the time at which it began, what held it is told from when it was due: a beat after the one before, or after the page had asked for it', t => {
-  const b = browser(t), times = [], was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  Object.defineProperty(globalThis, 'navigator', { value: { vendor: 'Apple Computer, Inc.', userAgent: '' }, configurable: true });
-  t.after(() => was ? Object.defineProperty(globalThis, 'navigator', was) : delete globalThis.navigator);
+test('what held a frame is told from when it was due, a beat after the one before or after the page had asked for it, and not from its own time: in WebKit that is when it began, and in Chrome the last refresh before a long draw was over', t => {
+  const b = browser(t), times = [];
   const loop = createFrameLoop({
     onHandoverEvent: (...args) => times.push(args.map(ms => +ms.toFixed(1))), onClockEvent() {}, pacer: { div: () => 1, hz: () => 60 },
     beforeFrame(ts) {
@@ -253,7 +251,7 @@ test('in WebKit, where a frame has the time at which it began, what held it is t
   b.advance(400);                              // (nothing waits for a frame meanwhile)
   loop.request('drag'); b.beat(690); b.drain();
   loop.close();
-  assert.deepEqual(times, [[183.3, 0, 0], [200, 0, 0], [236, 0, 0, 13.3, 5], [252, 0, 0], [690, 0, 0]]);
+  assert.deepEqual(times, [[183.3, 0, 0], [200, 0, 0], [236, 0, 0, 13.3, 5, 19.3], [252, 0, 0], [690, 0, 0]]);
 });
 
 test('cancellation, stopping, and stale posted tasks leave no extra ticks or handovers', t => {

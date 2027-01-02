@@ -36,8 +36,8 @@ function play({ hz, seconds = 20, hand = () => 3, script = () => 2, card = () =>
     looksUntil(t);
     look(t + 0.1);
     m.clock(t);
-    // (what of the draw before ran on past the time at which this frame was due: loop.js)
-    if (last && t - last - P >= 1.5) m.overlap(t, Math.max(0, Math.min(to, t) - Math.max(from, last + P)), 0);
+    // (what of the draw before ran on past the time at which this frame was due, and how late it was in all: loop.js)
+    if (last && t - last - P >= 1.5) m.overlap(t, Math.max(0, Math.min(to, t) - Math.max(from, last + P)), 0, t + h - last - P);
     last = t;
     if (pics.length) m.handed(t, h, 0.1);
     free = t + h;
@@ -96,6 +96,21 @@ test('and it is laid to what held it up: the page\'s own drawing, the card, or n
   ]) for (const hz of [60, 120]) {
     const { by } = play({ hz, ...o, ...(o.card ? { card: o.card(hz) } : {}) }), all = Object.values(by).reduce((sum, n) => sum + n, 0);
     assert.ok(all > 30 && by[want] >= 0.95 * all, `${hz} Hz, ${name}: ${JSON.stringify(by)}`);
+  }
+});
+
+test('beside a slow card the page\'s script is called what held a picture only where it held it for longer than the card did', () => {
+  // (each picture takes the card 20 ms, or 4, beside a script of 2 to 12 ms and of 22. Until Sat 2 Jan 2027 every loss was the script's from 8 ms of it on, held or not: 563 of 567 beside one of 8.5 ms at 120 Hz, where that script loses nothing with a card of 4 ms)
+  for (const hz of [60, 120]) for (const ms of [2, 5, 7, 8.5, 10, 12, 22]) {
+    const [slow, fast] = [20, 4].map((card) => { const { by, says } = play({ hz, script: () => ms, card: () => card }); return { by, all: Object.values(by).reduce((sum, n) => sum + n, 0), says }; });
+    if (ms <= 12) assert.ok(slow.all > 150 && slow.by.gpuBackpressure >= 0.99 * slow.all, `${hz} Hz, ${ms} ms of script beside a card of 20: ${JSON.stringify(slow.by)}`);
+    if (fast.says > 0) assert.ok(fast.by.cpuJs >= 0.99 * fast.all, `${hz} Hz, ${ms} ms beside a card of 4: ${JSON.stringify(fast.by)}`);
+    assert.equal(fast.says > 0, hz === 120 ? ms >= 10 : ms >= 22, `${hz} Hz, ${ms} ms beside a card of 4: ${fast.says} lost`);
+  }
+  // (and where the hand-over tells of it, and not the clock: the card is through just before the next refresh, and the frame that waited for that has too little time left)
+  for (const [hz, ms, n, card] of [[120, 5, 20, 16], [60, 10, 2, 24]]) {
+    const { by } = play({ hz, script: () => ms, card: oneIn(n, card) }), all = Object.values(by).reduce((sum, k) => sum + k, 0);
+    assert.ok(all > 15 && by.gpuBackpressure >= 0.99 * all, `${hz} Hz, ${ms} ms of script, one picture in ${n} takes the card ${card}: ${JSON.stringify(by)}`);
   }
 });
 

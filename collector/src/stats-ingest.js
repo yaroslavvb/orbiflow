@@ -499,7 +499,7 @@ function sanitizePresentation(p) {
  * `onsetPictures`, `freezePictures`, `coveredPictures` and `missedPictures` are what no count of skips holds, and `pictureMs` is the time that
  * a picture has on that screen, 16.67 on one of 60 or 120 Hz (since 24 Dec 2026: formatUncounted in the same file).
  * `popRule` is what `pops` counts, as `skipRule` is for the skips (popRuleOf in stats-episodes.js says the two), and `causeRule`
- * how `skipBreakdown` lays the skips to their causes: 2, since January 2027, by each late picture's own numbers, where an episode
+ * how `skipBreakdown` lays the skips to their causes: 2, since January 2027, by what held each late picture's own frames, where an episode
  * without it gave the script every loss that had a slow frame near it (CAUSE_RULE in the same file).
  */
 function sanitizeSkipAccount(raw, diagRaw = {}) {

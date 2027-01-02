@@ -16,7 +16,6 @@ import {
   lastWork,
 } from './ahead.js';
 import { createFrameEndClock as defaultCreateFrameEndClock, defaultMaxClockHz } from './vsync.js';
-import { begunLate } from './rhythm.js';
 import { perf as defaultPerf, readRealNow } from './perf.js';
 import { defineFlag, flag } from './flags.js';
 
@@ -133,21 +132,20 @@ export function createFrameLoop(initialOpts = {}) {
   function bindAheadHooks() {
     if (hooksBound) return;
     hooksBound = true;
-    const isTimeOfBeginning = begunLate();
     if (typeof hookHandover === 'function' && onHandoverEvent) {
       hookHandover((t, lateMs, rafLagMs) => {
         lastHandoverT = t;
         lastHandoverMs = lateMs;
         if (!onHandoverEvent) return;
-        // (since when the frame had been due. In Chrome that is its own time, however late it begins. In WebKit its time is when it began, rhythm.js, and it was due a beat after the one before it, or after the page had asked for it again)
-        const due = isTimeOfBeginning && t === beatT && beatWas > 0 ? Math.min(t, beatWas + beatRested + 1000 / (pacer?.hz?.() || 60)) : t;
+        // (since when the frame had been due: a beat after the one before it, or after the page had asked for it again. Its own time may be later. In WebKit that is when it began, rhythm.js, and Chrome gives a frame that was asked for only as a long draw was over the time of the last refresh)
+        const due = t === beatT && beatWas > 0 ? Math.min(t, beatWas + beatRested + 1000 / (pacer?.hz?.() || 60)) : t;
         // End at native entry even when the old callback is rescued
         // before the new one runs. Keep the later post-commit wait separate.
         const until = t + rafLagMs;
         if (until - due >= 1.5 && rafLagMs <= lateMs) {
           takeTimes(beatWas);
           onHandoverEvent(t, lateMs, rafLagMs,
-            overlap(drawStart, drawEnd, due, until), overlap(drainStart, drainEnd, due, until));
+            overlap(drawStart, drawEnd, due, until), overlap(drainStart, drainEnd, due, until), t + lateMs - due);
         } else onHandoverEvent(t, lateMs, rafLagMs);
       });
     }

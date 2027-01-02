@@ -90,12 +90,12 @@ function lastTimes(size) {
 /** Tell a listener, where there is one. What it throws is its own. */
 const tell = (fn, info) => { if (typeof fn === 'function') { try { fn(info); } catch { /* ignore */ } } };
 
-/** An entry of the monitor's log: what the witnesses said of the draws about `s`, and the words that tell it. (`own`: the skips of it that are the screen's own; `under`: what the Mac's compositor had of a core as they came. `over` and the five after it: what its late pictures say of themselves, late-picture.js; `isCards` and `hasWaited`, in WebKit: whether its fences say that it was the card's, and whether a frame had waited for it.) */
+/** An entry of the monitor's log: what the witnesses said of the draws about `s`, and the words that tell it. (`own`: the skips of it that are the screen's own; `under`: what the Mac's compositor had of a core as they came. `over` and the seven after it: what its late pictures say of themselves, late-picture.js; `isCards` and `hasWaited`, in WebKit: whether its fences say that it was the card's, and whether a frame had waited for it.) */
 const newEntry = (s, at) => ({
   id: 0, at, anchor: s, first: s, last: s, kinds: [], refreshes: 0, cause: '', note: '', whys: [],
   handedMs: 0, shownMs: 0, clockMs: 0, beatMs: 0, workMs: 0, budgetMs: 0, gpuMs: 0, gpuQueueMs: 0, handMs: -1,
   shown: false, open: false, n: 0, lost: 0, own: 0, under: null, nth: 0, clockTiming: null,
-  over: null, ownMs: -1, usualQueueMs: 0, compiled: false, fboAlloc: false, isCards: null, hasWaited: false, isAsked: false,
+  over: null, ownMs: -1, late: 0, isHeld: false, usualQueueMs: 0, compiled: false, fboAlloc: false, isCards: null, hasWaited: false, isAsked: false,
   _fromClock: false, _isRun: false, _isSmall: false, _inTime: 0, _clockCounted: 0, _gpuShown: 0,
   _primaryCause: null, _countedN: 0, _countedRefreshes: 0,
 });
@@ -190,6 +190,7 @@ const told = (e) => {
   if (e.gpuMs > 0) o.gpuMs = e.gpuMs;
   if (e.gpuQueueMs > 0) { o.gpuQueueMs = e.gpuQueueMs; o.usualQueueMs = e.usualQueueMs; }
   if (e.ownMs >= 0) o.ownMs = e.ownMs;
+  if (e.isHeld) o.isHeld = true;
   if (e.isCards === false) o.isCards = false;
   if (e.hasWaited) o.hasWaited = true;
   if (e.compiled) o.compiled = true;
@@ -533,7 +534,6 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   function lose(kind, s, ms, info = null, timed = true, force = false) {
     if (!(ms > 0) || !has(s) || !linked[s % ring] || pos[s % ring] <= GRACE_FRAMES) return false;
     if (!force && byPage(kind) && trusted()) { if (timed) wait[s % ring] += ms; return false; }      // (the browser's own times are the count)
-    if (byBeginning && kind === 'late' && info?.fromClock) info.hasWaited = waitedForCard(s);
     noteLateCard(kind, s, info);
     return book(kind, s, ms, info, timed);
   }
@@ -546,19 +546,19 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   function noteLateCard(kind, s, info) {
     if (!(s - cardLateAt > MERGE_FRAMES)) return;
     const byItself = kind === 'gpu' && info?.isCards !== false;
-    const waited = byBeginning ? kind === 'late' && info?.fromClock && waitedForCard(s) : atWork[s % ring] || (has(s + 1) && atWork[(s + 1) % ring]);
+    const waited = byBeginning ? kind === 'late' && info?.fromClock && info.hasWaited : atWork[s % ring] || (has(s + 1) && atWork[(s + 1) % ring]);
     if (!byItself && !waited) return;
     for (let k = s; k > s - 3; k--) if (has(k) && work[k % ring] > THROUGH_MS) return;
     cardLate++; cardLateAt = s;
   }
   /**
-   * In WebKit a frame begins when the card is through. So it was the card that held picture `s` up if it was at work with the one
-   * before until about then, and for a refresh at the least. Where it had long been idle, WebKit was late by itself (rhythm.js: one
-   * frame in twenty of a scroll on his iPad), or the page was held.
+   * In WebKit a frame begins when the card is through. So it was the card that held the frame of time `t` up if it was at work with
+   * picture `s`, the one before, until about then, and for a refresh at the least. Where it had long been idle, WebKit was late by itself
+   * (rhythm.js: one frame in twenty of a scroll on his iPad), or the page was held.
    */
-  function waitedForCard(s) {
+  function waitedForCard(s, t) {
     const step = acc.step();
-    return card.lagOf(s - 1) >= Math.max(0.9 * step, tRaf[s % ring] - place[(s - 1) % ring] - 0.75 * step);
+    return byBeginning && card.lagOf(s) >= Math.max(0.9 * step, t - place[s % ring] - 0.75 * step);
   }
   /**
    * The picture drawn last was begun while the card was still at work with the one before it, a painter's fence says
@@ -804,6 +804,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
           } else if (beatA === t) timing.callback = 'none';
           const over = pictures.heldBy(serial);
           if (over) timing.over = over;
+          info.hasWaited = lostMs > 0 && waitedForCard(serial - 1, t);
         }
         if (clockGap >= clockLimit) slip('late', serial, Math.max(1, Math.round(clockGap / Math.max(T, floorMs)) - (floorMs > d * T ? 1 : d)), info);
         lose('late', serial, lostMs, info);
@@ -951,7 +952,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       const begunLateMs = t - refT, telling = LATE_SHARE * effDrawBeat + coarseTimerMs;      // (from the same lateness on as ever, so that builds can be set side by side)
       if (begunLateMs > 0.25 && since > telling) recordWebkitBegunLate(serial, t, begunLateMs, lateMs, telling);
     }
-    const info = () => ({ handedMs: lateMs, rafLagMs, over: pictures.overlapOf(t) }), told = () => ms > 0 && lose('late', serial, ms, info());
+    const info = () => ({ handedMs: lateMs, rafLagMs, over: pictures.overlapOf(t), hasWaited: waitedForCard(serial, t) }), told = () => ms > 0 && lose('late', serial, ms, info());
     if (t - tRaf[i] > 1.6 * effDrawBeat) return told();
     if ((div > 1 || floorMs > T) && handMs[i] >= 0 && lateMs <= 0.5 * effDrawBeat) return told();
     answers.push(lateMs);
@@ -1276,7 +1277,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
         const frameClockRelay = typeof isFrameClockActive === 'function'
           ? !!isFrameClockActive()
           : (typeof window !== 'undefined' && window?.__ssFrameClock?.mode === 'relay' && !!window.__ssFrameClock?.running);
-        if (serial - lastHanded > 90 || (byBeginning && (div > 1 || frameClockRelay))) lose('work', s, acc.over(w), info, false);
+        const isDirect = serial - lastHanded > 90;
+        if (isDirect && info.drawTimes) { takenAt[i] = tRaf[i]; pictures.overlap(tRaf[i], info.drawTimes.draw, 0, w); }      // (drawn in the browser's own frame it goes over as that ends: late by all that it took)
+        if (isDirect || (byBeginning && (div > 1 || frameClockRelay))) lose('work', s, acc.over(w), info, false);
       } else {
         // When Element Timing is trusted, keep the work witness in `beside` and queue fallback loss in `wait[]` so
         // if Element Timing stops arriving or skips 4+ frames (shown-gap), severe frame work overruns are still counted.
@@ -1382,10 +1385,11 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   /** What the late pictures of an entry say of themselves (late-picture.js), of each number the most. Asked again until those around them are drawn too. */
   function askPictures(e) {
     if (e.isAsked) return e;
-    const byFrame = classifySyncCause(e) === 'clock';
+    const inTime = trust ? inTimeMs(Math.max(floorMs, (1000 * div) / hz)) : 0;
     for (let s = e.first; s <= e.last; s++) if (acc.lostAt(s) > 0) {
-      const said = pictures.ask(s, byFrame);
+      const said = pictures.ask(s, inTime);
       if (said.ownMs > e.ownMs) e.ownMs = said.ownMs;
+      if (said.late > e.late) { e.late = said.late; e.isHeld = said.isHeld; }
       if (said.lineMs >= e.gpuQueueMs) { e.gpuQueueMs = said.lineMs; e.usualQueueMs = said.usualMs; }
       e.compiled ||= said.compiled; e.fboAlloc ||= said.fboAlloc;
     }

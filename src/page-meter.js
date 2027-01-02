@@ -596,8 +596,8 @@ export function createPageMeter(deps) {
   // (frames drawn ahead, frame clock, and post-frame end clock are owned by loop.js)
   loop.configure({
     perf,
-    onHandoverEvent: (t, late, rafLagMs, drawMs, drainMs) => {
-      if (drawMs >= 0) syncMon.overlap(t, drawMs, drainMs);
+    onHandoverEvent: (t, late, rafLagMs, drawMs, drainMs, sinceDue) => {
+      if (drawMs >= 0) syncMon.overlap(t, drawMs, drainMs, sinceDue);
       // ahead.js reports the next beat before running its draws. An older
       // beat cannot belong to the current serial, even if its callback is late.
       if (t > syncSerialT && late >= 0) noteFrameStage(syncSerial, t + late, HANDED);
