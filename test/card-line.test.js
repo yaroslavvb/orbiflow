@@ -106,6 +106,10 @@ test('a question that nobody waits for is asked as a picture begins that finds t
   assert.deepEqual(asked.splice(4), ['under marks']);
   // where no picture comes any more it is asked by itself
   picture(3, () => line.whenFree(ask('at rest'))); go(33); assert.equal(asked.length, 4); go(45); assert.deepEqual(asked.slice(4), ['at rest']);
+  // and where nobody says how far the card is, as the next picture begins (WebKit: gpu-monitor.js)
+  const mute = lineOn(); mute.picture(3, () => mute.line.whenFree(ask('mute'))); assert.equal(asked.length, 5);
+  mute.go(17); mute.picture(3, () => assert.deepEqual(asked.slice(5), ['mute']));
+  mute.line.hush(); for (let i = 0; i < 4; i++) { mute.go(17); mute.picture(3); } assert.equal(mute.line.isHushed(), false, 'and nobody is quiet after the third picture of a press');
 });
 
 test('no rest is a picture that takes the page long, nor a card that a fence says to be at work', () => {

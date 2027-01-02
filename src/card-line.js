@@ -40,6 +40,7 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
   let given = 0, done = 0, known = 0, before = 0, last = 0, beganAt = -Infinity, drewAt = -Infinity, firstAt = NaN, gapMs = 0, patientTill = 0, timer = null, away = () => false;
   let isAtPicture = false, endedAt = -Infinity;
   let hushed = null;                            // (after a press, `from`: { left, till, isComing }, how many pictures are still to be drawn, and until when it goes on at the most)
+  let isTold = false;                           // (does anybody say how far the card has come?)
   // (two pictures with a rest between them lie apart for want of anything to draw. A phone that had gone from the Surface to the Commas and to the Scrolls, with nothing in motion, asked for the programs of these a second later than it could have, for the two before lay .4 s apart: test/rooms-page.test.js)
   const pageRests = () => rested() > STILL_MS, stillMs = () => (pageRests() ? STILL_MS : Math.max(STILL_MS, 2 * gapMs));
   // (no rest is a picture that takes the page long, which was given to the card just now: until Thu 31 Dec 2026 that went by when it had begun, and at the end of one that had stood for 0.1 s the meter asked for errors, behind all of its passes. Nor is it one where a fence says that the card is at work
@@ -50,9 +51,10 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
   /** Are there fences that the card has not come to? (They are looked at here, between two pictures of whoever put them there.) */
   function isAtWork() { for (const look of [...fences]) if (!look()) fences.delete(look); return fences.size > 0; }
   /**
-   * Has the last of them said that it is through? Not every painter puts one behind what it draws (the marks over the Jets are laid by one that does not), so it is enough that none is left, and that the last one was put in the last picture.
+   * Has the last of them said that it is through? Not every painter puts one behind what it draws (the marks over the Jets are laid by one that does not), so it is enough that none is left, and that the last one was put in the last picture. Where nobody says so (gpu-monitor.js, WebKit) it is taken to be
+   * through with the last picture as the next one begins, as for any that can wait.
    */
-  const isThrough = () => known === given || (!isAtWork() && known > last);
+  const isThrough = () => !isTold || known === given || (!isAtWork() && known > last);
   /** A picture begins some time after a press: what is left of the hush, or null. */
   function hushAt(at) {
     if (hushed.isComing()) return at - hushed.from > HUSH_MS ? null : hushed;
@@ -111,7 +113,7 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
     end: () => given,
     cameTo(n) { done = Math.max(done, n); known = Math.max(known, n); },
     /** Somebody has put a fence there: `look()` says of all that the card has come to how far that was (cameTo), and whether there are others still (gpu-monitor.js). */
-    isFenced(look) { fences.add(look); },
+    isFenced(look) { isTold = true; fences.add(look); },
     /** While the card is at something long (`fn`) a question would wait for all of that: nothing is asked before it is through. */
     holdWhile(fn) { away = fn; },
     /** fn() is called as each picture begins, where the card is not away. */

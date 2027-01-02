@@ -27,8 +27,8 @@ import { theLine } from './card-line.js';
 import { mayDrawFirst, turnsOf } from './first-draw.js';
 import { GLSL_HEAD, QUAD_VS, cleanupStagedPrograms, createGlBuffer, deletePrograms, finalizeReadyBatch, fitTarget, safeDel, stageProgramSpecs, errorOf } from './gl-utils.js';
 
-/** A picture of four pixels, for all of the way once (ahead); and so long at the most waits the question whether the card has refused a step of it, where it has gone the way before, ms. */
-const TRIAL = Object.freeze({ size: 4, to: [1, 0, 0, 1], mid: [2, 2], where: [0, 0, 4, 4], ground: [0, 0, 0] }), ASK_MS = 1000;
+/** A picture of four pixels, for all of the way once (ahead). */
+const TRIAL = Object.freeze({ size: 4, to: [1, 0, 0, 1], mid: [2, 2], where: [0, 0, 4, 4], ground: [0, 0, 0] });
 const RUN_MS = 100;        // pictures no farther apart than this are a run, and with no other for so long the last one is fetched by itself (no sooner: the page draws the print once more in the frame that this wakes, and were that still the run, it would wake itself for ever)
 
 const held = new WeakMap();
@@ -147,15 +147,13 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p);
-    // (asked once for each size: a card that refused a step would dress the figure in black. Where it has gone the way before that is for want of room alone, and the question waits until it is answered at once)
-    if (untried) { untried = false; if (isSure) theLine.whenFree(refuses, ASK_MS); else refuses(); if (off) return null; isSure = true; }
+    // (asked once for each size: a card that refused a step would dress the figure in black. Where it has gone the way before that is for want of room alone, and the question waits for the next picture's beginning)
+    if (untried) { untried = false; if (isSure) theLine.early(refuses); else refuses(); if (off) return null; isSure = true; }
     held.set(it.worn, { w: W, h: H, px });
     return it.wear;
   }
   function refuses() { if (gl && errorOf(gl) !== gl.NO_ERROR) { off = true; leave(); } }
-  function rest() { landed()?.(); }
-  /** No other has followed it for so long: it is put on once the card is through with it. (Until Thu 31 Dec 2026 at once; and as a figure came for the first time, with programs that the card had never drawn with, the page stood for all of them: 0.12 and 0.18 s of the tests' iPad) */
-  const putOn = () => theLine.whenFree(rest, RUN_MS);
+  const rest = () => landed()?.();
 
   /** The ground, and the picture where it lies on it, as a 2D canvas draws them. */
   function laid(lay) {
@@ -203,7 +201,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     // (asked before the figure takes the one before: a question to this context would wait until it has)
     ask(lay);
     coming = { worn, wear };
-    timer = setTimeout(putOn, RUN_MS);
+    timer = setTimeout(rest, RUN_MS);
     wearLast?.();
     return true;
   }

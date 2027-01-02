@@ -2,13 +2,15 @@
 
 import { nowMs } from './browser.js';
 import { theLine } from './card-line.js';
+import { begunLate } from './rhythm.js';
 
 const GPU_QUERY_RING_SIZE = 4;
 const GPU_MS_HISTORY_SIZE = 64;
 const HOOK_STATE_PROP = '__fnGpuMonitorHooks';
 
-/** Track GPU command-queue depth across frames using a bounded ring of WebGL2 fence syncs. (`end`: how far the page's line to its card went behind each. Who asks something of that card goes by it: card-line.js) */
-export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 1000, now = nowMs, line = theLine } = {}) {
+/** Track GPU command-queue depth across frames using a bounded ring of WebGL2 fence syncs. (`end`: how far the page's line to its card went behind each. Who asks something of that card goes by it: card-line.js. `mayLook`: another
+ * look at one costs the page nothing. In WebKit it is a question itself, for which the page stands until the process that draws has come to it: 4 ms each after the press of a tab, on the mini's M4) */
+export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 1000, now = nowMs, line = theLine, mayLook = !begunLate() } = {}) {
   const cap = Math.max(2, Math.round(maxInFlight) || 12);
   const ring = Array.from({ length: cap }, () => ({ sync: null, submittedAt: 0, end: 0 }));
   let gl = targetGl || null;
@@ -75,7 +77,7 @@ export function createGpuFenceTracker(targetGl, { maxInFlight = 12, staleMs = 10
     if (count >= cap) retireOldest();
     const idx = (head + count) % cap;
     ring[idx].sync = sync; ring[idx].submittedAt = tNow; ring[idx].end = line.end();
-    line.isFenced(tellLine);
+    if (mayLook) line.isFenced(tellLine);
     count += 1; fenceSeq += 1;
     return true;
   }

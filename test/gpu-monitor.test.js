@@ -112,6 +112,9 @@ test('a fence that the card has passed tells the page\'s line how far that is, a
   given = 20; tracker.push(); clock += 501;
   assert.deepEqual([isAtWork(), told], [false, [7, 12]], 'an old one is given up, and the card may be anywhere');
   tracker.push(); tracker.onContextLost(); assert.equal(isAtWork(), false, 'nor does the page wait for a context that was taken away');
+  // (in WebKit the page stands for each look at one: the line is told what the painter finds of its own accord, and has none to look at)
+  const other = makeMockGl(), its = createGpuFenceTracker(other, { now: () => clock, line, mayLook: false }); looks.clear(); told.length = 0;
+  given = 30; its.push(); other._signalAll(); assert.deepEqual([looks.size, told], [0, []]); its.poll(clock); assert.deepEqual(told, [30]);
 });
 
 test('createGpuFenceTracker: tracks inFlight & age non-blockingly, flushes once per push, evicts overflow & stale fences', () => {

@@ -52,12 +52,16 @@ test('from the press of the Surface\'s tab to the third picture after it the car
     // (behind the figure the Pattern's own painter was made ready for a hand, and had its canvas's size with the third picture: page-draw2.js, isCardTaken)
     ['laptop', '#k=3333&print=clocks', SIZE('clocks')],
     ['pixel-10', '#k=2222&print=jets', SIZE('fluid-gl')], ['pixel-10', '#k=432&print=clocks', []],
-    // (in WebKit the figure has the picture of a flow as bytes, and the way was gone for the first time with the second and the third that it wore: canvas-bytes.js, ahead)
-    ['ipad-chrome', '#k=3333&print=jets', SIZE('fluid-gl')],
   ];
   // (a press that comes straight to the key. Under a mouse that rests there before, the stage makes its first draws, up to a quarter of a second each on a card that is new to them, and where the card is at one as the button comes down the press asks for the size of the Surface's canvas as it always did)
   const got = await Promise.all(LIST.map(([device, address]) => asks(address, '--device', device, '--hover', '0')));
   assert.deepEqual(got.map((visit, i) => [...LIST[i].slice(0, 2), visit.errors, said(visit)]), LIST.map(([device, address, its]) => [device, address, [], its]));
+});
+
+test('on an iPad, whose figure has the picture of a flow as bytes, no error and no program is asked for with the second and the third that it wears: that way is gone once before the press', async () => {
+  // (in WebKit another size of a canvas is no question, and the Surface's has its own in the press: page-boot.js, askAhead. The stand-in card is asked for it all the same)
+  const got = await Promise.all(['#k=3333&print=jets', '#k=2222&print=jets', '#k=432&print=jets'].map((address) => asks(address, '--device', 'ipad-chrome', '--hover', '0')));
+  assert.deepEqual(got.map((visit) => [visit.errors, said(visit)]), got.map(() => [[], ['the press: the size of the canvas on c3', ...SIZE('fluid-gl')]]));
 });
 
 test('and so on the way back to the Pattern, and as another surface is chosen with the Surface in front', async () => {
