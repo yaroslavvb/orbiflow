@@ -85,7 +85,8 @@ section('his notes of Sat 12 Dec 2026, 21:50 ("I also want to highlight all the 
     await P.waitForFunction(() => !window.orbiflow.tc().info.wait, null, { timeout: 15000 }).catch(() => null);
     await P.evaluate(() => window.orbiflow.tcCard('color'));
     await waitFrames(P, 8);
-    const n = await P.locator('#tc-pop .tc-gen').count();
+    // (the mirrors stand first; under them the surface's two translations, which are steps and no lines)
+    const n = await P.evaluate(() => window.orbiflow.tc().card.gens.filter((g) => g.what === 'mirror').length);
     const masks = [];
     for (let i = 0; i < n; i++) {
       await P.hover(`#tc-pop .tc-gen[data-gen="${i}"] .tc-what`);

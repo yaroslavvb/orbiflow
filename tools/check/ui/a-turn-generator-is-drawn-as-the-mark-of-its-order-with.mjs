@@ -25,7 +25,7 @@ section('his notes of Fri 11 Dec 2026, 15:37 and 18:26 ("use the crystallographi
   // about the mark, and in how many places a circle through the middle of its tails meets it; which way the generator carries a point of the picture near the mark, by the page's own map of it (`carry`); and how many parts the mark in the row has.
   const rowsOf = async (pg) => {
     const out = [];
-    const n = await pg.locator('.tc-gen').count();
+    const n = await pg.evaluate(() => window.orbiflow.tc().card.rev.length);   // (the set's own; the translations of a flat surface stand under them, and are no turns)
     for (let i = 0; i < n; i++) {
       await pg.hover(`.tc-gen[data-gen="${i}"] .tc-name`); await waitFrames(pg, 6);
       out.push(await pg.evaluate((i) => {

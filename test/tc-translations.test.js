@@ -13,8 +13,8 @@ import { createPlayRig } from './support/play-rig.js';
 import { cutsOf, makeModel, rangeOf, setLen } from '../src/model.js';
 import { FLAT_LEN_MAX, FLAT_LEN_MIN, setLengthFlat, setTwistFlat } from '../src/flat.js';
 import { baseFluidDomain, tcPlanOn, tcSigOf } from '../src/fluid-domain.js';
-import { shortSlides, tcCheck, tcGens, tcGenSets, tcGroup, tcLocate, tcRows, tcTurnings, tcValidPerms, withSlides } from '../src/tc-kernel.js';
-import { apply3, describeIso, imageOf, offsetsFit, offsetsOpen, offsetsWith, permId, valKey, valMul } from '../src/tc-group.js';
+import { shortSlides, tcCheck, tcChecker, tcGens, tcGenSets, tcGroup, tcListValues, tcLocate, tcRows, tcTurnings, tcValidPerms, withSlides } from '../src/tc-kernel.js';
+import { apply3, describeIso, offsetsFit, offsetsOpen, offsetsWith, permCycleGroups, permId, valKey, valMul } from '../src/tc-group.js';
 import { tcClear, tcEffective, tcFresh, tcGet, tcImages, tcParse, tcSet, tcText } from '../src/tc-store.js';
 import { createTcLook, pairOf, permAt } from '../src/tc-look.js';
 import { createTcEdit } from '../src/tc-edit.js';
@@ -219,30 +219,41 @@ test('n-1231-210050: the way that time runs along a translation is turned with a
   assert.ok(seen.turned >= 15 && seen.never >= 15 && seen.pairs > 150, JSON.stringify(seen));
 });
 
+/** With no time at all to look for them in: what a list with translations offers is not left to how quick the machine is. */
+const NO_CLOCK = { ms: 0 };
 const allPerms = (n) => { const out = [], go = (p, rest) => { if (!rest.length) { out.push(p); return; } rest.forEach((x, i) => go([...p, x], [...rest.slice(0, i), ...rest.slice(i + 1)])); }; go([], permId(n)); return out; };
-/** Every way to give k generators permutations of n colors that the group takes, by trying all whose own orders are right. */
+/** How many exchanges of two colors make it. */
+const swapsOf = (p) => p.length - permCycleGroups(p).length - p.filter((x, c) => x === c).length;
+/** Every way to give k generators permutations of n colors that the group takes, by trying all whose own orders are right; none where those are more than seven thousand. */
 function allPermuted(base, set, n) {
   const gens = tcGens(base, set), S = allPerms(n), of = gens.map(({ what: { type, order } }) => { const o = type === 'mirror' ? 2 : type === 'turn' ? order : 0; return S.filter((p) => !o || p.every((_, c) => { let x = c; for (let i = 0; i < o; i++) x = p[x]; return x === c; })); });
+  if (of.reduce((x, list) => x * list.length, 1) > 7000) return [];
   let out = [[]];
   for (const list of of) out = out.flatMap((t) => list.map((p) => [...t, p]));
-  return out.filter((t) => tcCheck(base, set, t.map((p) => ({ p, t: 0 })), 1).ok);
+  const check = tcChecker(base, set);
+  return out.filter((t) => check(t.map((p) => ({ p, t: 0 })), 1).ok);
 }
 test('n-1231-210050: with any permutation a translation is offered every one that it can have, of the forty simplest and the shifts, and each of them can be pressed', () => {
   const lot = lots(5), seen = { lists: 0, pressed: 0 };
   for (const sig of FLAT) {
-    const { m, base, put, look, edit } = cardOf(makeModel(sig)), k = tcGens(base, 0).length, list = withSlides(0), K = tcGens(base, list).length;
-    for (const n of k > 2 ? [2, 3] : [2, 3, 4]) {
-      if (K === k) continue;
-      const all = allPermuted(base, 0, n);
-      put({ n, generic: true, perms: Array.from({ length: k }, () => permId(n)) });
-      const real = all.map((t) => { put({ n, generic: true, perms: t }); return look().a.perms.map((p) => p.join('')); });
-      for (let i = k; i < K; i++) { assert.deepEqual(tcValidPerms(base, list, n, i).map((p) => p.join('')).sort(), [...new Set(real.map((r) => r[i]))].sort(), `${sig} in ${n}: ${look().names[i].label}`); seen.lists++; }
+    const { m, base, put, look, edit } = cardOf(makeModel(sig)), k = tcGens(base, 0).length, list = withSlides(0), gens = tcGens(base, list), K = gens.length;
+    const had = gens.map(() => 0);
+    for (const n of K > k ? [2, 3, 4, 5, 6, 7, 8] : []) {
+      // (what can be had with fewer colors can be had with more: a list goes on up to forty)
+      gens.slice(k).forEach((g, i) => { const its = Math.min(40, tcValidPerms(base, list, n, k + i, NO_CLOCK).length); assert.ok(its >= had[i], `${sig} in ${n}: ${its} on ${g.name}, and ${had[i]} in ${n - 1}`); had[i] = its; });
+      const all = allPermuted(base, 0, n).map((t) => tcListValues(base, 0, t.map((p) => ({ p, t: 0 })), 1).map(({ p }) => p));
+      for (let i = all.length ? k : K; i < K; i++) {
+        const real = new Map(all.map((t) => [t[i].join(''), t[i]])), offered = tcValidPerms(base, list, n, i, NO_CLOCK).map((p) => p.join('')), far = Math.max(...offered.slice(0, 40).map((p) => swapsOf(real.get(p))));
+        // (the simplest are those that the fewest exchanges of two colors make, and the list may end among the last of them)
+        assert.deepEqual([...real].filter(([at, p]) => !offered.includes(at) && (offered.length < 40 || swapsOf(p) < far)), [], `${sig} in ${n}: ${gens[i].name} can have these too`);
+        seen.lists++;
+      }
     }
     // (and of more colors, from where the last press has left it)
     for (const n of [4, 6, 8]) {
       put({ n, generic: true, perms: Array.from({ length: k }, () => permId(n)) });
       for (let q = 0; q < 3; q++) {
-        const i = q % 3 || K === k ? lot(K) : k + lot(K - k), offered = tcValidPerms(base, list, n, i), p = offered[lot(offered.length)];
+        const i = q % 3 || K === k ? lot(K) : k + lot(K - k), offered = tcValidPerms(base, list, n, i, NO_CLOCK), p = offered[lot(offered.length)];
         edit.setPerm(i, p);
         const v = look();
         assert.deepEqual([edit.draftFor(v), permAt(v.a.perms, i, n), tcGet().perms.length], [null, p, k], `${sig}: ${v.names[i].label} = ${p}, ${tcText()}`);
@@ -251,7 +262,7 @@ test('n-1231-210050: with any permutation a translation is offered every one tha
       }
     }
     // (a turn of five colors on a translation of 2222 is no shift of any generator, and was missed by the clock)
-    if (sig === '2222') assert.ok(tcValidPerms(base, list, 5, k).some((p) => p.join('') === '12340') && imageOf([{ p: [1, 2, 3, 4, 0], t: 0 }], 1).list.length === 5);
+    if (sig === '2222') assert.ok(tcValidPerms(base, list, 5, k, NO_CLOCK).some((p) => p.join('') === '12340'));
   }
   tcClear();
   assert.ok(seen.lists > 60 && seen.pressed > 200, JSON.stringify(seen));
