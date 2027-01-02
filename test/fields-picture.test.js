@@ -150,7 +150,7 @@ const LOOKS = [
         }
         const bend = (x, y) => deep * times(up, over([x, y]))[0], x = 1 + bend(a[0], a[1]), y = 1 + bend(a[2], a[3]), z = bend(e[0], e[1]), soft = SUN * Math.sqrt(x * x + y * y + 2 * z * z + SUN * SUN), D = Math.abs(x * y - z * z) / soft, w = 0.02 / soft;
         // (how much more light there is than on the floor of still water, or how much less; and the net's tint, in its lines)
-        const more = (1 + SUN * SUN) * (Math.asinh(D + w) - Math.asinh(D - w)) / (2 * soft * w) - 1, its_ = high * (more > 0 ? more ** 2 / (more + 1) : shade * more), line = Math.max(0, 3.2 * Math.sqrt(fields.length / 2) * its_ / (deep / 0.45) ** 0.6), h = line ** 2 * Math.min(0.2, 0.06 * line), [, p, q] = intoLab(swatchOf(set.inks[ink % set.inks.length])), all = Math.min(1, tint / Math.hypot(p, q));
+        const more = (1 + SUN * SUN) * (Math.asinh(D + w) - Math.asinh(D - w)) / (2 * soft * w) - 1, its_ = high * (more > 0 ? more ** 2 / (more + 1) : shade * more), line = Math.max(0, 3.2 * Math.sqrt(fields.length / 2) * its_ / (deep / 0.45) ** 0.6), h = line ** 2 * Math.min(0.2, 0.06 * line), [, p, q] = intoLab(swatchOf(set.inks[ink % set.inks.length])), all = Math.min(1, tint * Math.min(1, new Set(fields.flatMap((f) => f.inks.map((i) => i.ink))).size / 3) / Math.hypot(p, q));
         light += its_; much += h; [p, q].forEach((v, k) => { hue[k] += h * all * v; });
       }
     }

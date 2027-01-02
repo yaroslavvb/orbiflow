@@ -105,7 +105,7 @@ test('in the picture a copy shows what the piece shows, in its own colors, as mu
   const sh = shader(FIELD_FS.E);
   for (const [sig, law] of [...LAWS, ...STEPS]) for (const { id, look } of EQUATIONS) {
     const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: id, size: 1, shape: null }), { piece: P, inks, K, shows } = set, w = 32, h = 32;
-    const tones = (dark, p) => Array.from({ length: 8 }, (_, c) => toneOf(look, dark, inks[p ? p[c] ?? c : c] ?? { a: [0, 0, 0], b: [0, 0, 0] }));
+    const tones = (dark, p) => Array.from({ length: 8 }, (_, c) => toneOf(look, dark, inks[p ? p[c] ?? c : c] ?? { a: [0, 0, 0], b: [0, 0, 0] }, K));
     for (const dark of [1, 0]) {
       sh.set({
         ...toldOf(set, !!dark), uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5],

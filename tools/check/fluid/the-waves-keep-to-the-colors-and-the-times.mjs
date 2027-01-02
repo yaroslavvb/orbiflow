@@ -30,7 +30,7 @@ async function lawOn(page, which, eq) {
   return readLaw(page, { pts, to, tau: gen.time / card.m, back: !!gen.back, ...(swaps ? inksOf(eq) : { inks: null }) });
 }
 /** The two inks of a law as the equation's look has them, and for the Pool the water that they are tints of. */
-const inksOf = (eq) => (eq === 'pool' ? { inks: [0, 1].map((c) => toneOf(4, true, tcInk(2, c))), water: { ...POOL.dark, weight: OWN } } : { inks: [0, 1].map((c) => tcInk(2, c).a), water: null });
+const inksOf = (eq) => (eq === 'pool' ? { inks: [0, 1].map((c) => toneOf(4, true, tcInk(2, c), 2)), water: { ...POOL.dark, weight: OWN } } : { inks: [0, 1].map((c) => tcInk(2, c).a), water: null });
 /** What a beat does by itself ("Coupled"): a place shows what it showed a beat ago, in the other color. */
 async function beatOn(page, eq) {
   const { width, height } = await page.evaluate(() => { const b = document.getElementById('stage2').getBoundingClientRect(); return { width: b.width, height: b.height }; }), pts = [];

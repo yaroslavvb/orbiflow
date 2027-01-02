@@ -315,11 +315,11 @@ export function evenTone(set, dark) {
 }
 
 /**
- * An ink as the look's shader takes it (field-look.js): the Gems mix theirs as light; the Nets have its hue alone, that of its swatch in the card of "Time + Color", as strong as the water lets a tint be; the
- * others lay it over the dark as it is, and by day take away what it takes away.
+ * An ink as the look's shader takes it (field-look.js), one of so `many`: the Gems mix theirs as light; the Nets have its hue alone, that of its swatch in the card of "Time + Color", as strong as the water lets a tint be, and with less than three colors a
+ * third of that for each, for two are told apart with less; the others lay it over the dark as it is, and by day take away what it takes away.
  */
-export function toneOf(look, dark, ink) {
-  if (look === 4) { const [, a, b] = labOf(swatchOf(ink)), k = Math.min(1, POOL[dark ? 'dark' : 'light'].tint / Math.max(1e-6, Math.hypot(a, b))); return [k * a, k * b, 0]; }
+export function toneOf(look, dark, ink, many) {
+  if (look === 4) { const [, a, b] = labOf(swatchOf(ink)), k = Math.min(1, POOL[dark ? 'dark' : 'light'].tint * Math.min(1, many / 3) / Math.max(1e-6, Math.hypot(a, b))); return [k * a, k * b, 0]; }
   return look === 1 ? ink.a.map(toLight) : dark ? ink.a : ink.a.map((v) => 1.02 - v);
 }
 /**
@@ -328,11 +328,11 @@ export function toneOf(look, dark, ink) {
 export function pictureOf(set, dark) {
   const { piece: { beats, step, size, of }, inks, look, K, families, seen, sides, used, wave, extra } = set, own = K / beats, backs = seen / sides, eight = (make) => Array.from({ length: 8 }, (_, i) => make(i));
   // (the deeper the Pool's floor the stronger its light; and a net has its tint the sooner the more there are, for each has the less of the light, and at any Depth alike)
-  const strong = look === 4 ? (extra[0] / equationOf('pool').shape.value) ** 0.6 : 1;
+  const strong = look === 4 ? (extra[0] / equationOf('pool').shape.value) ** 0.6 : 1, lit = inksSeen(set);
   const list = Array.from({ length: 16 }, (_, tile) => tile).filter((tile) => (used >> tile) & 1).map((tile) => [tile, tile % families % own, Math.floor(tile / families) % backs]);
   return {
-    uLook: look, uWave: wave, uPiece: size, uExtra: look === 4 ? [extra[0], POOL[dark ? 'dark' : 'light'].much * strong] : [extra?.[0] ?? 0, extra?.[1] ?? 0], uGoldless: of > 3 ? 1 : 0, uEven: evenTone(set, dark), uMean: look === 1 ? [0, 1, 2].map((e) => meanOf(inksSeen(set).map(({ a }) => a[e]))) : look === 4 ? [(3.2 * Math.sqrt(0.5 * list.length)) / strong, set.begin?.rests === false ? 0 : 1, 0] : [0, 0, 0],
+    uLook: look, uWave: wave, uPiece: size, uExtra: look === 4 ? [extra[0], POOL[dark ? 'dark' : 'light'].much * strong] : [extra?.[0] ?? 0, extra?.[1] ?? 0], uGoldless: of > 3 ? 1 : 0, uEven: evenTone(set, dark), uMean: look === 1 ? [0, 1, 2].map((e) => meanOf(lit.map(({ a }) => a[e]))) : look === 4 ? [(3.2 * Math.sqrt(0.5 * list.length)) / strong, set.begin?.rests === false ? 0 : 1, 0] : [0, 0, 0],
     uInks: K, uWays: seen, uUsed: used, uMany: list.length, uFields: list, uFamilies: [families, beats, step, own],
-    uBeats: eight((b) => [Math.cos((TAU * b) / beats), -Math.sin((TAU * b) / beats), (b * step) % K]), uTone: eight((i) => toneOf(look, dark, inks[i % inks.length])),
+    uBeats: eight((b) => [Math.cos((TAU * b) / beats), -Math.sin((TAU * b) / beats), (b * step) % K]), uTone: eight((i) => toneOf(look, dark, inks[i % inks.length], lit.length)),
   };
 }
