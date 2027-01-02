@@ -3,10 +3,12 @@
 // that says what else there is to it:
 //   { ms, rested, waited, late, script, card, stream, draw, still, rest }
 //     rested   for so long no loop of the page had waited for a frame (ahead.js);   waited   the page was called so long after
-//     the beat, busy with something else;   late   the handover, ms after the beat
+//     the beat, busy with something else;   late   the handover, ms after the beat;   lag   and how long of that the page had not yet been called (all of it, where it is not said)
 //     script   what the picture's script took;   card   and the graphics card after it (none: its painter has no fences to ask)
+//     own   how much of that was the page's own draw, by its loop;   queue   and its queue after the picture (loop.later);   line   how long the oldest picture had waited for the card as this one was begun
 //     stream   'pattern' or 'surface';   draw: false   a beat with no picture in it
-//     still    nothing had moved in it;   rest   the motion ends with it
+//     hand     a wheel turns on the page just before it
+//     still    nothing had moved in it, or, a pane's name, its painter had nothing to draw though its print goes on by itself;   rest   the motion ends with it
 import { createPageMeter } from '../../src/page-meter.js';
 import { loop } from '../../src/loop.js';
 import { onClock, onHandover } from '../../src/ahead.js';
@@ -53,8 +55,9 @@ export function monitorOnBeats(mon, { hz = 60, div = 1, direct = false } = {}) {
  * page would send: sent(reason), or hide(ms), which says 'hidden' so long after the last beat; show(ms): it is in sight again.
  * byHand(ms): a picture that the hand draws at its own event, so long after the last beat (the scrubber of the Unfold).
  * asked(): how many frames the meter itself waits for; they come with the beats.
+ * The beats begin a second after the page has opened. `hand`: when the last hand before them was on it (long ago, if it is not said; 0: none since it opened).
  */
-export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.', inFocus = true, hidden = false, hz = 60, div = 1 } = {}) {
+export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.', inFocus = true, hidden = false, hz = 60, div = 1, hand = -Infinity } = {}) {
   let now = 1000, handover, clock, draw, end, frames = [];
   const heard = {}, stubs = {
     navigator: { userAgent, vendor, maxTouchPoints: 0 },
@@ -73,14 +76,14 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
     pacer, now: () => now,
     requestFrame(fn) { draw = fn; return 1; }, cancelFrame() {},
     onHandover(fn) { handover = fn; }, onClock(fn) { clock = fn; onClock(fn); },
-    beforeFrame: () => ({ run: true, keepGoing: true, pace }),
+    beforeFrame: () => ({ run: drawn.draw !== false, keepGoing: true, pace }),
     createFrameEndClock: (ended) => ({ arm(n) { end = () => ended(n, now); }, after(fn) { fn(); }, close() {} }),
   });
   const ink = { setTransform() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, measureText: (s) => ({ width: 6 * s.length }), clearRect() {}, fillText() {} };
-  let logger = null, stream = 'pattern', drawn = {};
+  let logger = null, stream = 'pattern', drawn = {}, fenced = 0, handT = hand;
   const meter = createPageMeter({
     host: 'localhost', fpsCanvas: { getContext: () => ink, clientWidth: 412 }, getMotionPacer: () => pacer, isDark: () => false, getTimes: () => null, getSkipLog: () => logger,
-    onEndPatternStreak() {},
+    onEndPatternStreak() {}, handAt: () => handT,
   });
   meter.syncMon.setTargetHz(60);
   ({ logger } = visit({}, {
@@ -91,6 +94,8 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
   }));
   const fences = createCard(), unregister = loop.registerStage('on-beats', ({ t: at }) => {
     meter.recordFrame(stream, at, pace);
+    now += drawn.own || 0;
+    if (drawn.line) meter.noteGpuMetrics({ source: 'painter', gpuFenceSeq: ++fenced, gpuInFlight: 2, gpuQueueMs: drawn.line }, at);
     if (drawn.card) meter.noteGpuMetrics({ source: 'painter', timerSupported: false, gpuFenceSeq: fences.give(at + drawn.script, drawn.card), _lookAtFences: fences.done }, at);
   });
   t.after(() => { unregister(); logger.close(); loop.close(); meter.fidelity.dispose(); onClock(null); onHandover(null); });
@@ -107,12 +112,13 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
     play(beats) {
       for (const beat of beats) {
         const b = whole(beat), at = now + b.ms;
+        if (b.hand) handT = at;
         now = at + b.waited; clock(at, b.rested);
         for (const frame of frames.splice(0)) frame(at);
-        now = at + b.late; handover(at, b.late, b.late);
-        if (b.still) meter.syncMon.idle(at);
-        else if (b.draw) { drawn = b; stream = b.stream; draw(at); now = Math.max(now, at + b.script); end(); }
-        else meter.syncMon.paced(at);
+        now = at + b.late; handover(at, b.late, b.lag ?? b.late);
+        if (b.still) meter.syncMon.idle(at, b.still === true ? '' : b.still);
+        else if (b.draw) { drawn = b; stream = b.stream; draw(at); now = Math.max(now, at + b.script); end(); if (b.queue) loop.later('on-beats', () => { now += b.queue; }); }
+        else { meter.syncMon.paced(at); drawn = b; draw(at); }      // (the loop has such a beat for its queue)
         now = at;
         if (b.rest) meter.endStreak(b.stream);
       }

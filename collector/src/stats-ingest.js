@@ -496,9 +496,11 @@ function sanitizePresentation(p) {
  * from Sat 12 Dec 2026 on: src/skip-log-format.js, formatSkipAccount, and tools/build.mjs). `skipRule` 2: a skip is one
  * picture's time of lost refreshes, where an episode without it counted runs of late frames; `skipRuns` goes on with
  * that older count, so the two can be set side by side. `stood` is how long each picture stood on the screen.
- * `onsetPictures`, `freezePictures` and `coveredPictures` are what no count of skips holds, and `pictureMs` is the time that
+ * `onsetPictures`, `freezePictures`, `coveredPictures` and `missedPictures` are what no count of skips holds, and `pictureMs` is the time that
  * a picture has on that screen, 16.67 on one of 60 or 120 Hz (since 24 Dec 2026: formatUncounted in the same file).
- * `popRule` is what `pops` counts, as `skipRule` is for the skips (popRuleOf in stats-episodes.js says the two).
+ * `popRule` is what `pops` counts, as `skipRule` is for the skips (popRuleOf in stats-episodes.js says the two), and `causeRule`
+ * how `skipBreakdown` lays the skips to their causes: 2, since January 2027, by what held each late picture's own frames, where an episode
+ * without it gave the script every loss that had a slow frame near it (CAUSE_RULE in the same file).
  */
 function sanitizeSkipAccount(raw, diagRaw = {}) {
   const out = {};
@@ -526,10 +528,10 @@ function sanitizeSkipAccount(raw, diagRaw = {}) {
     if (isFinNum(srcVal('lostPictures'))) out.lostPictures = round2(clampNum(srcVal('lostPictures'), 0, 1000000, 0));
     if (isFinNum(srcVal('fpsMotion'))) out.fpsMotion = round1(clampNum(srcVal('fpsMotion'), 0, 1000, 0));
   }
-  for (const k of ['onsetPictures', 'freezePictures', 'coveredPictures']) if (isFinNum(srcVal(k))) out[k] = round2(clampNum(srcVal(k), 0, 1000000, 0));
+  for (const k of ['onsetPictures', 'freezePictures', 'coveredPictures', 'missedPictures']) if (isFinNum(srcVal(k))) out[k] = round2(clampNum(srcVal(k), 0, 1000000, 0));
   const pictureMs = round2(clampNum(srcVal('pictureMs'), 0, 1000, 0));
   if (pictureMs) out.pictureMs = pictureMs;
-  if (isFinNum(srcVal('popRule'))) out.popRule = clampInt(srcVal('popRule'), 1, 99, 1);
+  for (const k of ['popRule', 'causeRule']) if (isFinNum(srcVal(k))) out[k] = clampInt(srcVal(k), 1, 99, 1);
   const buildTs = sanitizeStr(raw.buildTs || diagRaw.buildTs || '', 40);
   const buildMark = sanitizeStr(raw.buildMark || diagRaw.buildMark || '', 48);
   if (buildTs) out.buildTs = buildTs;
@@ -1572,6 +1574,8 @@ function normalizeSingleEpisode(raw, ctx = {}) {
   const firstInteractionMs = parseNullableMs(rawFirstInt, 86400000);
   const rawTabRet = diagRaw.tabReturnMs ?? raw.tabReturnMs;
   const tabReturnMs = parseNullableMs(rawTabRet, 86400000);
+  // (how long a press of a tab, of a key of the bar or of a surface held the page, since January 2027: the longest click's own time, and the longest time from a press to the first picture that shows what it asked for)
+  const pressMs = parseNullableMs(diagRaw.pressMs, 60000), pressToPictureMs = parseNullableMs(diagRaw.pressToPictureMs, 60000);
 
   // Versioned telemetry fields (E1/E2/E3 tolerant migration support; stored inside diagnostics_json
   // because Cloudflare D1 caps `episodes` at 100 columns).
@@ -1764,7 +1768,7 @@ function normalizeSingleEpisode(raw, ctx = {}) {
     ...(webkitBegunLate !== null ? { webkitBegunLate } : {}),
     ...(Number.isSafeInteger(diagRaw.hitches) && diagRaw.hitches >= 0 ? { hitches: diagRaw.hitches } : {}),
     ...(lifetimeGhostMax !== null ? { lifetimeGhostMax } : {}),
-    ...(tabReturnMs !== null ? { tabReturnMs } : {}),
+    ...(tabReturnMs !== null ? { tabReturnMs } : {}), ...(pressMs !== null ? { pressMs } : {}), ...(pressToPictureMs !== null ? { pressToPictureMs } : {}),
     ...(cleanJsErrorMsgs.length ? { jsErrorMsgs: cleanJsErrorMsgs } : {}),
     ...(cleanSkipBreakdown ? { skipBreakdown: cleanSkipBreakdown } : {}),
     ...(cleanGpuMetrics ? { gpuMetrics: cleanGpuMetrics } : {}),

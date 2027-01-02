@@ -528,6 +528,41 @@ Only the first identifies the event's own timer reading. A later snapshot cannot
 establish the cause of a delay. Unavailable readings are omitted. Older rows
 can have a timer without provenance, including zero for a missing reading.
 
+### Whose a loss was, and what no count of skips holds
+
+An episode with `diagnostics.causeRule` 2 (the page's builds from January 2027 on) lays its
+losses in `skipBreakdown` by what held the late picture's own frames: the one that it was
+drawn in and the one that took it over, and of the two the one that came later. `cpuJs` is a
+loss where the page's own work, a draw or its queue, held that frame for half of the time that
+it was late by, or more. A draw that was over as the next frame was due has held nothing up,
+however long it was. Else `gpuBackpressure` is one where the card's line was longer than usual
+there by half a picture's time, where the card itself says that it was late, or where the
+frame had waited for it. Where neither is known the loss is `unknown`: something else had that
+machine, or the picture was handed over in time and shown late. So is every one in the last
+second before an Android phone put the page away, for it slows a page down before it says so:
+its `cause` begins `as the page was put away`. An episode without the field gave `cpuJs` every
+loss that had a slow frame within two frames of it: never set the buckets of the two side by
+side. The reports that span both add them up. An event whose script or frame began late says
+in its `cause` what held it, `overlap with prior draw … ms, queue … ms`: the picture before
+it, and the page's own queue. Its `jsMs` is all of the page's own work for the late picture,
+in time or not (until then it was that of the picture in which the loss was told), so it can
+be long where the loss is not the script's.
+
+These are in `diagnostics` too, and in no count of skips. `missedPictures` are those of
+a print that goes on by itself that nobody asked for: its pane stood in a sixtieth of a
+second, and nothing said why. In an episode that has that number `coveredPictures` has also
+the beats of a covered window that came free again, which had been in `lostPictures` (three
+and more on end, with the page and the card idle, no focus, and no hand for a minute): compare
+a build of before with a newer one by the two added up. `pressMs` and `pressToPictureMs` are
+the longest press of a tab, of a key of the bar or of a surface in the catalog: the click's
+own time in the page, where the browser tells it (Event Timing, from 16 ms on), and the
+time from the press to the first picture drawn after it in the pane then in front.
+
+A collector of before these fields takes such an episode and drops them (`missedPictures`
+stands in the notes all the same), and this one takes an episode without them as it did. So
+the collector goes out first, or what is stored in between has the new buckets and no word
+of their rule.
+
 ## Drag timing and hidden exits on compact reads
 
 `/api/episodes?compact=1` derives the same drag readings as the daily archive.

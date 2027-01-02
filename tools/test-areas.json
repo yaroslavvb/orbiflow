@@ -440,6 +440,7 @@
     "src/kinds.js": "model",
     "src/knobs.js": "ui",
     "src/last-picture.js": "unfold",
+    "src/late-picture.js": "meters",
     "src/latency.js": "motion",
     "src/line-steps.js": "pane",
     "src/lit-copies.js": "model",

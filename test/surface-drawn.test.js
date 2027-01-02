@@ -52,7 +52,7 @@ function openSurface(t, { sig = 'ooo', linked = () => true } = {}) {
   page.figure.L = page.figure.now3 = build(viewOf());
   const parts = {
     loop: { fstate }, pacer, url: { touch() { n.told++; } }, cuts: {},
-    meters: { recordFrame() {}, endStreak() {}, syncMon: { idle() {} }, getSkipLog: () => null },
+    meters: { recordFrame() {}, endStreak() {}, noteStill() {}, getSkipLog: () => null },
   };
   const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? canvas : null) } });
   const surface = createPageDraw3({

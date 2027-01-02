@@ -3547,7 +3547,7 @@ test('what a count of skips rests on, and the tree a build was made from, are ke
   const res = await callApi(worker, env, '/api/ingest', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ episodes: [
-      { ...ep, skips: 42, ...account, buildId: 'abc1234@dirty', buildTs: '2026-12-12T21:05:07.000Z', buildMark: 'dirty.unpushed', skipEvents: [{ tRelMs: 100, cause: 'late', clockMs: 25, refreshes: 1, kinds: ['late'], n: 3, lost: 2.5 }, { tRelMs: 300, cause: 'late', clockMs: 25, refreshes: 1 }] },
+      { ...ep, skips: 42, ...account, diagnostics: { causeRule: 2, skipBreakdown: { cpuJs: 2, unknown: 40 }, pressMs: 33.44, pressToPictureMs: 160 }, buildId: 'abc1234@dirty', buildTs: '2026-12-12T21:05:07.000Z', buildMark: 'dirty.unpushed', skipEvents: [{ tRelMs: 100, cause: 'late', clockMs: 25, refreshes: 1, kinds: ['late'], n: 3, lost: 2.5 }, { tRelMs: 300, cause: 'late', clockMs: 25, refreshes: 1 }] },
       { ...ep, ts: now - 4000, skips: 17, buildId: 'abc0000', stood: 'no table', skipRule: 2 },
     ] }),
   });
@@ -3556,9 +3556,11 @@ test('what a count of skips rests on, and the tree a build was made from, are ke
   const a = await read(ids[0]), b = await read(ids[1]);
   assert.equal(a.skips, 42);
   for (const [k, v] of Object.entries(account)) assert.deepEqual(a.diagnostics[k], v, k);
+  assert.equal(a.diagnostics.causeRule, 2, 'by which rule the skips were laid to their causes');
+  assert.deepEqual([a.diagnostics.pressMs, a.diagnostics.pressToPictureMs], [33.4, 160], 'and how long a press held the page');
   assert.deepEqual([a.buildId, a.diagnostics.buildTs, a.diagnostics.buildMark], ['abc1234@dirty', '2026-12-12T21:05:07.000Z', 'dirty.unpushed']);
   assert.deepEqual(a.skipEvents.map((e) => [e.n, e.lost]), [[3, 2.5], [undefined, undefined]]);
-  for (const k of [...Object.keys(account), 'buildTs', 'buildMark']) assert.ok(!(k in b.diagnostics), k);
+  for (const k of [...Object.keys(account), 'causeRule', 'pressMs', 'pressToPictureMs', 'buildTs', 'buildMark']) assert.ok(!(k in b.diagnostics), k);
 });
 
 test('the pictures that no count of skips holds, and the time that a picture has, are kept with the episode; an older build has neither', async () => {
@@ -3566,14 +3568,14 @@ test('the pictures that no count of skips holds, and the time that a picture has
   const { worker, env } = makeTestEnv(now);
   const ep = { sessionId: 'ses_uncounted', deviceId: 'dev_uncounted', host: 'github-pages', app: 'orbiflow', sig: '3333', kind: 'H', print: 'jets', chart: 'uhp', frames: 356, skips: 0, hz: 100, fps: 50 };
   const account = { skipRule: 2, skipRuns: 0, lostPictures: 0, fpsMotion: 50, stood: { hz: 100, by: [0, 0, 356, 0, 0], ms: 7120 } };
-  const uncounted = { onsetPictures: 2.5, freezePictures: 119, coveredPictures: 52.01, pictureMs: 20 };
+  const uncounted = { onsetPictures: 2.5, freezePictures: 119, coveredPictures: 52.01, missedPictures: 30, pictureMs: 20 };
   const res = await callApi(worker, env, '/api/ingest', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ episodes: [
       { ...ep, ts: now - 5000, ...account, ...uncounted },
       { ...ep, ts: now - 4000, ...account },
       { ...ep, ts: now - 3000, ...uncounted },                          // (a page that sends no table of how long each picture stood)
-      { ...ep, ts: now - 2000, ...account, onsetPictures: -3, freezePictures: 'many', coveredPictures: 1e12, pictureMs: 0 },
+      { ...ep, ts: now - 2000, ...account, onsetPictures: -3, freezePictures: 'many', coveredPictures: 1e12, missedPictures: null, pictureMs: 0 },
     ] }),
   });
   assert.equal(res.status, 200);

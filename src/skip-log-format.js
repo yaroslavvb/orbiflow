@@ -8,7 +8,7 @@ import { createScaleReversalTracker } from './scale-reversals.js';
 import { regionReadings } from './region-ppt.js';
 import { hasExternalSchedLagEvent, hasExternalSchedLagNote } from '../collector/src/load-context.js';
 import { normalizeCause } from './skip-account.js';
-import { GRADE_RANK, GHOST_RANK, ghostGradeOf } from './meter-words.js';
+import { GRADE_RANK, GHOST_RANK, SIXTIETH, ghostGradeOf } from './meter-words.js';
 export { normalizeCause };
 
 export const DEFAULT_TELEMETRY_ENDPOINT = 'https://fn-telemetry.mathornament.workers.dev/api/ingest';
@@ -555,7 +555,7 @@ export function compactReportForStorage(entry) {
     ...(Number.isFinite(entry.staleFrames) ? { staleFrames: Math.round(entry.staleFrames) } : {}),
     ...(Number.isFinite(entry.cadenceFrames) ? { cadenceFrames: Math.round(entry.cadenceFrames) } : {}),
     ...(entry.cadenceDrop ? { cadenceDrop: true } : {}),
-    ...(d.skipBreakdown ? { skipBreakdown: d.skipBreakdown } : {}),
+    ...(d.skipBreakdown ? { skipBreakdown: d.skipBreakdown } : {}), ...(d.causeRule ? { causeRule: d.causeRule } : {}),
     ...(Array.isArray(entry.anomalies) && entry.anomalies.length ? { anomalies: compactSamples(entry.anomalies, 8) } : {}),
     ...(Array.isArray(entry.popEvents) && entry.popEvents.length ? { popEvents: compactSamples(entry.popEvents, 4) } : {}),
     device: entry.device ? { deviceClass: entry.device.deviceClass || 'unknown', ...(entry.device.gpuClass ? { gpuClass: entry.device.gpuClass } : {}) } : { deviceClass: 'unknown' },
@@ -797,14 +797,16 @@ export function formatCardWaits(waits) {
   return told.length ? `stood for its card: ${told.join(', ')}`.slice(0, 120) : '';
 }
 
-const UNCOUNTED = ['onsetPictures', 'freezePictures', 'coveredPictures'];
+const UNCOUNTED = ['onsetPictures', 'freezePictures', 'coveredPictures', 'missedPictures'];
 /**
  * What no count of skips holds, in the same pictures' times and each a number of its own, so that an episode can be added
- * up: `lostPictures` and the first two of these are all that a person could have seen go. (Until Wed 23 Dec 2026 they stood
+ * up: `lostPictures`, the first two of these and the fourth are all that a person could have seen go. (Until Wed 23 Dec 2026 they stood
  * in it as the worst of them and one by one: a week's freezes were 5,500 pictures, and no total had them.)
  *   onsetPictures     lost among the first pictures of its motions (`onsetSkips` is how many of those came late)
  *   freezePictures    lost in its stops of more than a second
- *   coveredPictures   not drawn for a window that another one covered: nobody lost those (covered-clock.js)
+ *   coveredPictures   not drawn for a window that another one covered: nobody lost those (covered-clock.js). In the builds of 2026 they stood in
+ *                     `lostPictures` where the window came free again within a second, so a build of before is set beside a newer one by the two added up
+ *   missedPictures    of a print that goes on by itself, those that nobody asked for: its pane stood in a sixtieth of a second, and nothing said why (vsync.js, owes)
  *   pictureMs         the time that a picture has: a sixtieth of a second, or what the screen can do (clock-rate.js)
  * `before` is what this gave as `counts` for the report before (null: from nothing), and `note` the same in one line, where
  * there is something to say: a collector that knows none of these fields keeps its notes.
@@ -815,13 +817,26 @@ export function formatUncounted(st, before = null) {
     counts[key] = st[key];
     fields[key] = round2(grownBy(st[key], before?.[key] ?? 0));
   }
-  const { onsetPictures: first = 0, freezePictures: frozen = 0, coveredPictures: covered = 0 } = fields, said = first + frozen + covered >= 0.05;
+  const { onsetPictures: first = 0, freezePictures: frozen = 0, coveredPictures: covered = 0, missedPictures: missed = 0 } = fields, said = first + frozen + covered + missed >= 0.05;
   if (Number.isFinite(st?.onsetPictures) && st.fpsFull > 0) fields.pictureMs = round2(1000 / st.fpsFull);
   return {
     fields, counts,
-    note: said ? `in no count: ${[[first, 'lost in first pictures'], [frozen, 'in freezes'], [covered, 'not drawn while covered']].filter(([k]) => k >= 0.05).map(([k, what]) => `${round1(k)} ${what}`).join(', ')}` : '',
+    note: said ? `in no count: ${[[first, 'lost in first pictures'], [frozen, 'in freezes'], [covered, 'not drawn while covered'], [missed, 'nobody asked for']].filter(([k]) => k >= 0.05).map(([k, what]) => `${round1(k)} ${what}`).join(', ')}` : '',
   };
 }
+
+/**
+ * How the skips of `skipBreakdown` are laid to their causes. 2, since January 2027: by what held the late picture's own frames, where the monitor has that (late-picture.js).
+ * An episode that does not say goes by the first rule, which gave the script every loss with a slow frame near it: the two are not to be set side by side.
+ *   the script's   where the page's own work, a draw or its queue, had held the frame that came late, for half of that time or more (`isHeld`: late-picture.js, ask)
+ *   the card's     else where it was behind (isBehind) as the picture was begun, or took longer than a picture's time by its own word; and in WebKit where the frame had waited for it (`hasWaited`: vsync.js, waitedForCard)
+ *   nobody knows   the rest, one that was handed over in time and shown late among them: not the screen's, for that is laid to the compositor of a Mac (load-context.js, screensOwn). And whatever came late in the last second before a phone put the
+ *                  page away: Android slows a page down for half a second and more before it says so, and what takes 2 ms on his took 25 and 68 there
+ */
+export const CAUSE_RULE = 2;
+const LEAVING_MS = 1000;
+/** The card's line was longer than usual by half a picture's time. Usual is one picture at the least, for a card may take all of a picture's time and be in time with each; and two at the most, for one that is always further behind is late with each. */
+const isBehind = ({ gpuMs, gpuQueueMs, usualQueueMs = 2 * SIXTIETH }) => gpuMs > SIXTIETH || gpuQueueMs >= Math.min(2, Math.max(1, usualQueueMs / SIXTIETH)) * SIXTIETH + SIXTIETH / 2;
 
 export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote, opts = {}) {
   const causes = {}, skipBreakdown = makeEmptyBreakdown(), skipEvents = [];
@@ -853,7 +868,9 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     // The end-of-episode phase and whole-episode totals stay on the episode.
     const phaseRaw = ev.phase || evCtx?.phase || '';
     const phase = phaseRaw ? String(phaseRaw).slice(0, 24) : '';
-    const jsMs = firstFinite(ev.jsMs, evCtx?.jsMs);
+    // (its own numbers, where the monitor has them. `evCtx` is of the picture in which the loss was told: three or four later where the browser tells)
+    const own = ev.ownMs >= 0, madeIn = (key, ofFrame) => { const told = firstBool([ev, evCtx], [key, ofFrame]); return own && told && !ev[key] ? false : told; };
+    const jsMs = own ? ev.ownMs : firstFinite(ev.jsMs, evCtx?.jsMs);
     const stageRaw = ev.stage || evCtx?.stage || '';
     const stage = stageRaw ? String(stageRaw).slice(0, 48) : '';
     const eventMs = gpuSkipTimerMs(ev);
@@ -863,19 +880,18 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     const gpuMsSource = eventMs !== undefined ? 'event' : evCtx ? 'frame' : 'snapshot';
     const queueMs = firstFinite(ev.gpuQueueMs);
     const fboPasses = firstFinite(ev.fboPasses, evCtx?.fboPasses);
-    const compiled = firstBool([ev, evCtx], ['compiled', 'compiledThisFrame']);
-    const fboAlloc = firstBool([ev, evCtx], ['fboAlloc', 'fboAllocThisFrame']);
+    const compiled = madeIn('compiled', 'compiledThisFrame'), fboAlloc = madeIn('fboAlloc', 'fboAllocThisFrame');
     const resChanged = firstBool([ev, evCtx], ['resChanged']);
     const tier = firstFinite(ev.tier, evCtx?.tier);
 
     const kindsArr = Array.isArray(ev.kinds) ? ev.kinds : null;
     const isScreen = causeKey === 'screen' || (!!kindsArr?.includes('screen') && causeKey !== 'work-overrun' && causeKey !== 'handover' && causeKey !== 'clock' && causeKey !== 'gpu' && causeKey !== 'drag-cadence');
-    const isGpu = causeKey === 'gpu' || !!kindsArr?.includes('gpu');
+    const isGpu = (causeKey === 'gpu' || !!kindsArr?.includes('gpu')) && ev.isCards !== false;      // (false: its picture had only been begun so late, the card itself says: card-pace.js)
     const isWork = causeKey === 'work-overrun' || !!kindsArr?.includes('work') || !!kindsArr?.includes('work-overrun');
     // Clock gaps are known at the beginning of the new draw. Its eventual work,
     // a nearby slow draw or a recent GPU timer cannot explain the gap by itself.
     const clockOnly = causeKey === 'clock' && !isGpu && !isWork;
-    const slowMatch = !clockOnly && matchesSlowFrame(ev, newSlowFrames, episodeStartMs, episodeStartPerfMs);
+    const slowMatch = !own && !clockOnly && matchesSlowFrame(ev, newSlowFrames, episodeStartMs, episodeStartPerfMs);
     const isHeldOrLate = causeKey === 'shown-held' || causeKey === 'shown-lost' || causeKey === 'handover' || causeKey === 'clock'
       || !!kindsArr?.some((k) => k === 'held' || k === 'late');
     const isCadence = causeKey === 'drag-cadence' || causeKey.endsWith('-cadence') || (!isScreen && !isGpu && !isWork && !isHeldOrLate && !!kindsArr?.includes('cadence'));
@@ -898,17 +914,13 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
       if (rafLag > schedLagMaxMs) schedLagMaxMs = rafLag;
       if (Number.isFinite(ev.at)) schedEventTimes.push(ev.at);
     }
-    if (weight > 0) {
-      if (isScreen) skipBreakdown.displayExternal += weight;
-      else if (isCadence) skipBreakdown.inputCadence += weight;
-      else if (clockOnly) skipBreakdown.unknown += weight;
-      else if (compiled === true) skipBreakdown.shaderCompile += weight;
-      else if (fboAlloc === true) skipBreakdown.fboAlloc += weight;
-      else if (isGpu) skipBreakdown.gpuBackpressure += weight;
-      else if (isWork || (Number.isFinite(jsMs) && jsMs >= 8) || slowMatch) skipBreakdown.cpuJs += weight;
-      else if (Number.isFinite(jsMs) && jsMs < 4 && isHeldOrLate && hasMeasuredGpu) skipBreakdown.gpuBackpressure += weight;
-      else skipBreakdown.unknown += weight;
-    }
+    // (`opts.leftAt`: when a phone put the page away)
+    const leaves = opts?.leftAt - ev.at <= LEAVING_MS;
+    const bucket = isScreen ? 'displayExternal' : isCadence ? 'inputCadence' : leaves || (clockOnly && !own) ? 'unknown'
+      : compiled === true ? 'shaderCompile' : fboAlloc === true ? 'fboAlloc' : isGpu ? 'gpuBackpressure'
+      : own ? (ev.isHeld ? 'cpuJs' : isBehind(ev) || ev.hasWaited ? 'gpuBackpressure' : 'unknown')
+      : isWork || jsMs >= 8 || slowMatch ? 'cpuJs' : jsMs < 4 && isHeldOrLate && hasMeasuredGpu ? 'gpuBackpressure' : 'unknown';
+    skipBreakdown[bucket] += weight;
 
     if (weight > 0 && skipEvents.length < MAX_SKIP_EVENTS) {
       const formatted = {
@@ -923,7 +935,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
         ...(wmVal > 0 ? { workMs: round2(wmVal) } : {}),
         ...(bmVal > 0 ? { budgetMs: round2(bmVal) } : {}),
         refreshes: refCount || 1,
-        cause: ev.cause ? String(ev.cause).slice(0, 140) : causeKey,
+        cause: `${leaves ? 'as the page was put away: ' : ''}${ev.cause || causeKey}`.slice(0, 240),
       };
       if (ev.n !== undefined) { formatted.n = weight; formatted.lost = round2(Number(ev.lost) || 0); }
       if (cm > 0 && ev.clockTiming) {
@@ -1109,7 +1121,7 @@ export function formatFidelityAndDiagnostics({
   gpuMetrics: rawGpuMetrics, firstInteractionMs = null, firstInteractionToHandoffMs = null,
   firstInteractionToShownMs = null, firstInteractionMissingReason = null,
   inputToHandoffMs = undefined, inputToShownMs = undefined,
-  tabReturnMs = null, surfaceDiag = null, blankProbes = null,
+  tabReturnMs = null, pressMs = null, pressToPictureMs = null, surfaceDiag = null, blankProbes = null,
   deltaFrames = null, deltaSkips = null, pacerDivOverride = null, drawHzOverride = null,
   min1sFps = null, verySlowFrames = 0, stallCount = 0, maxStallMs = 0,
   onsetSkips = 0, onsetWorstMs = 0, webkitBegunLate = 0,
@@ -1231,7 +1243,7 @@ export function formatFidelityAndDiagnostics({
   const firstIntShown = round1OrNull(firstInteractionToShownMs);
   const diagInputToHandoff = round1OrNull(inputToHandoffMs !== undefined ? inputToHandoffMs : firstInteractionToHandoffMs);
   const diagInputToShown = round1OrNull(inputToShownMs !== undefined ? inputToShownMs : firstInteractionToShownMs);
-  const tabRetVal = round1OrNull(tabReturnMs);
+  const tabRetVal = round1OrNull(tabReturnMs), pressVal = round1OrNull(pressMs), pressPictureVal = round1OrNull(pressToPictureMs);
 
   const hasFirstDrawField = firstIntDraw !== null || firstIntHandoff !== null || firstIntShown !== null || Boolean(firstInteractionMissingReason);
   const diagnostics = {
@@ -1243,7 +1255,7 @@ export function formatFidelityAndDiagnostics({
     recentGpuSkipPct: gov && Number.isFinite(gov.recentGpuSkipPct) ? round2(gov.recentGpuSkipPct) : 0,
     pacerDiv, drawHz, longTasks: episodeLongTasks, maxLongTaskMs: round1(episodeMaxLongTaskMs), jsErrors: episodeJsErrors,
     ...(Array.isArray(jsErrorMsgs) && jsErrorMsgs.length ? { jsErrorMsgs: jsErrorMsgs.slice(0, 3) } : {}),
-    skipBreakdown,
+    skipBreakdown, causeRule: CAUSE_RULE,
     min1sFps: deltaFrames === 0 ? null : round1OrNull(min1sFps),
     verySlowFrames: wholeCount(verySlowFrames),
     stallCount: wholeCount(stallCount),
@@ -1267,6 +1279,7 @@ export function formatFidelityAndDiagnostics({
       },
     } : {}),
     ...(tabRetVal !== null ? { tabReturnMs: tabRetVal } : {}),
+    ...(pressVal !== null ? { pressMs: pressVal } : {}), ...(pressPictureVal !== null ? { pressToPictureMs: pressPictureVal } : {}),
     ...(surfaceDiag && typeof surfaceDiag === 'object' ? { surface: surfaceDiag } : {}),
     ...(uiState ? { ui: uiState } : {}), ...(prevView ? { prevView } : {}),
     ...(zoomRange ? { zoomRange } : {}), ...(playSummary ? { play: playSummary } : {}), ...(lastPaint ? { lastPaint } : {}),

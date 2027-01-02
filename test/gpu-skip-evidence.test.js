@@ -10,9 +10,11 @@ import { createSyncMonitor } from '../src/vsync.js';
 // identical total elapsed time. Handover is from the NEXT beat in all cases.
 for (const hz of [60, 120]) {
   test(`surface skips at ${hz} Hz require same-frame evidence to clear the draw`, () => {
+    // (the next beat is called as the picture's time is over, 28.4 ms after its own: until Sat 2 Jan 2027 the picture took 29.6 ms in each row, and that beat came up to 16 ms later for no reason)
+    const due = 1000 / hz, took = due + 28.4;
     for (const [offset, start, end, wait] of [
-      [0, 27, 28, true], [0, 1, 2, true], [0, 15, 16, true], [0, 1, 29, false],
-      [1, 27, 28, false], [0, 28, 27, false], [0, 28, 31, false], [0, 10, 25, false],
+      [0, took - 2, took - 1, true], [0, 1, 2, true], [0, due - 2, due - 1, true], [0, 1, took - 1, false],
+      [1, took - 2, took - 1, false], [0, 28, 27, false], [0, took - 1, took + 2, false], [0, 10, took - 5, false],
     ]) {
       const m = createSyncMonitor({ targetHz: 60 });
       let t = 0;
@@ -23,12 +25,14 @@ for (const hz of [60, 120]) {
         m.handed(t + 1000 / hz, 1, 0.4);
       }
       const s = frame();
-      m.ended(s, t + 29.6, null, t + offset, t + start, t + end);
-      m.handed(t + 1000 / hz, 28.6, 28.4);
+      m.ended(s, t + took, null, t + offset, t + start, t + end);
+      // (as the loop tells it: how long the draw was at work after that beat was due, and how late the beat was in all)
+      m.overlap(t + due, Math.max(0, Math.min(end, took) - Math.max(start, due)), 0, 28.6);
+      m.handed(t + due, 28.6, 28.4);
       const { events, skips, causeCounts } = m.stats();
       const e = events[0];
-      assert.deepEqual([skips, events.length, e.refreshes, e.n], [2, 1, 3, 2]);
-      assert.equal(e.workMs.toFixed(1), '29.6');
+      assert.deepEqual([skips, events.length, e.refreshes, e.n], [2, 1, 4, 2]);
+      assert.equal(e.workMs.toFixed(1), took.toFixed(1));
       const cause = wait ? 'clock' : 'work-overrun';
       assert.equal(e.primaryCause, cause);
       assert.equal(causeCounts[cause], 2);
@@ -46,7 +50,7 @@ for (const hz of [60, 120]) {
       const merged = m.stats().events[0];
       assert.equal(merged.primaryCause, 'work-overrun');
       assert.match(merged.cause, /longest draw 21.0 ms/);
-      assert.equal(merged.workMs.toFixed(1), '29.6');
+      assert.equal(merged.workMs.toFixed(1), took.toFixed(1));
     }
   });
 }

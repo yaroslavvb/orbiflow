@@ -15,6 +15,7 @@ import { createClockRate } from './clock-rate.js';
 import { begunLate, createRhythm } from './rhythm.js';
 import { RESCUE_INPUT_TYPES } from './ahead.js';
 import { createCardPace } from './card-pace.js';
+import { AROUND, createLatePictures, overlapWords } from './late-picture.js';
 import { pictureEvery } from './vendor/motion/motion-60hz.js';
 import { COMPOSITOR_BUSY, percentOf } from '../collector/src/load-context.js';
 
@@ -89,11 +90,12 @@ function lastTimes(size) {
 /** Tell a listener, where there is one. What it throws is its own. */
 const tell = (fn, info) => { if (typeof fn === 'function') { try { fn(info); } catch { /* ignore */ } } };
 
-/** An entry of the monitor's log: what the witnesses said of the draws about `s`, and the words that tell it. (`own`: the skips of it that are the screen's own; `under`: what the Mac's compositor had of a core as they came.) */
+/** An entry of the monitor's log: what the witnesses said of the draws about `s`, and the words that tell it. (`own`: the skips of it that are the screen's own; `under`: what the Mac's compositor had of a core as they came. `over` and the seven after it: what its late pictures say of themselves, late-picture.js; `isCards` and `hasWaited`, in WebKit: whether its fences say that it was the card's, and whether a frame had waited for it.) */
 const newEntry = (s, at) => ({
   id: 0, at, anchor: s, first: s, last: s, kinds: [], refreshes: 0, cause: '', note: '', whys: [],
   handedMs: 0, shownMs: 0, clockMs: 0, beatMs: 0, workMs: 0, budgetMs: 0, gpuMs: 0, gpuQueueMs: 0, handMs: -1,
   shown: false, open: false, n: 0, lost: 0, own: 0, under: null, nth: 0, clockTiming: null,
+  over: null, ownMs: -1, late: 0, isHeld: false, usualQueueMs: 0, compiled: false, fboAlloc: false, isCards: null, hasWaited: false, isAsked: false,
   _fromClock: false, _isRun: false, _isSmall: false, _inTime: 0, _clockCounted: 0, _gpuShown: 0,
   _primaryCause: null, _countedN: 0, _countedRefreshes: 0,
 });
@@ -106,6 +108,7 @@ function absorbInfo(e, info) {
   if (info.handedMs > e.handedMs) {
     e.handedMs = info.handedMs;
     e.rafLagMs = info.rafLagMs;
+    e.over = info.over;
   }
   if (info.shownMs > e.shownMs) e.shownMs = info.shownMs;
   if (info.clockMs > e.clockMs) {
@@ -128,6 +131,8 @@ function absorbInfo(e, info) {
     }
   }
   if (info.gpuMs > e.gpuMs) e.gpuMs = info.gpuMs;
+  if (typeof info.isCards === 'boolean') e.isCards = e.isCards === true || info.isCards;
+  if (info.hasWaited) e.hasWaited = true;
   if (info.gpuQueueMs > e.gpuQueueMs) e.gpuQueueMs = info.gpuQueueMs;
   if (info.handMs >= 0 && e.handMs < 0) e.handMs = info.handMs;
   if (info.why && !e.whys.includes(info.why)) e.whys.push(info.why);
@@ -148,8 +153,8 @@ function describe(e) {
   }
   const parts = [];
   if (e.shown && e.shownMs > 0) parts.push(`${Math.round(e.shownMs)} ms late`);
-  if (e.handedMs > 0) parts.push(`handed over ${e.handedMs.toFixed(1)} ms after the frame's time`);
-  else if (e._fromClock && e.clockMs > 0) parts.push(`the frame clock came ${e.clockMs.toFixed(1)} ms after the ${e.clockTiming?.drawGapMs > e.clockMs ? 'last idle beat' : 'frame before'}, where ${e.beatMs.toFixed(1)} is the beat${beatDescription(e.clockTiming)}`);
+  if (e.handedMs > 0) parts.push(`handed over ${e.handedMs.toFixed(1)} ms after the frame's time${e.over ? `, ${overlapWords(e.over)}` : ''}`);
+  else if (e._fromClock && e.clockMs > 0) parts.push(`the frame clock came ${e.clockMs.toFixed(1)} ms after the ${e.clockTiming?.drawGapMs > e.clockMs ? 'last idle beat' : 'frame before'}, where ${e.beatMs.toFixed(1)} is the beat${beatDescription(e.clockTiming)}${e.clockTiming?.over ? `, ${overlapWords(e.clockTiming.over)}` : ''}`);
   else if (e.shown && !e.kinds.includes('late') && !e.kinds.includes('work')) parts.push(e.handMs >= 0 ? `the page handed it over in time, ${e.handMs.toFixed(1)} ms after the frame's time` : 'the page was in time');
   if (e.drawTimes) {
     const { before, draw, after } = e.drawTimes;
@@ -158,7 +163,7 @@ function describe(e) {
     if (e.unsplit) parts.unshift('another frame lacks draw timing');
   } else if (e.workMs > 0) parts.push(`frame work took ${e.workMs.toFixed(1)} ms${e.budgetMs > 0 ? ` (budget ${e.budgetMs.toFixed(1)} ms)` : ''}`);
   if (e.gpuMs > 0) parts.push(`GPU ${e.gpuMs.toFixed(1)} ms`);
-  else if (e.gpuQueueMs > 0) parts.push(`GPU queue ${e.gpuQueueMs.toFixed(0)} ms`);
+  else if (e.gpuQueueMs > 0) parts.push(`GPU queue ${e.gpuQueueMs.toFixed(0)} ms${e.usualQueueMs > 0 ? ` (${e.usualQueueMs.toFixed(0)} is usual)` : ''}`);
   const head = parts.join(', ');
   e.cause = head && e.note ? `${head}: ${e.note}` : head || e.note || e.whys.join('; ');
 }
@@ -183,7 +188,13 @@ const told = (e) => {
   if (e.workMs > 0) o.workMs = e.workMs;
   if (e.budgetMs > 0) o.budgetMs = e.budgetMs;
   if (e.gpuMs > 0) o.gpuMs = e.gpuMs;
-  if (e.gpuQueueMs > 0) o.gpuQueueMs = e.gpuQueueMs;
+  if (e.gpuQueueMs > 0) { o.gpuQueueMs = e.gpuQueueMs; o.usualQueueMs = e.usualQueueMs; }
+  if (e.ownMs >= 0) o.ownMs = e.ownMs;
+  if (e.isHeld) o.isHeld = true;
+  if (e.isCards === false) o.isCards = false;
+  if (e.hasWaited) o.hasWaited = true;
+  if (e.compiled) o.compiled = true;
+  if (e.fboAlloc) o.fboAlloc = true;
   return o;
 };
 
@@ -207,7 +218,6 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const presentation = createPresentationWindow({ tRaf, tPres, due, breakMs: BREAK_MS });
   const handMs = new Float32Array(ring).fill(-1);
   const rafLag = new Float32Array(ring).fill(-1);
-  const drawTimes = new Array(ring);
   const linked = new Uint8Array(ring), judged = new Uint8Array(ring), heavy = new Uint8Array(ring), pos = new Uint8Array(ring);
   const onsetSeen = new Uint8Array(ring), begunLateSeen = new Uint8Array(ring), hitchSeen = new Uint8Array(ring), atWork = new Uint8Array(ring);
   const usualWork = lastTimes(90), latencies = lastTimes(64), answers = lastTimes(64);
@@ -222,6 +232,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let n = 0, shown = 0, runs = 0, slow = 0, clockSkips = 0, lastSlowAt = -Infinity, worstWork = 0;
   let onsetSkips = 0, onsetWorstMs = 0, webkitBegunLate = 0, freezeStalls = 0, freezeMaxMs = 0;
   let onsetPictures = 0, freezePictures = 0, toldTo = 0;      // (what is in no count of skips, summed: the pictures' times lost among a motion's first, and in stops of over a second)
+  let missedPictures = 0, owedFrom = 0, owedTo = 0, owedWas = 0, owedIn = '';      // (and the pictures that nobody asked for of a print that goes on by itself: owes)
   let inTime = 0, gpuShown = 0, resetSerial = -1;
   // (how often the card was late, noteLateCard, and the picture that it was late with last; and how many pictures were begun while it
   // was at work with the one before: cardBehind)
@@ -229,7 +240,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   let causeCounts = emptyCauseCounts();
   let genHasHandover = false, genHandoverMaxMs = 0, genHasWork = false, genWorkMaxMs = 0;
   let totalDraws = 0, lastStream = '';
-  const streamDraws = Object.create(null);
+  const streamDraws = Object.create(null), streamAt = Object.create(null);      // (of each pane: how many pictures it had, and when the last)
   const windowCheckpoints = new Map();      // (each of this generation: a reset empties it)
   // whose the screen's own are, where a word of the Mac has come after them (macHad): how many, how many of these while its own compositor
   // was busy, and what that had of a core over them, summed
@@ -238,9 +249,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   // newest loss, and the lost time of the page that waits for the browser's word
   const acc = createSkipAccount({ ring }), wait = new Float64Array(ring), place = new Float64Array(ring), card = createCardPace();
   let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, unasked = false, goneT = 0;
-  let handT = 0, beatA = 0, beatB = 0, stillBeat = 0, pacedBeat = 0;
-  // (of each picture, what else the account was told of it: the last beat before it at which nothing had moved, and the one that handed it over, and how late)
-  const stillAt = new Float64Array(ring), handAt = new Float64Array(ring), handOver = new Float64Array(ring);
+  let handT = 0, beatA = 0, beatB = 0, beatFor = 0, beatWas = 0, beatRest = 0, stillBeat = 0, pacedBeat = 0;      // (the refresh that the newest beat is for, and the one before it was for; and how long no loop of the page had waited for it)
+  // (of each picture, what else the account was told of it: the last beat before it at which nothing had moved, and the one that handed it over, and how late; and the first beat after it, which took it over)
+  const stillAt = new Float64Array(ring), handAt = new Float64Array(ring), handOver = new Float64Array(ring), takenAt = new Float64Array(ring);
   // (the refresh that the frame of time `t` is for. The account goes by it, and the clock's rate: a frame that WebKit began
   // late and that the next one follows in its time has lost nothing, and the two are no sign of a faster clock. `late`: the
   // kind of browser, rhythm.js; a test says which. The account's goes by the screen's own refresh once that is known; the
@@ -299,6 +310,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   const has = (s) => s >= 0 && s <= serial && s > serial - ring;
+  const pictures = createLatePictures({ ring, tRaf, work, takenAt, has });
   const timesComing = () => serial - lastShown <= TRUST_REACH || serial - streakFrom <= TRUST_REACH;
   const trusted = () => trust && timesComing();
   const reaches = (e, s) => s >= e.anchor - MERGE_FRAMES && s <= e.anchor + MERGE_FRAMES;
@@ -444,6 +456,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   function add(e, kind, s, slots, info, counting) {
+    e.isAsked = false;
     if (!e.kinds.includes(kind)) e.kinds.push(kind);
     if (counting) e.refreshes += slots;
     if (s < e.first) e.first = s;
@@ -456,6 +469,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   function merge(e, b) {
+    e.isAsked = false;
     for (const k of b.kinds) if (!e.kinds.includes(k)) e.kinds.push(k);
     if (b.first < e.first) e.first = b.first;
     if (b.last > e.last) e.last = b.last;
@@ -532,19 +546,19 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   function noteLateCard(kind, s, info) {
     if (!(s - cardLateAt > MERGE_FRAMES)) return;
     const byItself = kind === 'gpu' && info?.isCards !== false;
-    const waited = byBeginning ? kind === 'late' && info?.fromClock && waitedForCard(s) : atWork[s % ring] || (has(s + 1) && atWork[(s + 1) % ring]);
+    const waited = byBeginning ? kind === 'late' && info?.fromClock && info.hasWaited : atWork[s % ring] || (has(s + 1) && atWork[(s + 1) % ring]);
     if (!byItself && !waited) return;
     for (let k = s; k > s - 3; k--) if (has(k) && work[k % ring] > THROUGH_MS) return;
     cardLate++; cardLateAt = s;
   }
   /**
-   * In WebKit a frame begins when the card is through. So it was the card that held picture `s` up if it was at work with the one
-   * before until about then, and for a refresh at the least. Where it had long been idle, WebKit was late by itself (rhythm.js: one
-   * frame in twenty of a scroll on his iPad), or the page was held.
+   * In WebKit a frame begins when the card is through. So it was the card that held the frame of time `t` up if it was at work with
+   * picture `s`, the one before, until about then, and for a refresh at the least. Where it had long been idle, WebKit was late by itself
+   * (rhythm.js: one frame in twenty of a scroll on his iPad), or the page was held.
    */
-  function waitedForCard(s) {
+  function waitedForCard(s, t) {
     const step = acc.step();
-    return card.lagOf(s - 1) >= Math.max(0.9 * step, tRaf[s % ring] - place[(s - 1) % ring] - 0.75 * step);
+    return byBeginning && card.lagOf(s) >= Math.max(0.9 * step, t - place[s % ring] - 0.75 * step);
   }
   /**
    * The picture drawn last was begun while the card was still at work with the one before it, a painter's fence says
@@ -598,7 +612,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
           const beatBudget = Math.max(floorMs, beat[i] * div);
           lose('work', s, ms, workInfo(i, beatBudget), false, true);
         } else {
-          lose('late', s, ms, handMs[i] > LATE_SHARE * acc.place() ? { handedMs: handMs[i], rafLagMs: rafLag[i] } : { clockMs: tRaf[i] - tRaf[(s - 1 + ring) % ring], beatMs: Math.max(floorMs, beat[i]), fromClock: true }, true, true);
+          lose('late', s, ms, handMs[i] > LATE_SHARE * acc.place() ? { handedMs: handMs[i], rafLagMs: rafLag[i], over: pictures.overlapOf(handAt[i]) } : { clockMs: tRaf[i] - tRaf[(s - 1 + ring) % ring], beatMs: Math.max(floorMs, beat[i]), fromClock: true }, true, true);
         }
       }
     }
@@ -674,11 +688,11 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     } else if (!has(a) || !(tPres[a % ring] > 0)) {
       return;
     }
-    // (drawn before the page went out of sight and shown when it came back: the one before it was looked at until the page
-    // went, and no longer. His phone had a freeze of some seconds at every return to the tab, 53 of the 55 that its browser
-    // told of from 12 to 23 Dec 2026)
-    const gone = tRaf[ib] <= goneT && tPres[ib] > goneT, dP = (gone ? goneT : tPres[ib]) - tPres[a % ring], over = dP - want;
-    if (gone && !(over > SHOWN_LATE_MS + coarsePresMs)) return;
+    // (drawn before the page went out of sight, and shown when it came back: how long the one before it was looked at nobody can say. His phone had
+    // a freeze of some seconds at every return to the tab, 53 of the 55 that its browser told of from 12 to 23 Dec 2026. Then it was taken to have stood until
+    // the page went; but Chrome on Android gives no frame for 60 to 250 ms before it says so, and slows the page down: 20 of 38 returns still began with a loss)
+    if (tRaf[ib] <= goneT && tPres[ib] > goneT) return;
+    const dP = tPres[ib] - tPres[a % ring], over = dP - want;
     judged[ib] = 1;
     shown++;
     if (shownGap && pos[ib] > GRACE_FRAMES) tell(onShownGap, { at: tRaf[ib], frame: b, missedFrames: b - a - 1, dP, over });
@@ -719,6 +733,8 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     streamDraws[streamName] = (streamDraws[streamName] || 0) + 1;
     totalDraws += 1;
     lastStream = streamName;
+    if (owedFrom > 0 && streamName === owedIn) settleOwed(refreshOf(t));
+    streamAt[streamName] = t;
     if (t === lastT) return serial;
     // The 90-frame grace for an intermittent handover clock ends as
     // soon as the scheduler explicitly switches to direct drawing.
@@ -743,11 +759,10 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     }
     const eligible = trust && pos[i] > GRACE_FRAMES;
     presentation.draw(serial, eligible, floorMs > 0 && dt < 0.75 * floorMs);
-    drawTimes[i] = null;
     tRaf[i] = t; tPres[i] = 0; work[i] = 0; beat[i] = T; linked[i] = follows ? 1 : 0; judged[i] = 0; heavy[i] = 0; handMs[i] = -1;
     onsetSeen[i] = 0; begunLateSeen[i] = 0; hitchSeen[i] = 0; atWork[i] = 0;
     due[i] = follows ? still + Math.max(floorMs, Math.min(d * T, t - seen)) : 0;
-    stillAt[i] = stillBeat > lastT ? stillBeat : 0; handOver[i] = 0;
+    stillAt[i] = stillBeat > lastT ? stillBeat : 0; handOver[i] = takenAt[i] = 0;
     notes.delete(serial - ring);
     hz = displayHz > 0 ? displayHz : 60; div = d;
     wait[i] = 0;
@@ -787,6 +802,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
             timing.betweenMs = b - lastT;
             timing.callback = b === pacedBeat ? 'paced' : b === stillBeat ? 'still' : 'undrawn';
           } else if (beatA === t) timing.callback = 'none';
+          const over = pictures.heldBy(serial);
+          if (over) timing.over = over;
+          info.hasWaited = lostMs > 0 && waitedForCard(serial - 1, t);
         }
         if (clockGap >= clockLimit) slip('late', serial, Math.max(1, Math.round(clockGap / Math.max(T, floorMs)) - (floorMs > d * T ? 1 : d)), info);
         lose('late', serial, lostMs, info);
@@ -817,10 +835,33 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     acc.pace(T, d, floorMs, coarseTimerMs);
   }
 
-  function idle(t) {
+  /** Nothing had moved at the beat of time `t`. `goes`: the pane in which something goes on by itself all the same ('' or none: in none). */
+  function idle(t, goes) {
     if (!(t > 0) || !inStreak) return;
     if (t > clockT) { clockPrev = clockT; clockT = t; }
     acc.still(refreshOf(t)); stillBeat = t;
+    if (goes) owes(goes, refreshOf(t));
+  }
+
+  /**
+   * What goes on by itself, a flow, the Swirls or what he drew, has a picture in every sixtieth of a second. Here the painter of its pane had nothing to draw at the refresh `to`, or ended its motion (`to` none), while it
+   * went on: nobody had asked for that picture. No witness calls such a one late, and to the account it is a rest: until Thu 31 Dec 2026 the Swirls had 30 pictures a second on the Surface on every screen of 120 Hz and on his
+   * phone, for four days, and the line at the top said 60 and no skips. They are counted as the next picture of that pane comes, in a number of their own and in no count of skips.
+   * The first of them is the picture of that beat, and the last the one of the last such beat before the next picture's own; or, after a motion's end, the one of the last beat, and as many more as no loop of the page waited for. For a browser that
+   * gives no frame for a while has been asked, and what one of the page's loops says in the beat after it, in which another has the picture, is no rest of the print.
+   * And there is no other pace than the pacer's: a card that is late gets fewer pixels, and never fewer pictures (plan-late.js).
+   */
+  function owes(stream, to = Infinity) {
+    owedWas = owedTo; owedTo = to;
+    if (owedFrom > 0 || !(streamAt[stream] > 0)) return;
+    let s = serial;                                    // (since the last picture that this pane had, if it has had any)
+    while (has(s) && tRaf[s % ring] > streamAt[stream]) s--;
+    owedFrom = has(s) ? Math.max(place[s % ring] + acc.place(), beatFor) : 0; owedIn = stream;
+  }
+  function settleOwed(at) {
+    const T = acc.place(), to = owedTo === Infinity ? beatWas + beatRest : owedTo === at ? owedWas : owedTo;
+    if (at - owedFrom <= FREEZE_MAX_MS) missedPictures += Math.max(0, Math.floor((Math.min(to, at - T) - owedFrom) / T + 1.25));      // (whole ones: a quarter of one is the clock's jitter)
+    owedFrom = owedTo = 0;
   }
 
   // Deliberately waiting with work pending is different from idle(). It changes no deadline.
@@ -837,10 +878,10 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       emptyBeats = restedMs > 1 || waitedMs > BUSY_MS || waits || drew ? 0 : emptyBeats + 1;      // (since the picture drawn last, and with the thread and the card free)
       spare = !waits && (!drew || (work[i] > 0 && 3 * work[i] < t - beatA));
       through = drew && !waits && given === serial && work[i] > 0 && work[i] <= THROUGH_MS;
-      beatB = beatA; beatA = t;
+      beatB = beatA; beatA = t; beatWas = beatFor; beatRest = restedMs;
     }
     if (restedMs > REST_MS) unasked = true;      // (the Unfold rests 0.9 s between two tiles: until Sat 12 Dec 2026 a skip of 55 refreshes each time)
-    refreshOf(t);
+    beatFor = refreshOf(t);
     return clockRate.tick(beatOf(t, 1000 / hz), emptyBeats, spare, through);
   }
 
@@ -848,9 +889,11 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     dragLastDrawT = 0; dragLastMoveT = 0; dragLastDrawAt = 0; dragLastMoveAt = 0; dragActiveFrames = 0; dragZeroMoveDraws = 0;
   }
 
-  function rest(stream) {
-    if (stream === undefined || stream === null) active.clear();
+  /** The motion of `stream` has ended, or every one. `goes`: though something goes on by itself there. */
+  function rest(stream, goes = false) {
+    if (stream === undefined || stream === null) { active.clear(); owedFrom = 0; }
     else active.delete(stream);
+    if (goes) owes(stream);
     if (active.size === 0) {
       inStreak = false; lastT = 0; clockT = 0; clockPrev = 0; gpuQueueStreak = 0;
       resetDragState();
@@ -904,11 +947,12 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const ms = counts ? acc.handed(serial, refT, since, byBeginning ? limit : undefined) : 0;      // (Chrome's limit is the account's own)
     if (counts && since > handOver[i]) { handAt[i] = t; handOver[i] = since; }
     if (first) handT = t;
+    if (!takenAt[i]) takenAt[i] = t;
     if (byBeginning && near && pos[i] > GRACE_FRAMES) {
       const begunLateMs = t - refT, telling = LATE_SHARE * effDrawBeat + coarseTimerMs;      // (from the same lateness on as ever, so that builds can be set side by side)
       if (begunLateMs > 0.25 && since > telling) recordWebkitBegunLate(serial, t, begunLateMs, lateMs, telling);
     }
-    const told = () => lose('late', serial, ms, { handedMs: lateMs, rafLagMs });
+    const info = () => ({ handedMs: lateMs, rafLagMs, over: pictures.overlapOf(t), hasWaited: waitedForCard(serial, t) }), told = () => ms > 0 && lose('late', serial, ms, info());
     if (t - tRaf[i] > 1.6 * effDrawBeat) return told();
     if ((div > 1 || floorMs > T) && handMs[i] >= 0 && lateMs <= 0.5 * effDrawBeat) return told();
     answers.push(lateMs);
@@ -927,7 +971,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       return false;
     }
     if (since <= limit) return told();
-    slip('late', serial, Math.max(1, Math.round(lateMs / Math.max(T, floorMs))), { handedMs: lateMs, rafLagMs });
+    slip('late', serial, Math.max(1, Math.round(lateMs / Math.max(T, floorMs))), info());
     return told();
   }
 
@@ -975,10 +1019,8 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     if (!(inFlight >= 0) || !(oldestAgeMs >= 0) || !(budgetMs > 0) || serial < 0 || !inStreak) return false;
     budgetMs = Math.max(floorMs, budgetMs);
     if (pos[serial % ring] <= GRACE_FRAMES || inFlight < 1 || oldestAgeMs <= budgetMs * 1.15) { gpuQueueStreak = 0; return false; }
-    if (trusted()) {
-      annotateTrustedGpu(gpuBehind(inFlight, oldestAgeMs));
-      return false;
-    }
+    pictures.line(serial % ring, oldestAgeMs);
+    if (trusted()) return false;      // (a loss that the browser tells of asks for it: askPictures)
     gpuQueueStreak += 1;
     const singleSevere = oldestAgeMs >= budgetMs * 1.35 || (inFlight >= 2 && oldestAgeMs >= budgetMs * 1.25);
     if (!singleSevere && gpuQueueStreak < 2) return false;
@@ -1165,7 +1207,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   function workInfo(i, budgetMs) {
-    const times = drawTimes[i], workMs = work[i];
+    const workMs = work[i], times = workMs > budgetMs ? pictures.splitOf(i) : null;
     // Count elapsed time as before. Only change attribution when waiting
     // outside a short draw alone consumed an entire frame.
     const waitOnly = !!times && times.draw < budgetMs && times.before + times.after >= budgetMs;
@@ -1208,11 +1250,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     }
     noteWork(s, i, w);
     const beatBudget = Math.max(floorMs, beat[i] * div), overBudget = w > Math.max(beatBudget * 1.05, beatBudget + coarseTimerMs);
-    // A delayed end marker can arrive after the next draw. Reject its
-    // newer timestamps instead of joining two frames. No hot-path object.
-    if (w > beatBudget && drawT === tRaf[i] && drawT <= start && start <= end && end <= tEnd) {
-      drawTimes[i] = { before: start - drawT, draw: end - start, after: tEnd - end };
-    }
+    pictures.drew(i, drawT, start, end);
     if (pos[i] <= GRACE_FRAMES && overBudget) recordOnsetSkip(s, w - beatBudget, tEnd);
     const settled = usualWork.count() >= 20;
     if ((pos[i] <= GRACE_FRAMES || !settled) && w >= 35) {
@@ -1239,7 +1277,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
         const frameClockRelay = typeof isFrameClockActive === 'function'
           ? !!isFrameClockActive()
           : (typeof window !== 'undefined' && window?.__ssFrameClock?.mode === 'relay' && !!window.__ssFrameClock?.running);
-        if (serial - lastHanded > 90 || (byBeginning && (div > 1 || frameClockRelay))) lose('work', s, acc.over(w), info, false);
+        const isDirect = serial - lastHanded > 90;
+        if (isDirect && info.drawTimes) { takenAt[i] = tRaf[i]; pictures.overlap(tRaf[i], info.drawTimes.draw, 0, w); }      // (drawn in the browser's own frame it goes over as that ends: late by all that it took)
+        if (isDirect || (byBeginning && (div > 1 || frameClockRelay))) lose('work', s, acc.over(w), info, false);
       } else {
         // When Element Timing is trusted, keep the work witness in `beside` and queue fallback loss in `wait[]` so
         // if Element Timing stops arriving or skips 4+ frames (shown-gap), severe frame work overruns are still counted.
@@ -1257,7 +1297,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     presentation.reset(serial);
     n = 0; shown = 0; runs = 0; slow = 0; clockSkips = 0; lastSlowAt = -Infinity; worstWork = 0;
     onsetSkips = 0; onsetWorstMs = 0; webkitBegunLate = 0; freezeStalls = 0; freezeMaxMs = 0;
-    onsetPictures = 0; freezePictures = 0;
+    onsetPictures = 0; freezePictures = 0; missedPictures = 0; owedFrom = 0;
     events = []; beside = []; besideN = 0; slowFrames = []; notes.clear(); heavy.fill(0);
     onsetSeen.fill(0); begunLateSeen.fill(0);
     coldStartHitches = 0; coldStartEvents = [];
@@ -1276,7 +1316,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   /** The page went out of sight, or came back: what was not drawn meanwhile nobody missed. The account begins a new stretch. */
-  function away(now = performance.now()) { unasked = true; if (tRaf[serial % ring] > goneT) goneT = now; }      // (`goneT`: when it went)
+  function away(now = performance.now()) { unasked = true; owedFrom = 0; if (tRaf[serial % ring] > goneT) goneT = now; }      // (`goneT`: when it went)
 
   function setTrust(v) { if (!!v !== trust) streakFrom = Math.max(0, serial); trust = !!v; }
   function setTargetHz(hzNext) {
@@ -1341,11 +1381,26 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
   // A moving frame needs the current rates. Sorting latency samples and copying histories can wait for a report.
   const drawHz = () => hz / div;
-  const lastEvent = () => newest ? told(newest) : null;
+  const lastEvent = () => newest ? told(askPictures(newest)) : null;
+  /** What the late pictures of an entry say of themselves (late-picture.js), of each number the most. Asked again until those around them are drawn too. */
+  function askPictures(e) {
+    if (e.isAsked) return e;
+    const inTime = trust ? inTimeMs(Math.max(floorMs, (1000 * div) / hz)) : 0;
+    for (let s = e.first; s <= e.last; s++) if (acc.lostAt(s) > 0) {
+      const said = pictures.ask(s, inTime);
+      if (said.ownMs > e.ownMs) e.ownMs = said.ownMs;
+      if (said.late > e.late) { e.late = said.late; e.isHeld = said.isHeld; }
+      if (said.lineMs >= e.gpuQueueMs) { e.gpuQueueMs = said.lineMs; e.usualQueueMs = said.usualMs; }
+      e.compiled ||= said.compiled; e.fboAlloc ||= said.fboAlloc;
+    }
+    e.isAsked = serial > e.last + AROUND;
+    describe(e);
+    return e;
+  }
   /** The log of the account: the runs in which time was lost, and the losses too small to be one, in their order. */
   function entries() {
     const list = events.filter((e) => e.lost > 0);
-    return small.length ? list.concat(small).sort((a, b) => a.nth - b.nth).slice(-log) : list;
+    return (small.length ? list.concat(small).sort((a, b) => a.nth - b.nth).slice(-log) : list).map(askPictures);
   }
   /**
    * The frames a second for the line: 60 less the skips of the last second of motion. At rest the last motion's number
@@ -1396,7 +1451,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       pageLate: trust ? { frames: besideN, events: beside.map(told) } : null,
       browser: coming ? { frames: shown, counted: trust, reports: trust ? 0 : besideN, latencyMs, events: trust ? [] : beside.map(told) } : null,
       usualMs: usual, worstMs: worstWork, latencyMs,
-      onsetSkips, onsetWorstMs, webkitBegunLate, measuresLateStarts: byBeginning, freezeStalls, freezeMaxMs, onsetPictures, freezePictures,
+      onsetSkips, onsetWorstMs, webkitBegunLate, measuresLateStarts: byBeginning, freezeStalls, freezeMaxMs, onsetPictures, freezePictures, missedPictures,
       events: entries().map(told), slowFrames: slowFrames.map((f) => ({ ...f })),
     };
   }
@@ -1483,7 +1538,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
 
   return {
     frame, idle, paced, clock, clockHz: clockRate.hz, drawHz, drawSerial, cursor, lastEvent, rest, presented, handed, away,
-    doubtsClock, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWatched: card.watched, cardBehind, cardWaits: card.waits, noteDragFrame, screen, pictureStood, macHad, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
+    doubtsClock, overlap: pictures.overlap, overlapOf: pictures.overlapOf, made: pictures.made, noteGpuOverrun, noteGpuQueue, cardGiven, cardThrough, cardWatched: card.watched, cardBehind, cardWaits: card.waits, noteDragFrame, screen, pictureStood, macHad, missedSerial, ended, reset, setTrust, setTargetHz, trace, windowMax,
     stats, runStats, fpsLine, skips: acc.skips, hitches: () => hitches, lostAt: () => lostAt, frames: () => n, generation: () => generation,
     getPresentation: (startMs = 0) => presentation.read(serial, startMs),
     resetPresentation: () => presentation.reset(serial),

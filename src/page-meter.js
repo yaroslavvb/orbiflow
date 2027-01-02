@@ -5,9 +5,11 @@ import { loop, later, withPicture } from './loop.js';
 import { isTypingTarget, nowMs, screenDensity } from './browser.js';
 import { perf } from './perf.js';
 import { errorOf } from './gl-utils.js';
+import { onMade } from './gpu-monitor.js';
 import { protoStats as sceneStats } from './pattern.js';
 import { meterParts, placeLine } from './meter-line.js';
 import { createSkipMeterAudit } from './skip-meter-audit.js';
+import { overlapWords } from './late-picture.js';
 import { createLatencyMeter, fmtFps, fmtMs } from './latency.js';
 import { createSyncMonitor, createPresentationProbe, syncMark, syncTitle, pageTimingOnly, screenRateNote, autoDirectPlay, parseSyncConfig, STEADY_SLOW_SHARE, REST_MS } from './vsync.js';
 import { createCoveredClock } from './covered-clock.js';
@@ -190,7 +192,7 @@ export function createPageMeter(deps) {
         source: printKind(),
       });
     },
-  }), { onTold: () => syncChanged() });
+  }), { handAt: deps.handAt, onTold: () => syncChanged(), onFree: () => latencyMeter.breakStreak() });
   const faceChanged = () => { metaDirty = true; schedulePaintLatency(true); };
   const popsChanged = () => { faceChanged(); deps.getSkipLog()?.onPopsChanged(); };
   const fidelity = createFidelityTracker({
@@ -219,7 +221,6 @@ export function createPageMeter(deps) {
   });
 
   let syncSerial = -1, syncSerialT = 0, beatT = 0, syncDrew2 = -1, syncDrew3 = -1, syncDrew3T = 0, syncRebuildsSeen = 0, syncFade = 0, syncSkipsSeen = 0, syncLostSeen = -Infinity, perfSkipsSeen = 0, syncLag = 0, syncLagT = 0;
-  let overlapTime = -1, priorDraw, priorDrain, frameDrawOverlap, frameDrainOverlap;
   let pendingLatencyForce = false;
   let hzPaint = 0;
 
@@ -283,7 +284,7 @@ export function createPageMeter(deps) {
     if (!gm || typeof gm !== 'object') return false;
     // A fallback snapshot can have the same name without a monitor.
     if (!Number.isFinite(gm.gpuSampleSeq) && !Number.isFinite(gm.gpuFenceSeq)) return false;
-    if (syncMon.holding()) { const then = { ...gm }; return syncMon.inTurn(() => noteGpuMetrics(then, now)); }
+    if (syncMon.holding()) { const then = { ...gm }; return syncMon.inTurn(() => noteGpuMetrics(then, now), gm.gpuInFlight > 0 ? gm.gpuQueueMs : 0); }
     const src = String(gm.source || '');
     let cur = gpuCursors.get(src);
     if (!cur) {
@@ -565,10 +566,8 @@ export function createPageMeter(deps) {
 
   /** What the page was doing in the frame just drawn, for a frame that took long (vsync.js keeps it with the frame). */
   function frameNote() {
-    const parts = [];
-    if (frameDrawOverlap !== undefined) {
-      parts.push(`overlap with prior draw ${frameDrawOverlap.toFixed(1)} ms, queue ${frameDrainOverlap.toFixed(1)} ms`);
-    }
+    const parts = [], over = syncMon.overlapOf(syncSerialT);
+    if (over) parts.push(overlapWords(over));
     if (syncLagT === syncSerialT && syncLag >= 1.5) parts.push(`its script began ${syncLag.toFixed(1)} ms late`);
     if (sceneStats.fullRebuilds > syncRebuildsSeen) parts.push(`the tiles were walked afresh${sceneStats.lastRebuildWhy ? ` (${sceneStats.lastRebuildWhy})` : ''}`);
     // Attribute top-2 perf.js stages for this frame (works for Fluid/Jets, sliders, both(), and steady crawls).
@@ -593,13 +592,12 @@ export function createPageMeter(deps) {
     return parts.join(', ');
   }
 
+  onMade((what) => syncMon.made(what, performance.now()));
   // (frames drawn ahead, frame clock, and post-frame end clock are owned by loop.js)
   loop.configure({
     perf,
-    onHandoverEvent: (t, late, rafLagMs, drawMs, drainMs) => {
-      overlapTime = t;
-      priorDraw = drawMs;
-      priorDrain = drainMs;
+    onHandoverEvent: (t, late, rafLagMs, drawMs, drainMs, sinceDue) => {
+      if (drawMs >= 0) syncMon.overlap(t, drawMs, drainMs, sinceDue);
       // ahead.js reports the next beat before running its draws. An older
       // beat cannot belong to the current serial, even if its callback is late.
       if (t > syncSerialT && late >= 0) noteFrameStage(syncSerial, t + late, HANDED);
@@ -843,9 +841,6 @@ export function createPageMeter(deps) {
     if (isFirst) {
       syncSerial = sn;
       syncSerialT = t;
-      // A paced callback may arrive before this draw's end is reported.
-      frameDrawOverlap = t === overlapTime ? priorDraw : undefined;
-      frameDrainOverlap = t === overlapTime ? priorDrain : undefined;
       syncDrawSerial[i] = sn;
       patternDrawPerf[i] = surfaceDrawPerf[i] = NaN;
       receipts[i] = 0;
@@ -862,7 +857,7 @@ export function createPageMeter(deps) {
     if (syncMon.holding()) { const pace = { ...paceOpts }; syncMon.inTurn(() => timeFrame(stream, t, pace)); }
     else timeFrame(stream, t, paceOpts);
     // (the last of all: the line goes over with this picture, loop.js, withPicture)
-    if (isFirst) loop.armFrameEnd(sn);
+    if (isFirst) loop.armFrameEnd(sn, t);
   }
   function timeFrame(stream, t, pace) {
     const r = latencyMeter.frame(stream, t, pace);
@@ -880,10 +875,13 @@ export function createPageMeter(deps) {
     return false;
   }
 
+  /** The painter of the pane `stream` had nothing to draw at the beat of time `t`. */
+  const noteStill = (stream, t) => syncMon.idle(t, deps.goesIn?.() === stream ? stream : '');
+
   function endStreak(stream) {
     if (!stream || stream === 'pattern') deps.onEndPatternStreak();
     syncMon.inTurn(() => latencyMeter.breakStreak(stream));
-    syncMon.rest(stream);
+    syncMon.rest(stream, !!stream && deps.goesIn?.() === stream);
     hearClock();
     deps.getSkipLog()?.onMotionEnd();
     if (metaDirty) {
@@ -1110,7 +1108,7 @@ export function createPageMeter(deps) {
     /** When a picture was last drawn, by either pane or by one of them. */
     lastFrameAt: (stream) => (stream === 'surface' ? syncDrew3T : syncSerialT),
     noteDragCadenceFrame,
-    endStreak,
+    noteStill, endStreak,
     setTopline,
     syncStats,
     setScreenWatch,

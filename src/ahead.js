@@ -22,6 +22,9 @@ let clock = null, clockT = -1;    // (told of every frame in which the browser c
 let restFrom = 0, restedMs = 0;   // (since when no loop of the page waits for a frame, and how long that had lasted when one asked again)
 let inputRescueBound = false;
 let press = null;                 // (told of every press and lift, before the page's own listeners are)
+const worked = { t: -1, from: 0, to: 0 };
+/** The newest frame after which the page's loops drew: its time, and from when to when they were at it, whichever of them it was. */
+export const lastWork = () => worked;
 let begins = null, ends = null, begunT = -1;    // (told as the work of a picture begins, before any loop has given the card anything of it, and as all of it is done: card-line.js)
 function begin(t) { if (begins && t !== begunT) { begunT = t; try { begins(); } catch (err) { report(err); } } }
 function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t, restedMs); restedMs = 0; } }
@@ -77,6 +80,7 @@ function flush() {
   queue = [];
   tellHandover(list);
   if (list.some((e) => e.cb)) begin(list[0].t);
+  const from = performance.now();
   for (let i = 0; i < list.length; i++) {
     const e = list[i], cb = e.cb;
     if (!cb) continue;
@@ -91,6 +95,7 @@ function flush() {
     }
   }
   if (ends) ends();
+  if (list.length) { worked.t = list[0].t; worked.from = from; worked.to = performance.now(); }
   noteRest();
 }
 /** The task after the browser's frame: its handover is told of, and what waited for it is drawn, at once or `ahead.wait` ms from now. Until then it can be asked for (flush), as by a press or an older beat's picture. */

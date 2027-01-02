@@ -212,7 +212,46 @@ test('native lag counts only prior draw and queue time inside the wait, excludin
   b.beat(124, 12);
   b.drain();
   loop.close();
-  assert.deepEqual(times, [[100, 0, 0], [108, 11, 9, 4, 3], [124, 12, 12, 0, 0]]);
+  assert.deepEqual(times, [[100, 0, 0], [108, 11, 9, 4, 3, 11], [124, 12, 12, 0, 0, 12]], 'and how late the frame was in all');
+});
+
+test('a picture of another loop than the page\'s own is timed as well, and the frame that waits for it says so: the Swirls and Draw at rest', t => {
+  const b = browser(t), times = [], ended = [];
+  let end = null;
+  const loop = createFrameLoop({
+    onHandoverEvent: (...args) => times.push(args), onClockEvent() {}, onFrameEnd: (...args) => ended.push(args), now: () => performance.now(),
+    createFrameEndClock: (fn) => ({ arm(n) { end = () => fn(n, performance.now()); }, after() {}, close() {} }), beforeFrame: () => ({ run: true }),
+  });
+  let n = 0, id = 0;
+  const swirls = ts => { b.advance(ts === 116 ? 12 : 2); loop.armFrameEnd(n++, ts); b.advance(1); id = requestFrame(swirls); };
+  id = requestFrame(swirls);
+  for (const [ts, lag] of [[100, 1], [108, 0], [116, 0], [124, 5], [132, 0]]) { b.beat(ts, lag); b.drain(); end(); }
+  // (and then the page's own loop again)
+  cancelFrame(id);
+  loop.request('drag'); b.beat(140); b.drain(); loop.armFrameEnd(n++, 140); end();
+  loop.close();
+  assert.deepEqual(ended, [[0, 104, 100, 101, 104], [1, 111, 108, 108, 111], [2, 129, 116, 116, 129], [3, 132, 124, 129, 132], [4, 135, 132, 132, 135], [5, 140, 140, 140, 140]], 'each with its frame, and from when to when it was drawn');
+  assert.deepEqual(times, [[100, 1, 1], [108, 0, 0], [116, 0, 0], [124, 5, 5, 5, 0, 5], [132, 0, 0], [140, 0, 0]], 'the long one was at work for 5 ms of the next');
+});
+
+test('what held a frame is told from when it was due, a beat after the one before or after the page had asked for it, and not from its own time: in WebKit that is when it began, and in Chrome the last refresh before a long draw was over', t => {
+  const b = browser(t), times = [];
+  const loop = createFrameLoop({
+    onHandoverEvent: (...args) => times.push(args.map(ms => +ms.toFixed(1))), onClockEvent() {}, pacer: { div: () => 1, hz: () => 60 },
+    beforeFrame(ts) {
+      if (ts === 200) { b.advance(30); loop.later('probe', () => { b.advance(5); }); }
+      return { run: true, keepGoing: ts < 240 };
+    },
+  });
+  loop.request('drag');
+  for (const ts of [183.3, 200]) { b.beat(ts); b.drain(); }
+  b.beat(236); b.drain();                      // (it was due at 216.7, and the page was through with the draw at 230 and with its queue at 235)
+  b.beat(252); b.drain();                      // (and this one 16 ms after it)
+  loop.later('probe', () => { b.advance(20); }); b.drain();
+  b.advance(400);                              // (nothing waits for a frame meanwhile)
+  loop.request('drag'); b.beat(690); b.drain();
+  loop.close();
+  assert.deepEqual(times, [[183.3, 0, 0], [200, 0, 0], [236, 0, 0, 13.3, 5, 19.3], [252, 0, 0], [690, 0, 0]]);
 });
 
 test('cancellation, stopping, and stale posted tasks leave no extra ticks or handovers', t => {

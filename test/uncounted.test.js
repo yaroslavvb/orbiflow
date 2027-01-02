@@ -5,8 +5,10 @@
 // week to Wed 23 Dec 2026 the freezes came to 5,500 pictures and more, and his iPad opened a globe with 808 ms of nothing in
 // an episode of 0 skips (37049).
 //
+// A print that goes on by itself at half its pace was in none either: nobody had asked for the pictures that it left out.
+//
 // Swept here: every place among a motion's first pictures, the script, the handover, the clock and the browser's own times as
-// the witness, screens of 60, 120 and 100 Hz, and stops from 40 ms to ten seconds.
+// the witness, screens of 60, 120 and 100 Hz, stops from 40 ms to ten seconds, and the last picture before he leaves the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyncMonitor } from '../src/vsync.js';
@@ -64,7 +66,7 @@ test('the episode says how many pictures those were, and says it in its notes, w
 
 test('an even motion says none, and no note', (t) => {
   const ep = pageOnBeats(t).play(steady(300)).sent('idle');
-  assert.deepEqual([ep.onsetPictures, ep.freezePictures, ep.coveredPictures], [0, 0, 0]);
+  assert.deepEqual([ep.onsetPictures, ep.freezePictures, ep.coveredPictures, ep.missedPictures], [0, 0, 0, 0]);
   assert.ok(!ep.slowNotes.some((note) => note.startsWith('in no count')));
 });
 
@@ -105,15 +107,33 @@ test('a page that comes back has not been frozen while it was away, by the brows
   near(sums(mon).frozen, 2000 / T, 1, 'a card that was stuck for 2 s');
 });
 
-test('and what stood still until the page went out of sight was seen to: its last picture took 600 ms to draw', () => {
-  // (its browser shows that one when the page comes back: until Wed 23 Dec 2026 the time away was counted with it, or, of more than a second, nothing)
-  for (const slept of [250, 5000]) for (const [ms, script, went] of [[T, 600, 610], [4 * T, 2, 5], [T, 2, 5]]) {
-    const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false }), page = monitorOnBeats(mon).play([...steady(39), { ms, script }]), last = page.t(), left = last + went;
-    mon.away(left); mon.away(left + slept);
-    for (const [s, at] of mon.trace()) mon.presented(s, at === last ? left + slept + 20 : at + 30);
-    near(sums(mon).counted, Math.max(0, (left - (last - ms + 30)) / T - 1), 0.26, `${ms.toFixed(0)} ms after the one before, a script of ${script} ms, away for ${slept} ms`);
-    assert.deepEqual([sums(mon).first, sums(mon).frozen], [0, 0]);
+test('the last picture before he leaves is not judged: his browser shows it when the page comes back', () => {
+  // (Until Wed 23 Dec 2026 the time away was counted with it, and until Thu 31 Dec what the one before it had stood until the page went. But Chrome on Android gives the page no frame for 60 to 250 ms before it says "hidden", and slows it
+  // down: of 38 returns of a week 20 began so with a loss, at 0 ms. Those are the times of nine of the reports: from the sight of the picture before to "hidden", how long the last one took, and how late its script began. 71.5 pictures were lost in them.)
+  const HIS = [[259, 107.2, 56.4], [163, 68, 43.9], [196, 52.9, 20], [135, 46.8, 2.1], [94, 44.3, 28.3], [146, 37.8, 12.6], [109, 35, 14.3], [104, 31.5, 11.7], [134, 3, 0.5]];
+  for (const slept of [250, 5000, 60000]) for (const [k, [went, took, late]] of HIS.entries()) {
+    const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false }), page = monitorOnBeats(mon);
+    let told = -1;
+    const tell = (upTo) => { for (const [s, at] of mon.trace(told)) if (at <= upTo) { mon.presented(s, at + 46); told = s; } };      // (his browser says so three pictures later)
+    for (let i = 0; i < 100; i++) { page.play(steady(2)); tell(page.t() - 46); }
+    page.play([{ ms: T, waited: late, script: took - late - 1 }]);
+    const last = page.t(), left = last - T + 46 + went;
+    tell(last - 1);
+    mon.away(left); mon.rest(); mon.away(left + slept);
+    mon.presented(200, left + slept + 90);
+    page.play([left + slept - last + 16, ...steady(40)]);
+    assert.deepEqual([mon.skips(), sums(mon), mon.stats().events.length], [0, { counted: 0, first: 0, frozen: 0 }, 0], `report ${k + 1}, away for ${slept} ms`);
   }
+  // (nor is one that he waited for, 600 ms: how long the one before it was looked at nobody can say. That the page was busy for so long the episode has as its longest work)
+  const mon = createSyncMonitor({ targetHz: 60, trust: true, late: false }), page = monitorOnBeats(mon).play([...steady(39), { ms: T, script: 600 }]), last = page.t();
+  mon.away(last + 610); mon.away(last + 5000);
+  for (const [s, at] of mon.trace()) mon.presented(s, at === last ? last + 5020 : at + 30);
+  assert.deepEqual([mon.skips(), Math.round(mon.stats().worstMs)], [0, 601]);
+  // and what he saw before he left is counted, with its picture's own word
+  const seen = createSyncMonitor({ targetHz: 60, trust: true, late: false }), then = monitorOnBeats(seen).play([...steady(30), { ms: T, script: 60 }, 60, T]), end = then.t();
+  for (const [s, at] of seen.trace()) if (at < end) seen.presented(s, at + 30 + (s === 30 ? 60 - T : 0));
+  seen.away(end + 90); seen.away(end + 5000); seen.presented(32, end + 5020);
+  near(sums(seen).counted, 60 / T - 1, 0.26, 'the picture before took 60 ms');
 });
 
 test('what a motion\'s last picture lost is counted too where its browser tells of it when the next one has begun', () => {
@@ -139,6 +159,98 @@ test('the pictures of a covered window are told apart: nobody lost them', (t) =>
   assert.match(ep.slowNotes.at(-1), /^in no count: 45\.5 not drawn while covered$/);
   page.meter.syncMon.reset();
   assert.equal(page.meter.syncMon.stats().coveredPictures, 0);
+});
+
+/**
+ * A print that goes on by itself on a screen of `hz`, whose pacer draws every `every`th beat: `had(n)`, has its pane a picture in the nth of these; where it has none the painter says that it had nothing to draw, as gl3.js does for 45 ms and then ends
+ * the motion. `goes`: does it go on (vsync.js, owes). `late(n)`: so many beats of the screen late the browser is with it. `jitter`: and by up to so many ms with every beat, as WebKit. `other`: another pane has a picture in every one.
+ */
+function goingOn({ hz, every, had, goes = true, late = () => 0, jitter = 0, other = false, n = 600, pane = 'surface' }) {
+  const mon = createSyncMonitor({ targetHz: 60, late: jitter > 0 }), H = 1000 / hz;
+  let t = 1000, seed = 7, lastAt = 0, rests = false;
+  const lot = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let k = 0; k < n; k++) {
+    t += H * late(k);
+    for (let i = 0; i < every; i++) {
+      t += H;
+      const at = t + jitter * lot();
+      mon.clock(at);
+      if (i) { mon.paced(at); continue; }
+      if (other) mon.frame('pattern', at, hz, every);
+      if (had(k)) { mon.frame(pane, at, hz, every); lastAt = at; rests = false; }
+      else if (at - lastAt < 45) mon.idle(at, goes ? pane : '');
+      else if (!rests) { rests = true; mon.rest(pane, goes); }
+    }
+  }
+  const st = mon.stats();
+  return { missed: st.missedPictures, skips: st.skips, lost: st.lostPictures, line: st.fpsLine, full: st.fpsFull, due: n };
+}
+
+test('a print that goes on at half its pace says so, in no count of skips: until Thu 31 Dec 2026 the Swirls on the Surface had 30 pictures a second on every screen of 120 Hz, and the line said 60', () => {
+  for (const [hz, every] of [[60, 1], [120, 2], [100, 2], [90, 2], [144, 2], [50, 1]]) for (const other of [false, true]) {
+    const of = (o) => goingOn({ hz, every, other, ...o }), what = `${hz} Hz${other ? ', beside a pane that has them all' : ''}`;
+    const [half, third, sixth, all] = [2, 3, 6, 1].map((k) => of({ had: (n) => n % k === 0 }));
+    // (on a screen that shows fewer than sixty the first of them are held against a sixtieth of a second, until its beats have told what it is)
+    const more = hz / every === 60 ? 0 : 10;
+    for (const [k, r, want] of [['every second', half, 299], ['every third', third, 398], ['every sixth', sixth, 495], ['each', all, 0]]) assert.ok(r.missed >= want && r.missed <= want + more, `${what}, ${k} picture: ${r.missed} missed, and ${want} were`);
+    for (const [k, r] of [['half', half], ['a third', third], ['a sixth', sixth], ['all', all]]) assert.deepEqual([r.skips, r.lost, r.line], [0, 0, Math.floor(r.full + 0.02)], `${what}, ${k}: no skip, and the line at the top as ever`);
+    // (a print that stands, or was stopped, owes none, however seldom its pane is drawn)
+    assert.equal(of({ had: (n) => n % 2 === 0, goes: false }).missed, 0, `${what}: nothing goes on`);
+    // (a picture that the browser is late with is lost, and has been asked for)
+    const slow = of({ had: () => true, late: (n) => (n % 50 === 30 ? 2 : 0) });
+    assert.deepEqual([slow.missed, slow.lost > 5], [0, true], `${what}: late now and then`);
+  }
+  // (WebKit begins a frame some ms after its time: iPad)
+  for (const [k, want] of [[1, 0], [2, 299]]) assert.equal(goingOn({ hz: 120, every: 2, jitter: 4, had: (n) => n % k === 0 }).missed, want, `a jittering clock, every ${k}`);
+});
+
+test('what stood for a reason was not missed: a tab that was changed, a page out of sight, and a picture that another of the page\'s loops had in the same beat', () => {
+  const T2 = 1000 / 120, play = (act) => {
+    const mon = createSyncMonitor({ targetHz: 60, late: false });
+    let t = 1000, slept = 0;                                 // (so long no loop of the page has waited for the next beat)
+    const beat = (fn) => { t += T2; mon.clock(t, slept); slept = 0; fn(t); };
+    for (let k = 0; k < 30; k++) { beat((at) => mon.frame('surface', at, 120, 2)); beat(mon.paced); }
+    act({ mon, beat, wait: (ms) => { t += ms; }, sleep: (ms) => { t += ms; slept = ms; } });
+    for (let k = 0; k < 30; k++) { beat((at) => mon.frame('surface', at, 120, 2)); beat(mon.paced); }
+    return mon.stats().missedPictures;
+  };
+  const stands = ({ mon, beat }) => { beat((at) => mon.idle(at, 'surface')); beat(mon.paced); };
+  assert.equal(play(stands), 1, 'one that nobody asked for');
+  assert.equal(play((o) => { stands(o); o.mon.away(); o.wait(4000); o.mon.away(); }), 0, 'the page went out of sight');
+  assert.equal(play((o) => { stands(o); o.mon.rest(); o.wait(700); }), 0, 'another view was put up: every motion has ended');
+  assert.equal(play(({ mon, beat }) => { beat((at) => { mon.idle(at, 'surface'); mon.frame('surface', at, 120, 2); }); beat(mon.paced); }), 0, 'drawn in that beat all the same');
+  assert.equal(play(({ mon, beat }) => { beat((at) => { mon.frame('surface', at, 120, 2); mon.idle(at, 'surface'); }); beat(mon.paced); }), 0, 'or before');
+  // (a browser that gives no frame for a while, and what the page says in the beat after it, before that beat's picture or behind it: they were asked for. Such stops stood here at first, in a real Chrome on a busy machine with a hand on the Swirls)
+  const stop = (say, before) => ({ mon, beat, wait }) => {
+    wait(80);
+    beat((at) => { if (before) say(mon, at); mon.frame('surface', at, 120, 2); if (!before) say(mon, at); });
+    beat(mon.paced);
+  };
+  for (const [what, say] of [['nothing to draw', (mon, at) => mon.idle(at, 'surface')], ['the end of a motion', (mon) => mon.rest('surface', true)]]) for (const before of [true, false]) {
+    const tell = `${what}, told ${before ? 'before' : 'behind'} the picture that comes late`;
+    assert.equal(play(stop(say, before)), 0, tell);
+    assert.equal(play((o) => { stands(o); stop(say, before)(o); }), 1, `one that nobody asked for, and then ${tell}`);
+  }
+  assert.equal(play((o) => { o.wait(80); stands(o); }), 1, 'and where the painter has nothing to draw as the browser is back, that beat is the one that nobody asked for, and not the stop before it');
+  // (its loops all rest though it goes on: that is told as it comes back, a computer that slept is not)
+  assert.equal(play(({ mon, sleep }) => { mon.rest('surface', true); sleep(500 - T2); }), 29);
+  assert.equal(play(({ mon, wait }) => { mon.rest('surface', true); wait(500 - T2); }), 0, 'a browser that was asked, and gave no frame in all that time');
+  assert.equal(play(({ mon, beat }) => { mon.rest('surface', true); for (let k = 0; k < 20; k++) beat(() => {}); }), 10, 'frames that the page had for something else');
+  assert.equal(play(({ mon, sleep }) => { mon.rest('surface', true); sleep(60000); }), 0);
+});
+
+test('and its episode has them, in a number of their own', (t) => {
+  const page = pageOnBeats(t, { hz: 120, div: 2 }), { meter } = page, H = 1000 / 120, half = [];
+  for (let k = 0; k < 120; k++) half.push(H, { ms: H, draw: false }, { ms: H, still: 'pattern' }, { ms: H, draw: false });
+  page.play(half);
+  const ep = page.sent('idle');
+  assert.deepEqual([ep.skips, ep.lostPictures, ep.missedPictures], [0, 0, 119]);
+  assert.equal(ep.slowNotes.at(-1), 'in no count: 119 nobody asked for');
+  assert.equal(compactReportForStorage(ep).missedPictures, 119, 'in the browser too');
+  page.play(steady(120));
+  assert.equal(page.sent('idle').missedPictures, 1, 'the last of them, and none after');
+  meter.syncMon.reset();
+  assert.equal(meter.syncMon.stats().missedPictures, 0);
 });
 
 test('each episode has its own part, over a reset of the meter and over an account that begins again too', () => {

@@ -52,6 +52,11 @@ export function createPageMeters({ page, ask, parts, dom: { $, rootEl, p2El }, t
     getSlideSettleFrames: () => parts.loop.getSlideSettleFrames(),
     decSlideSettleFrames: () => parts.loop.decSlideSettleFrames(),
     getFrameDrawCount: () => parts.loop.getFrameDrawCount(),
+    /**
+     * The pane in sight in which something goes on by itself, a flow that runs, the Swirls, or what he drew: its next picture is always due (vsync.js, owes). '' for none, and where the pattern has had its picture in this frame though nothing had moved:
+     * the sharp one, as a finger catches it. (The meter is told of a picture that moved, and no such one is missing.)
+     */
+    goesIn: () => (!parts.fluid?.isRunning() && !parts.copies?.isRunning() ? '' : ask.paintingTorus() ? 'surface' : parts.loop?.fstate.drewPattern2 ? '' : 'pattern'),
     getLastFrameBlurred: () => parts.loop.getLastFrameBlurred(),
     // Only the visible stage belongs in the fidelity and blank-frame probes.
     isShown2: () => parts.layout.shown2() || print.torusMode === 'tiled',

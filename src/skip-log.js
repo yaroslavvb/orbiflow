@@ -40,6 +40,7 @@ export {
 } from './skip-log-format.js';
 
 const PERSIST_IDLE_MS = 800;
+const PRESS_MOST_MS = 10_000;       // a picture that comes later was asked for by something else
 const ACTION_WINDOW_MS = 12_000;
 const SKIP_CONTEXTS = 256;       // (as many as the meter's log keeps: vsync.js, `log`)
 const EXTRA_ANOMALIES_MAX = 16;
@@ -138,7 +139,7 @@ export function createSkipLogger(deps = {}) {
     storage, maxEntries, defaultEndpoint, searchStr, hashStr, hostname, isWebdriver, persistIdleMs,
     batchDelayMs, batchMaxItems, batchMaxBytes, now, getLastActivityAt: () => lastActivityAt, isPaused: () => paused,
     customSend: deps.send, fetchFn: deps.fetch, sendBeaconFn: deps.sendBeacon, random: deps.random,
-    requestTimeoutMs: deps.requestTimeoutMs, backoffBaseMs: deps.backoffBaseMs, backoffMaxMs: deps.backoffMaxMs,
+    onHistoryDue: deps.onHistoryDue, requestTimeoutMs: deps.requestTimeoutMs, backoffBaseMs: deps.backoffBaseMs, backoffMaxMs: deps.backoffMaxMs,
   });
 
   let sStorage = null;
@@ -233,6 +234,9 @@ export function createSkipLogger(deps = {}) {
   const paneDrawSerial = Object.create(null);
   let firstInteractionPending = true, firstInteraction = null;     // a view's first input, until the report that has it
   let tabReturnPendingPerf = 0, tabReturnStartFrames = 0, episodeTabReturnMs = null, pendingBootTabReturnStep = null;
+  // How long a press held the page, one of a tab, of a key of the bar or of a surface in the catalog (skip-log-capture.js): the longest of the episode, of the click's own time in the page, which the browser says, and of
+  // the time from the press to the first picture that shows what it asked for. Chrome's long tasks begin at 50 ms, and of a click under that nothing had told.
+  let press = null, awaitsPicture = false, episodePressMs = null, episodePressToPictureMs = null;
 
   function curLocationUrl() {
     if (typeof deps.getLocationUrl === 'function') return String(tryCall(deps.getLocationUrl, '') || '');
@@ -270,10 +274,28 @@ export function createSkipLogger(deps = {}) {
 
   function beginTabReturn() {
     tabReturnPendingPerf = perfNow(); tabReturnStartFrames = currentSyncFrames(); episodeTabReturnMs = null;
+    awaitsPicture = true;
   }
   function noteTabReturnDraw(ptNow) {
     episodeTabReturnMs = Math.max(0, ptNow - tabReturnPendingPerf);
     tabReturnPendingPerf = 0;
+  }
+  /** A press at the time `at` of the browser's clock (null: it gives none, and nothing is told of the press). */
+  function notePress(at) { if (at !== null) { press = { at, seq: inputSeq, waits: true }; awaitsPicture = true; } }
+  /** The first picture has been drawn since somebody waited for one: since he came back to the page, or since a press. */
+  function noteAwaited(pane, ptNow) {
+    if (tabReturnPendingPerf > 0) noteTabReturnDraw(ptNow);
+    awaitsPicture = !!press?.waits;
+    if (!awaitsPicture) return;
+    // (the Pattern goes on under the tab of a Surface that is still to come: that is not the picture that was asked for)
+    const panes = readPanes(), ms = ptNow - press.at;
+    if (!(ms > 0) || (pane && /^(?:pattern|surface)$/.test(panes) && pane !== panes)) return;
+    awaitsPicture = press.waits = false;
+    if (press.seq === inputSeq && ms <= PRESS_MOST_MS) episodePressToPictureMs = Math.max(episodePressToPictureMs ?? 0, ms);      // (another hand's picture, else)
+  }
+  /** The browser tells of an event (Event Timing): was it the click of that press? */
+  function notePressTime({ name, startTime, processingStart, processingEnd }) {
+    if (name === 'click' && press && Math.abs(startTime - press.at) < 1 && processingEnd >= processingStart) episodePressMs = Math.max(episodePressMs ?? 0, processingEnd - processingStart);
   }
   function sayTabReturn(reload, hiddenMs, prev) {
     tryCall(() => deps.onTabReturn?.({ kind: reload ? 'tab-return-reload' : 'tab-return', reload, hiddenMs, prevSig: prev.sig || '', prevPrint: prev.print || '' }));
@@ -283,7 +305,7 @@ export function createSkipLogger(deps = {}) {
     gestureCapture.onPaneStage(stage, pane, consumedInputSeq, ptNow, drawnPerfT);
     if (openSwipe) noteStage(openSwipe, stage, pane, consumedInputSeq, ptNow, drawnPerfT);
     if (firstInteraction) noteStage(firstInteraction, stage, pane, consumedInputSeq, ptNow, drawnPerfT);
-    if (stage === 'draw' && tabReturnPendingPerf > 0) noteTabReturnDraw(ptNow);
+    if (stage === 'draw' && awaitsPicture) noteAwaited(pane, ptNow);
   }
 
   function samplePendingLatencies(ptNow = perfNow()) {
@@ -862,7 +884,7 @@ export function createSkipLogger(deps = {}) {
     episodeTierMin = episodeTierMax = vNow.tier;
     episodeWorstGrade = 'sharp'; episodeWorstPpt = null;
     episodeViewSwitchMs = episodeLongTasks = episodeMaxLongTaskMs = episodeJsErrors = episodeNoopClicks = 0;
-    firstInteraction = episodeTabReturnMs = null;
+    firstInteraction = episodeTabReturnMs = episodePressMs = episodePressToPictureMs = null;
     hasUiEventInEpisode = hasPlayControl = false;
     zoom.reset(readCurrentZoom(vNow.zoom));
     paintStartStrokes = Number(tryCall(deps.getPaintState)?.strokes) || 0;
@@ -1003,7 +1025,7 @@ export function createSkipLogger(deps = {}) {
       schedLagCount, schedLagMaxMs,
     } = formatSkipEventsBatch(
       newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote,
-      { skipContextMap, fallbackGpu: gmFlush },
+      { skipContextMap, fallbackGpu: gmFlush, leftAt: leaving && /^Android/.test(getDevice().os) ? perfNow() : undefined },
     );
 
     const wm = readSyncWindow(false), slowest = slowestOf(wm, st, deltaFrames, rawMaxHandoverMs, maxSlowFrameMs);
@@ -1076,7 +1098,7 @@ export function createSkipLogger(deps = {}) {
       inputToHandoffMs: longestTo('inputToHandoffMs'),
       inputToShownMs: longestTo('inputToShownMs'),
       firstInteractionMissingReason: firstInteraction && whyNoDraw(firstInteraction),
-      tabReturnMs: episodeTabReturnMs,
+      tabReturnMs: episodeTabReturnMs, pressMs: episodePressMs, pressToPictureMs: episodePressToPictureMs,
       blankProbes: deltaBlankProbes,
       surfaceDiag: viewSwitched && (view.sig !== liveView.sig || view.mode !== liveView.mode) ? null : surfaceDiagOf(tryCall(deps.getSurfaceStats)),
       deltaFrames: hasExplicitFrames ? deltaFrames : null,
@@ -1564,7 +1586,7 @@ export function createSkipLogger(deps = {}) {
     now, perfNow, cleanupFns, getEpisodeStartMs: () => episodeStartMs, getEpisodeStartPerfMs: () => episodeStartPerfMs,
     getSync: () => tryCall(deps.getSync), getSyncCursor: readSyncCursor,
     getTotalDrawSerial: () => totalDrawSerial, nextInputSeq, getGhostCursor,
-    noteInteractionCancelled, snapshotFidelity, readFluidMotion, snapshotPaintState,
+    noteInteractionCancelled, notePress, snapshotFidelity, readFluidMotion, snapshotPaintState,
     getGhostWindowMax: deps.getGhostWindowMax, readCurrentZoom, getWheelKind: deps.getWheelKind,
     noteActivity, noteInteractionStart, noteZoomSample: zoom.note, recordAction, recordEvent, noteNoopClick, pushTrace,
     getEventSeq: () => eventSeq, getJsErrorCount: () => episodeJsErrors, getAddressHash: safeGetAddressHash,
@@ -1575,6 +1597,8 @@ export function createSkipLogger(deps = {}) {
   if (attachLifecycle) gestureCapture.bindWindowNoop();
 
   const persistDirty = () => { if (transport.isPersistDirty()) transport.persistNow(reports); };
+  /** The page has `ms` for the history: true while it wants more. */
+  const keepHistory = (ms) => transport.persistSome(reports, ms);
 
   const onVisibility = () => {
     if (typeof document === 'undefined') return;
@@ -1586,6 +1610,7 @@ export function createSkipLogger(deps = {}) {
       gestureCapture.onPageHidden();
       if (openSwipe) noteHidden(openSwipe);
       if (firstInteraction) noteHidden(firstInteraction);
+      press = null;
       const vNow = currentView || snapshotView();
       const tHide = now();
       // Same-page resume must work even when the frame cannot write
@@ -1661,6 +1686,7 @@ export function createSkipLogger(deps = {}) {
     if (idleSleeping || paused || foregroundSince === Infinity) return;
     const start = Math.max(episodeStartPerfMs, foregroundSince);
     for (const e of entries) {
+      if (e?.entryType === 'event') { notePressTime(e); continue; }
       const dur = Number(e?.duration);
       if (!(dur > 0 && Number.isFinite(dur))) continue;
       // A delayed observer delivery must not charge the previous view to
@@ -1679,11 +1705,13 @@ export function createSkipLogger(deps = {}) {
   cleanupFns.push(() => loadContext.setActive(false));
   if (attachLifecycle && typeof PerformanceObserver === 'function') {
     try {
-      if (Array.isArray(PerformanceObserver.supportedEntryTypes) && PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+      const tells = (type) => Array.isArray(PerformanceObserver.supportedEntryTypes) && PerformanceObserver.supportedEntryTypes.includes(type);
+      longTaskSupported = tells('longtask');
+      if (longTaskSupported || tells('event')) {
         const ltObs = new PerformanceObserver(list => recordLongTasks(list.getEntries()));
-        ltObs.observe({ type: 'longtask', buffered: false });
+        if (longTaskSupported) ltObs.observe({ type: 'longtask', buffered: false });
+        if (tells('event')) ltObs.observe({ type: 'event', durationThreshold: 16, buffered: false });      // (no shorter one is told: 16 ms from the event to the next picture)
         taskObserver = ltObs;
-        longTaskSupported = true;
         cleanupFns.push(() => { try { ltObs.disconnect(); } catch {} });
       }
     } catch {}
@@ -1804,7 +1832,7 @@ export function createSkipLogger(deps = {}) {
     recordAction, recordEvent, recordPlayControl, recordPlayMotion, noteNoopClick, recordZoom, recordViscosity, onSkipsChanged, onSkipMeterSubmitted, onPopsChanged, onAnomalyChanged,
     recordGhosting, recordTierChange, recordViewSwitchMs, recordMarker, noteGrade, noteCompositor: loadContext.noteCompositor, onMotionEnd, onViewChange, onAddressChange, onSyncReset,
     refreshDevice, tick, sampleGpuMetrics, noteVisiblePanes, noteFrameRendered, noteFrameHanded, noteFrameShown,
-    getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, report, clear,
+    getInputSeq: () => inputSeq, getPaneDrawSerial, retryEpisode, flush, report, keepHistory, clear,
     setEndpoint: transport.setEndpoint, getEndpoint: transport.getEndpoint,
     hasExplicitEndpointParam: transport.hasExplicitEndpointParam, getTransportState: transport.getTransportState,
     setPaused, isPaused, setIdleSleeping, isIdleSleeping, beginReplay, setDeviceName, getDeviceName, getDeviceId, getSessionId, getHost: () => host,

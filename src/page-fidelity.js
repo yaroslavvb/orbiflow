@@ -87,7 +87,7 @@ export function createPageFidelity(deps) {
     getGovernor: () => governor, getSkipLog, getTimes,
     getC2El: () => c2El, getC3El: () => c3El, getFrameDrawCount,
     isInTick: () => page.hand.inTick, isShown2, isShown3, isSurfaceGuestActive: guests.active, fluidy, activeChart, fitMain,
-    onEndPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
+    onEndPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; }, goesIn: deps.goesIn, handAt: () => page.hand.lastInputAt,
     onGlReady: (gl) => syncLateGlDevice(gl),
     getIsMobile: () => isMobileFidelityDevice(),
     isFidelitySteadyIdle: () => isFidelitySteadyIdleNow(),
@@ -218,7 +218,7 @@ export function createPageFidelity(deps) {
     if (activeDraw) { recordFrame('pattern', t, ctx.pace); lastActiveAt = t; idleTicks = 0; }
     else if (lastActiveAt > 0 && idleTicks < 2 && t - lastActiveAt < 45) {
       idleTicks++;
-      if (!midActiveDrag) syncMon.idle(t);
+      if (!midActiveDrag) meter.noteStill('pattern', t);
     }
     else if (lastActiveAt > 0 && !midActiveDrag) endStreak('pattern');
     f.holdingNow = holdingNow;
@@ -440,7 +440,7 @@ export function createPageFidelity(deps) {
     beginMotionReplay: sceneMeters.beginMotionReplay, getPanDrift: sceneMeters.getPanDrift,
     getLastActiveAt: () => lastActiveAt, getIdleTicks: () => idleTicks,
     clearPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; },
-    notePatternIdleTick: (t) => { idleTicks++; syncMon.idle(t); },
+    notePatternIdleTick: (t) => { idleTicks++; meter.noteStill('pattern', t); }, noteStill: meter.noteStill,
     resetFidelityZoom: travel.setZoom,
     getFrameResChanged: () => frameResChanged, getLastGlRendererSeen, isMobileFidelityDevice,
     latencyMeter, syncMon, fidelity, screenLink, markViewSwitch, sizeLatencyCanvas, meterFace, paintLatency,

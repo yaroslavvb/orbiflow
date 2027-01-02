@@ -53,7 +53,7 @@ export function createPageStage({ page, parts, dom: { $ } }) {
     onFrame: (at, pace) => parts.meters.recordFrame('surface', at, pace),
     // (and turned round it opens on its other side, which is made ahead as well, once the figure rests)
     onIdle: () => { parts.meters.endStreak('surface'); if (parts.loop?.torusPrint?.looksRound()) parts.print.makeOpening(); },
-    onStill: (at) => parts.meters.syncMon.idle(at),
+    onStill: (at) => parts.meters.noteStill('surface', at),
     pacer: parts.pacer,
     loop,
     perf,

@@ -18,6 +18,7 @@ import {
 // stores those bodies as JSON strings, so account for escaping separately.
 const HTTP_LIMIT = 64 * 1024;
 const QUEUE_MAX = 16, OUTBOX_BYTES = 32 * 1024;
+const HISTORY_MS = 60000;                             // while the page stays the history is written no oftener than this
 const BATCH_OVERHEAD = '{"episodes":[]}'.length - 1; // queue counts a comma per item
 const encoder = new TextEncoder();
 const byteLength = s => /[^\x00-\x7f]/.test(s) ? encoder.encode(s).length : s.length;
@@ -78,7 +79,7 @@ function trimEpisode(json, limit, reason, viewerEvidence) {
     const { fidelity, readings: extra } = viewerEvidence?.(raw, d) ?? {};
     const readings = { cameraResponse: d.cameraResponse, ...extra,
       ui: d.ui, hitches: d.hitches, webkitBegunLate: d.webkitBegunLate, tcTabs: d.tcTabs, skipMeter: d.skipMeter, playBoundary: d.playBoundary, zoomRange: d.zoomRange, loadContext: d.loadContext,
-      panDrift: d.panDrift, jetMotion: d.jetMotion, skipBreakdown: d.skipBreakdown,
+      panDrift: d.panDrift, jetMotion: d.jetMotion, skipBreakdown: d.skipBreakdown, causeRule: d.causeRule,
       play: d.play, surface: d.surface, cutBands: d.cutBands };
     out = { ...scalars(out), ...legacyInput, ...(fidelity && { fidelity }), stood: raw.stood, generatorMarks: raw.generatorMarks,
       actions: raw.actions, causes: raw.causes, device: raw.device,
@@ -89,14 +90,14 @@ function trimEpisode(json, limit, reason, viewerEvidence) {
         'sig', 'kind', 'print', 'chart', 'mode', 'decomposing', 'reason', 'metricVersion', 'primaryAction', 'zoom', 'jetsLook', 'playing',
         'ts', 'episodeStartTs', 'durationMs', 'frames', 'skips', 'totalSkips', 'pops', 'totalPops', 'popRule',
         'blankFramesMode', 'blankFrames', 'blankProbes', 'popReadbacks', 'droppedComparisons',
-        'by', 'drawHz', 'markFace', 'stood', 'skipRule', 'skipRuns', 'lostPictures', 'fpsMotion', 'onsetPictures', 'freezePictures', 'coveredPictures', 'pictureMs',
+        'by', 'drawHz', 'markFace', 'stood', 'skipRule', 'skipRuns', 'lostPictures', 'fpsMotion', 'onsetPictures', 'freezePictures', 'coveredPictures', 'missedPictures', 'pictureMs',
         'anomalyCount', 'tierChanges', 'ghostFrames', 'ghostSamples', 'ghostLostDetail', 'generatorMarks',
         'ghostMovingFrames', 'ghostShutterFrames', 'ghostMax', 'ghostGrade', 'fidGrade', 'fidWorstGrade',
         'dyeFootprintCssPx', 'peakDyeFootprintCssPx']) out[k] = raw[k];
       if (raw.anomalies?.length) out.anomalyCount ??= raw.anomalies.length;
       for (const k of ['visiblePanes', 'surfaceView', 'patternViewportFits', 'surfaceViewportFits',
         'surfaceAliasQueued', 'surfaceAliasChecks', 'surfaceAliasRisks', 'copyChecks',
-        'unalignedChecks', 'visibleCopyChecks', 'layoutChecks', 'figureChecks', 'longTasks', 'maxLongTaskMs']) out.diagnostics[k] = d[k];
+        'unalignedChecks', 'visibleCopyChecks', 'layoutChecks', 'figureChecks', 'longTasks', 'maxLongTaskMs', 'pressMs', 'pressToPictureMs']) out.diagnostics[k] = d[k];
       // One oversized legacy field must not discard the other meters. Only
       // restore complete readings and leave room for individual events.
       let space = limit * 0.75 - size(JSON.stringify(out));
@@ -191,7 +192,7 @@ export function createTelemetryTransport({
   batchMaxItems = 5, batchMaxBytes = 28000, now = () => Date.now(),
   getLastActivityAt = () => Date.now(), isPaused = () => false,
   customSend = null, fetchFn = null, sendBeaconFn = null, random = Math.random,
-  requestTimeoutMs = 8000, backoffBaseMs = 15000, backoffMaxMs = 300000,
+  requestTimeoutMs = 8000, backoffBaseMs = 15000, backoffMaxMs = 300000, onHistoryDue = null,
 } = {}, { compactReportForStorage, viewerEvidence } = {}) {
   let endpoint = '', outboxKey = '', epoch = 0;
   const localOnly = episodeProducer(searchStr, hashStr, isWebdriver) !== 'human';
@@ -262,7 +263,7 @@ export function createTelemetryTransport({
 
   outboxKey = destinationKey(endpoint);
   const persistTimer = onceTimer(), batchTimer = onceTimer(), retryTimer = onceTimer();
-  let persistDirty = false, sleeping = false;
+  let persistDirty = false, writtenAt = -Infinity, sleeping = false;
   const sendQueue = [], beaconed = [];
   const pendingFetch = new Set();
   let sendQueueBytes = 0, consecutiveFailures = 0, backoffUntil = 0, circuitOpen = false;
@@ -475,26 +476,42 @@ export function createTelemetryTransport({
     if (!compactReportForStorage) return [];
     const raw = safeStorageGet(storage, SKIP_LOG_STORAGE_KEY);
     if (!raw) return [];
-    try { const parsed = JSON.parse(raw); return Array.isArray(parsed) ? parsed.filter(eligibleForCollector).slice(-maxEntries) : []; } catch { return []; }
+    try { const parsed = JSON.parse(raw); return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row === 'object' && eligibleForCollector(row)).slice(-maxEntries) : []; } catch { return []; }
+  }
+
+  const kept = (reports) => reports.filter(eligibleForCollector).slice(-maxEntries), texts = new WeakMap();
+  /** A report as the history keeps it, its text: made once, and kept beside it. (Until Thu 31 Dec 2026 all forty were made anew at each writing, 80 ms after every report, five of the six ms that it took: on his Pixel 10 one in two of those cost a picture on 26 Dec, and that called for the next report.) */
+  function textOf(report) {
+    let text = texts.get(report);
+    if (text === undefined) texts.set(report, text = JSON.stringify(compactReportForStorage(report)));
+    return text;
   }
 
   function persistNow(reports) {
-    persistDirty = false; persistTimer.cancel();
+    persistDirty = false; persistTimer.cancel(); writtenAt = now();
     if (!storage || !compactReportForStorage) return;
-    const history = reports.filter(eligibleForCollector).slice(-maxEntries).map(compactReportForStorage);
+    const history = `[${kept(reports).map(textOf).join(',')}]`;
     // A transient write failure can be retried on the next lifecycle flush.
-    persistDirty = !safeStorageSet(storage, SKIP_LOG_STORAGE_KEY, JSON.stringify(history));
+    persistDirty = !safeStorageSet(storage, SKIP_LOG_STORAGE_KEY, history);
+  }
+  /** The same in `ms` of the page's spare time: true while there are more reports to be made small before it can be written. */
+  function persistSome(reports, ms) {
+    const until = performance.now() + ms;
+    for (const report of storage ? kept(reports) : []) if (!texts.has(report)) { textOf(report); if (performance.now() >= until) return true; }
+    if (persistDirty) persistNow(reports);
+    return false;
   }
 
+  /** The history is to be written soon: once nobody has done anything for a while, a minute after the last time at the soonest, and then in the page's own time (`onHistoryDue`, persistSome). As the page is left it is written at once. */
   function schedulePersist(getReports) {
     persistDirty = true;
     if (persistIdleMs <= 0 || sleeping) { persistNow(getReports()); return; }
     if (persistTimer.pending()) return;
-    const delay = Math.max(80, persistIdleMs - Math.max(0, now() - getLastActivityAt()));
+    const delay = Math.max(80, persistIdleMs - Math.max(0, now() - getLastActivityAt()), Math.min(HISTORY_MS, writtenAt + HISTORY_MS - now()));
     persistTimer.start(delay, () => {
       if (!persistDirty) return;
       if (now() - getLastActivityAt() < persistIdleMs) { schedulePersist(getReports); return; }
-      persistNow(getReports());
+      if (onHistoryDue) onHistoryDue(); else persistNow(getReports());
     });
   }
 
@@ -729,7 +746,7 @@ export function createTelemetryTransport({
   }
 
   return {
-    loadStoredReports, persistNow, schedulePersist, isPersistDirty: () => persistDirty,
+    loadStoredReports, persistNow, persistSome, schedulePersist, isPersistDirty: () => persistDirty,
     flushSendQueue, sendToCollector, setEndpoint, retryNow, persistOutbox: saveOutbox,
     setSleeping, isSleeping: () => sleeping,
     getOutboxCount: outboxCount,
