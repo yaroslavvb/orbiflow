@@ -8,7 +8,7 @@
 //   S.eye()                   the direction from the figure to the eye
 //   S.view                    where the eye is, in the numbers the page's address holds: { az, el, zoom, roll }, and x, y, where the figure stands in its
 //                             pane (place-hand.js, placeUnit); and lean, where a hand has brought it nearer about a place of it (figure-hold.js), what of that
-//                             is the zoom's, right and down, and the zoom at which nothing of it is left. Read whole, or set whole;  S.place()  where a hand has
+//                             is the zoom's, right and down, and the zoom at which nothing of it is left; and rolled, how much of `roll` a hand has given a figure that stands part of the way open. Read whole, or set whole;  S.place()  where a hand has
 //                             put it there, without that;  S.another()  another surface stands there from now on: that was about a place of the one before, and goes
 //   S.frame(centre, radius, immediate)   what must stay in view (eased)
 //   S.render()                draw now;  S.resetView();  S.ok (false without WebGL2)
@@ -57,11 +57,12 @@ import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
 import { icosphere, shadeOf, mirrorCol, chosen, CORNER_BEAD, RAIL } from './gl3-mesh.js';
 import { SEAM } from './drawing-lines.js';
-import { lerp, wrapTurn } from './gl-math.js';
+import { lerp, smooth, wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
+import { leansIn } from './gl3-model.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createSigns, SIGN_PROGRAM } from './signs-gl.js';
-import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
+import { createPrintPass, leansAsTile, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between, wentUnder } from './open-hand.js';
 import { isInSight, wallOf, clearOfPane, reachesFar } from './open-wall.js';
@@ -74,11 +75,13 @@ import { createEdgeShutter, planOf, SHUT_FRAGMENT, SHUT_VERTEX } from './edge-sh
 import { edgesSwift } from './plan-surface.js';
 import { blurOnsetRamp } from './chain-gl-geom.js';
 import { createPlainPass, PLAIN_FRAGMENT, PLAIN_VERTEX } from './open-plain.js';
-import { wheelUnit, wheelZoom } from './wheel-kind.js';
+import { slideTurn, wheelTurn, wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.js';
+import { asksForTurn, createTurnHand } from './turn-hand.js';
+import { figureTurns } from './turn-stops.js';
 import { ALL_ROOM, GAP, roomUnderKey } from './key-room.js';
-import { NOT_ASIDE, PINCH_SLACK, TWIST_SLACK, asZoomed, asideAt, createFigureHold, createPair, offMiddle } from './figure-hold.js';
+import { NOT_ASIDE, PINCH_SLACK, asZoomed, asideAt, createFigureHold, createPair, createTwist, offMiddle } from './figure-hold.js';
 import { leftAt as leftOfEnd } from './rim.js';
 import { createApproach, createTaps, GIVES } from './two-taps.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
@@ -195,8 +198,8 @@ function cuffGapOf(pose) {
   return Math.round(maxCuffGap * 10000) / 10000;
 }
 
-/** So long the eye goes to another home round a figure that is in sight: S.homeAt. And so near home it is there: an address has the eye to the thousandth of a radian. */
-const HOMING_MS = 800, AT_HOME = 2e-3;
+/** So long the eye goes to another home round a figure that is in sight: S.homeAt. And so near home it is there, for an address has the eye to the thousandth of a radian; and so near, however its picture is turned, that one sees the figure as at home. */
+const HOMING_MS = 800, AT_HOME = 2e-3, NEAR_HOME = 0.1;
 /** The stage's view at home (its first view, S.resetView, the 0 and Home keys): round-plate.js's eye, at zoom 1. (S.homeAt has it elsewhere for a print whose ink is on another side) */
 export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 
@@ -233,9 +236,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // (a hand that brings it nearer, or turns it in its picture, holds the place of it that is under the hand (`hold`), and takes its middle aside for that, in the same measure: `aside`, figure-hold.js. tapFrom: how near it was as the second of two taps came)
   let aside = NOT_ASIDE, tapFrom = 0;
   const nearer = createApproach(calmMotion()), leansBy = (now) => { aside = now; told = null; };
+  // (rolled: so much of the eye's roll a hand has given it while the figure stood part of the way open, radians. Of the eye's turns such a figure has the less the farther it has opened, 3 degrees of 5 half-way, and past half a turn it comes from the other side, and leaps: so by this one
+  //  it goes round as a body, as far as the hand does: gl3-printed.js, printAxes.  rolledAt: { by, t }, how far that was as the hand let go of it, and where on its way the figure stood then; null: an address has it, and the next place that is told is the one)
+  let rolled = 0, rolledAt = null;
+  const rollTo = (by) => { turner.roll(by - rolled); rolled = by; told = null; };
   /** It is to be so near: by a key, or by a hand, and where that holds a place it has the last word (keepHold). */
   const zoomTo = (z) => { const was = zoom; zoom = clampZoom(z); if (zoom !== was) leansBy(asZoomed(aside, was, zoom)); };
-  S.another = () => { hold.drop(); if (asideAt(aside, zoom).some(Boolean)) viewSet = true; leansBy(NOT_ASIDE); };
+  S.another = () => { hold.drop(); if (asideAt(aside, zoom).some(Boolean)) viewSet = true; rolled = 0; rolledAt = null; leansBy(NOT_ASIDE); };
   // (veiled: Unfold's sheet stands over the figure, which is not seen. The eye goes on as a hand and its run move it,
   // and nothing of the figure is drawn: S.veil, and the frame function below)
   let veiled = false, veiledFrames = 0, aliasEpoch = 0;
@@ -244,7 +251,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     get() {
       if (!told || toldQ !== turner.q || toldZoom !== zoom) {
         const { lean, stood } = aside, [x, y] = asideAt(aside, zoom);
-        toldQ = turner.q; toldZoom = zoom; told = { ...azElRollOf(toldQ), zoom, x: place[0] + x, y: place[1] + y, ...(lean[0] || lean[1] ? { lean: [...lean, stood] } : null) };
+        toldQ = turner.q; toldZoom = zoom; told = { ...azElRollOf(toldQ), zoom, x: place[0] + x, y: place[1] + y, ...(lean[0] || lean[1] ? { lean: [...lean, stood] } : null), ...(rolled ? { rolled } : null) };
       }
       return told;
     },
@@ -254,6 +261,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const num = (x, d) => (Number.isFinite(x) ? x : d);
       stopMotion();
       turner.set(viewOf(num(v.az, EYE0.az), Math.max(-Math.PI / 2, Math.min(Math.PI / 2, num(v.el, EYE0.el))), num(v.roll, 0)));
+      rolled = num(v.rolled, 0); rolledAt = null;
       zoom = clampZoom(num(v.zoom, EYE0.zoom));
       const [x, y, z] = v.lean?.length === 3 && v.lean.every(Number.isFinite) && v.lean[2] < zoom ? v.lean : [0, 0, 1];
       leansBy({ ...NOT_ASIDE, lean: [x, y], stood: z });
@@ -488,6 +496,23 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // A fully open printed sheet and all of its tiles use screen coordinates.
   // No eye turns them, and a hand on them is not the eye's but the Pattern's (page-open-hand.js): until Thu 24 Dec 2026 it turned the closed figure and brought it nearer, unseen, and that one stood so as it was folded back.
   const screenFixed = () => printed() && (torusUnfold.t === 0 || torusUnfold.tile > 0);
+  /** Does it stand part of the way open? */
+  const opensNow = () => printed() && torusUnfold.t < 1 && !screenFixed();
+  /**
+   * A figure that a hand has turned as it stood part of the way open goes on. As it comes to lie flat, as its tile lies, that goes, over the last half of the way, and the eye has it no more; to there and back it is the same again. On its way shut it keeps it, and once it is shut
+   * that is the eye's own. opened: did it stand part of the way open?
+   */
+  const ROLLS_BACK = 0.5, rollLeft = (t) => smooth(t / ROLLS_BACK);
+  function goesOn(opened) {
+    if (!opensNow()) {
+      if (screenFixed()) rollTo(0);
+      if (rolledAt && opened) { rolled = 0; rolledAt = null; told = null; }
+      return;
+    }
+    rolledAt ??= { by: rolled, t: torusUnfold.t };
+    const left = rolledAt.by * Math.min(1, rollLeft(torusUnfold.t) / rollLeft(rolledAt.t));
+    if (left !== rolled) { rollTo(left); homed = true; }
+  }
   // (quietly: no other picture is asked for. What stands on the stage stays, though it is not what is told now, until something asks for the next one)
   let unseen = false;
   S.setTorusUnfold = (journey, quietly = false) => {
@@ -499,11 +524,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (journey?.beside?.word !== torusUnfold?.beside?.word) { meshDirty = true; laidBody = null; }
     // (what a hand does with what lies open is none of it: S.slid)
     if (journey?.t !== torusUnfold?.t || journey?.tile !== torusUnfold?.tile) openedOn = true;
-    const flat = screenFixed();
+    const flat = screenFixed(), opened = opensNow();
     if (torusUnfold?.lines && !journey?.lines) edgeShutter?.drop();
+    if (journey?.t !== torusUnfold?.t) roundHand.anew();
     torusUnfold = journey;
     // (what still ran on of a hand's turn was the figure's, and there is none to be turned)
-    if (!flat && screenFixed()) { endHoming(); run = null; wStop(); }
+    if (!flat && screenFixed()) { endHoming(); run = null; wStop(); roundHand.drop(); }
+    if (rolled) goesOn(opened);
     leftAt = -1;
     tileDirty = true;
     if (quietly) unseen = true; else request();
@@ -701,6 +728,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     VP: new Float32Array(16), P: new Float32Array(16),
     eye: new Float32Array(3), r: new Float32Array(3), u: new Float32Array(3), e: new Float32Array(3), f: new Float32Array(3), tg: new Float32Array(3),
     q: null, interpQ: [0, 0, 0, 1], dist: 0, at: [0, 0],     // (at: the place that a hand has given the figure, of half the picture's width and height, up is up)
+    rolled: 0,
   });
   const _camCur = mkCamSlot(), _camHand = mkCamSlot(), _camOne = mkCamSlot(), _camTwo = mkCamSlot(), _camStart = mkCamSlot(), _camMoment = mkCamSlot(), _camSeg0 = mkCamSlot(), _camSeg1 = mkCamSlot();
   const _scratchV = new Float32Array(16), _scratchLight = new Float32Array(3), _lineEye = { VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3), eye: new Float32Array(3), light: new Float32Array(3) };
@@ -809,7 +837,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       VP[i * 4 + j] = P[j] * V[i * 4] + P[4 + j] * V[i * 4 + 1] + P[8 + j] * V[i * 4 + 2] + P[12 + j] * V[i * 4 + 3];
     }
     slot.dist = dist;
-    slot.q = q;
+    slot.q = q; slot.rolled = rolled;
     return slot;
   }
   let cam = null;
@@ -868,7 +896,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       wStop();
     }
     turner.turn(sH, sV, at); if (sH || sV) hold.turns();
-    turner.roll(sRo);
+    rolls(sRo);
     if (sZm && !screenFixed()) zoomTo(zoom * Math.exp(sZm));
     if (sAt[0] || sAt[1]) hold.goes(...sAt);
     if (nearer.isOn()) stepNearer(dt);
@@ -1152,6 +1180,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     matrices(q, a.dist * near, _scratchTg, P, slot);
     // (P has the figure where it stands in this frame, and a hand that takes it along in its pane had it elsewhere then)
     for (const i of [0, 1]) slot.at[i] = a.at[i] + t * (b.at[i] - a.at[i]);
+    slot.rolled = a.rolled + t * wrapTurn(b.rolled - a.rolled);
     if (slot.at[0] !== cam.at[0] || slot.at[1] !== cam.at[1]) movedBy(slot.VP, slot.at[0] - cam.at[0], slot.at[1] - cam.at[1]);
     return slot;
   }
@@ -1482,8 +1511,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   /** And of the beads on the rims of its open cuts (gl3-figure.js, layTwists): where each stands in the stage's world, and how large it is. */
   S.rimBeads = () => fig.onRims.map((b) => ({ at: b.at.slice(), r: b.r }));
   S.viewBetween = (a, b, s) => {
-    const qa = viewOf(a.az, a.el, a.roll || 0), qb = viewOf(b.az, b.el, b.roll || 0);
-    return { ...azElRollOf(qunit(qmul(qpow(qmul(qb, qconj(qa)), s), qa))), zoom: a.zoom * Math.pow(b.zoom / a.zoom, s), x: lerp(a.x || 0, b.x || 0, s), y: lerp(a.y || 0, b.y || 0, s) };
+    const qa = viewOf(a.az, a.el, a.roll || 0), qb = viewOf(b.az, b.el, b.roll || 0), by = a.rolled || 0;
+    return { ...azElRollOf(qunit(qmul(qpow(qmul(qb, qconj(qa)), s), qa))), rolled: by + s * wrapTurn((b.rolled || 0) - by), zoom: a.zoom * Math.pow(b.zoom / a.zoom, s), x: lerp(a.x || 0, b.x || 0, s), y: lerp(a.y || 0, b.y || 0, s) };
   };
 
   let lastPoseAt = 0, poseIdleTicks = 0;
@@ -1491,8 +1520,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   const POSE_GRACE_MS = 45;
   const poseGraceActive = (at) => lastPoseAt > 0 && at >= lastPoseAt && (at - lastPoseAt) < POSE_GRACE_MS && poseIdleTicks < 8;
   const isEasing = () => Math.abs(goal.r - radius) > 1e-4 || Math.abs(goal.c[0] - target[0]) > 1e-4 || Math.abs(goal.c[1] - target[1]) > 1e-4 || Math.abs(goal.c[2] - target[2]) > 1e-4;
-  const isHeld = () => (pts.size > 0 && moved > 5) || placeHand.held();
-  const isAnim = () => wheeling || !!run || isEasing() || isHeld() || placeHand.moving();
+  const isHeld = () => (pts.size > 0 && moved > 5) || placeHand.held(), handGoes = () => placeHand.moving() || roundHand.moving();
+  const isAnim = () => wheeling || !!run || isEasing() || isHeld() || handGoes();
 
   // Does the figure itself move, whatever the eye does: a cut under its slider, a cut that opens or closes, the way of Unfold on a printed
   // shape? Its shape was another one in two pictures within SHAPING_MS, and the last of them is no older. (One change is a step and no way.)
@@ -1511,7 +1540,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const easing = isEasing();
     // (a hand that is down and has begun to drag: the frames keep to their grid for as long as it is down)
     const held = isHeld();
-    const anim = wheeling || !!run || easing || held || placeHand.moving();
+    const anim = wheeling || !!run || easing || held || handGoes();
     const poseGrace = poseGraceActive(at);
     // (every frame waits for its turn on the page's grid, the sharp one that follows a smeared one too: the pace that
     //  the page's loop hands S.tick)
@@ -1520,7 +1549,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       else idleSurface();
       return false;
     }
-    if (!dirty && !wheeling && !run && !easing && !smeared && !placeHand.moving()) {              // (a hand that holds still: its turn passes, and nothing is drawn)
+    if (!dirty && !wheeling && !run && !easing && !smeared && !handGoes()) {              // (a hand that holds still: its turn passes, and nothing is drawn)
       if (held) {
         if (onIdle) onIdle();
         alive();
@@ -1647,7 +1676,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // and taps, drawn small or not; posed: the figure's own shape has moved, not the eye alone; warming: the first frame of all, that goes through every pass; w, h: the canvas.
   const shut = { open: false, step: 0, steps: 1, soft: 0, far: 0, K: 1, taps: 12, small: false, posed: false, warming: false, w: 0, h: 0 };
   /** The view v, as a check asks for it, as an eye. */
-  const eyeOf = (v, slot) => matrices(viewOf(v.az, v.el, v.roll || 0), (cam.dist * zoom) / clampZoom(v.zoom), cam.tg, cam.P, slot);
+  const eyeOf = (v, slot) => Object.assign(matrices(viewOf(v.az, v.el, v.roll || 0), (cam.dist * zoom) / clampZoom(v.zoom), cam.tg, cam.P, slot), { rolled: v.rolled || 0 });
   const seenFrom = (one, two, before, step) => { came.one = one; came.two = before > 0 ? two : null; came.pace = before > 0 ? step / before : 1; };
   /** The shutter: from where the eye was at the picture before, if nothing but the eye has moved since. */
   function openShutter(at, pace, hadMesh, moving) {
@@ -1842,7 +1871,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     probe = null; viewSet = false;
     // (over the oldest of the three. The one before this is asked for the way that led to it)
     last = pictures.find((x) => x !== ref && x !== ref?.was);
-    Object.assign(last, { q: cam.q, dist: cam.dist, left: sizeLeft(), t: at, shape, w, h, step, was: ref, lay: screenFixed() ? { frame: torusUnfold, lies: liesSeen(), openW } : null });
+    Object.assign(last, { q: cam.q, rolled: cam.rolled, dist: cam.dist, left: sizeLeft(), t: at, shape, w, h, step, was: ref, lay: screenFixed() ? { frame: torusUnfold, lies: liesSeen(), openW } : null });
     last.tg.set(cam.tg); for (const i of [0, 1]) last.at[i] = cam.at[i];
     draws++; hasStood = true; if (smeared) smears++;
     lastFar = far; lastTaps = smeared ? taps : 0; lastK = smeared ? K : 0; lastSmall = smeared && small;
@@ -1868,12 +1897,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const wasMoving = isAnim();
     itself = homed; homed = false;
     stepRun(now, dtOverrideMs); madeX = madeY = 0;
-    const stillWheeling = stepWheel(now, dtOverrideMs), stillPlacing = stepPlace(now, dtOverrideMs), stillEasing = easeFrame();
+    const stillWheeling = stepWheel(now, dtOverrideMs), stillPlacing = stepPlace(now, dtOverrideMs), stillTurning = stepRound(now, dtOverrideMs), stillEasing = easeFrame();
     if (hold.isOn()) keepHold();
     standAt(at); stepRecolour(at);
-    const moving = stillEasing || stillWheeling || stillPlacing || !!run || !!kept || !!recolours || moves?.since >= 0;
+    const moving = stillEasing || stillWheeling || stillPlacing || stillTurning || !!run || !!kept || !!recolours || moves?.since >= 0;
     cam = matrices();
-    if (torusUnfold) torusUnfold.eye = cam.q;                              // (all of an exposure is of the side that this picture is on: gl3-printed.js, printAxes)
+    if (torusUnfold) torusUnfold.eye = { q: cam.q, rolled };               // (all of an exposure is of the side that this picture is on: gl3-printed.js, printAxes)
     if (veiled) {
       // (the sheet over the figure is seen through this camera: unfoldview.js, aimEye. It is told where the eye
       // stands now (onChange), and the figure is left as it was last drawn: no mesh, no drawing, no marks. A mesh
@@ -2072,7 +2101,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.camera = () => ({ q: turner.q.slice(), target: target.slice(), radius, zoom: zoom * sizeLeft(), fov: FOV, margin: 1.02, openAspect: (openW > 2 ? openW : rectW) / Math.max(1, rectH), shiftX, jumps, place: asideAt(aside, zoom).map((v, i) => place[i] + v + (i * keyRoom.down * placeShare()) / placeUnit(...paneEnds())) });
   S.resetView = () => { idleSurface(); S.view = home; request(); };
   /** Is the eye at home, or on its way there by itself: no hand has turned the figure, brought it nearer or put it aside? (An address says no eye then: page-url.js) */
-  S.isHome = () => (!!run?.goes || (!run && !wheeling && qangle(turner.q, viewOf(home.az, home.el)) < AT_HOME)) && zoom === home.zoom && !place[0] && !place[1] && !asideAt(aside, zoom).some(Boolean);
+  S.isHome = () => (!!run?.goes || (!run && !wheeling && qangle(turner.q, viewOf(home.az, home.el)) < AT_HOME && Math.abs(rolled) < AT_HOME)) && zoom === home.zoom && !place[0] && !place[1] && !asideAt(aside, zoom).some(Boolean);
   /**
    * The eye's home for the print that the figure wears is `eye`, { az, el } (ink-side.js), or the usual one (null). An eye that no hand has moved goes there: at once with a figure that comes into sight now, and round the one that is in
    * sight (soft) in HOMING_MS.
@@ -2103,7 +2132,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     dirty = false;
     endHoming(); run = null; nearer.clear(); hold.drop();
     wStop();
-    pts.clear(); placeHand.letGo();
+    pts.clear(); placeHand.letGo(); roundHand.drop();
     trail = [];
     gest.reset();
     target = goal.c.slice();
@@ -2130,7 +2159,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // moves the figure runs on and slows down, as a swipe on a trackpad does with the system's momentum. A mouse drags
   // strictly 1:1 while held down, and when let go while moving continues with the same inertia (RUN_TAU = 500 ms).
   // Two fingers on the glass pinch to zoom and turn to turn, as on Safari's trackpad
-  // (the turn after TWIST_SLACK: two fingers that pinch turn a little without meaning to).
+  // (figure-hold.js, createTwist: two fingers that pinch turn a little without meaning to).
   // Every one of them turns the figure through the turner (turn.js): a move of the hand to the right or down takes
   // the front of the figure that way, about the axis of the screen across the move, with no wall anywhere; a twist
   // of two fingers turns the picture as the fingers turn.
@@ -2143,18 +2172,18 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // all but at rest (slower than CATCH_SPEED px a ms, with less than CATCH_LEFT px of its way still to be played out):
   // a tap/click on a figure that looks still chooses normally. None where motion is to be reduced.
   const pts = new Map();
-  const TURN = SPIN_TURN, TWIST_APART = 48, PINCH_SLACK_TWIST = 0.08;
+  const TURN = SPIN_TURN, PINCH_SLACK_TWIST = 0.08;
   const stepTail = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
   const calm = calmMotion();
   // (homed: the eye has been put home by itself since the last picture;  itself: S.turnsItself)
   let homed = false, itself = false;
-  let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
+  let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, twist = createTwist(), pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
   // (hands: what the two fingers that are down have hold of, figure-hold.js, createPair;  gripped: have a finger and a pencil been asked)
   let hands = null, gripped = false;
   const pairNow = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; };
   const handsAt = (now) => createPair(now, { holds: (x, y) => hold.take(...inPane(x, y)), comes(x, y) { wRemAt = [x, y]; wLeadAt = [0, 0]; }, letsGo: () => hold.drop() });
   let madeX = 0, madeY = 0;                                                    // (how far a mouse or a pen has turned the figure since the last frame, px)
-  stopMotion = () => { run = null; twinGo = null; nearer.clear(); hold.drop(); wStop(); placeHand.drop(); if (onIdle) onIdle(); };
+  stopMotion = () => { run = null; twinGo = null; nearer.clear(); hold.drop(); wStop(); placeHand.drop(); roundHand.drop(); if (onIdle) onIdle(); };
   // (two taps on one place, as over the Pattern: pattern-gestures.js, tap. takesBack: undoes what the first of them has chosen)
   const taps = createTaps();
   let takesBack = null;
@@ -2165,7 +2194,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!placeHand.held()) {
       if (screenFixed() || !(asksForPlace(ev) || (ev.pointerType === 'touch' && [...pts.values()].filter((p) => p.soft).length === 2))) return false;
       if ((run || wheeling) && !pts.size) { run = null; wStop(); idleSurface(); }
-      rectDirty = true; twin = null; twinGo = null; trail = [];
+      rectDirty = true; twin = null; twinGo = null; trail = []; roundHand.drop();
       for (const [pointerId, { x, y }] of pts) placeHand.take({ pointerId, clientX: x, clientY: y, pointerType: 'touch' });
       pts.clear();
     }
@@ -2188,6 +2217,35 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       return by.map((v, i) => v + now[i] - was[i] - goes[i]);
     });
   }
+  // Shift or Cmd with a press turns the figure in its picture, about its own middle, as it does the Pattern, and it comes to rest where it stands upright (turn-hand.js). It stays as the hand leaves it. The eye's other two turns are as they were.
+  const roundHand = createTurnHand();
+  let roundPrev = 0;
+  /** A hand turns the figure's picture by g about the line of sight, radians anticlockwise. */
+  function rolls(g) {
+    if (!g || !opensNow()) { turner.roll(g); return; }
+    rollTo(wrapTurn(rolled + g));
+    rolledAt = { by: rolled, t: torusUnfold.t };
+  }
+  /** How far the picture is turned from how the figure stands upright there, radians anticlockwise; of more than one the first is heard before the next. Once it has begun to turn to the eye on its way open that is as its tile will lie. Else it is by its own up, and where the eye has
+   *  it as at home it is first of all as it stands there: some homes are beside it or behind it (S.homeAt), and there it leans. */
+  function leansNow() {
+    const f = opensNow() && printFrame(torusUnfold, rectW, rectH, openW), { az, el, roll } = azElRollOf(turner.q);
+    if (f?.align > 0) return [leansAsTile(f, { q: turner.q, rolled })];
+    return [...(Math.hypot(wrapTurn(az - home.az) * Math.cos(el), el - home.el) < NEAR_HOME ? [roll] : []), leansIn(S.pose, turner.q)];
+  }
+  function takesRound(ev) {
+    getRect();
+    const { x, y, r } = placeInPane();
+    roundHand.take(ev, [ev.clientX, ev.clientY], [x, y], r, () => figureTurns(leansNow()));
+  }
+  /** One frame of its way. */
+  function stepRound(now, dtOverrideMs = NaN) {
+    if (!roundHand.moving()) { roundPrev = 0; return false; }
+    const at = Number.isFinite(now) ? now : performance.now(), dt = clock.step(at, roundPrev, dtOverrideMs);
+    roundPrev = at;
+    rolls(roundHand.play(dt));
+    return roundHand.moving();
+  }
   canvas.addEventListener('pointerdown', (ev) => {
     try { canvas.setPointerCapture(ev.pointerId); } catch { /* a pointer a test made up: the drag works without */ }
     if (takesPlace(ev)) return;
@@ -2196,14 +2254,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     const fast = runSpeed > CATCH_SPEED || (Math.abs(wRemH) + Math.abs(wRemV) + Math.abs(wLeadH) + Math.abs(wLeadV)) / TURN > CATCH_LEFT || Math.abs(wRemRo) + Math.abs(wLeadRo) > 0.05 || Math.abs(wRemZm) + Math.abs(wLeadZm) > 0.05;
     // (it stops where it is. But under a finger that turns it one more finger does not stop it: what it has still to go of that one's way comes with the next pictures. Until Wed 30 Dec 2026 it stood dead in the next picture, two steps short of the finger)
     if (busy && !pts.size) { run = null; wStop(); idleSurface(); request(); }
-    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY, since: stampOf(ev) });
+    // (turns: with Shift or Cmd held, from the press to its end, whatever the key does meanwhile)
+    pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, soft, pen: ev.pointerType === 'pen', x0: ev.clientX, y0: ev.clientY, since: stampOf(ev), turns: !pts.size && asksForTurn(ev) });
+    roundHand.drop();
     // (a hand that comes down begins its stroke anew: turn.js)
-    if (pts.size === 1) { moved = 0; crossed = false; caught = busy && fast; many = false; twin = null; twinGo = null; rectDirty = true; turner.rest(); const t = performance.now(), s = stampOf(ev); downAt = { x: ev.clientX, y: ev.clientY, t }; lastDeadPt = { x: ev.clientX, y: ev.clientY, t, s }; trail = [lastDeadPt]; }
+    if (pts.size === 1) { moved = 0; crossed = false; caught = busy && fast; many = false; twin = null; twinGo = null; rectDirty = true; turner.rest(); const t = performance.now(), s = stampOf(ev); downAt = { x: ev.clientX, y: ev.clientY, t }; lastDeadPt = { x: ev.clientX, y: ev.clientY, t, s }; trail = [lastDeadPt]; if (pts.get(ev.pointerId).turns && !screenFixed()) takesRound(ev); }
     if (pts.size === 2) {
       many = true;
+      for (const p of pts.values()) p.turns = false;
       const ids = [...pts.keys()], a = pts.get(ids[0]), b = pts.get(ids[1]);
-      const down = pairNow(); pinchD = down.d; pinch0 = pinchD / zoom; pinchA = null; hands = handsAt(down); gripped = false;
-      twistGone = 0; twistOn = false; pinchGone = 0; pinchOn = false; trail = []; twinGo = null;
+      const down = pairNow(); pinchD = down.d; pinch0 = pinchD / zoom; hands = handsAt(down); gripped = false;
+      twist = createTwist(); pinchGone = 0; pinchOn = false; trail = []; twinGo = null;
       if (a.soft && b.soft) {
         hold.looks(...inPane(down.x, down.y));
         twin = { ids, tracker: createTwinTracker() };
@@ -2230,6 +2291,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       // (it turns under the hand, and holds no other place. But of two that let go in a flick one is down for a moment longer, and goes on as it lifts: what they had between them is held for the run that comes. Else a flick of a twist ran on about the
       //  figure's middle, and one that pinched as well threw it a pane's width away)
       if (!twinGo || performance.now() - twinGo.at >= TWIN_LIFT) hold.drop();
+      // (one that came down on what lay open, and the thumb has folded that up again under it, takes hold of the figure here: page-open-hand.js has the same for the other way round)
+      if (p.turns) { if (!roundHand.has(ev)) takesRound(ev); roundHand.goes([p.x, p.y]); request(); return; }
       if (!crossed) {
         crossed = true;
         trail = lastDeadPt ? [lastDeadPt] : [];
@@ -2245,26 +2308,19 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     } else if (pts.size === 2) {
       const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       moved = 99;
-      if (screenFixed()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
+      if (screenFixed()) { pinchD = d; pinch0 = d / zoom; twist.anew(); return; }
       if (a.soft && b.soft) {
         // (what they hold goes with the place between them, a half of the way of each)
         const goes = hands.goes();
         if (goes && hold.isOn()) wRemAt = [wRemAt[0] + dx / 2, wRemAt[1] + dy / 2];
-        // (how the two fingers stand to one another, clockwise on the screen; not read while they are close together)
-        const ang = d > TWIST_APART ? Math.atan2(b.y - a.y, b.x - a.x) : null;
-        if (ang !== null && pinchA !== null) {
-          const da = wrapTurn(ang - pinchA);
-          if (twistOn) wRemRo -= da;                                       // (clockwise on the screen: the picture turns clockwise)
-          else { twistGone += da; if (Math.abs(twistGone) > TWIST_SLACK) twistOn = true; }
-        }
-        pinchA = ang;
+        wRemRo -= twist.goes({ d, a: Math.atan2(b.y - a.y, b.x - a.x) });  // (clockwise on the screen: the picture turns clockwise)
         if (d > 1 && pinchD > 1) {
           const dZm = Math.log(d / pinchD);
           if (pinchOn) {
             wRemZm += dZm;
           } else {
             pinchGone += dZm;
-            const thr = twistOn ? PINCH_SLACK_TWIST : PINCH_SLACK;
+            const thr = twist.isOn() ? PINCH_SLACK_TWIST : PINCH_SLACK;
             if (Math.abs(pinchGone) > thr) {
               pinchOn = true;
               wRemZm += pinchGone;
@@ -2277,7 +2333,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           const pa = pts.get(twin.ids[0]), pb = pts.get(twin.ids[1]);
           if (pa && pb) twin.tracker.mark(pa.x, pa.y, pb.x, pb.y, performance.now(), ev.pointerId);
         }
-        if (!goes) hands.moves(ev.pointerId, pairNow(), { begun: pinchOn || twistOn, turns: twistOn });
+        if (!goes) hands.moves(ev.pointerId, pairNow(), { begun: pinchOn || twist.isOn(), turns: twist.isOn() });
         kick();
       } else {
         // (a finger and a pencil, or a mouse: at once, as those go. They hold what is between them, too)
@@ -2326,7 +2382,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (run.turn) {
       if (run.w) {
         const spin = stepTail(Math.abs(run.w) * run.reach, dt, RUN_TAU, 'spinTail');
-        turner.roll(-run.w * spin.far);
+        rolls(-run.w * spin.far);
         run.w *= spin.k;
       }
       if (run.z) {
@@ -2368,7 +2424,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       const lifts = ev.type === 'pointerup';
       twin.tracker.finish();
       const tv = lifts && !calm
-        ? twinReleaseVelocities(twin.tracker.trail, { now: performance.now(), allowSpin: twistOn, allowZoom: pinchOn })
+        ? twinReleaseVelocities(twin.tracker.trail, { now: performance.now(), allowSpin: twist.isOn(), allowZoom: pinchOn })
         : null;
       twinGo = tv ? { at: performance.now(), w: tv.w, z: tv.z, r: tv.r } : null;
       twin = null;
@@ -2378,7 +2434,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (of two fingers one is left: it turns on from where it is, and its speed is measured from here. It was measured from where the other had come down, and a slip of a px at the lift threw the figure by 30 degrees.
     // Of three two are left: they pinch on from where they are)
     if (pts.size === 1) { trail = []; crossed = false; lastDeadPt = null; return; }
-    if (pts.size === 2) { const left = pairNow(); hands = handsAt(left); pinchD = left.d; pinch0 = pinchD / zoom; pinchA = null; return; }
+    if (pts.size === 2) { const left = pairNow(); hands = handsAt(left); pinchD = left.d; pinch0 = pinchD / zoom; twist.anew(); return; }
     if (pts.size !== 0) return;
     const pair = twinGo; twinGo = null;
     const pairRun = !!(many && pair && performance.now() - pair.at < TWIN_LIFT);
@@ -2392,11 +2448,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       hold.lifts();
       return;
     }
+    if (roundHand.has(ev)) { roundHand.lifts(); request(); }
     if (moved <= 5) { if (downAt && ev.type === 'pointerup') tap(ev, p); }
     else if (ev.type === 'pointerup') fling(!p.soft, stampOf(ev), !!p.pen);
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  const asked = createWheelReader({ zoomKey: isWheelZoomKey });
+  const asked = createWheelReader({ zoomKey: isWheelZoomKey, shifted: 'turn' });
   canvas.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     // (a mouse's wheel zooms with no key held, as on the pattern since his note of Mon 7 Dec 2026, 10:14; two fingers
@@ -2411,6 +2468,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       // (round a place of it that a hand holds an eye on its way home would swing the figure aside, and so would a finger, or a button, that turns it meanwhile.  isBeside: the pointer is over the bar or a card: page-ui-input.js)
       if (run || pts.size || ev.isBeside) letsGo(); else hold.grip(...inPane(ev.clientX, ev.clientY));
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
+    } else if (does === 'turn') {
+      // (with Shift, as over the Pattern: about the place under the cursor, as two fingers that twist have it. Not while a finger or a button has the figure)
+      if (pts.size) return;
+      hold.grip(...inPane(ev.clientX, ev.clientY));
+      wRemRo += asked.kind === 'mouse' ? wheelTurn(ev) : slideTurn(ev);
     } else {
       letsGo();                                                              // (two fingers that slide on a trackpad turn it, as one on the glass does)
       wRemH -= dx * 0.0045;

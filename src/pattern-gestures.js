@@ -13,15 +13,15 @@ import {
   flingVelocity, stepCoastingTail, createGestureTracker, createTwinTracker, createStepClock, twinWindow, twinRound, TWIN_LIFT, TWIN_SLIDES, TWIN_MIX, stampOf, trimTrail, atMost,
   LOOSENS, playedPart, RUN_TAU, ZOOM_RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED, CATCH_LEFT, TURN_RUN_MAX, ZOOM_RUN_MAX,
 } from './release.js';
-import { wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
+import { slideTurn, wheelLooks, wheelUnit, wheelZoom, wheelTurn } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { PROJ_ID, RIEMANN_ID } from './chart-ids.js';
 import { holeRadius, waistNear } from './ring-chart.js';
 import { straightRim, liesLevel, isSheetChart, asBall } from './chart-kinds.js';
 import { throwWall } from './euclid-chart.js';
 
-/** Shift and a slide of two fingers over the picture: radians of turn for a pixel, and how long after the last of it the turn is over, ms. */
-const SHIFT_TURN = Math.PI / 520, SHIFT_REST = 180;
+/** Shift and a slide of two fingers over the picture: how long after the last of it the turn is over, ms. */
+const SHIFT_REST = 180;
 /** The place that the turn of a frieze's ring is told by: any will do (page-camera.js, turnFlat). */
 const RING_MIDDLE = Object.freeze({ p: Object.freeze([0, 0, 1]) });
 /** A run comes to a stop before a wall in about so long, ms. */
@@ -562,7 +562,7 @@ export function attachPatternGestures(
       // (a strip and the band lie level, whoever turns them. A ring goes round under any drag, and by this hand it has the stops)
       if (asksForTurn(ev) && !D.lockY && !onBand()) {
         const mid = turnMiddle();
-        roundElsewhere = isElsewhere(); round.take(ev, [x, y], mid, () => turnStops(...mid), onRing() ? roundBy : null);
+        roundElsewhere = isElsewhere(); round.take(ev, [x, y], mid, Math.min(getRpx(), D.RpxBase()), () => turnStops(...mid), onRing() ? roundBy : null);
         last = null; mouseSeenInside = false; mouseOutPt = null; trail = [];
         heldAt = t; onMotion();
         return;
@@ -1360,10 +1360,8 @@ export function attachPatternGestures(
     // His note, Fri 4 Dec 2026, 23:02: "My two fingers rotation is still not working on my M5 Chrome. Ideally, I
     // want to be able to rotate the pattern". Chrome on a Mac tells a page nothing of two fingers that turn about
     // each other on a trackpad (D.gesture, below: Safari alone does), so there is nothing to listen to there; this
-    // is the turn that can be had in it. SHIFT_TURN radians for a pixel of the slide (a slide of 260 px is a
-    // quarter turn); fingers going right, or down, turn it clockwise. With Shift a browser may tell of an up and
-    // down slide as a sideways one, so the larger of the two is taken. The turn is made once a frame with the
-    // trackpad twist's (stepGesture), and ends as that does once no more comes for SHIFT_REST ms.
+    // is the turn that can be had in it (wheel-kind.js, slideTurn). It is made once a frame with the trackpad
+    // twist's (stepGesture), and ends as that does once no more comes for SHIFT_REST ms.
     if (does === 'turn') {
       // (x, y: by the rect read at this handler's top, as the twist's are; a second reading is of another kind)
       if (outside) return false;
@@ -1381,9 +1379,9 @@ export function attachPatternGestures(
         queueTurn(dTurn, ax, ay);
         return true;
       }
-      const d = Math.max(-240, Math.min(240, (Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY) * wheelUnit(ev)));
-      if (!d) return true;
-      gest.x = x; gest.y = y; gTurnBurst.push(0, 0, d * SHIFT_TURN, 0, tWheel, tRecv);
+      const by = slideTurn(ev);
+      if (!by) return true;
+      gest.x = x; gest.y = y; gTurnBurst.push(0, 0, by, 0, tWheel, tRecv);
       clearTimeout(shiftRest);
       shiftRest = setTimeout(() => { if ((gest.made || gest.turn || gTurnBurst.active()) && !gest.over) { gest.over = true; onMotion(); } }, SHIFT_REST);
       onMotion();

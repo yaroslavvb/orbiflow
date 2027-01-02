@@ -54,6 +54,8 @@
 //   R.hidden([[x,y,z], ...]) -> [bool, ...]    which of these points the surface hides from the eye; null when it is too big to ask
 //   R.getView() -> { q: [x,y,z,w], zoom, put: [x,y], lean: [x,y,stood] where a hand that holds a place of it has taken it aside }
 //   R.setView(v)                               v.at, [x, y] of the window: a hand is there as it sets the zoom, and that place of the picture stays there
+//   R.rollBy(g, at)                            a hand turns the picture by g about the line of sight, radians anticlockwise, about the place that it holds (at: there, [x, y] of the window), or about the picture's middle
+//   R.middle() -> [x, y]                       where that stands in the pane, css px
 //   R.putBy(dx, dy) -> [dx, dy]                a hand takes the whole picture along in its pane, css px; how far it went, for a part of it stays in sight
 //   R.resize()
 //   R.clear() -> [wide, high]                  what of the canvas the page leaves clear, css px;  R.onRoom(cb): that has changed, and a picture comes (a setFrame in cb is in it)
@@ -244,7 +246,7 @@ function stubRenderer(labelLayer) {
     ok: false, gl: null, stats: noStats(), ready: () => true,
     setSurface: nop, updatePositions: nop, setCuts: nop, setLines: nop, setMarkers: nop, setFrame: nop, setStyle: nop, render: nop,
     onDraw: nop, onExpose: nop, onRoom: nop, clear: () => [0, 0], project: () => [0, 0, false], hidden: (points) => new Array(points.length).fill(false), getView: () => ({ q: view.q.slice(), zoom: view.zoom, put: [0, 0] }),
-    setView: nop, putBy: () => [0, 0], resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, exposed: false, setSigns: nop,
+    setView: nop, putBy: () => [0, 0], rollBy: nop, middle: () => [0, 0], resize: nop, reducedMotion: false, setShutter: nop, setTurn: nop, exposed: false, setSigns: nop,
     blurInfo: () => ({ ok: false, on: false, blurActive: false, moments: 0, travel: 0, gap: 0, capped: false, most: 0, why: 'none', warm: false, draws: 0, smears: 0 }),
   };
 }
@@ -288,7 +290,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   });
   const shot = noShot(), expo = newExposure(shutter);     // the frame on the canvas; the shutter
   // the hand on the canvas (render3d-hand.js)
-  const input = { dragging: false, pinching: false, pointers: new Map(), hist: [], tap: null, pinch: null, gesture: null };
+  const input = { dragging: false, pinching: false, pointers: new Map(), tap: null, pinch: null, gesture: null };
 
   // What the parts of this renderer share, each a file beside this one: the records above, and what more than one of
   // them reads or changes. Made once.
@@ -314,7 +316,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   const { placeLabels, positionLabels, labelsGlide, settleLabels, hideLabels, placeLayer, measureAgain } = createLabels(pane, { schedule, project, inPicture: () => inPicture() });
   const {
     touchCamera, rotateBy, zoomTarget, advance, isAnimating, stopMotion, followMotionPreference,
-    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, clear,
+    matricesOf, updateMatrices, frameMatrices, setFrame, getView, setView, putBy, rollBy, middle, resetView, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, clear,
   } = createCameraMotion(pane, { schedule, invalidate, settleLabels });
   const { begin, ready, toCard, drawScene, drawHull } = createPasses(pane, { fast });
   const { planFrame, drawPlanned, keepShot, setShutter, blurInfo } = createExposure(pane, { matricesOf, frameMatrices, isAnimating, drawScene, drawHull, signsAt, schedule, drawNow });
@@ -454,7 +456,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     drawNow();
   }
 
-  installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, resetView, schedule, invalidate });
+  installHand(pane, { touchCamera, stopMotion, rotateBy, rollBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, resetView, schedule, invalidate });
   if (typeof window !== 'undefined') {
     window.addEventListener('resize', resize);
     // (a wheel over the canvas that a listener of the page's takes before it gets here turns the view by setView: a motion)
@@ -484,7 +486,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
     onExpose(cb) { ahead.add(cb); },
     onRoom(cb) { pane.roomChanged = cb; },
     clear,
-    project, hidden, getView, setView, putBy, resize,
+    project, hidden, getView, setView, putBy, rollBy, middle, resize,
     // ---- the shutter (see the top of the file) ----
     // Never infer the last submission from blurInfo(), which can describe a pending view.
     getGpuMetrics() {

@@ -1,6 +1,6 @@
 // surface-mesh.js: a drawing of a surface (surface-shapes.js) as a mesh, and what is counted on it (pure: no page, no GL).
 //
-//   meshOf(shape, k)  -> { pos, nrm, tri, chartOf, signs, grids, weld, centre, radius, place }
+//   meshOf(shape, k)  -> { pos, nrm, tri, chartOf, signs, grids, weld, centre, radius, place, up }
 //       pos, nrm      Float32Array(3n): the points and their normals, in the stage's axes (z up, as here), turned so that the
 //                     stage's home eye sees the drawing from where it is best seen, its middle at the origin and all of
 //                     it within MODEL_R of there. A two-sided drawing with rims is wound so that its front (the
@@ -11,7 +11,7 @@
 //       weld          for each point, the least of the points that are the same point of the SURFACE (a pole's row,
 //                     a cross-cap's rim, two charts' common side). Points of a drawing that merely lie in the same
 //                     place, where the surface passes through itself, stay apart.
-//       place(p)      a point of the drawing's own axes (surface-shapes.js), where the mesh has it
+//       place(p)      a point of the drawing's own axes (surface-shapes.js), where the mesh has it;   up: which way is up there, in the stage's axes
 //       k             1, or ROUGH for a coarser one: for the small pictures, and two to eight times as fast to make
 //       left          how much of the sheet is left to see at each point, 1 all and 0 none, where an end of it runs on for ever and fades; or null
 //   kindOf(mesh)      -> { chi, rims, orientable, handles, cross }: which surface it is, counted on the welded mesh
@@ -193,7 +193,7 @@ function framed(mesh, eye, frame) {
     frame = { mid, size: MODEL_R / (far || 1) };
   }
   const { mid, size } = mesh.frame = frame, put = (x, y, z) => stage([(x - mid[0]) * size, (y - mid[1]) * size, (z - mid[2]) * size]);
-  mesh.place = (p) => put(...seen(p));
+  mesh.place = (p) => put(...seen(p)); mesh.up = stage(seen([0, 0, 1]));
   for (let i = 0; i < n; i++) {
     const p = put(P[3 * i], P[3 * i + 1], P[3 * i + 2]), q = stage(seen(at3(mesh.nrm, i)));
     mesh.pos[3 * i] = p[0]; mesh.pos[3 * i + 1] = p[1]; mesh.pos[3 * i + 2] = p[2];
@@ -495,9 +495,9 @@ function apart({ pos, tri, left }) {
  * faces, edges and corners (surface-solid.js).
  */
 export function madeOf(shape, k = 1, frame = null) {
-  const mesh = meshOf(shape, k, frame), { pos, nrm, left = null, flat = false, centre, radius } = mesh, { tri, fades } = apart(mesh);
+  const mesh = meshOf(shape, k, frame), { pos, nrm, left = null, flat = false, centre, radius, up } = mesh, { tri, fades } = apart(mesh);
   return {
     id: shape.id, closed: !!shape.closed, sides: shape.sides, both: !!shape.both, ends: !!shape.ends, flat, fine: k === 1 || !!(shape.mesh && !shape.mesh.length),
-    pos, nrm, tri, fades, left, centre, radius, rims: edgesOn(shape, k).map((rim) => rounder(rim)), lines: linesOf(shape, k), seams: seamsOf(shape, k),
+    pos, nrm, tri, fades, left, centre, radius, up, rims: edgesOn(shape, k).map((rim) => rounder(rim)), lines: linesOf(shape, k), seams: seamsOf(shape, k),
   };
 }

@@ -76,7 +76,7 @@ test('whatever turns the patch or brings it nearer is in the address once it res
     was = now;
   }
   assert.ok(moved[5].lean, 'two taps take it aside');
-  assert.deepEqual([zero.zoom, zero.lean, zero.word], [1, null, patchToken({ q: was.q, zoom: 1 })], 'the key 0: as large as it opens, and turned as it was');
+  assert.ok(zero.zoom === 1 && zero.lean === null && zero.word === null && qAngle(zero.q, front) < 1e-9, `the key 0: as it opens, ${zero.now}`);
   // (from there two taps have all of their way to go, longer than the address waits for a hand that is gone)
   assert.ok(Math.abs(twice.zoom - 2) < 1e-6 && twice.lean && twice.word === patchToken(twice) && twice.bar === twice.now, `two taps from there: ${twice.bar}, and it stands at ${twice.zoom}`);
   assert.equal(home.word, null, `the target: ${home.now}`);

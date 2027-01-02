@@ -2,7 +2,7 @@
 // Static UVs and indices are uploaded only when switching meshes. Tiles
 // use the smaller flat mesh. The original figure pipeline owns the eye,
 // exposure and material (gl3.js).
-import { axesOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
+import { axesOf, leanOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
 import { I3, apply, det, inv, mul as product, rot } from './hyp.js';
 import { sameView } from './three-planes.js';
@@ -36,17 +36,25 @@ const band = qmul([0, Math.sin(1.15), 0, Math.cos(1.15)], home);
 const standOf = ({ start, stand = 0 }, disc) => start ?? (disc ? qmul(rollQ(-stand), home) : band);
 /** The three ways of the closed figure's own frame in the stage's world. */
 export const standing = (shape) => axesOf(standOf(shape, isDiscShape(shape.id)));
+/** What is up in the drawing of such a one: of a flat body the whole of its plane, as an eye straight before it has it (`plane`); of the cylinder its axis, in the stage's axes, as it goes up the picture at home (`up`). (gl3-model.js, leansIn) */
+export const upIn = (id) => (isDiscShape(id) ? { plane: home } : { up: axesOf(viewOf(HOME_EYE.az, HOME_EYE.el + 0.31)).u });
 
 // It comes to face the eye while it opens, and lies then as its tile will lie in the pattern: turned by f.turn in the picture.
 // (His note of Tue 22 Dec 2026, 12:02: "maybe change the orientation so that you need to do less rotation in the end". The open
 // tile used to make that turn with all of its copies, on their last way to the pattern.)
 // It comes there by the shorter way round, and past half a turn from where it stood that is another one: the figure leaps. One picture is all of one side: what an exposure has of a time before the leap lies
 // where the figure would have come from on the side of the picture's own eye (f.eye). Until Sun 27 Dec 2026 a leap was taken for no way at all, and stood as one sharp picture among smeared ones.
-function printAxes(f, q) {
-  const start = standOf(f, f.disc), facing = (q) => qmul(qmul(rollQ(-f.turn), q), qconj(start)), way = facing(q), own = f.eye ? facing(f.eye) : way;
+// But as far as a hand has turned it in its picture while it stood there (c.rolled, the eye's: gl3.js) it goes round as it is, and is on its way to lie so much turned.
+const turnOf = (f, c) => f.turn + (c.rolled || 0);
+/** How it stands on that way, as `start` tells how it did. */
+function standsNow(f, c) {
+  const start = standOf(f, f.disc), facing = (c) => qmul(qmul(rollQ(-turnOf(f, c)), c.q), qconj(start)), way = facing(c), own = f.eye ? facing(f.eye) : way;
   const same = own[3] * way.reduce((s, v, i) => s + v * own[i], 0) < 0 ? -1 : 1;
-  return axesOf(qmul(qpow(way.map((v) => same * v), f.align, true), start));
+  return qmul(qpow(way.map((v) => same * v), f.align, true), start);
 }
+const printAxes = (f, c) => axesOf(standsNow(f, c));
+/** And how far it leans in the picture beside how its tile will lie there, radians anticlockwise (turn.js, leanOf). */
+export const leansAsTile = (f, c) => leanOf(qmul(qmul(c.q, qconj(standsNow(f, c))), rollQ(-f.turn)));
 
 /**
  * How large one unit of the mesh is in the stage's world, and where the mesh has its middle. The page's own figure opens where it stands and as large as it stands
@@ -60,7 +68,7 @@ const placeOf = (f, c) => (f.out ? f.centre.map((v, i) => v + f.rise * (c.tg[i] 
 // Fold its changing axes and its mix towards the flat sheet into a single
 // clip matrix, before the perspective divide, just as in PRINTED_VERTEX.
 export function printedHullCamera(f, c, out) {
-  const { r, u, e } = printAxes(f, c.q), size = sizeOf(f, c), [mx, my, mz] = placeOf(f, c);
+  const { r, u, e } = printAxes(f, c), size = sizeOf(f, c), [mx, my, mz] = placeOf(f, c);
   const P = c.VP, M = out.VP, k = 1 - f.face;
   for (let i = 0; i < 3; i++) {
     const v = i === 0 ? r : i === 1 ? u : e;
@@ -68,7 +76,7 @@ export function printedHullCamera(f, c, out) {
     out.r[i] = c.r[0]*v[0] + c.r[1]*v[1] + c.r[2]*v[2];
     out.u[i] = c.u[0]*v[0] + c.u[1]*v[1] + c.u[2]*v[2];
   }
-  const c1 = Math.cos(f.turn), s1 = Math.sin(f.turn);
+  const turn = turnOf(f, c), c1 = Math.cos(turn), s1 = Math.sin(turn);
   M[0] += f.face * f.x * c1; M[4] -= f.face * f.x * s1;
   M[1] += f.face * f.y * s1; M[5] += f.face * f.y * c1;
   for (let j = 0; j < 4; j++) M[12+j] = k * (P[12+j] + P[j]*mx + P[4+j]*my + P[8+j]*mz);
@@ -78,7 +86,7 @@ export function printedHullCamera(f, c, out) {
 }
 /** What the figure's own program (gl3-shaders.js, VS_PATCH) is told to draw lines that are laid in the mesh's own units, where it stands now: `eye` and `light` as they are seen from there. -> how large a unit is */
 export function linesOnPrint(f, c, light, out) {
-  const { r, u, e } = printAxes(f, c.q), size = sizeOf(f, c), at = placeOf(f, c), d = [0, 1, 2].map((i) => c.eye[i] - at[i]);
+  const { r, u, e } = printAxes(f, c), size = sizeOf(f, c), at = placeOf(f, c), d = [0, 1, 2].map((i) => c.eye[i] - at[i]);
   printedHullCamera(f, c, out);
   [r, u, e].forEach((v, i) => { out.eye[i] = (v[0]*d[0] + v[1]*d[1] + v[2]*d[2]) / size; out.light[i] = v[0]*light[0] + v[1]*light[1] + v[2]*light[2]; });
   return size;
@@ -90,13 +98,13 @@ export function linesOnPrint(f, c, light, out) {
  *   mid     of the sheet's middle;   way: how far it is on its way to lie flat, for what the marks do meanwhile;   left: how much there is of them (they go as the copies come)
  */
 export function sheetOnScreen(frame, c, w, h, openW) {
-  const { shape, t, tile } = frame, f = printFrame(frame, w, h, openW), { closed, unit } = shape.shut, M = tile > 0 ? f.camera : rot(f.turn);
+  const { shape, t, tile } = frame, f = printFrame(frame, w, h, openW), { closed, unit } = shape.shut, M = tile > 0 ? f.camera : rot(turnOf(f, c));
   // (the mesh on its way has the places of the picture itself, and is only turned in it)
   const pole = tile > 0 ? f.pole : 1, flat = (x, y) => {
     const r = f.kappa * (x * x + y * y), q = apply(M, f.disc ? [2 * x, 2 * y, 1 + r] : [x, y, 1]), k = f.ball && tile > 0 ? 1 - r : f.disc ? q[2] + pole * (1 - r) : 1;
     return [(q[0] / k) * f.x + f.shift[0], (q[1] / k) * f.y + f.shift[1], 0, 1];
   };
-  const { r, u, e } = printAxes(f, c.q), size = sizeOf(f, c), mid = placeOf(f, c), pos = tile > 0 ? null : shape.mesh.at(t).pos;
+  const { r, u, e } = printAxes(f, c), size = sizeOf(f, c), mid = placeOf(f, c), pos = tile > 0 ? null : shape.mesh.at(t).pos;
   const px = (own, x, y) => {
     const on = [0, 1, 2].map((i) => mid[i] + size * (r[i] * own[0] + u[i] * own[1] + e[i] * own[2])), there = flat(x, y);
     const [a, b, , k] = [0, 1, 2, 3].map((j) => (1 - f.face) * (c.VP[j] * on[0] + c.VP[4 + j] * on[1] + c.VP[8 + j] * on[2] + c.VP[12 + j]) + f.face * there[j]);
@@ -800,7 +808,7 @@ export function createPrintPass(gl, program, unit, edges = null, many = null) {
     if (!copy) {
       const m = shape.mesh.at(t);
       upload(m, t);
-      const { r, u: up, e } = printAxes(f, c.q), size = sizeOf(f, c), axes = [...r,...up,...e].map((v) => size*v), at = placeOf(f, c), way = rot(f.turn);
+      const { r, u: up, e } = printAxes(f, c), size = sizeOf(f, c), axes = [...r,...up,...e].map((v) => size*v), at = placeOf(f, c), way = rot(turnOf(f, c));
       put(u.uAxes, axes);
       if (u.uCentre) gl.uniform3fv(u.uCentre, at);
       put(u.uPlace, way);

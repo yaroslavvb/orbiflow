@@ -21,6 +21,8 @@ const ROOM = 1;
 /** Two fingers pinch once they have parted, or closed, by so much, in logarithm, and turn the picture once they have turned by so much, radians;  and so far, px, their middle may slip until then: less than a fingertip. */
 export const PINCH_SLACK = 0.045, TWIST_SLACK = 0.12;
 const SLIPS = 24;
+/** So far apart, px, two fingers have to stand for how they stand to one another to be read: nearer, and a px of either is many degrees. */
+const TWIST_APART = 48;
 /** Two that slide together part a little as well, and turn. For as long as that is less than so much of the way that they have gone, it is a slide;  and after so many px of one it is told anew, for they may stop and pinch there. */
 const OF_THE_WAY = 1 / 8, ANEW = 2 * SLIPS;
 
@@ -122,6 +124,25 @@ export function createPair(was, { holds, comes, letsGo }) {
         is = 'slides';
         if (far > ANEW) from = now;
       } else if (begun && !is) { holds(was.x, was.y); is = 'holds'; }
+    },
+  };
+}
+
+/**
+ * How two such fingers turn the figure's picture: not before they have gone round by TWIST_SLACK, for two that pinch turn a little without meaning to.
+ *   goes({ d, a }) → how far they have gone round since they were asked last, radians, as a clock goes;   isOn()   do they turn it by now;   anew()   one of them is another one, or has gone on without: how they stand is read afresh
+ */
+export function createTwist() {
+  let was = null, gone = 0, on = false;
+  return {
+    isOn: () => on,
+    anew() { was = null; },
+    goes({ d, a }) {
+      const by = d > TWIST_APART && was !== null ? wrapTurn(a - was) : 0;
+      was = d > TWIST_APART ? a : null;
+      if (on) return by;
+      gone += by; on = Math.abs(gone) > TWIST_SLACK;
+      return 0;
     },
   };
 }

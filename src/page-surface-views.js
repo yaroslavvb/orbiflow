@@ -32,7 +32,7 @@ import { featuresOf, piecesOf, sigOf } from './model.js';
 import { figureOf, printedShape, movingShapes } from './printed-shapes.js';
 import { RENAMED, brokenName, drawingsOf, exceptionOf, figureName, surfaceKey as keyOfSurface } from './surface-views.js';
 import { createMaker } from './surface-maker.js';
-import { modelPose, posedAs } from './gl3-model.js';
+import { modelPose, posedAs, upOf } from './gl3-model.js';
 import { buildExtendedMesh } from './gl3-mesh.js';
 import { standing } from './gl3-printed.js';
 import { isPainted, placesOf, wornShape, wornUnderScissors } from './skin-sheet.js';
@@ -153,7 +153,7 @@ export function createSurfaceViews(deps) {
     // (one that is cut another way than it opens with stands where it stood before: the page's own shape is the same, page-body.js)
     const s = wornShape(homeOf(getModel()));
     if (!s) return null;
-    if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius), named: solid(s.sheet.pose) } };
+    if (paintedPose?.sheet !== s.sheet) paintedPose = { sheet: s.sheet, pose: { ...posedAs(id, s.centre, s.radius, { up: upOf(s.sheet.pose) }), named: solid(s.sheet.pose) } };
     return paintedPose.pose;
   }
   /**

@@ -755,10 +755,12 @@ export function createZipView(els, { isDark = () => false, figurePlace = undefin
       stopSpin(false);
       hand.tip(ev.key === 'ArrowUp' ? 0.09 : -0.09);
     }
-    else if ((ev.key === '+' || ev.key === '=' || ev.key === '-' || ev.key === '_' || ev.key === '0') && up()) {
+    else if ((ev.key === '+' || ev.key === '=' || ev.key === '-' || ev.key === '_') && up()) {
       stopSpin(false);
-      zoomPatch(ev.key === '0' ? 0 : ev.key === '+' || ev.key === '=' ? 1.2 : 1 / 1.2, 'cut');
+      zoomPatch(ev.key === '+' || ev.key === '=' ? 1.2 : 1 / 1.2, 'cut');
     }
+    // (home with all of it, as on the Surface: until Fri 1 Jan 2027 the key left the patch turned as it was)
+    else if (ev.key === '0' && up()) api.resetView();
     else if (ev.key === 'Escape') api.close();
     else return;
     ev.preventDefault(); ev.stopPropagation();

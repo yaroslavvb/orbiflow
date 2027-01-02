@@ -1,47 +1,29 @@
-// render3d-hand.js — the hand on the 3D pane (render3d.js): a drag turns the view and lets it spin on, two fingers, a wheel
-// or a trackpad zoom and roll it, the keys do either and take it home, two taps on one place bring it nearer there (two-taps.js).
+// render3d-hand.js — the hand on the 3D pane (render3d.js): a drag turns the view, two fingers, a wheel or a trackpad zoom and
+// roll it, the keys do either and take it home, two taps on one place bring it nearer there (two-taps.js). What runs on after a drag is the page's (../../zipview-hand.js).
 // A hand that zooms it holds the place of it that is under the hand (../../figure-hold.js).
 
 import { stampOf } from '../../release.js';
+import { wheelZoom } from '../../wheel-kind.js';
 import { createTaps } from '../../two-taps.js';
-import { createPair } from '../../figure-hold.js';
+import { createPair, createTwist } from '../../figure-hold.js';
 import { DEG, ZL_MIN, ZL_MAX, SPIN_TAU } from './render3d-camera.js';
 
 const ARIA_LABEL = 'Fold in 3D. Drag or arrow keys to turn; scroll, pinch, double-tap, + or − to zoom; 0 or Home to reset.';
 
 /** The canvas of one pane (createRenderer's record) made ready for a hand, and listened to. */
-export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, resetView, schedule, invalidate }) {
+export function installHand(pane, { touchCamera, stopMotion, rotateBy, rollBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, resetView, schedule, invalidate }) {
   const { canvas, labelLayer, cam, expo, input } = pane, taps = createTaps();
 
   function sensitivity() {
     const s = Math.PI / (0.85 * Math.max(1, Math.min(pane.cssW, pane.cssH)));
     return Math.min(0.011, Math.max(0.0045, s));       // radians per css px
   }
-  function pushHist(t, rx, ry, rz) {
-    const h = input.hist;
-    h.push([t, rx, ry, rz]);
-    while (h.length > 16 || (h.length > 1 && t - h[0][0] > 110)) h.shift();
-  }
-  function releaseSpin(t) {
-    const h = input.hist;
-    if (pane.still || h.length < 2 || t - h[h.length - 1][0] > 70) return;     // reduced motion: the view stops with the hand
-    let sx = 0, sy = 0, sz = 0;
-    for (let i = 1; i < h.length; i++) { sx += h[i][1]; sy += h[i][2]; sz += h[i][3]; }
-    const dt = Math.max(h[h.length - 1][0] - h[0][0], 8) / 1000;
-    let ox = sx / dt, oy = sy / dt, oz = sz / dt;
-    const sp = Math.hypot(ox, oy, oz);
-    if (sp < 0.25) return;
-    if (sp > 14) { const k = 14 / sp; ox *= k; oy *= k; oz *= k; }
-    cam.omega[0] = ox; cam.omega[1] = oy; cam.omega[2] = oz; cam.spinning = true;
-    pane.lastAdvance = performance.now();
-    schedule();
-  }
   function pinchState() {
     const it = input.pointers.values(), a = it.next().value, b = it.next().value;
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), ang: Math.atan2(b.y - a.y, b.x - a.x), t: performance.now(), vel: 0 };
   }
   /** Two fingers zoom the picture: they hold what was between them as they came down, and once they are known to pinch it goes with them. (Two that slide together move nothing)   id: the one that has moved */
-  function holdBetween(now, prev, id) { if (input.hands.goes()) hold.goes(now.x - prev.x, now.y - prev.y); else input.hands.moves(id, now); }
+  function holdBetween(now, prev, id) { if (input.hands.goes()) hold.goes(now.x - prev.x, now.y - prev.y); else input.hands.moves(id, now, { turns: input.twist.isOn() }); }
   function zoomBy(dl, now) {               // add dl to the log zoom target; elastic beyond the limits
     cam.wheelAt = now; cam.glide = null;
     if (pane.still) {                      // reduced motion: the zoom is set at once, and stops at its limits
@@ -74,12 +56,12 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     const now = performance.now();
     if (input.pointers.size === 1) {
       stopMotion();
-      input.dragging = true; input.hist.length = 0;
+      input.dragging = true;
       input.tap = { t: stampOf(e), x: e.clientX, y: e.clientY, moved: false, type: e.pointerType };
       canvas.style.cursor = 'grabbing';
     } else {
-      input.tap = null; taps.forget(); input.hist.length = 0;
-      input.pinching = true; input.pinch = pinchState(); input.hands = createPair(input.pinch, { holds: gripAt, comes: comesBy, letsGo: () => hold.drop() });
+      input.tap = null; taps.forget();
+      input.pinching = true; input.pinch = pinchState(); input.twist = createTwist(); input.hands = createPair(input.pinch, { holds: gripAt, comes: comesBy, letsGo: () => hold.drop() });
       looksAt(input.pinch.x, input.pinch.y);
     }
   }
@@ -93,22 +75,19 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       const tap = input.tap;
       if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > (tap.type === 'mouse' ? 4 : 10)) tap.moved = true;
       if (dx || dy) {
-        const s = sensitivity(), rx = dy * s, ry = dx * s;
-        rotateBy(rx, ry, 0);
-        pushHist(now, rx, ry, 0);
+        const s = sensitivity();
+        rotateBy(dy * s, dx * s, 0);
         invalidate();
       }
     } else if (input.pointers.size === 2 && input.pinch) {
       const prev = input.pinch, cur = pinchState();
-      const dl = Math.log(cur.d / prev.d);
-      let da = cur.ang - prev.ang;
-      if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
+      const dl = Math.log(cur.d / prev.d), turned = input.twist.goes({ d: cur.d, a: cur.ang });
       const dt = Math.max(1, cur.t - prev.t) / 1000;
       cur.vel = 0.6 * prev.vel + 0.4 * (dl / dt);
       input.pinch = cur;
       holdBetween(cur, prev, e.pointerId);
       zoomBy(dl, now);
-      if (da) { rotateBy(0, 0, -da); pushHist(now, 0, 0, -da); }   // twist turns the picture about the line of sight
+      rollBy(-turned);                     // (a twist turns the picture about the line of sight)
       zoomIs(zoomTarget()); cam.zlVel = 0; touchCamera();
     }
     e.preventDefault();
@@ -120,11 +99,9 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     const now = performance.now();
     if (input.pointers.size === 1) {            // one finger of a pinch lifted: the other goes on turning
       endPinch(now); input.pairLeft = now;
-      input.hist.length = 0;
       pane.lastAdvance = now; schedule();
     } else if (input.pointers.size === 0) {
       endPinch(now);
-      const wasDrag = input.dragging;
       input.dragging = false;
       canvas.style.cursor = 'grab';
       const tap = input.tap;
@@ -133,7 +110,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
         // (by the events' own times: a page that is busy as a step plays hears of them late)
         const at = stampOf(e);
         if (taps.isSecond({ type: tap.type, x: tap.x, y: tap.y, at, held: at - tap.t })) comeNearer(e.clientX, e.clientY, tap.type !== 'mouse');
-      } else { taps.forget(); if (wasDrag && e.type === 'pointerup') releaseSpin(now); }
+      } else taps.forget();
       pane.lastAdvance = performance.now(); schedule();
     }
   }
@@ -145,7 +122,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     if (e.deltaMode === 1) d *= 30; else if (e.deltaMode === 2) d *= 300;
     d = Math.max(-240, Math.min(240, d));
     if (d) handZooms(e);
-    zoomBy(-d * (e.ctrlKey ? 0.011 : 0.0016), performance.now());   // ctrl+wheel = trackpad pinch in Chrome / Firefox
+    zoomBy(e.ctrlKey ? -d * 0.011 : wheelZoom(e), performance.now());   // ctrl+wheel = trackpad pinch in Chrome / Firefox; with no key it is a mouse's (zipview-hand.js, turnWheel)
   }
   function onKeyDown(e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -177,7 +154,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     const g = input.gesture || (input.gesture = { scale: 1, rot: 0 });
     const now = performance.now();
     if (e.scale > 0 && e.scale !== 1) { handZooms(e); zoomBy(Math.log(e.scale / g.scale), now); g.scale = e.scale; }
-    if (Number.isFinite(e.rotation) && e.rotation !== 0) { rotateBy(0, 0, -(e.rotation - g.rot) * DEG); g.rot = e.rotation; invalidate(); }
+    if (Number.isFinite(e.rotation) && e.rotation !== 0) { handZooms(e); rollBy(-(e.rotation - g.rot) * DEG); g.rot = e.rotation; }
   }
   function onGestureEnd(e) { e.preventDefault(); input.gesture = null; cam.wheelAt = performance.now() - 200; schedule(); }
   function onTouchMove(e) { if (e.cancelable) e.preventDefault(); }      // belt and braces: a drag never scrolls the page

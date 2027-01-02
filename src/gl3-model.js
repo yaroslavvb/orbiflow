@@ -17,6 +17,11 @@
 
 import { movingShapes } from './printed-shapes.js';
 import { homeEye, meshOf } from './surface-mesh.js';
+import { upIn } from './gl3-printed.js';
+import { axesOf, leanOf, qconj, qmul } from './turn.js';
+import { dot3 } from './gl-math.js';
+import { tubePlace } from './rim.js';
+import { plateToWorld } from './figure-plate.js';
 import { TORUS } from './torus-shape.js';
 import { extrudeCurve, mirrorCol, roundOff } from './gl3-mesh.js';
 import { CORD, LINE, RAIL, SEAM, SEAM_BEAD, cordCol, lineCol } from './drawing-lines.js';
@@ -34,15 +39,29 @@ const _p = [0, 0, 0], _n = [0, 0, 0];
 /** The pose of a drawing alone. made: its mesh and lines (a printed shape has none: the page's own sheet is drawn there; the donut is the page's own). cords: its rims are ends that run on for ever, not mirrors. */
 export function modelPose(id, made = id === 'torus' ? meshOf(TORUS) : null, cords) {
   if (!made && !movingShapes[id]) return null;
-  if (!made) return posedAs(id, [0, 0, 0], ROOM);
+  if (!made) return posedAs(id, [0, 0, 0], ROOM, upIn(id));
   // (the donut opens under Unfold and is cut where it stands: it keeps to the middle)
   const { up } = homeEye(), above = id === 'torus' ? 0 : ABOVE * made.radius;
-  return posedAs(id, made.centre.map((c, i) => c + above * up[i]), made.radius * (id === 'torus' ? ROOM : BESIDE), { made, cords });
+  return posedAs(id, made.centre.map((c, i) => c + above * up[i]), made.radius * (id === 'torus' ? ROOM : BESIDE), { made, cords, up: made.up });
 }
 /** A pose of one piece that is the drawing `id`, framed by a ball. */
 export function posedAs(id, centre, radius, more = null) {
   const piece = { id: 0, shape: 'model', model: id, c: [0, 0, 0], R: 0, ends: [], ...more };
   return { pieces: [piece], byId: { 0: piece }, centre, radius, tubes: [], model: id };
+}
+/** Which way is up in the page's own figure, in the stage's axes: the stage's own, for a ball, a plate and all that is made of them; but a tube and the dome of ∗ lean, to the eye at home or from it, to be seen from where they are best seen, and there it is the axis and the pole. */
+export function upOf({ pieces: [p] }) {
+  return p.shape === 'tube' ? tubePlace(p).turn([0, 0, 1]) : p.plate?.round && !p.plate.corners.length ? plateToWorld(...p.plate.round.mid) : [0, 0, 1];
+}
+/**
+ * How far the figure of a pose leans in its picture from standing upright there, radians anticlockwise, for an eye that is turned by q: by what is up in it, and a body that faces the eye by its whole plane, its right and its up. (By the stage's own up a donut that was seen
+ * from the side stood upright where it lay 30 degrees aslant; and by the up of its plane alone the two holes of oo, seen from behind, stood 36 degrees from level)
+ */
+export function leansIn(pose, q) {
+  const { plane, up = pose ? upOf(pose) : [0, 0, 1] } = pose?.pieces[0] ?? {};
+  if (plane) return leanOf(qmul(q, qconj(plane)));
+  const { r, u } = axesOf(q);
+  return Math.atan2(-dot3(up, r), dot3(up, u));
 }
 
 /** The point of a drawing's mesh that begins at o in its lists, laid into the stage's. */
