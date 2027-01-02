@@ -152,10 +152,10 @@ html.no-topline .fps-row { display: none; }
 
 /* Print popover menu. It has two forms (page-print-menu.js): a press opens the short one, and a hold, a right click or an
    arrow key the long one, data-all, with every print and the settings under them. It may be as tall as that one is under
-   the Jets, which have the most to set: 582 px on a tablet. A list that scrolls does not make way for the picture under a
+   the Jets, which have the most to set: 582 px on a tablet, and 626 on the laptop since three layers came in on 1 and 2 Jan 2027. A list that scrolls does not make way for the picture under a
    hand on a slider (setPrintTuning). */
 .print-opt[data-away="1"] { display: none; }
-.print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(600px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
+.print-menu { position: absolute; right: 6px; bottom: calc(100% + 6px); z-index: 6; min-width: 224px; max-width: calc(100% - 12px); max-height: min(640px, calc(100dvh - 84px)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; padding: 5px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); color: var(--ink); box-shadow: 0 8px 28px rgba(0,0,0,0.16); }
 .print-menu > * { flex-shrink: 0; }
 /* (one that goes on below its foot goes out there: print-menu-place.js, marksRest. A thing that sticks stops at the box's own padding, and a strip of the row that is cut stood under the fade: --foot is that padding, and a hair more) */
 .print-menu[data-goes-on]::after { content: ""; position: sticky; bottom: calc(-1px - var(--foot, 5px)); z-index: 1; grid-column: 1 / -1; flex: none; height: 34px; margin-top: -36px; background: linear-gradient(transparent, var(--ground) 80%); pointer-events: none; }
@@ -1675,8 +1675,8 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   html.bleed:not(.toy) .app .custom-pop { position: absolute; left: auto; right: calc(100% + 16px); top: 0; width: max-content; max-width: 340px; margin: 0; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 10px; background: var(--ground); box-shadow: 0 6px 20px rgba(0,0,0,0.14); }
   /* (room for the Jets' long list with Turbulence unrolled, in two columns, on the laptop: 591 px, for five lines of names. The Weave stands beside Voronoi there, over the Scrolls and the Swirls, or there were six. And no list so tall that it
      lies on the keys at the picture's foot) */
-  html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { top: calc(100% + 14px); bottom: auto; left: auto; right: -8px; max-height: min(600px, calc(100vh - 250px - var(--host-foot, 0px))); }
-  @supports (height: 100dvh) { html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { max-height: min(600px, calc(100dvh - 250px - var(--host-foot, 0px))); } }
+  html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { top: calc(100% + 14px); bottom: auto; left: auto; right: -8px; max-height: min(640px, calc(100vh - 250px - var(--host-foot, 0px))); }
+  @supports (height: 100dvh) { html.bleed:not(.toy) .app .win-foot .print-menu, html.bleed:not(.toy) .app .win-foot .views-note { max-height: min(640px, calc(100dvh - 250px - var(--host-foot, 0px))); } }
   html.bleed:not(.toy) .app .win-foot > .sv-board { left: -8px; right: -8px; top: calc(100% + 14px); }
   html.bleed:not(.toy) .app .win-foot .views-note { --views-flip: none; width: min(240px, 100%); }
   html.bleed:not(.toy) .app .win-foot .views-note[data-cols] { width: calc(100% + 16px); }
