@@ -244,16 +244,25 @@ const keyOf = (model) => {
   if (model.kind === 'H') return 'H' + shapeKey(st);
   return [model.kind, st.key, st.len, st.tw, st.n, (st.pair || []).join(''), (st.other || []).join('')].join(':');
 };
+const standing = (model, feats) => (model.kind === 'H' && !model.st.elementary ? badgesOfPants(model, feats) : badgesListed(model, feats));
 function made(model) {
   const key = keyOf(model);
   if (!model._wheels || model._wheels.key !== key) {
     const feats = featuresOf(model);
-    const badges = model.kind === 'H' && !model.st.elementary ? badgesOfPants(model, feats) : badgesListed(model, feats);
-    model._wheels = { key, feats, badges, entries: null };
+    model._wheels = { key, feats, badges: standing(model, feats), frames: model.geo?.M, entries: null };
   }
   return model._wheels;
 }
-export const badgesOf = (model) => (model.kind === 'B' ? [] : made(model).badges);
+/**
+ * The badges of a surface, as they stand in the picture now: each has its `home` there, and the picture slides on. Kept from before a hand had moved it, the homes had other neighbors in the picture of now, and the
+ * Triskele's cells, which are made only once it is chosen, came out in pieces on every hyperbolic surface (found Sat 2 Jan 2027).
+ */
+export function badgesOf(model) {
+  if (model.kind === 'B') return [];
+  const got = made(model), frames = model.geo?.M;
+  if (got.frames !== frames) Object.assign(got, { badges: standing(model, got.feats), frames });
+  return got.badges;
+}
 
 // ---- what a badge looks like, in its feature's frame
 

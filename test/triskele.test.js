@@ -2,8 +2,8 @@
 // of its point, and that nothing of it leaps when a Length is slid.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { doCut, makeModel, parseSignature, piecesOf, refresh, setLen, setTw } from '../src/model.js';
-import { apply, toOrigin } from '../src/hyp.js';
+import { doCut, makeModel, parseSignature, piecesOf, refresh, setLen, setTw, standAt } from '../src/model.js';
+import { apply, inv, mul, toOrigin } from '../src/hyp.js';
 import { noPrintOn } from '../src/print-on.js';
 import { poorOnFrieze } from '../src/print-kinds.js';
 import { printOf } from '../src/prints.js';
@@ -130,4 +130,20 @@ test('a Cut moves nothing of it where all of it stands on points of the surface'
     assert.ok(m.st !== was, sig);
     for (const k of Object.keys(before)) assert.ok(Math.abs(after[k] / before[k] - 1) < 1e-7, `${sig} ${k}: ${before[k]} and ${after[k]}`);
   }
+});
+
+test('asked for where the picture stood, as the list of layers asks, and chosen after a hand has moved it, it is the same print', () => {
+  // (found Sat 2 Jan 2027: the eyes' places were kept from when the page opened, and the neighbors looked for in the picture of now, so that on every hyperbolic surface it came out in pieces once the pattern had been dragged in another layer)
+  const gap = (A, B) => Math.max(...Object.keys(A).filter((k) => A[k].length).map((k) => Math.max(...A[k].map((s) => Math.min(Infinity, ...B[k].filter((t) => t.color === s.color && t.length === s.length).map((t) => Math.max(...s.map((p) => Math.min(...t.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])))))))))));
+  const moved = [];
+  for (const { sig, m } of all) {
+    if (m.kind !== 'H' || m.st.elementary) continue;
+    for (const to of [[0.3, 0.1], [1.1, -0.6], [2.4, 1.7]]) {
+      const own = modelOf(sig), d = Math.hypot(...to), slide = inv(toOrigin([to[0] / d * Math.sinh(d), to[1] / d * Math.sinh(d), Math.cosh(d)]));
+      assert.ok(!noPrintOn(own, 'triskele')); standAt(own, mul(slide, own.st.view));
+      const off = gap(triskeleOf(m), triskeleOf(own)); moved.push(off);
+      assert.ok(off < 1e-6, `${sig}, moved by ${to}: a shape stands ${off} from where it was`);
+    }
+  }
+  assert.ok(moved.length > 40, `${moved.length}`);
 });

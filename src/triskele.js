@@ -370,7 +370,7 @@ function made(model) {
   const key = keyOf(model);
   if (model._triskele?.key === key) return model._triskele;
   const badges = badgesOf(model), eyes = badges.length ? eyesOf(model, badges, wordOf(model, badges)) : null;
-  return (model._triskele = { key, badges, eyes, entries: null });
+  return (model._triskele = { key, eyes, entries: null });
 }
 /** Has a surface cells all over, for the pattern to stand in? One that runs out for ever has none. */
 export const hasTriskele = (model) => !!model && model.kind !== 'B' && !!made(model).eyes;
@@ -380,9 +380,9 @@ export function triskeleOf(model) {
   if (!model || model.kind === 'B') return [];
   const got = made(model);
   if (got.entries) return got.entries;
-  const byKey = new Map(), cells = got.eyes && cellsOf(model, got.badges, got.eyes, true);
+  const byKey = new Map(), badges = badgesOf(model), cells = got.eyes && cellsOf(model, badges, got.eyes, true);
   cells?.forEach((strands, i) => {
-    const b = got.badges[got.eyes[i]], list = byKey.get(b.key) || byKey.set(b.key, Object.assign([], { reach: 0 })).get(b.key);
+    const b = badges[got.eyes[i]], list = byKey.get(b.key) || byKey.set(b.key, Object.assign([], { reach: 0 })).get(b.key);
     for (const s of strands) { s.reach = model.kind === 'H' ? Math.acosh(Math.max(1, Math.min(s.top, 50))) : model.kind === 'E' ? Math.max(...s.map((p) => Math.hypot(p[0], p[1]))) : Math.max(...s.map((p) => Math.acos(Math.max(-1, Math.min(1, p[2]))))); list.push(s); list.reach = Math.max(list.reach, s.reach); }
   });
   const entryAt = (key) => { const list = byKey.get(key) || []; return Object.assign(list, { strands: true, reach: list.reach || 0 }); }, feats = featuresOf(model);
