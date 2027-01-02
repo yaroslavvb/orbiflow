@@ -57,12 +57,12 @@ import { defineKnob, knob, onKnobsChange } from './knobs.js';
 import { HOME_EYE } from './round-plate.js';
 import { icosphere, shadeOf, mirrorCol, chosen, CORNER_BEAD, RAIL } from './gl3-mesh.js';
 import { SEAM } from './drawing-lines.js';
-import { dot3, lerp, smooth, wrapTurn } from './gl-math.js';
+import { lerp, smooth, wrapTurn } from './gl-math.js';
 import { createFigureMesh, MAXE } from './gl3-figure.js';
-import { upOf } from './gl3-model.js';
+import { leansIn } from './gl3-model.js';
 import { createFigureNames, labelCovered, nudgeIn } from './gl3-names.js';
 import { createSigns, SIGN_PROGRAM } from './signs-gl.js';
-import { createPrintPass, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
+import { createPrintPass, leansAsTile, linesOnPrint, printedHullCamera, PRINTED_VERTEX, sheetOnScreen, sizeOf } from './gl3-printed.js';
 import { backTo, clearOf, farthest, printFrame } from './printed-unfold.js';
 import { between, wentUnder } from './open-hand.js';
 import { isInSight, wallOf, clearOfPane, reachesFar } from './open-wall.js';
@@ -198,8 +198,8 @@ function cuffGapOf(pose) {
   return Math.round(maxCuffGap * 10000) / 10000;
 }
 
-/** So long the eye goes to another home round a figure that is in sight: S.homeAt. And so near home it is there: an address has the eye to the thousandth of a radian. */
-const HOMING_MS = 800, AT_HOME = 2e-3;
+/** So long the eye goes to another home round a figure that is in sight: S.homeAt. And so near home it is there, for an address has the eye to the thousandth of a radian; and so near, however its picture is turned, that one sees the figure as at home. */
+const HOMING_MS = 800, AT_HOME = 2e-3, NEAR_HOME = 0.1;
 /** The stage's view at home (its first view, S.resetView, the 0 and Home keys): round-plate.js's eye, at zoom 1. (S.homeAt has it elsewhere for a print whose ink is on another side) */
 export const EYE0 = { az: HOME_EYE.az, el: HOME_EYE.el, zoom: 1 };
 
@@ -2226,15 +2226,17 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     rollTo(wrapTurn(rolled + g));
     rolledAt = { by: rolled, t: torusUnfold.t };
   }
-  /** How far the picture is turned from how the figure would stand there upright, radians anticlockwise: part of the way open it has as much of the eye's own roll as of the eye's other turns. */
+  /** How far the picture is turned from how the figure stands upright there, radians anticlockwise; of more than one the first is heard before the next. Once it has begun to turn to the eye on its way open that is as its tile will lie. Else it is by its own up, and where the eye has
+   *  it as at home it is first of all as it stands there: some homes are beside it or behind it (S.homeAt), and there it leans. */
   function leansNow() {
-    const { r, u } = axesOf(turner.q), up = upOf(S.pose), lean = Math.atan2(-dot3(up, r), dot3(up, u));
-    return opensNow() ? (1 - printFrame(torusUnfold, rectW, rectH, openW).align) * wrapTurn(lean - rolled) + rolled : lean;
+    const f = opensNow() && printFrame(torusUnfold, rectW, rectH, openW), { az, el, roll } = azElRollOf(turner.q);
+    if (f?.align > 0) return [leansAsTile(f, { q: turner.q, rolled })];
+    return [...(Math.hypot(wrapTurn(az - home.az) * Math.cos(el), el - home.el) < NEAR_HOME ? [roll] : []), leansIn(S.pose, turner.q)];
   }
   function takesRound(ev) {
     getRect();
-    const { x, y } = placeInPane();
-    roundHand.take(ev, [ev.clientX, ev.clientY], [x, y], () => figureTurns(leansNow()));
+    const { x, y, r } = placeInPane();
+    roundHand.take(ev, [ev.clientX, ev.clientY], [x, y], r, () => figureTurns(leansNow()));
   }
   /** One frame of its way. */
   function stepRound(now, dtOverrideMs = NaN) {
@@ -2448,7 +2450,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     }
     if (roundHand.has(ev)) { roundHand.lifts(); request(); }
     if (moved <= 5) { if (downAt && ev.type === 'pointerup') tap(ev, p); }
-    else if (ev.type === 'pointerup' && !p.turns) fling(!p.soft, stampOf(ev), !!p.pen);
+    else if (ev.type === 'pointerup') fling(!p.soft, stampOf(ev), !!p.pen);
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   const asked = createWheelReader({ zoomKey: isWheelZoomKey, shifted: 'turn' });

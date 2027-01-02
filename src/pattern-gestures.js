@@ -562,7 +562,7 @@ export function attachPatternGestures(
       // (a strip and the band lie level, whoever turns them. A ring goes round under any drag, and by this hand it has the stops)
       if (asksForTurn(ev) && !D.lockY && !onBand()) {
         const mid = turnMiddle();
-        roundElsewhere = isElsewhere(); round.take(ev, [x, y], mid, () => turnStops(...mid), onRing() ? roundBy : null);
+        roundElsewhere = isElsewhere(); round.take(ev, [x, y], mid, Math.min(getRpx(), D.RpxBase()), () => turnStops(...mid), onRing() ? roundBy : null);
         last = null; mouseSeenInside = false; mouseOutPt = null; trail = [];
         heldAt = t; onMotion();
         return;

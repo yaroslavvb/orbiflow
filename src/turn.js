@@ -1,12 +1,12 @@
 // turn.js — Drift-free quaternion 3D surface trackball with straight-stroke anchor advance, bounded loop leash, and damped spin inertia.
 // Quaternions are [x, y, z, w]: v_eye = q v q*; composing a view-space rotation Q gives q -> Q q.
 
-import { flingVelocity as flingOf, RUN_TAU, RUN_MIN, RUN_END, CATCH_SPEED } from './release.js';
-import { cross3 as cross, dot3 as dot, quatOfRows } from './gl-math.js';
+import { flingVelocity as flingOf, RUN_TAU, RUN_MIN, RUN_END } from './release.js';
+import { cross3 as cross, dot3 as dot, quatOfRows, wrapTurn } from './gl-math.js';
 
 export const STRAIGHT = 0.6, NEAR = 0.03, LEASH = 1.6, REST = 220, STORE = 0.012;
 /** Shared 3D rotational flick inertia constants (uniform across Surface, Zip It Up, and Unfold). */
-export const SPIN_TAU = RUN_TAU, SPIN_MIN = RUN_MIN, SPIN_MAX = 3, SPIN_END = RUN_END, SPIN_TURN = 0.008, SPIN_CATCH = CATCH_SPEED;
+export const SPIN_TAU = RUN_TAU, SPIN_MIN = RUN_MIN, SPIN_MAX = 3, SPIN_END = RUN_END, SPIN_TURN = 0.008;
 
 export const qmul = (a, b) => [
   a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
@@ -38,6 +38,11 @@ export const axesOf = (q) => { const c = qconj(q); return { r: qrot(c, [1, 0, 0]
 export const fromAxes = (r, u, e) => qunit(quatOfRows(r, u, e));
 /** A turn of the picture about the line of sight, g radians counter-clockwise as the eye sees it. */
 export const rollQ = (g) => [0, 0, Math.sin(g / 2), Math.cos(g / 2)];
+/**
+ * How far a flat thing leans in the picture, radians counter-clockwise, whose own right, up and front lie to the eye's as q turns: turned back by so much its right goes as near to level as it can and its up as near to upright, both together. Seen from behind it
+ * is as one sees it there, its right to the left.
+ */
+export const leanOf = ([x, y, z, w]) => wrapTurn(2 * (z * z + w * w < x * x + y * y ? Math.atan2(x, -y) : Math.atan2(z, w)));
 
 /**
  * The view from the azimuth az and the elevation el, as the page had it before (the eye at

@@ -77,7 +77,7 @@ export function patch({ size = [800, 600], calm = false, view = null } = {}) {
   performance.now = () => now; setFramesAhead(false);
   // (a sheet bent like a saddle, 1.6 across, stands for the patch)
   const pos = [], tri = [], N = 24; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const x = (1.6 * i) / N - 0.8, y = (1.6 * j) / N - 0.8; pos.push(x, y, 0.35 * (x * x - y * y)); if (i < N && j < N) { const o = i * (N + 1) + j; tri.push(o, o + N + 1, o + 1, o + 1, o + N + 1, o + N + 2); } }
-  const pane = { canvas, surf: { pos: Float32Array.from(pos), tri: Uint32Array.from(tri), n: pos.length / 3, m: tri.length / 3 }, cam: restingCamera(), M: makeCamera(), expo: {}, input: { pointers: new Map(), hist: [], dragging: false }, cssW: size[0], cssH: size[1], openW: size[0], shiftX: 0, camVersion: 0, lastAdvance: now };
+  const pane = { canvas, surf: { pos: Float32Array.from(pos), tri: Uint32Array.from(tri), n: pos.length / 3, m: tri.length / 3 }, cam: restingCamera(), M: makeCamera(), expo: {}, input: { pointers: new Map(), dragging: false }, cssW: size[0], cssH: size[1], openW: size[0], shiftX: 0, camVersion: 0, lastAdvance: now };
   const R = { ...createCameraMotion(pane, { schedule() {}, invalidate() {}, settleLabels() {} }), render() {}, reducedMotion: calm }; let told = 0;
   installHand(pane, { ...R, schedule() {}, invalidate() {} }); R.setFrame({ center: [0, 0, 0], radius: 1.2 }, true);
   const hand = createPatchHand({ canvas, root: listener('root') }, { stageNow: () => ({ R }), isOpen: () => true, isBusy: () => false, figurePlace: { now: () => put, put: (v) => { put = v; } } }, { onFrame() { told++; }, onStill() {}, onIdle() {} }); hand.listen(); hand.firstView(!view, view);

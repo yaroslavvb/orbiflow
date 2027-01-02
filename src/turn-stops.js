@@ -10,7 +10,7 @@
 // the rows alone. In the half-plane, which has one place above all others, its infinity at the top, a cusp there says it before the rest (atTop).
 //
 //   uprightTurns(kind, sc, at, x, y, seen)   the turns of the picture, from how it stands now, that bring it there: [{ by, of }]
-//   figureTurns(rolled)                      and those of a figure in space (gl3.js) and of the patch of Zip it up (zipview-hand.js)
+//   figureTurns(leans)                       and those of a figure in space (gl3.js) and of the patch of Zip it up (zipview-hand.js)
 //   ringTurns(sc, kappa)                     the same for a frieze that is bent into a ring, and tubeTurns(sc, rn) for a tube whose band is (ring-chart.js)
 //   onTheBall(sc, c, S, R)                   the scene of a flat surface as Riemann's sphere has it, for the first of these
 //   signOf(pic, of, a)                       where what stands upright is in the picture, to be shown (turn-sign.js)
@@ -195,8 +195,8 @@ export function uprightTurns(kind, sc, at, x, y, seen = null) {
   return stopsOf(asks).map(({ by, of }) => ({ by, of: (sc.isHalfPlane && of.X && withCusp(by)?.of) || of }));
 }
 
-/** A figure in space stands upright as it does at home, where its own axis goes up the picture; and a quarter and a half round from there. rolled: how far its picture is turned from that now. (Nothing is there to be shown: one sees how it stands) */
-export const figureTurns = (rolled) => [0, 1, 2, 3].map((k) => ({ by: wrapTurn(k * QUARTER - rolled), of: null }));
+/** A figure in space rests where it stands upright, and a quarter, a half and three quarters round from there. leans: how far its picture is turned from that now, and from another way of standing so, which is heard where it is far enough from the first. (Nothing is there to be shown: one sees how it stands) */
+export const figureTurns = (leans) => stopsOf(leans.flatMap((a, i) => fourOf(QUARTER + a, i ? ROW : MIRROR, { right: 0, up: QUARTER }, null)));
 
 /** A frieze that is bent into a ring: its points and the mirrors across it, `across`, by their two ends, stand round the ring, `kappa` of the strip's units to a radian, and all of them as far from its middle. */
 export function ringTurns(sc, kappa) {

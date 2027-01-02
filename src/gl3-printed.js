@@ -2,7 +2,7 @@
 // Static UVs and indices are uploaded only when switching meshes. Tiles
 // use the smaller flat mesh. The original figure pipeline owns the eye,
 // exposure and material (gl3.js).
-import { axesOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
+import { axesOf, leanOf, qconj, qpow, qmul, rollQ, viewOf } from './turn.js';
 import { HOME_EYE } from './round-plate.js';
 import { I3, apply, det, inv, mul as product, rot } from './hyp.js';
 import { sameView } from './three-planes.js';
@@ -29,8 +29,6 @@ import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
 const home = viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31);
-/** And what goes up the picture then of one that faces the eye so, in the stage's axes. */
-export const facingUp = axesOf(viewOf(HOME_EYE.az, HOME_EYE.el + 0.31)).u;
 // Turn the band so the jet near its seam is visible from the start.
 const band = qmul([0, Math.sin(1.15), 0, Math.cos(1.15)], home);
 
@@ -38,6 +36,8 @@ const band = qmul([0, Math.sin(1.15), 0, Math.cos(1.15)], home);
 const standOf = ({ start, stand = 0 }, disc) => start ?? (disc ? qmul(rollQ(-stand), home) : band);
 /** The three ways of the closed figure's own frame in the stage's world. */
 export const standing = (shape) => axesOf(standOf(shape, isDiscShape(shape.id)));
+/** What is up in the drawing of such a one: of a flat body the whole of its plane, as an eye straight before it has it (`plane`); of the cylinder its axis, in the stage's axes, as it goes up the picture at home (`up`). (gl3-model.js, leansIn) */
+export const upIn = (id) => (isDiscShape(id) ? { plane: home } : { up: axesOf(viewOf(HOME_EYE.az, HOME_EYE.el + 0.31)).u });
 
 // It comes to face the eye while it opens, and lies then as its tile will lie in the pattern: turned by f.turn in the picture.
 // (His note of Tue 22 Dec 2026, 12:02: "maybe change the orientation so that you need to do less rotation in the end". The open
@@ -46,11 +46,15 @@ export const standing = (shape) => axesOf(standOf(shape, isDiscShape(shape.id)))
 // where the figure would have come from on the side of the picture's own eye (f.eye). Until Sun 27 Dec 2026 a leap was taken for no way at all, and stood as one sharp picture among smeared ones.
 // But as far as a hand has turned it in its picture while it stood there (c.rolled, the eye's: gl3.js) it goes round as it is, and is on its way to lie so much turned.
 const turnOf = (f, c) => f.turn + (c.rolled || 0);
-function printAxes(f, c) {
+/** How it stands on that way, as `start` tells how it did. */
+function standsNow(f, c) {
   const start = standOf(f, f.disc), facing = (c) => qmul(qmul(rollQ(-turnOf(f, c)), c.q), qconj(start)), way = facing(c), own = f.eye ? facing(f.eye) : way;
   const same = own[3] * way.reduce((s, v, i) => s + v * own[i], 0) < 0 ? -1 : 1;
-  return axesOf(qmul(qpow(way.map((v) => same * v), f.align, true), start));
+  return qmul(qpow(way.map((v) => same * v), f.align, true), start);
 }
+const printAxes = (f, c) => axesOf(standsNow(f, c));
+/** And how far it leans in the picture beside how its tile will lie there, radians anticlockwise (turn.js, leanOf). */
+export const leansAsTile = (f, c) => leanOf(qmul(qmul(c.q, qconj(standsNow(f, c))), rollQ(-f.turn)));
 
 /**
  * How large one unit of the mesh is in the stage's world, and where the mesh has its middle. The page's own figure opens where it stands and as large as it stands

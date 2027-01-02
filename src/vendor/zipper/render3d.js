@@ -290,7 +290,7 @@ export function createRenderer(canvas, { labelLayer = null, fast = false, shutte
   });
   const shot = noShot(), expo = newExposure(shutter);     // the frame on the canvas; the shutter
   // the hand on the canvas (render3d-hand.js)
-  const input = { dragging: false, pinching: false, pointers: new Map(), hist: [], tap: null, pinch: null, gesture: null };
+  const input = { dragging: false, pinching: false, pointers: new Map(), tap: null, pinch: null, gesture: null };
 
   // What the parts of this renderer share, each a file beside this one: the records above, and what more than one of
   // them reads or changes. Made once.

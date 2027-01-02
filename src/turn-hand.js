@@ -19,8 +19,8 @@ export const FIXED_STOPS = Object.freeze([0, 45, 60, 90, 120, 135, 180, 225, 240
 const SLOW = 40 * DEG / 1000, FAST = 120 * DEG / 1000, PACE_TAU = 60, GRIP_MS = 120;
 /** How long a step of the hand takes to come through, ms: as in a drag that slides the picture (pattern-gestures.js, DRAG_TAU); and the sign of a stop to come and to go (turn-sign.js). */
 const HAND_TAU = 22, GLOW_TAU = 50;
-/** What is left of it when it is less than this is made at once, radians; and the circle about the middle, px, inside of which a hand turns the picture no faster than on it (wentRound). */
-const REST = 1e-5, HOLE = 48;
+/** What is left of it when it is less than this is made at once, radians; and the circle about the middle, px, inside of which a hand turns the picture no faster than on it (wentRound), or of a small picture such a part of its radius. */
+const REST = 1e-5, HOLE = 48, OF_IT = 1 / 6;
 
 /** Does this press ask for a turn: a finger, a pencil or the main button, with Shift or Cmd held and neither Control nor Alt? */
 export const asksForTurn = (ev) => !!ev && !ev.ctrlKey && !ev.altKey && (pressHolds(ev, 'shift') || pressHolds(ev, 'meta')) && !(ev.pointerType === 'mouse' && ev.button !== 0);
@@ -58,8 +58,8 @@ export function createTurnHand() {
   let want = 0, pace = 0, grip = 0;           // how much further a stop would have the picture; how fast the hand goes; and how much of the stop is felt
   let ask = () => null, stops = null, from = 0;   // whom the stops are asked of, what they are, and how far round the picture was when they were asked for
   let near = null, glow = 0, lit = 0;             // the stop that the picture is at or near, how strongly that is shown, and how strongly it is to be
-  const aboutMid = (x0, y0, x1, y1) => wentRound([x0 - mid[0], y0 - mid[1]], [x1 - mid[0], y1 - mid[1]], HOLE);
-  let goesRound = aboutMid;                       // how far round the hand goes from px to px, as a clock goes. (A ring has a hole of its own, in which a hand holds nothing: hand-chart.js, roundBy)
+  const about = (hole) => (x0, y0, x1, y1) => wentRound([x0 - mid[0], y0 - mid[1]], [x1 - mid[0], y1 - mid[1]], hole);
+  let goesRound = null;                           // how far round the hand goes from px to px, as a clock goes. (A ring has a hole of its own, in which a hand holds nothing: hand-chart.js, roundBy)
   const drop = () => { id = null; hand = seen = shown = want = pace = grip = from = glow = lit = 0; stops = near = null; };
   // (a hand begins, and goes on by other stops, as one that is too fast to feel them: a picture that stands a degree beside one glides there with the next steps, and does not leap)
   const asks = () => { hand += shown - seen; seen = from = shown; want = grip = 0; pace = FAST; stops = ask(); if (!stops?.length) { stops = FIXED_STOPS; from = 0; } };
@@ -70,8 +70,8 @@ export function createTurnHand() {
     moving: () => hand !== seen || shown !== seen + want || glow !== lit,
     /** Where the pointer is, and what the picture is turned about. */
     at: () => spot, middle: () => mid,
-    /** turnStops(): the stops from how the picture stands now (turn-stops.js); none: the fixed ones. They are asked for as the hand comes down, where the picture stands still as yet: for a surface new to the page it takes some ms. */
-    take(ev, place, middle, turnStops, roundBy = null) { drop(); id = ev.pointerId; mid = middle; spot = place; ask = turnStops; goesRound = roundBy ?? aboutMid; asks(); },
+    /** r: the picture's radius, px.  turnStops(): the stops from how the picture stands now (turn-stops.js); none: the fixed ones. They are asked for as the hand comes down, where the picture stands still as yet: for a surface new to the page it takes some ms. */
+    take(ev, place, middle, r, turnStops, roundBy = null) { drop(); id = ev.pointerId; mid = middle; spot = place; ask = turnStops; goesRound = roundBy ?? about(Math.min(HOLE, OF_IT * r)); asks(); },
     goes(place) { hand -= goesRound(...spot, ...place); spot = place; },
     lifts() { id = null; lit = 0; },
     drop,

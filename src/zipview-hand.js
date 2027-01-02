@@ -3,11 +3,11 @@
 
 import { requestFrame, requestBeat, cancelFrame, framesAhead } from './ahead.js';
 import { loop, pictureDue } from './loop.js';
-import { azElRollOf, createTurner, createSpinStepper, qangle, flingVelocity, SPIN_TAU, SPIN_TURN, SPIN_CATCH, qmul, qunit } from './turn.js';
+import { azElRollOf, createTurner, createSpinStepper, qangle, flingVelocity, SPIN_TAU, SPIN_TURN, qmul, qunit } from './turn.js';
 import { createTwinTracker, RUN_TAU, stampOf, trimTrail, TWIN_LIFT, twinReleaseVelocities } from './release.js';
 import { slideTurn, wheelTurn, wheelUnit } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
-import { asksForPlace, createPlaceHand } from './place-hand.js';
+import { asksForPlace, createPlaceHand, placeUnit } from './place-hand.js';
 import { asksForTurn, createTurnHand } from './turn-hand.js';
 import { figureTurns } from './turn-stops.js';
 import { DEFAULT_AZ, DEFAULT_EL } from './vendor/zipper/render3d-camera.js';
@@ -26,12 +26,13 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   let spinRaf = 0, spinLastT = -Infinity;
   let zHeld = false;                       // the Z key is down: a wheel zooms
   const dragPts = new Map();
-  let dragMoved = 0, dragCrossed = false, dragLastDead = null, dragTrail = [], dragCaught = false;
+  let dragMoved = 0, dragCrossed = false, dragLastDead = null, dragTrail = [];
   let pairLeft = -Infinity;                // when the first of two fingers lifted
   let madeX = 0, madeY = 0;                // how far a drag has turned the patch since the last picture, px
+  /** What runs on of a hand's turn stops: the spin after a drag, and what two fingers that twist, or a wheel with Shift, have it turn in its picture still. */
   function stopSpin(idle = false) {
-    const was = spin.active() || !!spinRaf || spinLastT > 0;     // (one that ran out by itself is no longer active: until Wed 23 Dec 2026 nobody was told, and the rest after it was a gap)
-    spin.stop();
+    const was = spin.active() || !!spinRaf || spinLastT > 0 || !!rolls;     // (one that ran out by itself is no longer active: until Wed 23 Dec 2026 nobody was told, and the rest after it was a gap)
+    spin.stop(); rolls = null;
     if (spinRaf) { cancelFrame(spinRaf); spinRaf = 0; }
     spinLastT = -Infinity;
     if (idle && was && onIdle && !isBusy()) onIdle();
@@ -83,7 +84,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     spinRaf = requestFrame(tick);
   }
   /** The eye as the view opens with it, or as an address has it (`said`: { q, zoom, lean }). home: and the patch in the middle of its pane. */
-  function firstView(home = false, said = null) { if (home) figurePlace.put([0, 0]); stageNow().R.setView({ az: DEFAULT_AZ, el: DEFAULT_EL, zoom: 1, ...said, put: figurePlace.now() }, 'cut'); takeView(); }
+  function firstView(home = false, said = null) { roundHand.drop(); if (home) figurePlace.put([0, 0]); stageNow().R.setView({ az: DEFAULT_AZ, el: DEFAULT_EL, zoom: 1, ...said, put: figurePlace.now() }, 'cut'); takeView(); }
   /**
    * The turn that a hand has made, handed to the stage and said to be a motion: also of a hand that had stood still, and turned the patch and let go
    * between two pictures (no pointer is down by the time that is drawn, and until Sun 27 Dec 2026 it was a sharp one), and while a step plays.
@@ -165,27 +166,27 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   }
   /** Shift or Command with a press: the patch turns about its own middle, and comes to rest where it stands upright, as it opens, or a quarter or a half round from there. */
   function takesRound(ev) {
-    const { left, top } = els.canvas.getBoundingClientRect(), [x, y] = stageNow().R.middle();
+    const { left, top } = els.canvas.getBoundingClientRect(), { R } = stageNow(), [x, y] = R.middle();
     unwatch();
-    roundHand.take(ev, [ev.clientX, ev.clientY], [left + x, top + y], () => figureTurns(azElRollOf(turner.q).roll));
+    roundHand.take(ev, [ev.clientX, ev.clientY], [left + x, top + y], placeUnit(...R.clear()) * R.getView().zoom, () => figureTurns([azElRollOf(turner.q).roll]));
   }
   // A finger, a pencil or the mouse on the patch: the free quaternion trackball and the 500 ms flick inertia of the
   // main 3D Surface viewer (uniform across all 3D views).
   function turnDown(ev) {
     if (!isOpen() || !stageNow() || ev.target !== els.canvas || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
-    const wasFast = spin.speed() > SPIN_CATCH;
     stopSpin(true);
-    dragPts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, pen: ev.pointerType === 'pen', touch: ev.pointerType === 'touch' });
+    // (turns: with Shift or Command held, from the press to its end, whatever the key does meanwhile: gl3.js)
+    dragPts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, pen: ev.pointerType === 'pen', touch: ev.pointerType === 'touch', turns: !dragPts.size && asksForTurn(ev) });
     takeView();
     if (dragPts.size === 1) {
-      dragMoved = madeX = madeY = 0; dragCrossed = false; dragCaught = wasFast;
+      dragMoved = madeX = madeY = 0; dragCrossed = false;
       const t = performance.now(), s = stampOf(ev);
       dragLastDead = { x: ev.clientX, y: ev.clientY, t, s };
       dragTrail = [dragLastDead];
-      roundHand.drop(); rolls = null;
-      if (asksForTurn(ev)) takesRound(ev);
+      roundHand.drop(); pairGo = null;
+      if (dragPts.get(ev.pointerId).turns) takesRound(ev);
     } else {
-      dragTrail = []; dragMoved = 99; dragCaught = false; roundHand.drop();
+      dragTrail = []; dragMoved = 99; roundHand.drop(); for (const p of dragPts.values()) p.turns = false;
       twin = { tracker: createTwinTracker(), from: turner.q }; markPair();
     }
   }
@@ -204,7 +205,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
         stage.R.setView({ q: turner.q });
         return;
       }
-      if (roundHand.has(ev)) { roundHand.goes([p.x, p.y]); stage.R.setView({ q: turner.q }); goesOn(); return; }
+      // (taken anew where the key 0 has put the patch home under it: it turns on from there)
+      if (p.turns) { if (!roundHand.has(ev)) takesRound(ev); roundHand.goes([p.x, p.y]); stage.R.setView({ q: turner.q }); goesOn(); return; }
       if (!dragCrossed) {
         dragCrossed = true;
         dragTrail = dragLastDead ? [dragLastDead] : [];
@@ -226,21 +228,18 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     // (of two fingers one is left, and its speed is measured from where it is: not from where the other had come down, or a slip of a px at the lift spins the patch by 30 degrees)
     if (dragPts.size === 1) { dragTrail = []; dragCrossed = false; dragLastDead = null; pairLeft = performance.now(); takeView(); pairLets(ev, stage.R); return; }
     if (dragPts.size !== 0) return;
-    if (roundHand.has(ev)) { roundHand.lifts(); stage.R.setView({ q: turner.q }); goesOn(); return; }
-    if (dragMoved <= 5) {
-      if (dragCaught && ev.type === 'pointerup') stage.R.setView({ q: turner.q });
-      return;
-    }
-    if (ev.type === 'pointerup') {
-      if (rolls && performance.now() - pairLeft < TWIN_LIFT) { unwatch(); goesOn(); return; }
-      stage.R.setView({ q: turner.q });
+    if (p.turns) { if (roundHand.has(ev)) roundHand.lifts(); stage.R.setView({ q: turner.q }); goesOn(); return; }
+    if (dragMoved > 5 && ev.type === 'pointerup') {
       // (of two that let go in a flick one is down for a moment longer, and goes on as it lifts: that is the end of their pinch, and throws nothing, as on the Surface. Two pictures of it turned the patch by 60 degrees, until Thu 31 Dec 2026)
-      const fv = performance.now() - pairLeft < TWIN_LIFT ? null : flingVelocity(dragTrail, stampOf(ev), { isPen: !!p.pen });
+      const both = performance.now() - pairLeft < TWIN_LIFT;
+      if (both && pairGo) { rolls = pairGo; unwatch(); goesOn(); return; }
+      stage.R.setView({ q: turner.q });
+      const fv = both ? null : flingVelocity(dragTrail, stampOf(ev), { isPen: !!p.pen });
       if (fv) startSpin(fv.vx, fv.vy, (madeX * fv.vx + madeY * fv.vy) / (fv.vx * fv.vx + fv.vy * fv.vy));
     }
   }
   /** Two fingers are down: where they are goes into their trail, by which it is told how fast they turned as they let go (release.js, as on the Surface). */
-  let twin = null;
+  let twin = null, pairGo = null;          // (pairGo: what the two would have it turn on by, as the first of them lifts: `rolls`, below, once the other has lifted too, if that is at once)
   function markPair(id) { const [a, b] = [...dragPts.values()]; if (b) twin?.tracker.mark(a.x, a.y, b.x, b.y, performance.now(), id); }
   /** The first of them has lifted: the patch turns on, if they had it turn, as soon as the other one does. */
   function pairLets(ev, R) {
@@ -248,13 +247,14 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     twin = null;
     tracker?.finish();
     const go = tracker && ev.type === 'pointerup' && !R.reducedMotion && qangle(from, turner.q) > 1e-6 ? twinReleaseVelocities(tracker.trail, { now: performance.now(), allowZoom: false }) : null;
-    rolls = go ? { left: -go.w * RUN_TAU, tau: RUN_TAU, at } : null;
+    pairGo = go ? { left: -go.w * RUN_TAU, tau: RUN_TAU, at } : null;
   }
   /** Two fingers on a trackpad: they turn the patch, with Option, Command or Z zoom it, and with Shift turn it in its picture; and a mouse's wheel zooms it with no key (wheel-route.js, as over the Pattern and the Surface). */
   const asked = createWheelReader({ zoomKey: () => zHeld, shifted: 'turn' });
   function turnWheel(ev) {
     if (!isOpen() || !stageNow() || ev.target !== els.canvas) return;
-    stopSpin(true);
+    // (what a wheel with Shift has still to go comes with the next pictures, whatever the wheel does then. As on the Surface)
+    if (rolls?.tau !== WHEEL_TAU) stopSpin(true);
     asked.read(ev, stampOf(ev));
     const { does } = asked;
     // (a pinch, a wheel with Control and a mouse's with no key are the renderer's: render3d-hand.js)
@@ -268,11 +268,10 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     }
     if (does === 'none' || dragPts.size > 0) return;
     if (does === 'turn') {
-      rolls = { left: (rolls?.tau === WHEEL_TAU ? rolls.left : 0) + (asked.kind === 'mouse' ? wheelTurn(ev) : slideTurn(ev)), tau: WHEEL_TAU, at: [ev.clientX, ev.clientY] };
+      rolls = { left: (rolls?.left ?? 0) + (asked.kind === 'mouse' ? wheelTurn(ev) : slideTurn(ev)), tau: WHEEL_TAU, at: [ev.clientX, ev.clientY] };
       unwatch(); goesOn();
       return;
     }
-    rolls = null;
     const unit = ev.deltaMode === 1 ? 30 : ev.deltaMode === 2 ? 300 : 1;
     const dx = Math.max(-240, Math.min(240, ev.deltaX * unit)), dy = Math.max(-240, Math.min(240, ev.deltaY * unit));
     if (!dx && !dy) return;

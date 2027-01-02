@@ -1,5 +1,5 @@
-// render3d-hand.js — the hand on the 3D pane (render3d.js): a drag turns the view and lets it spin on, two fingers, a wheel
-// or a trackpad zoom and roll it, the keys do either and take it home, two taps on one place bring it nearer there (two-taps.js).
+// render3d-hand.js — the hand on the 3D pane (render3d.js): a drag turns the view, two fingers, a wheel or a trackpad zoom and
+// roll it, the keys do either and take it home, two taps on one place bring it nearer there (two-taps.js). What runs on after a drag is the page's (../../zipview-hand.js).
 // A hand that zooms it holds the place of it that is under the hand (../../figure-hold.js).
 
 import { stampOf } from '../../release.js';
@@ -17,25 +17,6 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, rollBy, z
   function sensitivity() {
     const s = Math.PI / (0.85 * Math.max(1, Math.min(pane.cssW, pane.cssH)));
     return Math.min(0.011, Math.max(0.0045, s));       // radians per css px
-  }
-  function pushHist(t, rx, ry, rz) {
-    const h = input.hist;
-    h.push([t, rx, ry, rz]);
-    while (h.length > 16 || (h.length > 1 && t - h[0][0] > 110)) h.shift();
-  }
-  function releaseSpin(t) {
-    const h = input.hist;
-    if (pane.still || h.length < 2 || t - h[h.length - 1][0] > 70) return;     // reduced motion: the view stops with the hand
-    let sx = 0, sy = 0, sz = 0;
-    for (let i = 1; i < h.length; i++) { sx += h[i][1]; sy += h[i][2]; sz += h[i][3]; }
-    const dt = Math.max(h[h.length - 1][0] - h[0][0], 8) / 1000;
-    let ox = sx / dt, oy = sy / dt, oz = sz / dt;
-    const sp = Math.hypot(ox, oy, oz);
-    if (sp < 0.25) return;
-    if (sp > 14) { const k = 14 / sp; ox *= k; oy *= k; oz *= k; }
-    cam.omega[0] = ox; cam.omega[1] = oy; cam.omega[2] = oz; cam.spinning = true;
-    pane.lastAdvance = performance.now();
-    schedule();
   }
   function pinchState() {
     const it = input.pointers.values(), a = it.next().value, b = it.next().value;
@@ -75,11 +56,11 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, rollBy, z
     const now = performance.now();
     if (input.pointers.size === 1) {
       stopMotion();
-      input.dragging = true; input.hist.length = 0;
+      input.dragging = true;
       input.tap = { t: stampOf(e), x: e.clientX, y: e.clientY, moved: false, type: e.pointerType };
       canvas.style.cursor = 'grabbing';
     } else {
-      input.tap = null; taps.forget(); input.hist.length = 0;
+      input.tap = null; taps.forget();
       input.pinching = true; input.pinch = pinchState(); input.twist = createTwist(); input.hands = createPair(input.pinch, { holds: gripAt, comes: comesBy, letsGo: () => hold.drop() });
       looksAt(input.pinch.x, input.pinch.y);
     }
@@ -94,9 +75,8 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, rollBy, z
       const tap = input.tap;
       if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > (tap.type === 'mouse' ? 4 : 10)) tap.moved = true;
       if (dx || dy) {
-        const s = sensitivity(), rx = dy * s, ry = dx * s;
-        rotateBy(rx, ry, 0);
-        pushHist(now, rx, ry, 0);
+        const s = sensitivity();
+        rotateBy(dy * s, dx * s, 0);
         invalidate();
       }
     } else if (input.pointers.size === 2 && input.pinch) {
@@ -119,11 +99,9 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, rollBy, z
     const now = performance.now();
     if (input.pointers.size === 1) {            // one finger of a pinch lifted: the other goes on turning
       endPinch(now); input.pairLeft = now;
-      input.hist.length = 0;
       pane.lastAdvance = now; schedule();
     } else if (input.pointers.size === 0) {
       endPinch(now);
-      const wasDrag = input.dragging;
       input.dragging = false;
       canvas.style.cursor = 'grab';
       const tap = input.tap;
@@ -132,7 +110,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, rollBy, z
         // (by the events' own times: a page that is busy as a step plays hears of them late)
         const at = stampOf(e);
         if (taps.isSecond({ type: tap.type, x: tap.x, y: tap.y, at, held: at - tap.t })) comeNearer(e.clientX, e.clientY, tap.type !== 'mouse');
-      } else { taps.forget(); if (wasDrag && e.type === 'pointerup') releaseSpin(now); }
+      } else taps.forget();
       pane.lastAdvance = performance.now(); schedule();
     }
   }

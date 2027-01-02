@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { apart, patch, placesOn, rests, surface } from './_held-figure.js';
 import { clock, openSheet } from './_open-hand-helpers.js';
 import { turned } from './_figure-hand.js';
-import { modelPose, upOf } from '../src/gl3-model.js';
-import { printedHullCamera } from '../src/gl3-printed.js';
+import { leansIn, modelPose, upOf } from '../src/gl3-model.js';
+import { printedHullCamera, standing } from '../src/gl3-printed.js';
 import { printFrame } from '../src/printed-unfold.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { cutsOf, makeModel, parseSignature, piecesOf } from '../src/model.js';
@@ -29,8 +29,8 @@ const withFigure = ([sig, model = ''], more, act) => { const F = sig === 'the pa
 /** How the figure is turned, the eye's three numbers; and where its middle stands in the window. */
 const turnNow = (F) => (F.S ? F.S.q : F.R.getView().q), eyeOf = (F) => azElRollOf(turnNow(F)), middleOf = (F) => F.shows(F.S ? F.S.camera().target : F.pane.cam.center).slice(0, 2);
 const round = ([x, y], a, r) => [x + r * Math.cos(a), y - r * Math.sin(a)];
-/** How far a way of the stage's own axes leans in the picture from going straight up it, radians anticlockwise, for an eye that is turned by q. */
-const leans = (up, q) => { const { r, u } = axesOf(q); return Math.atan2(-dot3(up, r), dot3(up, u)); };
+/** How far the figure, or the patch, leans in its picture from standing upright. */
+const leansOf = (F) => (F.S ? leansIn(F.pose(), turnNow(F)) : eyeOf(F).roll), quarters = (a) => Math.abs(wrapTurn(4 * a)) / 4;
 /** A hand with that key held comes down `r` px from the middle c, at the angle `from`, goes round it by `by` radians in so many pictures, and rests for `stay` more; `seen` is asked after each. → its lift */
 function turns(F, by, { key = KEYS[0][1], pointerType = 'mouse', c = middleOf(F), from = 0.3, r = 180, frames = Math.max(1, Math.ceil(Math.abs(by) / (1.5 * DEG))), stay = 40, seen = () => {} } = {}) {
   const more = { pointerType, ...key };
@@ -54,27 +54,59 @@ test('with Shift and with Cmd alike, by a mouse, a pencil and a finger, each kin
   assert.deepEqual(said.slice(0, 12), [], `${said.length} of ${FIGURES.length * 3}`);
 });
 
-test('a figure has an up of its own, which goes straight up the picture at home: of what is round about an axis that is it, of a drawing what is up in it, and of a ball and a plate the stage\'s own', () => {
+test('a figure has an up of its own, which goes straight up the picture at home: of what is round about an axis that is it, of a drawing what is up in it, and of a ball and a plate the stage\'s own. A body that faces the eye goes by its whole plane, seen from before it and from behind', () => {
   const home = viewOf(HOME_EYE.az, HOME_EYE.el), said = [], poseOf = (sig) => { const m = makeModel(parseSignature(sig)), v = { orders: m.st.orders, pieces: piecesOf(m), cuts: cutsOf(m) }; return pose(build(v), v); }, drawn = (id) => modelPose(id, madeOf(SHAPES[id], 0.5));
   const sigs = [...new Set(Object.values(FAMOUS.entries).map(({ sig }) => sig))]; assert.ok(sigs.length > 100); for (const sig of ['332', '*632', '2222', '23i']) assert.deepEqual(upOf(poseOf(sig)), [0, 0, 1], sig);
-  for (const [name, P] of [...sigs.map((sig) => [sig, poseOf(sig)]), ...[...Object.keys(movingShapes), 'torus'].map((id) => [id, modelPose(id)]), ...Object.keys(SHAPES).filter((_, i) => i % 12 === 0).map((id) => [id, drawn(id)])]) { const up = upOf(P); if (!(Math.abs(Math.hypot(...up) - 1) < 1e-6 && Math.abs(leans(up, home)) < 1e-6)) said.push(`${name}: ${up}, ${deg(leans(up, home))}`); }
+  for (const [name, P] of [...sigs.map((sig) => [sig, poseOf(sig)]), ...[...Object.keys(movingShapes), 'torus'].map((id) => [id, modelPose(id)]), ...Object.keys(SHAPES).filter((_, i) => i % 12 === 0).map((id) => [id, drawn(id)])]) { const lean = leansIn(P, home), flat = P.pieces[0].plane; if (!(Math.abs(lean) < (flat ? 3.3 * DEG : 1e-6))) said.push(`${name}: ${deg(lean)}`); }
   assert.deepEqual(said, []);
-  // (about that axis it is as wide one way as another: by where the points of its mesh stand)
-  for (const [name, F] of [['ff', surface('ff')], ['*', surface('*')], ...['torus', 'catenoid', 'utah_teapot'].map((id) => [id, surface('o', { model: id })])]) {
-    const up = upOf(F.pose()), { made } = F.pose().pieces[0], at = made ? made.pos : Float32Array.from({ length: 3 * F.mesh.pn }, (_, i) => F.mesh.pverts[12 * Math.floor(i / 3) + (i % 3)]), n = at.length / 3, mid = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < 3 * n; i += 3) s += at[i]; return s / n; }), along = [0, 0, 0]; F.end();
-    for (let i = 0; i < 3 * n; i += 3) { const d = [0, 1, 2].map((k) => at[i + k] - mid[k]), far = dot3(d, up); for (let k = 0; k < 3; k++) along[k] += (far * d[k]) / n; } const aside = Math.hypot(...along.map((v, k) => v - dot3(along, up) * up[k])) / Math.hypot(...along);
-    assert.ok(name === 'utah_teapot' ? aside > 0.05 : aside < 0.01, `${name}: ${aside.toFixed(4)} beside its axis`);
+  // (of all the ways that it can be turned in its picture there is none in which the two ways of the plane, added up, go farther right and up; from behind, left and up)
+  const { plane } = modelPose('double').pieces[0], own = axesOf(plane); assert.ok(modelPose('triple').pieces[0].plane && modelPose('hyp-pillow').pieces[0].plane && modelPose('cylinder').pieces[0].up);
+  for (let i = 0; i < 60; i++) {
+    const q = viewOf(0.7 * i, 1.4 * Math.sin(i), 2.1 * i), { r, u, e } = axesOf(q), side = dot3(own.e, e) < 0 ? -1 : 1, far = (by) => { const c = Math.cos(by), s = Math.sin(by), at = (v) => [c * dot3(v, r) + s * dot3(v, u), c * dot3(v, u) - s * dot3(v, r)]; return side * at(own.r)[0] + at(own.u)[1]; }, lean = leansIn(modelPose('double'), q);
+    for (let by = -Math.PI; by < Math.PI; by += 0.05) assert.ok(far(by) <= far(lean) + 1e-9, `${i}: turned back by ${deg(lean)} they go ${far(lean)}, and by ${deg(by)} ${far(by)}`);
   }
+  // (about that axis it is as wide one way as another: by where the points of its mesh stand)
+  for (const [name, model] of [['ff'], ['*'], ...['torus', 'catenoid', 'utah_teapot'].map((id) => ['o', id])]) withFigure([name, model], {}, (F) => {
+    const { made, up = upOf(F.pose()) } = F.pose().pieces[0], at = made ? made.pos : Float32Array.from({ length: 3 * F.mesh.pn }, (_, i) => F.mesh.pverts[12 * Math.floor(i / 3) + (i % 3)]), n = at.length / 3, mid = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < 3 * n; i += 3) s += at[i]; return s / n; }), along = [0, 0, 0];
+    for (let i = 0; i < 3 * n; i += 3) { const d = [0, 1, 2].map((k) => at[i + k] - mid[k]), far = dot3(d, up); for (let k = 0; k < 3; k++) along[k] += (far * d[k]) / n; } const aside = Math.hypot(...along.map((v, k) => v - dot3(along, up) * up[k])) / Math.hypot(...along);
+    assert.ok(model === 'utah_teapot' ? aside > 0.05 : aside < 0.01, `${model ?? name}: ${aside.toFixed(4)} beside its axis`);
+  });
 });
 
-test('it comes to rest where the figure stands upright, as at home, and a quarter and a half round from there, from wherever the eye is: it stands there while the hand goes by, glides in from beside it, and never leaps', () => {
+test('it comes to rest where the figure stands upright, and a quarter and a half round from there, from wherever the eye is: it stands there while the hand goes by, glides in from beside it, and never leaps', () => {
   for (const [f, figure] of FIGURES.entries()) for (const to of [0, 1, 2, 3]) withFigure(figure, {}, (F) => {
-    const view = [{ az: 0.4, el: 0.5, roll: 1.012 }, { az: -2.5, el: -0.35, roll: -2.2 }, { az: 1.1, el: 1.2, roll: 0.4 }][(f + to) % 3], s = `${figure.join(', ')}, ${to} quarters`, up = F.S ? upOf(F.pose()) : [0, 0, 1];
+    const view = [{ az: 0.4, el: 0.5, roll: 1.012 }, { az: -2.5, el: -0.35, roll: -2.2 }, { az: 1.1, el: 1.2, roll: 0.4 }][(f + to) % 3], s = `${figure.join(', ')}, ${to} quarters`;
     if (F.S) F.S.view = { ...view, zoom: 1 }; else F.hand.firstView(false, { q: viewOf(view.az, view.el, view.roll), zoom: 1 });
-    F.frame(); const way = [], due = wrapTurn((to * Math.PI) / 2 - leans(up, turnNow(F))), by = due + Math.sign(due) * 1.4 * DEG, lift = turns(F, by, { frames: Math.ceil(Math.abs(by) / (0.5 * DEG)), seen: () => way.push(wrapTurn(eyeOf(F).roll - view.roll - by)) });
-    const at = () => Math.abs(wrapTurn(leans(up, turnNow(F)) - (to * Math.PI) / 2));
+    F.frame(); const way = [], due = wrapTurn((to * Math.PI) / 2 - leansOf(F)), by = due + Math.sign(due) * 1.4 * DEG, lift = turns(F, by, { frames: Math.ceil(Math.abs(by) / (0.5 * DEG)), seen: () => way.push(wrapTurn(eyeOf(F).roll - view.roll - by)) });
+    const at = () => Math.abs(wrapTurn(leansOf(F) - (to * Math.PI) / 2));
     assert.ok(at() < 1e-6, `${s}: with the hand 1.4 degrees past it the figure is ${deg(at())} degrees off`); lift(); rests(F); assert.ok(at() < 1e-6, `${s}: and stays there`);
     const steps = way.map((v, i) => Math.abs(wrapTurn(v - (i ? way[i - 1] : v)))); assert.ok(Math.max(...steps) < 1.6 * DEG, `${s}: ${deg(Math.max(...steps))} degrees in a picture, where the hand goes 0.5`);
+  });
+});
+
+/** The eyes' homes that the prints give (ink-side.js: the Swirls and Draw have oo, ooo, 222222, 3333, ff and ∗ from the side and from behind), and one as of a body that is seen a little aslant; and the eye that he had as he spoke. */
+const HOMES = [[0, 0.2], [138, 0.2], [-128, 0.2], [60, 0.2], [180, 0.2], [36, 0.42]].map(([by, el]) => ({ az: wrapTurn(HOME_EYE.az + by * DEG), el })), HIS = { az: 0.059, el: 0.563, roll: 1.012 };
+/** A hand with Shift goes round the middle from there by all of these one after another, each in steps of a degree, and rests: where does the picture come to rest? */
+function goesBy(F, c, all, r = 200) {
+  const more = { pointerType: 'mouse', shiftKey: true }; let a = 0.3; F.say('pointerdown', 1, round(c, a, r), more); F.frame();
+  for (const by of all) { const n = Math.ceil(Math.abs(by) / DEG); for (let i = 1; i <= n; i++) { F.say('pointermove', 1, round(c, a + (by * i) / n, r), more); F.frame(); } a += by; } for (let i = 0; i < 40; i++) F.frame(); F.say('pointerup', 1, round(c, a, r), more);
+}
+
+test('at home it rests as it stands there, wherever its print has the home of its eye: by its own up alone the nearest place of rest was 13 to 27 degrees from there, with oo and ∗ in Draw and ff in the Swirls. And a little way from home, and with his own eye, by its own', () => {
+  const closed = (sig, act) => { const S = opening(sig, 0.97), { stage } = S.parts, { mid } = seen(S); S.way(1, 0); S.frame(); act(S, stage, stage.pose, mid, sig); }, held = (figure, act) => withFigure(figure, {}, (F) => act(F, F.S, F.pose(), middleOf(F), figure.join()));
+  const all = [...['oo', 'ooo', '3333', '**', 'o'].map((sig) => (act) => closed(sig, act)), ...[['ff'], ['*'], ['332'], ['*642'], ['o', 'utah_teapot']].map((figure) => (act) => held(figure, act))];
+  for (const [k, one] of all.entries()) for (const [h, home] of HOMES.entries()) if (k < 2 || (k + h) % 2) for (const to of [(k + h) % 4 > 1 ? 1 : 0]) one((F, stage, pose, mid, name) => {
+    stage.homeAt(home); stage.resetView(); F.frame(); goesBy(F, mid, [to ? 60 * DEG : 30 * DEG, to ? 31.4 * DEG : -31.4 * DEG]); const { az, el, roll } = azElRollOf(stage.q);
+    assert.ok(Math.abs(roll - (to * Math.PI) / 2) < 1e-6 && Math.abs(wrapTurn(az - home.az)) < 1e-6 && Math.abs(el - home.el) < 1e-6, `${name}, home ${deg(home.az)}, ${deg(home.el)}: it rests at ${deg(roll)}`);
+  });
+  // (his own eye, whose picture was turned by 58 degrees: the two holes of oo, its long way, come to lie level)
+  closed('oo', (S, stage, pose, mid) => {
+    for (const home of HOMES) {
+      stage.homeAt(home); stage.view = { ...HIS, zoom: 1 }; S.frame(); const lean = leansIn(pose, stage.q); goesBy(S, mid, [-lean - 1.4 * DEG]); assert.ok(Math.abs(leansIn(pose, stage.q)) < 1e-6, `he had it at ${deg(lean)}, and it rests at ${deg(leansIn(pose, stage.q))}`);
+      const { pos } = S.told.shape.mesh.at(1), { r, u } = axesOf(stage.q), own = standing(S.told.shape); let xx = 0, xy = 0, yy = 0;
+      for (let i = 0; i < pos.length; i += 3) { const p = [0, 1, 2].map((k) => own.r[k] * pos[i] + own.u[k] * pos[i + 1] + own.e[k] * pos[i + 2]), x = dot3(p, r), y = dot3(p, u); xx += x * x; xy += x * y; yy += y * y; }
+      assert.ok(Math.abs(Math.atan2(2 * xy, xx - yy) / 2) < 2 * DEG, `its long way lies ${deg(Math.atan2(2 * xy, xx - yy) / 2)} degrees from level`);
+    }
   });
 });
 
@@ -94,6 +126,9 @@ test('a second finger takes the figure from it, as it takes the Pattern; Alt wit
   for (const figure of [['ooo'], ['the patch']]) {
     const touch = { pointerType: 'touch', shiftKey: true };
     withFigure(figure, {}, (F) => { const c = middleOf(F), a = round(c, 0.2, 90), b = round(c, 0.2 + Math.PI, 90); turns(F, 50 * DEG, { pointerType: 'touch', c, from: 0.2 - 50 * DEG, r: 90, stay: 4 }); const was = F.zoom(), roll = eyeOf(F).roll; F.say('pointerdown', 2, b, touch); F.frame(); for (let i = 1; i <= 20; i++) { F.say('pointermove', 1, round(c, 0.2, 90 + 3 * i), touch); F.say('pointermove', 2, round(c, 0.2 + Math.PI, 90 + 3 * i), touch); F.frame(); } F.wait(200); F.say('pointerup', 1, a, touch); F.say('pointerup', 2, b, touch); rests(F); assert.ok(F.zoom() > 1.4 * was && Math.abs(wrapTurn(eyeOf(F).roll - roll)) < 4 * DEG, `${figure}: the two pinch it, ${F.zoom()} times, turned on by ${deg(eyeOf(F).roll - roll)}`); });
+    // (at once, though the hand was fast: what it has still to go is not made. And the finger that is left when the other lifts drags it, as with no key)
+    withFigure(figure, {}, (F) => { const c = middleOf(F), b = round(c, 2.5, 90); turns(F, 50 * DEG, { pointerType: 'touch', c, r: 90, stay: 0, frames: 10 }); F.say('pointerdown', 2, b, touch); const { roll } = eyeOf(F); for (let i = 0; i < 20; i++) F.frame(); assert.ok(Math.abs(wrapTurn(eyeOf(F).roll - roll)) < 1e-9, `${figure}: it turns on by ${deg(eyeOf(F).roll - roll)} under two that rest`); F.wait(200); F.say('pointerup', 2, b, touch); const q = eyeOf(F), a = round(c, 0.3 + 50 * DEG, 90); for (let i = 1; i <= 20; i++) { F.say('pointermove', 1, [a[0] + 4 * i, a[1]], touch); F.frame(); } assert.ok(Math.abs(wrapTurn(eyeOf(F).az - q.az)) > 20 * DEG, `${figure}: the one that is left turned it by ${deg(eyeOf(F).az - q.az)}`); });
+    withFigure(figure, {}, (F) => { const c = middleOf(F), alt = { pointerType: 'mouse', altKey: true }; turns(F, 60 * DEG, { c, stay: 0, frames: 8 })(); F.say('pointerdown', 2, c, alt); const { roll } = eyeOf(F); for (let i = 1; i <= 20; i++) { F.say('pointermove', 2, [c[0] + 3 * i, c[1]], alt); F.frame(); } assert.ok(Math.abs(wrapTurn(eyeOf(F).roll - roll)) < 1e-9, `${figure}: under Alt it turns on by ${deg(eyeOf(F).roll - roll)}`); });
     withFigure(figure, {}, (F) => { const c = middleOf(F), was = eyeOf(F); turns(F, 40 * DEG, { key: { shiftKey: true, altKey: true }, c })(); rests(F); assert.ok(Math.abs(eyeOf(F).roll - was.roll) < 1e-9 && apart(middleOf(F), c) > 50, `${figure}, with Alt: turned by ${deg(eyeOf(F).roll - was.roll)}, and gone ${apart(middleOf(F), c)} px`); });
     for (const key of [{ shiftKey: true, ctrlKey: true }, { shiftKey: true, button: 2 }]) withFigure(figure, {}, (F) => { const roll = eyeOf(F).roll; turns(F, 40 * DEG, { key })(); rests(F); assert.ok(Math.abs(wrapTurn(eyeOf(F).roll - roll - 40 * DEG)) > 5 * DEG, `${figure}, ${JSON.stringify(key)}: turned by ${deg(eyeOf(F).roll - roll)}`); });
     withFigure(figure, {}, (F) => {
@@ -113,6 +148,33 @@ test('a wheel with Shift, and two fingers that slide with it, turn the figure an
   });
 });
 
+/** Two fingers twist it by 60 degrees in twelve pictures and let go: the first of them, and the other at once, or so many pictures later. */
+function flicks(F, c, later = 0, r = 90) {
+  const on = (a) => [round(c, a, r), round(c, a + Math.PI, r)], touch = { pointerType: 'touch' }; on(0).forEach((p, i) => F.say('pointerdown', i + 1, p, touch)); F.frame();
+  for (let k = 1; k <= 12; k++) { on(5 * k * DEG).forEach((p, i) => F.say('pointermove', i + 1, p, touch)); F.frame(); } const [a, b] = on(60 * DEG); F.say('pointerup', 1, a, touch); F.wait?.(8); for (let i = 0; i < later; i++) F.frame(); F.say('pointerup', 2, b, touch);
+}
+const goesHome = (F) => { if (F.S) F.S.resetView(); else { F.hand.stopSpin(true); F.hand.firstView(true); } };
+
+test('a twist that is let go in a flick runs on, the patch as far as the closed figure, and one that stands part of the way open as a body; and all that ends such a run ends it: home, a press, Alt with a drag, the wheel. Until Sat 2 Jan 2027 the patch went home and turned on from there, by 150 degrees', () => {
+  const ran = (F, act = null) => { const c = middleOf(F), home = turnNow(F); flicks(F, c); for (let i = 0; i < 4; i++) F.frame(); const was = turnNow(F); act?.(F, c); for (let i = 0; i < 300; i++) F.frame(); return { on: turned(was, turnNow(F)), home: turned(home, turnNow(F)) }; }, alt = { pointerType: 'mouse', altKey: true }, mouse = { pointerType: 'mouse' };
+  const ends = { 'a press': (F, c) => { F.say('pointerdown', 3, c, mouse); F.frame(); F.say('pointerup', 3, c, mouse); }, 'Alt and a drag': (F, c) => { F.say('pointerdown', 3, c, alt); for (let i = 1; i <= 10; i++) { F.say('pointermove', 3, [c[0] + 4 * i, c[1]], alt); F.frame(); } F.say('pointerup', 3, [c[0] + 40, c[1]], alt); }, 'the wheel': (F, c) => { F.say('wheel', 0, [c[0] + 60, c[1]], { deltaX: 0, deltaY: -100, deltaMode: 0, wheelDeltaY: 120 }); } };
+  const whole = [['ooo'], ['the patch']].map((figure) => withFigure(figure, {}, (F) => ran(F).on)); assert.ok(whole[0] > 60 && Math.abs(whole[0] - whole[1]) < 2, `they run on by ${whole}`);
+  for (const figure of [['ooo'], ['the patch']]) {
+    for (const [name, act] of Object.entries(ends)) withFigure(figure, {}, (F) => { const { on } = ran(F, act); assert.ok(on < 1e-6, `${figure}, ${name}: it turns on by ${on}`); });
+    withFigure(figure, {}, (F) => { const { home } = ran(F, goesHome); assert.ok(home < 1e-6, `${figure}: put home it ends ${home} degrees off`); });
+    // (and as the hand has it still, or a wheel: home all the same, and a hand that goes on turns it from there)
+    withFigure(figure, {}, (F) => { const home = turnNow(F), at = placesOn(F).on[4]; for (let i = 0; i < 3; i++) F.say('wheel', 0, at, { deltaX: 0, deltaY: 100, deltaMode: 0, wheelDeltaY: -120, shiftKey: true }); F.frame(); goesHome(F); for (let i = 0; i < 60; i++) F.frame(); assert.ok(turned(home, turnNow(F)) < 1e-6, `${figure}, after a wheel with Shift: ${turned(home, turnNow(F))} degrees off`); });
+    withFigure(figure, {}, (F) => { const was = eyeOf(F), c = middleOf(F); turns(F, 50 * DEG, { c, stay: 0 }); goesHome(F); assert.ok(Math.abs(wrapTurn(eyeOf(F).roll)) < 1e-6); for (let i = 1; i <= 40; i++) { F.say('pointermove', 1, round(c, 0.3 + (50 + i) * DEG, 180), { pointerType: 'mouse', shiftKey: true }); F.frame(); } for (let i = 0; i < 20; i++) F.frame(); const now = eyeOf(F); assert.ok(Math.abs(wrapTurn(now.roll - 39.5 * DEG)) < 0.6 * DEG && Math.abs(wrapTurn(now.az - was.az)) < 1e-6, `${figure}: under the hand that goes on ${deg(now.roll)}, az ${deg(now.az - was.az)}`); });
+    // (one finger that stays down has it: nothing runs as that lifts, and nothing is left for what comes next)
+    withFigure(figure, {}, (F) => { flicks(F, middleOf(F), 12); const was = turnNow(F); for (let i = 0; i < 30; i++) F.frame(); ends['Alt and a drag'](F, middleOf(F)); for (let i = 0; i < 60; i++) F.frame(); assert.ok(turned(was, turnNow(F)) < 0.1, `${figure}, one finger later than the other: it turns on by ${turned(was, turnNow(F))}`); });
+    // (a wheel that zooms it straight after one that turns it takes nothing from that)
+    withFigure(figure, {}, (F) => { const at = placesOn(F).on[4], was = eyeOf(F).roll, z = F.zoom(); for (let i = 0; i < 3; i++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: 100, deltaMode: 0, wheelDeltaY: -120, shiftKey: true }); F.frame(); } F.say('wheel', 0, at, { deltaX: 0, deltaY: -100, deltaMode: 0, wheelDeltaY: 120 }); for (let i = 0; i < 60; i++) F.frame(); assert.ok(Math.abs(wrapTurn(eyeOf(F).roll - was) - 45 * DEG) < 1e-3 && Math.abs(Math.log(F.zoom() / z) - 0.14) < 1e-3, `${figure}: three notches with Shift and one without turn it by ${deg(eyeOf(F).roll - was)}, ${F.zoom() / z} times as large`); });
+    // (a click that slips by five px is none)
+    withFigure(figure, {}, (F) => { const c = middleOf(F), was = turnNow(F); F.say('pointerdown', 1, c, mouse); F.wait(8); F.say('pointermove', 1, [c[0] + 3, c[1]], mouse); F.wait(8); F.say('pointermove', 1, [c[0] + 5, c[1]], mouse); F.say('pointerup', 1, [c[0] + 5, c[1]], mouse); for (let i = 0; i < 120; i++) F.frame(); assert.ok(turned(was, turnNow(F)) < 1e-9, `${figure}: a click that slips turns it by ${turned(was, turnNow(F))}`); });
+  }
+  for (const [sig, t] of [['oo', 0.5], ['*632', 0.3]]) { const S = opening(sig, t), { mid } = seen(S); flicks(S, mid); const was = seen(S); let on = 0, last = was, off = 0; for (let i = 0; i < 240; i++) { S.frame(); const now = seen(S), one = turnOf(last, now); on += one.by; off = Math.max(off, one.off); last = now; } assert.ok(Math.abs(on / DEG - withFigure(['ooo'], { size: [1200, 800] }, (F) => { flicks(F, middleOf(F)); const q = turnNow(F); for (let i = 0; i < 240; i++) F.frame(); return turned(q, turnNow(F)); })) < 1 && off < 0.05, `${sig} at ${t}: it runs on by ${deg(on)}, ${off.toFixed(2)} px out of shape`); }
+});
+
 test('a mouse\'s wheel brings the patch of Zip it up nearer, as much as it does the closed figure, with no key and as smoothly; and two fingers that slide turn both', () => {
   const ends = [['ooo'], ['the patch']].map((figure) => withFigure(figure, {}, (F) => {
     const at = placesOn(F).on[5], zs = [F.zoom()]; for (let k = 0; k < 4; k++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: -100, deltaMode: 0, wheelDeltaY: 120 }); for (let i = 0; i < 6; i++) { F.frame(); zs.push(F.zoom()); } } rests(F);
@@ -123,7 +185,8 @@ test('a mouse\'s wheel brings the patch of Zip it up nearer, as much as it does 
   assert.ok(Math.abs(ends[0] - 4 * 0.14) < 1e-3 && Math.abs(ends[0] - ends[1]) < 1e-3, `${ends}`);
 });
 
-test('a hand that goes by close beside the middle, or through it, turns the figure no faster than on a circle of 48 px round that', () => {
+test('a hand that goes by close beside the middle, or through it, turns the figure no faster than on a circle of 48 px round that, or of a small one on a sixth of its radius: what it takes hold of beyond that stays under it', () => {
+  for (const figure of [['ooo'], ['the patch']]) withFigure(figure, { size: [334, 328] }, (F) => { turns(F, 47 * DEG, { r: 30 })(); rests(F); assert.ok(Math.abs(eyeOf(F).roll - 47 * DEG) < 1e-6, `${figure}, small: ${deg(eyeOf(F).roll)}`); });
   for (const figure of [['ooo'], ['*642'], ['the patch']]) for (const px of [6, 12, 24]) for (const past of [0, 3, 9, 20, 40]) withFigure(figure, {}, (F) => {
     const [x, y] = middleOf(F), more = { pointerType: 'mouse', shiftKey: true }; let was = eyeOf(F).roll, most = 0; F.say('pointerdown', 1, [x - 200, y - past], more); F.frame();
     for (let u = -200; u <= 200; u += px) { F.say('pointermove', 1, [x + u, y - past], more); F.frame(); const now = eyeOf(F).roll; most = Math.max(most, Math.abs(wrapTurn(now - was))); was = now; }
@@ -159,21 +222,33 @@ const OPENS = ['oo', '3333', 'xx', '*632', '332', '*532', '22i', 'o', '**', '23i
 test('part of the way open the figure goes round with the hand all the same, as a body, at every place of the way and however often round: two fingers and a hand with Shift had 3 degrees for 5 half-way, and the picture leapt by 137 past half a turn', () => {
   const said = [];
   for (const sig of OPENS) for (const t of [0.97, 0.7, 0.5, 0.3, 0.12, 0.02]) {
-    const S = opening(sig, t), { mid } = seen(S), by = 400 * DEG, more = { pointerType: 'mouse', shiftKey: true }; let was = seen(S), all = 0, leap = 0, off = 0;
+    const S = opening(sig, t), { mid } = seen(S), more = { pointerType: 'mouse', shiftKey: true }; let was = seen(S), all = 0, leap = 0, off = 0;
     const step = () => { S.frame(); const now = seen(S), one = turnOf(was, now); all += one.by; leap = Math.max(leap, Math.abs(one.by)); off = Math.max(off, one.off); was = now; };
-    S.say('pointerdown', 1, round(mid, 0.3, 240), more); step(); for (let i = 1; i <= 100; i++) { S.say('pointermove', 1, round(mid, 0.3 + (by * i) / 100, 240), more); step(); } for (let i = 0; i < 40; i++) step();
-    if (!(Math.abs(all - by) < 0.01 * DEG && leap < 4.5 * DEG && off < 0.05)) said.push(`${sig} at ${t}: ${deg(all)} for ${deg(by)}, ${deg(leap)} in one picture, ${off.toFixed(2)} px out of shape`);
+    let far = 0, by = 0; const goes = (to) => { const n = Math.round((to - by) / (4 * DEG)); for (let i = 1; i <= n; i++) { S.say('pointermove', 1, round(mid, 0.3 + by + ((to - by) * i) / n, 240), more); step(); } by = to; for (let i = 0; i < 40; i++) step(); return Math.abs(all - by); };
+    // (at the one end or at the other it is clear of a place of rest)
+    S.say('pointerdown', 1, round(mid, 0.3, 240), more); step(); far = Math.min(goes(400 * DEG), goes(420 * DEG));
+    // (and where it sets out from such a place again it comes after the hand, as on the Pattern)
+    if (!(far < 0.01 * DEG && leap < 7 * DEG && off < 0.05)) said.push(`${sig} at ${t}: ${deg(far)} beside the hand, ${deg(leap)} in one picture, ${off.toFixed(2)} px out of shape`);
     S.say('pointerup', 1, round(mid, 0.3 + by, 240), more);
   }
   assert.deepEqual(said, []);
 });
 
-test('there it rests upright as the closed figure and the tile do, and two fingers that twist, and a wheel with Shift, turn it as far as they go', () => {
+test('there it rests as its tile will lie, whose lines are level and upright then, from wherever the eye sees it; and until it has begun to turn to the eye as the closed one does. It rested where no hand had turned it, and quarters from there: the line between the two halves of oo 58 degrees from level half-way, until Sat 2 Jan 2027', () => {
+  // (as the page sees that by all of its places; the more of them lie aside from one another as on the tile, the nearer to flat it is. A strip that was a cylinder is never like its tile there)
+  const EYES = [HIS, { ...HOME_EYE, roll: 0 }, { az: 1.1, el: 0.3, roll: 0.4 }], more = { pointerType: 'mouse', shiftKey: true };
+  for (const [i, sig] of ['oo', 'ooo', '3333', 'xx', '*632', '632', '***', '332', '22i', 'o', '23i'].entries()) for (const [t, near] of [[0.5, 7.5], [0.3, 2]]) for (const view of i ? [EYES[(i + (t < 0.4)) % 3]] : EYES) {
+    const flat = opening(sig, 0.0005), lies = seen(flat), S = opening(sig, t), { stage } = S.parts; stage.view = { ...view, zoom: 1 }; S.frame(); const { mid } = seen(S), now = () => stage.view.rolled ?? 0; let a = 0.3, stood = 0, last = NaN;
+    // (the hand goes round by degrees until the picture stays while it goes on)
+    S.say('pointerdown', 1, round(mid, a, 240), more); S.frame(); for (let n = 0; n < 200 && stood < 3; n++) { a += 0.6 * DEG; S.say('pointermove', 1, round(mid, a, 240), more); S.frame(); stood = Math.abs(wrapTurn(now() - last)) < 1e-4 ? stood + 1 : 0; last = now(); } for (let k = 0; k < 30; k++) S.frame();
+    const by = quarters(turnOf(lies, seen(S)).by); assert.ok(stood === 3 && by < near * DEG, `${sig} at ${t}, the eye at ${deg(view.az)}, ${deg(view.el)}, ${deg(view.roll)}: it rests ${deg(by)} degrees from how its tile lies`); S.say('pointerup', 1, round(mid, a, 240), more);
+  }
+  for (const sig of ['632', 'oo', '332']) { const S = opening(sig, 0.9), { stage } = S.parts; stage.view = { ...HOME_EYE, roll: 0, zoom: 1 }; S.frame(); goesBy(S, seen(S).mid, [30 * DEG, -31.4 * DEG], 240); assert.ok(Math.abs(azElRollOf(stage.q).roll) < 1e-6, `${sig}, hardly open: it rests at ${deg(azElRollOf(stage.q).roll)}`); }
+});
+
+test('there two fingers that twist, and a wheel with Shift, turn it as far as they go', () => {
   for (const sig of ['oo', '*632', 'xx']) for (const t of [0.7, 0.3]) {
-    // (the eye at home sees the closed one upright: so that is how it stands as it opens)
-    const S = opening(sig, t); S.parts.stage.view = { ...HOME_EYE, zoom: 1 }; S.frame(); const stands = seen(S), { mid } = stands, more = { pointerType: 'mouse', shiftKey: true };
-    S.say('pointerdown', 1, round(mid, 0.3, 240), more); for (let i = 1; i <= 60; i++) { S.say('pointermove', 1, round(mid, 0.3 + (91.5 * DEG * i) / 60, 240), more); S.frame(); } for (let i = 0; i < 40; i++) S.frame();
-    assert.ok(Math.abs(turnOf(stands, seen(S)).by - 90 * DEG) < 1e-4, `${sig} at ${t}: a quarter round it stands ${deg(turnOf(stands, seen(S)).by)}`); S.say('pointerup', 1, round(mid, 0.3 + 91.5 * DEG, 240), more);
+    const S = opening(sig, t), { mid } = seen(S);
     const was = seen(S); for (let i = 0; i < 3; i++) { S.say('wheel', 0, mid, { deltaX: 0, deltaY: -100, deltaMode: 0, wheelDeltaY: 120, shiftKey: true }); S.frame(); } for (let i = 0; i < 60; i++) S.frame(); assert.ok(Math.abs(turnOf(was, seen(S)).by + 45 * DEG) < 0.01 * DEG, `${sig} at ${t}: three notches, ${deg(turnOf(was, seen(S)).by)}`);
     const two = (a) => [round(mid, a, 90), round(mid, a + Math.PI, 90)], is = seen(S), touch = { pointerType: 'touch' }; two(0).forEach((p, i) => S.say('pointerdown', i + 1, p, touch)); S.frame(); for (let k = 1; k <= 40; k++) { two((60 * DEG * k) / 40).forEach((p, i) => S.say('pointermove', i + 1, p, touch)); S.frame(); } for (let i = 0; i < 40; i++) S.frame();
     // (their first seven degrees are none: two that pinch turn a little without meaning to)
@@ -181,18 +256,16 @@ test('there it rests upright as the closed figure and the tile do, and two finge
   }
 });
 
-test('a figure that is turned there and goes on its way: as it comes to lie flat it turns back, evenly, and lies as its tile lies; to there and back it is the same again; and shut it stands as the hand left it', () => {
+test('a figure that is turned there and goes on its way: as it comes to lie flat it turns back, evenly, and lies as its tile lies; nearly there and back it is the same again, and from flat it folds up as it would have stood; and shut it stands as the hand left it', () => {
   for (const sig of OPENS) {
-    const plain = opening(sig, 0.4), S = opening(sig, 0.4), { stage } = S.parts, eye = stage.q, { mid } = seen(S), more = { pointerType: 'mouse', shiftKey: true };
-    S.say('pointerdown', 1, round(mid, 0.3, 240), more); for (let i = 1; i <= 70; i++) { S.say('pointermove', 1, round(mid, 0.3 + (140 * DEG * i) / 70, 240), more); S.frame(); } for (let i = 0; i < 30; i++) S.frame(); S.say('pointerup', 1, round(mid, 0.3 + 140 * DEG, 240), more); S.frame();
-    const left = (t) => { plain.goes(t); return wrapTurn(turnOf(seen(plain), seen(S)).by); }; assert.ok(Math.abs(left(0.4) - 140 * DEG) < 1e-3, `${sig}: turned by ${deg(left(0.4))}`);
-    const way = []; for (const t of [0.35, 0.3, 0.25, 0.2, 0.15, 0.1, 0.05, 0.01]) { S.goes(t); way.push(left(t)); } assert.ok(way.every((v, i) => v <= (i ? way[i - 1] : 141 * DEG) + 1e-6 && v > -1e-6) && way.at(-1) < 0.5 * DEG, `${sig}: on its way to lie flat ${way.map((v) => (v / DEG).toFixed(0)).join(' ')}`);
-    for (const t of [0.1, 0.2, 0.3, 0.4]) S.goes(t); assert.ok(Math.abs(left(0.4) - 140 * DEG) < 1e-3, `${sig}: and back it is ${deg(left(0.4))}`);
+    const plain = opening(sig, 0.4), S = opening(sig, 0.4), { stage } = S.parts, eye = stage.q, { mid } = seen(S), notches = (n) => { for (let i = 0; i < n; i++) { S.say('wheel', 0, mid, { deltaX: 0, deltaY: 100, deltaMode: 0, wheelDeltaY: -120, shiftKey: true }); S.frame(); } for (let i = 0; i < 60; i++) S.frame(); };
+    notches(9); const left = (t) => { plain.goes(t); return wrapTurn(turnOf(seen(plain), seen(S)).by); }; assert.ok(Math.abs(left(0.4) - 135 * DEG) < 1e-3, `${sig}: turned by ${deg(left(0.4))}`);
+    const way = []; for (const t of [0.35, 0.3, 0.25, 0.2, 0.15, 0.1, 0.05, 0.01]) { S.goes(t); way.push(left(t)); } assert.ok(way.every((v, i) => v <= (i ? way[i - 1] : 136 * DEG) + 1e-6 && v > -1e-6) && way.at(-1) < 0.5 * DEG, `${sig}: on its way to lie flat ${way.map((v) => (v / DEG).toFixed(0)).join(' ')}`);
+    for (const t of [0.1, 0.2, 0.3, 0.4]) S.goes(t); assert.ok(Math.abs(left(0.4) - 135 * DEG) < 1e-3, `${sig}: and back it is ${deg(left(0.4))}`);
     // (flat it lies as it would, and the eye has nothing of it; and from there it folds up as it stood before)
     S.goes(0); plain.goes(0); assert.ok(turned(eye, stage.q) < 1e-6 && !stage.view.rolled, `${sig}: flat, the eye is ${turned(eye, stage.q)} degrees off`); S.goes(0.4); assert.ok(Math.abs(left(0.4)) < 1e-6);
     // (and shut)
-    S.say('pointerdown', 1, round(mid, 0.3, 240), more); for (let i = 1; i <= 50; i++) { S.say('pointermove', 1, round(mid, 0.3 + (100 * DEG * i) / 50, 240), more); S.frame(); } for (let i = 0; i < 30; i++) S.frame(); S.say('pointerup', 1, round(mid, 0.3 + 100 * DEG, 240), more);
-    S.goes(0.99, 12); const { roll } = azElRollOf(stage.q), was = azElRollOf(eye).roll; assert.ok(Math.abs(wrapTurn(roll - was - 100 * DEG)) < 1e-6, `${sig}: nearly shut the eye has ${deg(roll - was)}`); S.goes(1); assert.ok(Math.abs(wrapTurn(azElRollOf(stage.q).roll - roll)) < 1e-9 && !stage.view.rolled, `${sig}: and shut`);
+    notches(7); S.goes(0.99, 12); const { roll } = azElRollOf(stage.q), was = azElRollOf(eye).roll; assert.ok(Math.abs(wrapTurn(roll - was - 105 * DEG)) < 1e-3, `${sig}: nearly shut the eye has ${deg(roll - was)}`); S.goes(1); assert.ok(Math.abs(wrapTurn(azElRollOf(stage.q).roll - roll)) < 1e-9 && !stage.view.rolled, `${sig}: and shut`);
   }
 });
 
@@ -229,6 +302,8 @@ test('a link has it: how far the figure is turned, and how much of that a hand h
   const open = words({ roll: -2.5, rolled: 1.5 }); assert.match(open, /&eye=-0.32_0.2_1_-2.5_1.5(&|$)/); assert.deepEqual([read(open).roll, read(open).rolled], [-2.5, 1.5]);
   // (turned once round there, and the eye as it was)
   assert.match(words({ roll: 0, rolled: -0.7 }), /&eye=-0.32_0.2_1_0_-0.7(&|$)/); for (const bad of ['k=2222&eye=1_2', 'k=2222&eye=1_0_1_1_x', 'k=2222&eye=1_0_1_1_1_1']) assert.equal(read(bad).az, eye0.az, bad);
+  // (a figure that a hand has turned there is not at home, and the address says so, though the eye stands there; and another surface in its place has nothing of it)
+  { const S = opening('oo', 0.35), { stage } = S.parts; stage.view = { ...stage.home, rolled: -0.7 }; S.frame(); assert.ok(stage.view.rolled === -0.7 && !stage.isHome()); stage.another(); assert.ok(!stage.view.rolled && stage.isHome()); }
   // (and the stage stands so: the same picture on the page that it opens)
   for (const sig of ['oo', '*632']) {
     const S = opening(sig, 0.35), { mid } = seen(S), more = { pointerType: 'mouse', shiftKey: true }; S.parts.stage.view = { az: 0.06, el: 0.56, zoom: 1, roll: 1 }; S.frame(); S.say('pointerdown', 1, round(mid, 0.3, 240), more); for (let i = 1; i <= 60; i++) { S.say('pointermove', 1, round(mid, 0.3 + (200 * DEG * i) / 60, 240), more); S.frame(); } for (let i = 0; i < 30; i++) S.frame();

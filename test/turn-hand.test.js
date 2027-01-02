@@ -21,12 +21,12 @@ function turnable(sig, chart, more) {
   return S;
 }
 /** A hand with that key held goes round the middle by `by` radians in so many frames and rests for `stay` more, `seen` asked after each. → its lift */
-function turns(S, by, { key = SHIFT, pointerType = 'mouse', frames = Math.max(1, Math.ceil(Math.abs(by) / (0.5 * DEG))), stay = 40, from = 0.3, seen = () => {} } = {}) {
+function turns(S, by, { key = SHIFT, pointerType = 'mouse', frames = Math.max(1, Math.ceil(Math.abs(by) / (0.5 * DEG))), stay = 40, from = 0.3, r = 220, seen = () => {} } = {}) {
   const c = middleOf(S), more = { pointerType, ...key };
-  S.say('pointerdown', 1, round(c, from), more); S.frames();
-  for (let i = 1; i <= frames; i++) { S.say('pointermove', 1, round(c, from + (by * i) / frames), more); S.frames(); seen(); }
+  S.say('pointerdown', 1, round(c, from, r), more); S.frames();
+  for (let i = 1; i <= frames; i++) { S.say('pointermove', 1, round(c, from + (by * i) / frames, r), more); S.frames(); seen(); }
   for (let i = 0; i < stay; i++) { S.frames(); seen(); }
-  return () => S.say('pointerup', 1, round(c, from + by), more);
+  return () => S.say('pointerup', 1, round(c, from + by, r), more);
 }
 /** The stops as the picture stands, from 0 once round, and one of them that is a way off from the hand, with nothing else near it. */
 const stopsOf = (S, mid = middleOf(S)) => S.parts.pick.turnStops(...mid).map(({ by }) => (by + 4 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b), aStop = (S, mid) => stopsOf(S, mid).find((by) => by > 40 * DEG);
@@ -121,6 +121,13 @@ test('on every chart a hand that goes by close beside the middle, or through it,
     if (!(most <= 1.15 * (px / 48) + 2 * DEG)) said.push(`${sig} on ${chart}, ${px} px a picture and ${past} beside the middle: ${deg(most)} degrees in one, where the circle has ${deg(px / 48)}`);
   }
   assert.deepEqual(said, []);
+});
+
+test('that circle goes by the picture, a sixth of its radius at the most: in the small Pattern beside the scissors, and on a phone, what a hand takes hold of near the middle stays under it as it goes round', () => {
+  for (const [size, r] of [[[334, 328], 30], [[443, 771], 40], [[1200, 800], 52]]) for (const [sig, chart] of [['*642', 'disc'], ['442', 'plane'], ['332', 'lambert']]) {
+    const S = turnable(sig, chart, { size }), by = (S.parts.pick.turnStops(...middleOf(S)).map(({ by }) => by).filter((by) => by > 40 * DEG).sort((a, b) => a - b)[0] ?? 90 * DEG) + 20 * DEG; turns(S, by, { r, stay: 20 })();
+    assert.ok(Math.abs(wrapTurn(S.turned - by)) < 7 * DEG, `${sig} on ${chart}, ${size}: round by ${deg(by)} at ${r} px it turned by ${deg(S.turned)}`);
+  }
 });
 
 test('a hand that is lifted in the middle of a glide leaves the picture to end it, and one that comes down stops it where it is', () => {
