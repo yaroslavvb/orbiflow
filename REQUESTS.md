@@ -38856,6 +38856,20 @@ A reader who had built none of it tried to refute every sentence of the page; tw
 
 **Waiting for his look** · any device: [`3∗3`, Pinwheels beside the Quotient](https://yaroslavvb.github.io/orbiflow/pattern-lab/#k=3%2A3&a=pinwheel), [`237`, stirred, beside its mirror image](https://yaroslavvb.github.io/orbiflow/pattern-lab/#k=237&a=stirred&b=mirror).
 
+## Fri 1 Jan 2027, typed · Tenet's balls as a billiard break, without trails, and a loop for a tweet · Hub #703
+
+*"Get rid of trails, and also make it look like it's a simulation of the breaking of the billiard balls pile. I'm going to play it forward and backward in a tweet, so also give me an animation which goes forward and backwards so that I can loop it."*
+
+**The class.** All three films of Tenet's box, and the picture of them. Not only the look: the triangle of 29 Dec flew apart by itself, and a break has a cue ball and a pile that lies still.
+
+**Built.** A table without pockets, with shaded balls, and neither trails nor rings (`tenet/tutorial/table.js`). The film the page begins with is a real break now: fifteen red balls at rest, hit by a cue ball, and at the same time fifteen blue ones that knock each other to rest in their pile and send their cue ball off. 90 knocks, 12 of red and blue, by the same law as before; found by `tenet/lab/break.cpp`. It took the place of the film of 20. The loop: 12.5 s, 1920 × 1080, 60 a second, forward and then backward, slowing for a moment where it turns; he has it as a file.
+
+**Known, left.** The films of 156 and 342 have no cue ball: their triangles fly apart by themselves, and the text says so. No friction and no pockets: with either the film would not run backward.
+
+**Not tried.** Safari, his devices, and an upload to X.
+
+**Waiting for his look:** https://spacesheep.dev/@yaroslavvb/tenet, under "What is it that runs backward?".
+
 ## Fri 1 Jan 2027, about 22:50 UTC, typed to a cloud session · "Build Pinwheels" · a layer that shows which hand a surface has · Hub #702
 
 > Build Pinwheels
@@ -38884,7 +38898,7 @@ His answer to the question under the Pattern Lab (the entry above): "Should I bu
 - *4 and 6:* listed on every surface, rosettes and friezes too. *5:* `print=wheels` is in the address. *7:* the Lengths of six surfaces swept in steps of .02, no disc changes by more than .05. *9:* a name and nothing else.
 - *3 and 10:* it goes through the exposure and the meters of every print of strands. Its own exposure was not fitted from frames.
 - *8:* what a picture asks for on `3333`'s disc at a phone's size, beside the Quotient there, in thousand corners: under Play 601 for 665, under a zoom 322 for 79, under a drag 888 for 362, and there 953 thousand lines of script for 353. So a drag is dearer.
-- The unit files that name what changed, 22, with the three that open whole pages.
+- The unit files that name what changed, 22, with the three that open whole pages. Of the browser's sections "the page opens in the Jets, the Jets head the list", 12 of 12, and the rosettes', whose lists took the new line. The section on the short list did not end here in 15 minutes: a press and a hold on `3333` gave the right lists by hand, in this build as in the one before.
 
 **Not tried.** His devices, Safari, a real graphics card: the pictures came from a software renderer. So nothing is known of how fast it is on his phone. Of its budgets one is set, the view that the gate asks for; the other 137 need a Mac with a card (`QUEUE.md`, item 82).
 

@@ -53,9 +53,9 @@ section('the rosettes', async () => {
     // [typed, the surface, its address, its print, its prints] (the Clocks stand on a rosette that has the Jets since Fri 11 Dec 2026: a scroll in each wedge;
     // Draw stands on every rosette since Sun 13 Dec 2026: it needs no fluid, only the wedge)
     const rows = [
-      ['5.', '5•', 'k=5.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['*5.', '*5•', 'k=*5.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['.', '•', 'k=.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['*.', '*•', 'k=*.', 'jets', 'jets,fields,scrolls,clocks,draw'],
-      ['(12).', '(12)•', 'k=.12.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['7•', '7•', 'k=7.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['s3.', '*3•', 'k=*3.', 'jets', 'jets,fields,scrolls,clocks,draw'], ['*6.', '*6•', 'k=*6.', 'jets', 'jets,fields,scrolls,clocks,draw'],
-      ['*7.', '*7•', 'k=*7.', 'scrolls', 'scrolls,draw'], ['(14).', '(14)•', 'k=.14.', 'scrolls', 'scrolls,draw'], ['2.', '2•', 'k=2.', 'jets', 'jets,fields,scrolls,clocks,draw'],
+      ['5.', '5•', 'k=5.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'], ['*5.', '*5•', 'k=*5.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'], ['.', '•', 'k=.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'], ['*.', '*•', 'k=*.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'],
+      ['(12).', '(12)•', 'k=.12.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'], ['7•', '7•', 'k=7.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'], ['s3.', '*3•', 'k=*3.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'], ['*6.', '*6•', 'k=*6.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'],
+      ['*7.', '*7•', 'k=*7.', 'scrolls', 'scrolls,wheels,draw'], ['(14).', '(14)•', 'k=.14.', 'scrolls', 'scrolls,wheels,draw'], ['2.', '2•', 'k=2.', 'jets', 'jets,fields,scrolls,clocks,wheels,draw'],
     ];
     const wrong = [], fields = [];
     for (const [text, sig, address, print, prints] of rows) {
@@ -65,7 +65,7 @@ section('the rosettes', async () => {
       if (!(g.sig === sig && g.kind === 'E' && g.address === address + '&print=' + print + (print === 'scrolls' ? '&marks=0' : '') && g.print === print && g.prints === prints && g.sub === 'Rosette: rigid')) wrong.push(`${text}: ${JSON.stringify(g)}`);
     }
     ok(wrong.length === 0, 'a signature that ends in a dot is a rosette: 5. *5. . *. (12). 7• s3. *6. open as 5• ∗5• • ∗• (12)• 7• ∗3• ∗6•, each flat and rigid, with the Jets, and a short address names it and its print (k=5.&print=jets, k=.12.&print=jets)', wrong.length ? `(${wrong.join('; ')})` : `(the field reads ${fields.slice(0, 5).join(' ')})`);
-    ok(!wrong.some((t) => /^(\*7\.|\(14\)\.|2\.):/.test(t)), 'a rosette of more than twelve symmetries (∗7•, (14)•) has no fluid: it opens in Scrolls, the first of the two prints of figures its list holds (it has no Clocks either, which stand on the fluid\'s piece; under the two stands Draw, since Sun 13 Dec 2026, which needs none), bare as the key stood in the Jets before it (marks=0 in its address); and the next rosette typed (2•) has the Jets again');
+    ok(!wrong.some((t) => /^(\*7\.|\(14\)\.|2\.):/.test(t)), 'a rosette of more than twelve symmetries (∗7•, (14)•) has no fluid: it opens in Scrolls, the first of the three prints its list holds (it has no Clocks either, which stand on the fluid\'s piece; under it stand the Pinwheels and Draw, which need none), bare as the key stood in the Jets before it (marks=0 in its address); and the next rosette typed (2•) has the Jets again');
   }
 
   // -- its prints, and no others (Jets, Waves, Scrolls, Clocks and Draw)
