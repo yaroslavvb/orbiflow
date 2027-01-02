@@ -38986,6 +38986,22 @@ His answer to the question under "Drawn flat, worn anywhere" (the entry of 00:10
 
 **Not tried.** His devices, Safari, a real graphics card: nothing is known of its speed there. What is left is `QUEUE.md`, item 83.
 
-**His to decide.** Whether it joins the short list; its three colors, which are the same by day and by night.
+**His to decide.** ~~Whether it joins the short list~~ (the next entry); its three colors, which are the same by day and by night.
 
 **Waiting for his look** · any device: [`632`](https://yaroslavvb.github.io/orbiflow/#k=632&print=triskele), [`237`](https://yaroslavvb.github.io/orbiflow/#k=237&print=triskele), [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=triskele) with its Lengths slid, [`∗632`](https://yaroslavvb.github.io/orbiflow/#k=*632&print=triskele) for the mirrors.
+
+## Sat 2 Jan 2027, about 03:00 UTC, typed to a cloud session · "Add to short list" · the Triskele is one of the layers that a press opens · Hub #708
+
+> Add to short list
+
+His answer to "Should Triskele join the short list of layers that a press opens?"
+
+**The class.** What the short list holds, on every surface: as with the Waves on Thu 31 Dec.
+
+**Built.** A press opens Jets, Waves, Swirls, Weave, Quotient and Triskele, and the print in front where that is another. They are six, so on a phone they stand in three even rows. A rosette with a fluid has four of them. One with more than twelve turns has the Triskele beside the print in front, where a press used to open the long list.
+
+**How it was checked.** *4 and 6:* in Node every kind of surface with every print of the short list in front (`test/print-list-forms.test.js`). *0:* the browser's section on the two lists. Looked at on a phone upright and on its side, in Chromium.
+
+**Not tried.** His devices.
+
+**Waiting for his look** · his phone: a press on the key of the layers on [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333).

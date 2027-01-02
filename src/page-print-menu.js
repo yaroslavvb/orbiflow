@@ -1,11 +1,12 @@
 // page-print-menu.js — the list of prints and its key: what stands in the list, how it opens and goes, and its arrow
 // keys. What a print has of its own to set, at the foot of the list, is print-settings.js.
 //
-// The list has two forms. A press on its key opens the short one: the Jets, the Waves, the Clocks, the Weave and the
-// Quotient, and the print in front where that is another. A hold, the right button or an arrow key opens the long one,
+// The list has two forms. A press on its key opens the short one: the Jets, the Waves, the Clocks, the Weave, the
+// Quotient and the Triskele, and the print in front where that is another. A hold, the right button or an arrow key opens the long one,
 // with every print and the settings under them. His notes: Sun 20 Dec 2026, 11:41, "hide the less-used patterns behind the
 // long press"; Tue 22 Dec, 11:56, "the extra JETS controls should only appear on long press. … just jets, clocks, weave,
-// and fan"; and of the Waves, Thu 31 Dec, 11:16, "Yes, add it to the short list of layers as well". Which lines are the long
+// and fan"; and of the Waves, Thu 31 Dec, 11:16, "Yes, add it to the short list of layers as well"; and of the
+// Triskele, Sat 2 Jan 2027, "Add to short list". Which lines are the long
 // list's alone is written on them (data-more, page.template.html).
 
 import { afterTap, changeOver, createDrawer, dismissOutside, onKey } from './float-place.js';

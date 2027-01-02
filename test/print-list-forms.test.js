@@ -19,7 +19,7 @@ const template = fs.readFileSync(new URL('../src/page.template.html', import.met
 /** The template's lines: [the print, is it the long list's alone, does it stand in the pair]. */
 const PAIR = /<div class="print-pair"[^>]*>([\s\S]*?)<\/div>/.exec(template)[1];
 const LINES = [...template.matchAll(/<button class="print-opt"[^>]*data-print="([a-z]+)"([^>]*)>/g)].map(([, id, rest]) => [id, /data-more="1"/.test(rest), PAIR.includes(`data-print="${id}"`)]);
-const SHORT = ['jets', 'fields', 'clocks', 'weave', 'quotient'];
+const SHORT = ['jets', 'fields', 'clocks', 'weave', 'quotient', 'triskele'];
 
 // ---- a page as large as the list needs one
 function el(id = '', className = '') {
@@ -81,13 +81,13 @@ function page(sig, print = 'jets', coat = '') {
   };
 }
 
-test('which lines are the short list\'s is written on them: Jets, Waves, Clocks, Weave and Quotient', () => {
+test('which lines are the short list\'s is written on them: Jets, Waves, Clocks, Weave, Quotient and Triskele', () => {
   assert.deepEqual(LINES.filter(([, more]) => !more).map(([id]) => id), SHORT);
   assert.deepEqual(LINES.map(([id]) => id), ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'wheels', 'checker', 'triskele', 'pants', 'draw'], 'the long list, in its order');
   assert.match(template, /<div class="print-rows" id="print-rows" hidden>\s*<div class="print-visc" id="print-nozzle"/, 'the settings stand in one block of the list, not there until the long one opens');
 });
 
-test('a press is the short list, with no settings under it: the five, and the print in front where that is another', () => {
+test('a press is the short list, with no settings under it: the six, and the print in front where that is another', () => {
   for (const sig of ['3333', '*642', '237', '532', '*532', '2222', '*632', '22i', 'oo']) for (const print of SHORT) {
     const p = page(sig, print);
     assert.ok(p.press());
@@ -97,18 +97,18 @@ test('a press is the short list, with no settings under it: the five, and the pr
     assert.equal(p.menu.dataset.all, undefined);
   }
   // (the print in front keeps its place in the list's order; the Kagome weave is under the Weave)
-  const more = { chain: 'jets fields chain clocks weave quotient', scrolls: 'jets fields scrolls clocks weave quotient', pebbles: 'jets fields clocks weave pebbles quotient', pants: 'jets fields clocks weave quotient pants', draw: 'jets fields clocks weave quotient draw', kagome: 'jets fields clocks weave quotient', pinwheels: 'jets fields clocks weave quotient pinwheels' };
+  const more = { chain: 'jets fields chain clocks weave quotient triskele', scrolls: 'jets fields scrolls clocks weave quotient triskele', pebbles: 'jets fields clocks weave pebbles quotient triskele', pants: 'jets fields clocks weave quotient triskele pants', draw: 'jets fields clocks weave quotient triskele draw', kagome: 'jets fields clocks weave quotient triskele', pinwheels: 'jets fields clocks weave quotient triskele pinwheels', wheels: 'jets fields clocks weave quotient wheels triskele' };
   for (const [print, want] of Object.entries(more)) { const p = page('3333', print); p.press(); assert.equal(p.up().join(' '), want, print); }
   // (the Shape of the Surface: Plain is a line of the long list, and of the short one while it is on)
   const o = page('oo', 'quotient', 'quotient'); o.press();
   assert.deepEqual(o.up(), SHORT, 'a painted Shape');
   const bare = page('oo', 'quotient', 'plane'); bare.press();
-  assert.deepEqual([bare.up().join(' '), bare.ticked()], ['jets fields clocks weave quotient plane', 'plane']);
+  assert.deepEqual([bare.up().join(' '), bare.ticked()], ['jets fields clocks weave quotient triskele plane', 'plane']);
 });
 
 test('where the short list stands two to a row an odd one has its first line over both, and an even one and the long list have none so', () => {
   const wide = (p) => p.menu.querySelectorAll('.print-opt').filter((b) => b.dataset.wide === '1').map((b) => b.dataset.print).join();
-  for (const [sig, print, want] of [['3333', 'jets', 'jets'], ['3333', 'weave', 'jets'], ['3333', 'pebbles', ''], ['7.', 'clocks', 'jets'], ['oo', 'draw', '']]) {
+  for (const [sig, print, want] of [['3333', 'jets', ''], ['3333', 'weave', ''], ['3333', 'pebbles', 'jets'], ['7.', 'clocks', ''], ['7.', 'wheels', 'jets'], ['oo', 'draw', 'jets']]) {
     const p = page(sig, print); p.press();
     assert.deepEqual([p.up().length % 2, wide(p)], [want ? 1 : 0, want], `${sig} in ${print}`);
     p.press(); p.arrow(); assert.equal(wide(p), '', `${sig} in ${print}, the long one`);
@@ -158,19 +158,22 @@ test('what is a card over the picture on a large screen and a drawer of the page
 
 test('a list with nothing to choose is none: where the short one would be the print in front alone, a press is the long one', () => {
   for (const sig of ['(13).', '*7.']) {
-    const p = page(sig, 'scrolls');
+    const p = page(sig, 'triskele');
     p.press();
-    assert.deepEqual([p.up(), p.ticked(), p.menu.dataset.all], [['scrolls', 'wheels', 'triskele', 'draw'], 'scrolls', '1'], sig);
+    assert.deepEqual([p.up(), p.ticked(), p.menu.dataset.all], [['scrolls', 'wheels', 'triskele', 'draw'], 'triskele', '1'], sig);
+    const q = page(sig, 'scrolls');
+    q.press();
+    assert.deepEqual([q.up(), q.ticked(), q.menu.dataset.all], [['scrolls', 'triskele'], 'scrolls', undefined], `${sig}: with another in front there are two to choose from`);
   }
   const p = page('7.', 'jets'); p.press();
-  assert.deepEqual([p.up(), p.menu.dataset.all], [['jets', 'fields', 'clocks'], undefined], 'a rosette the fluid runs on has three of the five');
+  assert.deepEqual([p.up(), p.menu.dataset.all], [['jets', 'fields', 'clocks', 'triskele'], undefined], 'a rosette the fluid runs on has four of the six');
 });
 
-test('the arrow keys walk what is in sight: the five of the short list; the lines and the settings of the long one', () => {
+test('the arrow keys walk what is in sight: the six of the short list; the lines and the settings of the long one', () => {
   const p = page('3333', 'jets');
   p.press();
   assert.equal(doc.activeElement.dataset.print, 'jets');
-  assert.deepEqual(p.walk(6), ['fields', 'clocks', 'weave', 'quotient', 'jets', 'fields'], 'no stop at a line that is not there');
+  assert.deepEqual(p.walk(7), ['fields', 'clocks', 'weave', 'quotient', 'triskele', 'jets', 'fields'], 'no stop at a line that is not there');
   p.tab(); assert.equal(p.menu.hidden, true, 'Tab leaves the short list: it has nothing under its lines');
   p.arrow();
   const ids = LINES.map(([id]) => id).filter((id) => id !== 'checker');   // (which 3333 has not)
