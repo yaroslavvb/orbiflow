@@ -154,8 +154,8 @@ const WIDE = ['ii', '22i', '3*4', '*642', '*iii', '*23i', '2*22', '3333', 'o*ii'
  * The ways back that are pressed: the surface, the period's parts, the generator. With the period in four a press gives its row
  * four offsets where it had two; in six, on ∗333, all three rows get six, and none has any beside its keys then.
  */
-// (and where the translations under the generators get three offsets for none or one, or are pressed themselves)
-const PRESSED = [['ii', 2, 0], ['*642', 2, 1], ['*632', 2, 2], ['2222', 4, 0], ['*642', 4, 2], ['*442', 4, 1], ['*333', 6, 0], ['*333', 3, 0], ['2222', 2, 3], ['2222', 3, 3], ['*2222', 3, 5]];
+// (and where the translations under the generators, which follow them, get three offsets for one or two for three, and on a phone two for four; and a translation's own, in halves)
+const PRESSED = [['ii', 2, 0], ['*642', 2, 1], ['*632', 2, 2], ['2222', 4, 0], ['*642', 4, 2], ['*442', 4, 1], ['*333', 6, 0], ['*x', 6, 0], ['22x', 6, 0], ['*632', 6, 0], ['4*2', 8, 1], ['*2222', 2, 5]];
 section('n-1226-110858: at each of his screens both ways of time stand in the card with nothing cut and no key under a finger\'s size, beside two offsets, three and four and with twelve under them, and a way that is pressed stays under the hand', async () => {
   const err0 = errors.length;
   for (const device of pickDevices('all')) {
