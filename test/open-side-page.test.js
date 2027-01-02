@@ -86,3 +86,13 @@ test('a print that is one drawing at one place of a copy is opened on the front,
   const [, made, pressed] = await walk('k=oo&print=clocks&tab=surface', SAYS, rest(60), SAYS, run("document.getElementById('unf-open').click()"), rest(150), run('o.unfold.pause()'), SAYS);
   assert.ok(pressed.print === 'quotient' && pressed.open > 0 && pressed.behind && pressed.made.every((one) => /Klein/.test(one)), `by the key: ${JSON.stringify({ made, pressed })}`);
 });
+
+// (Of 3333, turned by a flick of 270 px, the front was cut as the slider set out in the next picture, and the figure came to rest on its back with nothing of the cut in sight)
+test('where the way sets out while the figure still runs on from a flick, it opens on the side that one sees as it rests', async () => {
+  const front = (az) => Math.cos(az) > 0;
+  await all([['3333', 0.15, 0], ['ooo', 0.17, 0], ['o2', 0.15, 6], ['532', -0.16, 14]], async ([sig, dx, later]) => {
+    const [went, rested] = await walk(`k=${sig}&print=weave&marks=0&unf=0&tab=surface`, rest(30), turned(dx), rest(later), run('o.unfold.to(0.02)'), rest(1), SAYS, rest(200), SAYS), what = `${sig}, ${later} pictures after the flick: the way sets out with the eye at ${went.az.toFixed(2)}, and it rests at ${rested.az.toFixed(2)}`;
+    assert.ok(Math.abs(rested.az - went.az) > 0.2, what); assert.equal(went.behind, rested.behind, what);
+    if (Math.abs(Math.cos(rested.az)) > 0.25) assert.equal(rested.behind, !front(rested.az), `${what}: the ${rested.behind ? 'back' : 'front'} is cut`);
+  });
+});

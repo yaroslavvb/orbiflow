@@ -105,6 +105,21 @@ for (const [print, runs] of [['a print that stands', false], ['a print that runs
   assert.deepEqual(n, { asked: 2, made: 1 });
 });
 
+// (a way that sets out while the figure still runs on from a flick is to open on the side that one sees once it rests: src/torus-print.js, seesBack)
+test('where the eye will stand once the figure has run on from a hand, or come round by itself, is known from the moment that the hand lets go', (t) => {
+  const { stage, fire, turns } = openSurface(t), off = (a, b) => (2 * Math.asin(Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 2)) * 180) / Math.PI, rests = () => off(stage.eyeAtRest(), stage.eye()) < 1e-3;
+  turns(20); assert.ok(rests(), 'a figure at rest stays where it is');
+  for (const pointerType of ['mouse', 'pen', 'touch']) for (const [what, dx, dy, bent, most] of [['straight across', 7, 1, 0, 1.5], ['aslant', 6, -5, 0, 1.5], ['in a bow', 7, -5, 0.5, 20]]) {
+    let x = 400, y = 300; const at = () => ({ pointerType, clientX: x, clientY: y });
+    fire('pointerdown', at()); turns(14, (k) => { x += dx; y += dy + bent * (k + 1); fire('pointermove', at()); }); fire('pointerup', at());
+    turns(1); const from = stage.eye(), told = stage.eyeAtRest(); turns(8); const later = stage.eyeAtRest(); turns(600);
+    const its = stage.eye(), why = `${pointerType}, ${what}: it runs on by ${off(from, its).toFixed(1)} degrees, and is ${off(told, its).toFixed(1)} from where that was told to end, and ${off(later, its).toFixed(1)} from where a little later`;
+    assert.ok(off(from, its) > 40 && off(told, its) < most && off(later, its) < most && rests(), why);
+  }
+  stage.view = { az: -0.32, el: 0.2, zoom: 1, roll: 0 }; stage.homeAt(null); turns(2); stage.homeAt({ az: 2, el: 0.4 }, true); turns(3);
+  const told = stage.eyeAtRest(); assert.ok(off(told, stage.eye()) > 60, 'on its way to another home'); turns(200); assert.ok(off(told, stage.eye()) < 1e-3 && rests());
+});
+
 test('a wheel over the figure, and a figure made anew in one turn or in every turn', (t) => {
   const { page, fire, turn, turns } = openSurface(t);
   turns(12);

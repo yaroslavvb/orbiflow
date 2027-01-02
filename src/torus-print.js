@@ -382,9 +382,9 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
    * turns it meanwhile.   sideTold: the side that an address says, until the figure is shut
    */
   let behind = false, sideTold = null;
-  /** How far the eye stands out before the figure's front: less than nought, behind it. */
+  /** How far the eye stands out before the figure's front: less than nought, behind it. (Where a figure still runs on from a hand, by the eye at which it comes to rest: a way that set out under a flick had its cut on the far side) */
   function before() {
-    const id = printedShape(page.view.m), e = stage.eye?.();
+    const id = printedShape(page.view.m), e = stage.eyeAtRest?.();
     if (!e || !opensOnStage(id)) return 1;
     // (the page's own figure looks to +y with its front, where the eye of its paper stands; and one that has a name as it stands)
     const front = isPainted(id) ? PAPER.e : axesStood({ id }).e;
