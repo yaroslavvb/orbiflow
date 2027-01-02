@@ -1165,6 +1165,9 @@ Principle 1 says what a new print must pass. These bit each time one was added.
   twelve turns. At a step of a slider another turn won, and every scroll of the picture turned over at once. No
   note of his said so; `tools/clocks-slide.mjs`, written a day late, found it in its first run (11 Dec). Whatever
   is placed by taking the best of a few choices flips under a slider. Place it by a rule that goes with the shape.
+- **Choose a new print from the list, in a picture that a hand has moved.** Every check opened the Triskele by its address, which makes the surface anew, and it was right each time. By the list, after one drag in another layer, it was in
+  pieces on every hyperbolic surface, and went live so (Sat 2 Jan 2027): the list had asked for it as the page opened, and it had kept places of the picture of then. What is kept for a surface is told in the features' own frames, or
+  asked anew when the picture has moved. `tools/check/pane/a-layer-chosen-after-the-pattern-was-moved.mjs` walks that way over every layer that stands still, a new one too.
 - **Try a new print on a surface of handles.** A figure sized by the room of its piece fills the picture on `ooo`,
   whose piece is as wide as the disc, and one figure to a tile is one figure to a picture there (11 Dec 15:15:
   "The clocks animation for OOO, it's obviously broken"). The group's standard generators cost a third of a second

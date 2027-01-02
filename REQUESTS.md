@@ -39754,3 +39754,27 @@ The lines of two colors that are nearest to each other are .130 apart in OKLab w
 **On the release's tree**, where the calmer Pool and the five pieces of the night of 31 December are one (Sat 2 Jan 2027, Hub #715). Every unit file ran on the last tree, 10,465 tests in six parts on machines at Google's: 25 failed there. Of those 14 fail on clean main too, and the other 11 pass on the mini (they want git or a Mac, or go by a clock on a machine that had too much to do). All 556 browser sections ran, 5,380 checks, on the mini and on a card at Google's, those that the last mends reach on the last tree: two do not pass, and do not on the live page either: by a cusp the Pinwheels and the Triskele end in two black half discs (`sec:6edf66f58be5`, the fault of his note of Mon 14 Dec, 22:45), and at the foot of the band the Triskele's last copies come and go (`sec:a22a07d3e33c`). Both are being mended (Hub #716). Six checks were brought to what the page is today, five of them because three layers have come into the list since 1 January. Two readers who had built none of it took the joined page beside the live one, one by its code and its numbers in Node, one by eye: what they found is mended or stands in `QUEUE.md`, item 85. The gate's budgets: 238 cells, none over. Stills of every print at his five screens in both themes were looked at, and every print was drawn by this Mac's own WebKit, 339 pictures. The kept flows fit: 102. *Not tried:* his devices.
 
 **Waiting for his look** · the laptop, in Chrome, dark: [his own view](https://yaroslavvb.github.io/orbiflow/#k=23i&p=012&c=&print=fields&tc=g0.1_c4); [`oo` without a coloring](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fields); [`632` in two colors](https://yaroslavvb.github.io/orbiflow/#k=632&print=fields&tc=c2.1.0); [`333` in three](https://yaroslavvb.github.io/orbiflow/#k=333&print=fields&tc=c3.1.1_t3.1.1). Is this a Pool that one likes to look at, and are the colors still told apart?
+
+## Sat 2 Jan 2027, found on the live page · "Build Triskele scroll" · the Triskele is whole also when it is chosen after the pattern was moved · Hub #707, #716
+
+> Build Triskele scroll
+
+His typed word of that night. The layer had been live since the morning, and a reader of the next release's tree, who came to it as anybody does, by a drag and then the list, found it in pieces.
+
+**What was wrong.** On every hyperbolic surface, once the pattern had been dragged in any other layer, the Triskele came out in cut-off cells with black gaps between them, and stayed so: a third of the picture on `3333`, `∗642`, `237`, `23∞` and `oo`. The list of layers asks a surface whether it has the Triskele as the page opens, and that kept the places of its eyes in the picture as it stood then. The cells are made only once the print is chosen, and each eye's neighbors were looked for in the picture as it stood by now.
+
+**The class.** Every layer that stands still, on every hyperbolic surface, chosen from the list after a hand has moved the pattern in another one. Of all the layers the Triskele alone was wrong.
+
+**Built.** Whoever asks for the badges of a surface has them as they stand in the picture now ([`src/wheels.js`](src/wheels.js), `badgesOf`), and the Triskele keeps no places of its own ([`src/triskele.js`](src/triskele.js)).
+
+**How it was checked.**
+
+- *0 and 1, the list.* In Node, 17 hyperbolic surfaces asked before a move and made after it, by three ways of .3 to 2.9 units: each shape within 1e-9 of where it was, where it had been off by .3 and more. `test/triskele.test.js` asks it of every hyperbolic surface of its list, and fails without the mend.
+- *In Chrome, a new section* ([`tools/check/pane/a-layer-chosen-after-the-pattern-was-moved.mjs`](tools/check/pane/a-layer-chosen-after-the-pattern-was-moved.mjs)): the pattern dragged, each layer that stands still pressed in the list, and the picture laid on the one that its own address opens. Five surfaces, eight layers: no cell of 8 px differs. On the page that was live 8,900 to 11,000 of 28,825 do, in the Triskele.
+- *What else shows the two layers:* the 30 unit files that name them and two that read the source, 428 tests, all pass; and of the browser's suite 46 sections that name them or go over every layer, on the mini: 45 pass, and one fails as it did on the live page before (`sec:6edf66f58be5`, the two black half discs by a point at infinity, which are the next release's). Five more, of Draw and of the page's height, had not ended as it went out.
+
+**Why no check had seen it.** All of them open a layer by its address, and an address makes the surface anew. [`LESSONS.md`](LESSONS.md), section 5, has it.
+
+**Not tried.** His laptop, his iPads and his phones; Safari.
+
+**Waiting for his look** · his phone or the laptop: [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=chain), a drag, then the key of the layers and Triskele.
