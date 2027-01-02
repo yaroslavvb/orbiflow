@@ -16,6 +16,7 @@ import { defineFlag, flag, onFlagsChange } from './flags.js';
 import { FN_PRINT } from './print-kinds.js';
 import { canUseFnPrint } from './print-on.js';
 import { toyOf, withoutToy } from './toy.js';
+import { theLine } from './card-line.js';
 
 /**
  * The picture on the whole window, the controls over its top right corner, on every window that is wider than it is
@@ -58,6 +59,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
   const shown3 = () => both() || page.layout.mainTab === 'surface';
   /** The pattern is painted: it is in sight, or the Surface wears it, or waits for its first picture to wear (page-print.js, takeUp). */
   const patternNeeded = () => shown2() || paintingTorus() || print.torusMode === 'tiled' || (print.torusMode === 'coming' && fluid.isAwaited());
+  /** What a press of a tab brings waits for the programs that it is drawn with. */
+  const isComing = () => (shown3() && stage.awaiting()) || fluid.isAwaited() || (!fluid.isActive() && !!disc.awaitsPainter?.());
   const defaultTabOf = (model) => (model && model.kind === 'B' ? 'surface' : 'pattern');
   /** The famous orbifolds' sheet lies over the pattern, as it does on a phone: a strip at its edge is no sight of it.
    *  (The ⓘ's card lets the pattern through, by his word of Sat 5 Dec 2026, 23:40, and hides nothing.) */
@@ -99,6 +102,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     const prevTab = page.layout.mainTab;
     const big = tab === 'pattern' ? stage2 : stage3El, small = tab === 'pattern' ? stage3El : stage2;
     const changed = tab !== page.layout.mainTab || big.parentElement !== slotMain;
+    // (what the page has to ask its card comes after the first pictures of the other one: they are the dearest there are. `quiet`: no press, the page is opened so)
+    if (changed && !quiet) theLine.hush(isComing);
     page.layout.mainTab = tab;
     if (tab === 'pattern') print.unpainted = false;
     // (a throw ends here: the Pattern's stage is laid for the figure from now on, and there it went on out of sight, by hundreds of units in a second)

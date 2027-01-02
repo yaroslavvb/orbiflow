@@ -12,6 +12,7 @@
 //   coatInk(gpuClass, webkit, tier, asks)   and where the print is a flow, whose picture is made of the piece's own ink: how many
 //                                        cells a side that ink has for the closed figure, which asks for `asks` of them to have one
 //                                        to a pixel of the screen (coat-place.js); 0: as many as the Pattern has
+//   givesInk(dev, webkit)                has the card such an ink to give at all?
 //   inkAfterWorn(want, has, shown, tier)   how many it has once no figure wears it any more
 //   coatGround(print, dark)              the color that such a print begins on, and that a figure wears until its first picture
 //   edgesSwift(gpuClass, step, was)      do the edges of the tiles go so fast at the end of Unfold, CSS px a picture, that they are
@@ -65,6 +66,8 @@ export function coatInk(gpuClass, webkit, tier, asks) {
   const all = (!webkit && INK[gpuClass]) || null;
   return !all || !(asks > 0) ? 0 : Math.min(LEVELS[Math.min(tier, LEVELS.length - 1)], all.find((n) => asks <= SOFT * n) ?? all.at(-1));
 }
+/** Has the card finer ink to give at all (`dev`: the device as the fluid's engine knows it)? Then what lays and carries that is made ahead of the press that brings the shape (fluid-gl-compile.js). */
+export const givesInk = (dev, webkit) => coatInk(dev.gpuClass, webkit, 0, 1) > 0;
 /** Is that the most that a shape can have? Then a window of finer ink may be worth more to it (fluid-display-hyp-child.js). */
 export const isMostInk = (cells) => cells >= INK.desktop_high.at(-1);
 

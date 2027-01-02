@@ -52,6 +52,7 @@ import { canFold, createFoldStage, drawFold, foldPainter, foldPicture } from './
 import { exposureSpan } from './chain-gl-geom.js';
 import { planDrawWalk } from './plan-draw.js';
 import { nowMs, density } from './browser.js';
+import { theLine } from './card-line.js';
 import { flatSphereDisc, asBall } from './chart-kinds.js';
 import { hasRoomForAll } from './rooms.js';
 
@@ -435,6 +436,8 @@ export function createClocksView(deps) {
       warmTimer = 0;
       if (!on || baked || !chain.isReady() || disc.moving() || disc.holding() ||
           width !== source.width || height !== source.height || canvas.checkVisibility?.() === false) return;
+      // (nor in the first pictures of a press: behind the Surface the shutter's canvas had its size 48 ms after the press of its tab, a question to a card that was at those of the figure, 38 ms on his laptop until Thu 31 Dec 2026)
+      if (theLine.isAtPress()) { warmTimer = setTimeout(() => warm(step), 48); return; }
       try {
         if (step === 2) {
           rehearsed = { set, scene };

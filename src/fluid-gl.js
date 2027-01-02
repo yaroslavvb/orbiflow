@@ -34,6 +34,7 @@ import { filmStub, installFilm } from './fluid-gl-film.js';
 import { installFar } from './fluid-gl-far.js';
 import { installSlide } from './fluid-slide-gl.js';
 import { stepFluidFrame } from './fluid-gl-step.js';
+import { installCanvas } from './fluid-gl-canvas.js';
 import { installFrame } from './fluid-gl-frame.js';
 import { installPace } from './fluid-gl-pace.js';
 import { installFigures } from './fluid-gl-figures.js';
@@ -78,6 +79,7 @@ const stubOf = (ctx) => ({
   step: () => false,
   ...filmStub(),
   render: () => false,
+  fitAhead: () => {},
   redraw: () => false,
   isAwake: () => false,
   invalidateSize: () => {},
@@ -228,6 +230,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
   installFar(ctx);
   installSlide(ctx);
   const film = installFilm(ctx);
+  installCanvas(ctx);
   installFrame(ctx);
   installContext(ctx);
   ctx.sparks = sparksOf(ctx);
@@ -272,6 +275,8 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     ...film,
 
     render: ctx.render,
+    /** Its canvas gets the size of the frame that render() is to draw, `args` by those that go into it (W, H, dpr, tier): before the card is given the step. */
+    fitAhead: ctx.fitAhead,
     redraw: () => (ctx.active && onCard() && ctx.lastRenderArgs ? ctx.render(ctx.lastRenderArgs) : false),
 
     isAwake: ctx.isAwake,

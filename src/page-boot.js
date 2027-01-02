@@ -12,6 +12,9 @@ import { shaderCompile } from './shader-compile.js';
 import { jetsLike } from './print-kinds.js';
 import { isBackAtHand } from './programs-ahead.js';
 import { nearKey } from './float-place.js';
+import { restingBox } from './open-space.js';
+import { theLine } from './card-line.js';
+import { begunLate } from './rhythm.js';
 
 export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, activeAllPtrs } }) {
   const { fluid, disc, stage } = parts;
@@ -84,9 +87,16 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
     };
     soon(650);
     stage.whenAnew(() => soon(650));                                            // (its context was taken away, and holds nothing now: until Mon 28 Dec 2026 nothing was made ahead in it any more)
+    /** The figure is about to stand where the Pattern stands now, and has the size of that pane by then (gl3.js, sizeAhead). */
+    const sizeAhead = () => { if (isNear()) stage.sizeAhead(restingBox($('c2'))); };
+    /**
+     * What a press of the tab would ask the card is had before it, as the next picture begins. The size as something comes down on the key, for the press follows in a moment: under a mouse that rests there it would be a stand in the middle of what he looks at, for a press that may not come, and all that the
+     * stage draws ahead there (firstDraw) would go through a canvas as large as the window. (In WebKit another size is no question, and had ahead it is work for the card and nothing else: 12 ms and more before the press, in the mini's)
+     */
+    const askAhead = (isDown) => { if (!isNear()) return; parts.loop.torusPrint.near(); if (isDown && !begunLate()) theLine.early(sizeAhead); };
     // (the scissors bring it too, where there is room for both pictures)
     const hand = { comes(isDown) { isAtKey = true; if (!isNear()) return; soon(0); if (isDown) stage.near(isTorus()); }, leaves() { isAtKey = false; } };
-    nearKey($('tab-surface'), hand);
+    nearKey($('tab-surface'), { ...hand, comes(isDown) { hand.comes(isDown); askAhead(isDown); } });
     nearKey($('dec'), { ...hand, can: () => parts.layout.roomy() });
   }
 

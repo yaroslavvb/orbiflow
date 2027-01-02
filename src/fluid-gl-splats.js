@@ -102,7 +102,7 @@ function leastRadiusH(domain, half2, res, cells) {
 
 /** Is the piece's ink as fine as a figure asked for that wears it, or wears it now (plan-surface.js, coatInk)? */
 const isWornInk = (ctx) => ctx.currentDomain?.kind === 'H' && (ctx.worn > 0 || ctx.wornRes === ctx.DYE_RES);
-const WORN = ['ink.ribbon', 'ink.carry'];
+export const WORN = ['ink.ribbon', 'ink.carry'];
 /**
  * The programs of such an ink: the one that lays its streams as ribbons, and the one that carries it (fluid-gl-step.js, carryDye). They go back by one way, and so both come at once; null: it is no such ink, or the card has not
  * made them both yet.

@@ -102,6 +102,21 @@ function makeMockGl({ hasTimer = true } = {}) {
   return gl;
 }
 
+test('a fence that the card has passed tells the page\'s line how far that is, and one that it has not that it is at work; one that nobody came to says nothing', () => {
+  let clock = 1000, given = 0;
+  const told = [], looks = new Set(), gl = makeMockGl(), line = { end: () => given, cameTo: (n) => told.push(n), isFenced: (look) => looks.add(look) };
+  const tracker = createGpuFenceTracker(gl, { staleMs: 500, now: () => clock, line }), isAtWork = () => [...looks].some((look) => look());
+  given = 7; tracker.push(); given = 12; tracker.push();
+  assert.deepEqual([looks.size, isAtWork(), told], [1, true, []], 'asked of one tracker once');
+  gl._signalAll(); assert.deepEqual([isAtWork(), told], [false, [7, 12]], 'whoever asks between two pictures finds it out, and not the next picture alone');
+  given = 20; tracker.push(); clock += 501;
+  assert.deepEqual([isAtWork(), told], [false, [7, 12]], 'an old one is given up, and the card may be anywhere');
+  tracker.push(); tracker.onContextLost(); assert.equal(isAtWork(), false, 'nor does the page wait for a context that was taken away');
+  // (in WebKit the page stands for each look at one: the line is told what the painter finds of its own accord, and has none to look at)
+  const other = makeMockGl(), its = createGpuFenceTracker(other, { now: () => clock, line, mayLook: false }); looks.clear(); told.length = 0;
+  given = 30; its.push(); other._signalAll(); assert.deepEqual([looks.size, told], [0, []]); its.poll(clock); assert.deepEqual(told, [30]);
+});
+
 test('createGpuFenceTracker: tracks inFlight & age non-blockingly, flushes once per push, evicts overflow & stale fences', () => {
   let clock = 1000;
   const gl = makeMockGl();

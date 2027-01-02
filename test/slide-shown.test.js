@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createMockGl, mountCanvas } from './_gl-mock.js';
 import { pageOf } from './_tc-page.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
+import { theLine } from '../src/card-line.js';
 import { cutsOf, doCut, makeModel, parseSignature, piecesOf, refresh, setLen, setTw, shift } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
 import { ORIGIN, apply, dist, tx } from '../src/hyp.js';
@@ -325,6 +326,34 @@ test('a pencil and a snapshot have the piece of now', () => {
       assert.notEqual(S.loop.getDomainKey(), domainShapeKey(S.m));
       if (what === 'pencil') { S.loop.onPaintStart({ pointerId: 1, x: 10, y: 10 }, [0.1, 0.05, Math.hypot(1, 0.1, 0.05)]); assert.ok(S.loop.hasActiveBrush()); S.picture(); } else S.loop.stepForShot({ width: 800, height: 600 }, 2);
       assert.equal(S.loop.getDomainKey(), domainShapeKey(S.m), what);
+    } finally { S.restore(); }
+  }
+});
+
+// (a picture of another quality waits for a card that is behind, on a sheet laid over the canvas that is there: fluid-gl-canvas.js. A snapshot of a lower level came scaled so)
+test('a snapshot is as fine as the highest level has it, however far its card is behind', () => {
+  const S = jetsOn('oo', { level: 1, geom: () => chartGeom('disc', 1600, 900) }), canvas = document.createElement('canvas');
+  try {
+    for (let i = 0; i < 3; i++) S.picture();
+    const low = canvas.width; globalThis.WebGL2RenderingContext = class { drawArrays() {} };
+    const pane = new WebGL2RenderingContext(); theLine.hears(pane); theLine.pictureBegins(); pane.drawArrays(4, 0, 3); theLine.pictureEnds();
+    S.loop.setNeedsRender(true); S.loop.stepForShot({ width: 1600, height: 900 }, 1);
+    assert.deepEqual([low < 1600, canvas.width], [true, 1600], `${low} px wide at that level`);
+  } finally { theLine.cameTo(theLine.end()); delete globalThis.WebGL2RenderingContext; S.restore(); }
+});
+
+// (the size of a canvas is a question to the card, and the page stands behind all that the card was given before: fluid-gl-canvas.js)
+test('a picture that another level makes coarser has its size before the card is given anything of it, at rest and while a slider has the piece of another shape', () => {
+  for (const isSlid of [false, true]) {
+    const S = jetsOn('oo', { geom: () => chartGeom('disc', 1600, 900) }), canvas = document.createElement('canvas'), told = [], { drawArrays } = S.gl;
+    try {
+      for (let i = 0; i < 4; i++) S.picture();
+      const wide = canvas.width; let width = wide;
+      Object.defineProperty(canvas, 'width', { configurable: true, get: () => width, set(px) { if (px !== width) told.push('size'); width = px; } });
+      S.gl.drawArrays = (...a) => { if (told.at(-1) !== 'passes') told.push('passes'); drawArrays.call(S.gl, ...a); };
+      S.at.level = 1; if (isSlid) S.slide('Length', S.c.len * 1.03);
+      assert.equal(S.picture().shows, isSlid ? 1 : 0);
+      assert.deepEqual([width < wide, told], [true, ['size', 'passes']], isSlid ? 'under a slider' : 'at rest');
     } finally { S.restore(); }
   }
 });

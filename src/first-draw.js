@@ -250,6 +250,8 @@ export function createTurns(gl, { now = nowMs, card = theCard, met = metBefore, 
         const { draw, weight, running = false, key = '' } = waiting[0], isMet = met.has(key), isBesideOne = running || line.isPlaying();
         // (nor in a crowd of links: isInCrowd. Before the first picture of the page nobody sees what stands, and then one that no picture runs beside goes on in a larger one: whoever waits for it is better off with every hand at work)
         if (!isMet && line.hasBegun() && links.isCrowded(!isBesideOne)) break;
+        // (nor in the first pictures of a press, the dearest there are, what they are drawn without: card-line.js, hush)
+        if (running && line.isHushed?.()) break;
         // (all of the ones that it has met while a first picture is waited for; beside pictures that move, whoever's, what takes BESIDE_MS, and one at a time until it is known how long that is)
         if (isMet ? isBesideOne && again && again + weight > pace.roomAgain(BESIDE_MS) : sent && (running || sent + weight > room)) break;
         waiting.shift();

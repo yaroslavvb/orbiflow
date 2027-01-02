@@ -30,7 +30,8 @@ import { readCuspCadence } from '../src/fluid-gl-cusps.js';
 import { createFluidBloomPass, BLOOM_SHADERS } from '../src/fluid-bloom-gl.js';
 import { createHoldGL, createSphereHoldGL } from '../src/fluid-hold-gl.js';
 import { resolveMaxRenderArea } from '../src/fluid-gl-programs.js';
-import { INK_H_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { INK_H_FS, INK_H_RIBBON_FS, INK_H_VS, INK_E_FS, INK_TILE } from '../src/fluid-gl-ink.js';
+import { ADVECT_DYE_MIDWAY_FS, MACCORMACK_DYE_MIDWAY_FS } from '../src/fluid-shaders-sim.js';
 import { jetWellPresets } from '../src/jet-wells.js';
 import { buildJets, jetPackets, setJetLook, jetLook, TUNE } from '../src/jets.js';
 import { makeModel, parseSignature, cutsOf, doCut, doJoin, setLen, setTw, refresh, shift, settle } from '../src/model.js';
@@ -2810,7 +2811,8 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     assert.deepEqual([rounds(), drawsByTag.get('PRESSURE_FS')], [5, 3], 'Tier 1 retains pressure cap');
     assert.deepEqual(['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'].map((tag) => drawsByTag.get(tag) || 0), [1, 0], 'and so does Tier 1');
 
-    // Idle warmup begins only the 3 hold programs, deferring the
+    // Idle warmup begins only the 3 hold programs, and behind them the 3 of the ink that a closed figure of the plane wears on a card of the first class (its first
+    // picture began them until Thu 31 Dec 2026), deferring the
     // 5 unused flag-off fallbacks (cw-13: splatVelP, splatDyeP, clearP, seepDyeP, displayHP)
     // via KHR_parallel_shader_compile without touching LINK_STATUS.
     // (syncDyeP was a fourth until Wed 23 Dec 2026: it is one of the first picture's since)
@@ -2821,7 +2823,7 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
       begun.push(env.events.programsCompiled - was);
       was = env.events.programsCompiled;
     }
-    assert.equal(begun.join(' '), '1 1 1 0 0 0 0 0 0', 'cw-13: begins only the 3 hold programs at idle, skipping the 5 flag-off fallbacks');
+    assert.equal(begun.join(' '), '1 1 1 1 1 1 0 0 0', 'cw-13: begins only the 3 hold programs and the 3 of the worn ink at idle, skipping the 5 flag-off fallbacks');
     assert.equal(linkStatusCalls, linksBeforeIdle, 'does not call LINK_STATUS while queued');
 
     // While COMPLETION_STATUS_KHR is false, subsequent idle frames never query LINK_STATUS
@@ -2850,6 +2852,23 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     clearForcedKnobs();
     env.restore();
   }
+});
+
+// (his first press of the Surface's tab in a visit had them begun among the dearest pictures there are: src/fluid-gl-compile.js, canBeWorn)
+test('what lays and carries the finer ink of a closed figure is made while the page rests, where the card has such ink to give, and for a piece of the hyperbolic plane alone', async (t) => {
+  t.mock.method((await import('../src/card-programs.js')).theLinks, 'isFull', () => false);
+  const made = (gpuClass, sig) => {
+    const env = createMockWebGL2Env({ fboFloatComplete: true }), seen = new Set(), own = env.gl.shaderSource.bind(env.gl), worn = [INK_H_RIBBON_FS, ADVECT_DYE_MIDWAY_FS, MACCORMACK_DYE_MIDWAY_FS];
+    env.gl.shaderSource = (s, src) => { const whole = wholeText(src); if (worn.includes(whole)) seen.add(whole); return own(s, src); };
+    try {
+      const f = createFluidGL(env.overlayCanvas, { gpuClass }), m = makeModel(parseSignature(sig)), d = buildFluidDomain(m), chart = d.kind === 'H' ? 'disc' : 'plane';
+      f.setVisible(true); f.setDomain(d, { preserve: false, burst: false });
+      for (let i = 0; i < 60; i++) f.render({ W: 600, H: 450, dpr: 1, chart, picToDom: picToDomMatrix(m, d) });
+      return seen.size;
+    } finally { env.restore(); }
+  };
+  assert.deepEqual(['desktop_high', 'desktop_igpu', 'tablet_high', 'mobile_mid'].map((gpuClass) => made(gpuClass, '3333')), [3, 0, 0, 0]);
+  assert.equal(made('desktop_high', '2222'), 0, 'a flat figure wears the ink that the Pattern has');
 });
 
 test('Tier 2 displayFilter:bilinear under perf.governor keeps zoomGL and DYE_RES stable on 3*3', () => {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createClocksView } from '../src/clocks-view.js';
 import { globeExposure } from '../src/clocks-shutter-gl.js';
 import { clockMesh, warmClockMesh, CLOCK_DOT_BATCH } from '../src/clocks-mesh-gl.js';
+import { theLine } from '../src/card-line.js';
 import { shaderCompile } from '../src/shader-compile.js';
 import { createSphereDrawer, drawSphereDiscRim } from '../src/sphere-draw.js';
 import { createSpherePainter } from '../src/disc-paint-sphere.js';
@@ -213,6 +214,22 @@ for (const [sig, chart] of [['222x', 'disc'], ['*442', 'plane'], ['532', 'globe'
     assert.equal(await ahead('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile'), 0);
     if (sig !== '532') assert.ok(clockMesh(gl), 'the pane\'s own is there');
     assert.equal(await ahead('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0'), 1);
+  });
+}
+
+// (48 ms after a press of the Surface's tab the ball's shutter had its canvas sized, a question to a card that was at the first pictures of the figure. It stood for 38 ms on his laptop, Wed 30 Dec 2026)
+for (const [sig, chart] of [['222x', 'disc'], ['*442', 'plane'], ['532', 'globe']]) {
+  test(`Clocks ${sig} ${chart}: in the first pictures of a press nothing is made ready for a hand, and all of it behind them`, async t => {
+    const { gl, sphere, prepareMeshTarget, view, sync, run } = await setup(t, sig, chart), on = sig === '532' ? sphere : gl, before = on.calls.draws, sizes = () => prepareMeshTarget.mock.callCount() + sphere.calls.sizes.length;
+    // (five seconds ago, by the page's clock: the press is long over for whatever is tried after this)
+    const seen = performance.now(); let now = seen - 5000; t.mock.method(performance, 'now', () => now);
+    theLine.pictureBegins(); theLine.pictureEnds(); theLine.hush();
+    sync(); run(); run(); run();
+    assert.deepEqual([sizes(), on.calls.draws], [0, before]);
+    now = seen;                                              // (no other picture comes)
+    run(); run(); run();
+    assert.ok(sizes() > 0 && on.calls.draws > before);
+    view.setOn(false);
   });
 }
 

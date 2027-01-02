@@ -10,6 +10,7 @@ import { usesScrollLayout } from './print-kinds.js';
 import { ask, planCanvas, planBase, planWarmDue, planPlayWarm } from './plan-pattern.js';
 import { cardIsBusy } from './first-draw.js';
 import { theLinks } from './card-programs.js';
+import { theLine } from './card-line.js';
 import { createPageCollars } from './page-collars.js';
 import { createPageDraw2Sphere } from './page-draw2-sphere.js';
 import { createPageDraw2Plane } from './page-draw2-plane.js';
@@ -138,8 +139,11 @@ export function createPageDraw2(deps, {
     draw2.warmedKey = warmKey;
     return true;
   }
-  /** Has the card enough to do? A card that links beside its line is not held by it, but while the fluid is at the programs of its first picture that waits for all the hands there are. */
-  const isCardTaken = () => cardIsBusy() || (theLinks.worksBeside() && !!fluid.gl?.isActive?.() && !!fluid.gl.isCompiling?.());
+  /**
+   * Has the card enough to do? A card that links beside its line is not held by it, but while the fluid is at the programs of its first picture that waits for all the hands there are. And it has in the first pictures of a press, the dearest there are: behind the Surface the painter's canvas had its size
+   * 16 ms after the press of its tab, a question to the card (until Thu 31 Dec 2026).
+   */
+  const isCardTaken = () => cardIsBusy() || theLine.isAtPress() || (theLinks.worksBeside() && !!fluid.gl?.isActive?.() && !!fluid.gl.isCompiling?.());
   function warmSoon(warmKey, more, wait = 16) {
     setTimeout(() => {
       if (!ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) return;

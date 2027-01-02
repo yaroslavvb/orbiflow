@@ -398,6 +398,8 @@ export function createLoopDomain({ deps, host, loop, ask, settings, solve, strok
 
   return {
     ensure, captureOldPicToDom,
+    /** Is the piece that is there one of the surface as it is now, whatever place it lies about? */
+    isOfNow() { const key = keyNow(deps.getModel()); return key === loop.fluidDomainKey || isMoved(key, loop.fluidDomainKey); },
     /** What the engine is to show in this picture in the place of its own piece, while a slider moves (fluid-loop-slide.js); null: that one. */
     slideNow: () => { const m = deps.getModel(), key = keyNow(m); return deferredDomainPending && !isMoved(key, loop.fluidDomainKey) ? slides.now(m, key) : slides.rest(); },
     /** The fluid is on the piece of now, and the picture has yet to show all of its ink (fluid-loop-slide.js, rest). */

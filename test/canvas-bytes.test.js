@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bytesOf, createCanvasBytes, onItsWay, placeOf } from '../src/canvas-bytes.js';
+import { theLine } from '../src/card-line.js';
 import { installPace } from '../src/fluid-gl-pace.js';
 import { deviceView } from '../src/device-profile.js';
 import { createTorusTile } from '../src/gl3-torus-tile.js';
@@ -237,6 +238,32 @@ test('while the card still makes the program that lays it, the canvas is taken',
   for (let k = 0; k < 3; k++) s.next();
   assert.deepEqual(s.took.slice(4), [true, true, false, true, true, false, true, true]);
   assert.equal(s.c.calls.filter((x) => x === 'linkProgram').length, 1);
+});
+
+test('before a press that may bring the figure the way is gone once for a picture of four pixels, a step as each picture begins; and then nothing is asked in the second and the third that it wears, but as the next begins whether the card had room for them', (t) => {
+  const lay = { size: 6, to: [1, 0, 0, 1], mid: [3, 3], where: [0, 0, 6, 6], ground: [0, 0, 0] }, asks = ['getError', 'checkFramebufferStatus', 'getProgramParameter', 'clientWaitSync', 'fenceSync', 'finish'];
+  // (the page's line to its card, with pictures in it: a question that can wait does)
+  globalThis.WebGL2RenderingContext = class { drawArrays() {} };
+  let now = performance.now(); t.mock.method(performance, 'now', () => now);
+  t.after(() => { theLine.cameTo(theLine.end()); delete globalThis.WebGL2RenderingContext; });
+  const pane = new WebGL2RenderingContext(); theLine.hears(pane);
+  const s = print({ lay }), { calls, canvas, at, units } = s.c, as = () => JSON.stringify([at, units]), steps = [];
+  s.c.over(); units[3] = 'its fourth';
+  const was = as();
+  for (let k = 0; k < 9 && steps.at(-1) !== false; k++) { steps.push(s.late.ahead(canvas)); assert.equal(as(), was, 'the engine finds its context as it left it'); }
+  assert.deepEqual([steps.length < 4, steps.at(-1)], [true, false], 'a step to begin the program, and one with it');
+  assert.deepEqual([calls.filter((x) => x === 'drawArrays').length, s.late.ahead(canvas), bytesOf(s.worn)], [1, false, null], 'once');
+  calls.length = 0;
+  const begun = [], picture = () => { now += 17; const n = calls.length; theLine.pictureBegins(); begun.push(...calls.slice(n)); pane.drawArrays(4, 0, 3); const is = s.next(); theLine.pictureEnds(); return is; };
+  for (let k = 0; k < 6; k++) picture();
+  assert.deepEqual([s.took.slice(0, 4), begun, calls.filter((x) => asks.includes(x))], [[false, true, true, true], ['getError'], ['getError']]);
+  // (and a card that had no room has its canvas read from then on)
+  s.c.state.error = 0x505; s.lay = { ...lay, size: s.worn.width = s.worn.height = 9 };
+  for (let k = 0; k < 3; k++) picture();
+  theLine.cameTo(theLine.end());
+  assert.deepEqual([picture(), picture(), bytesOf(s.worn)], [false, false, null]);
+  // nor is anything tried in another browser, or for a print that is on no such canvas
+  const chrome = print({ lay, by: { webkit: false } }); assert.deepEqual([chrome.late.ahead(chrome.c.canvas), chrome.c.calls, print().late.ahead(null)], [false, [], false]);
 });
 
 test('the engine finds its context as it left it', () => {

@@ -9,7 +9,6 @@ import { flag } from './flags.js';
 import { knobDefs } from './knobs.js';
 import { withClass, POWERVR_D_RE } from './device-profile.js';
 import { turnAngle } from './gl-math.js';
-import { theLine } from './card-line.js';
 import * as fluidPlan from './plan-fluid.js';
 import { SOFTER } from './plan-late.js';
 import { inkAfterWorn } from './plan-surface.js';
@@ -82,12 +81,12 @@ export function installFrame(ctx) {
   };
   const knobNow = (name) => (ctx.knobsGetter ? ctx.knobsGetter(name) : undefined);
 
-  /** The level and the class of the frame, the filter its ink is read with, and the picture's size in the card's pixels. */
-  function sizePicture(args) {
-    const { W, H, dpr = 1, dark = false } = args;
+  /** The level and the class of a frame, the filter its ink is read with, and the picture's size in the card's pixels, into `size`: nothing else goes by it yet. */
+  const size = { W: 0, H: 0, dpr: 1, wPx: 0, hPx: 0, fullW: 0, tierR: 0, activeDrs: 1, softer: SOFTER[0], devNow: null, isShot: false };
+  function measurePicture(args) {
+    const { W, H, dpr = 1 } = args;
     const tierR = Number.isFinite(args.tier) ? Math.max(0, Math.round(args.tier)) : 0;
     const filterDef = knobDefs()['fluid.displayFilter'];
-    ctx.lastRenderTier = tierR;
     // (the frame's own view, under the frame's class: the render's own where it names one, else the engine's)
     const devNow = withClass(ctx.dev, args.gpuClass);
     // (the display filter at rest: src/plan-fluid.js, `keepSharp`; the flag read first, as before)
@@ -97,7 +96,7 @@ export function installFrame(ctx) {
     S.rawFilterKnob = knobNow('fluid.displayFilter');
     S.useBilinear = fluidPlan.keepSharp(devNow, S);
     const kDrs = Number.isFinite(args.drsScale) ? args.drsScale : knobNow('fluid.drsScaleOverride');
-    const softer = ctx.softer = SOFTER[Number.isFinite(args.softer) ? args.softer : knobNow('fluid.softer') || 0];
+    const softer = SOFTER[Number.isFinite(args.softer) ? args.softer : knobNow('fluid.softer') || 0];
     const activeDrs = (Number.isFinite(kDrs) && kDrs > 0 ? kDrs : ctx.drsScale) * softer.size;
     // (the picture's budget: src/plan-fluid.js, `maxRenderArea`; and first how wide the picture would be at level 0, by whose pixels
     // the average of the ink's light is weighed at every level: fluid-display-uniforms.js, uCoarser)
@@ -106,13 +105,14 @@ export function installFrame(ctx) {
     const fullW = Math.max(2, Math.round(W * dprWithin(fluidPlan.maxRenderArea(devNow, S), W, H, dpr)));
     S.tier = S.tierR = tierR;
     const effDpr = dprWithin(fluidPlan.maxRenderArea(devNow, S), W, H, dpr) * activeDrs;
-    const wPx = Math.max(2, Math.round(W * effDpr));
-    const hPx = Math.max(2, Math.round(H * effDpr));
-    if (canvas.width !== wPx || canvas.height !== hPx || ctx.lastCanvasW !== wPx || ctx.lastCanvasH !== hPx) {
-      theLine.ask('size', () => { canvas.width = wPx; canvas.height = hPx; });
-      ctx.lastCanvasW = wPx;
-      ctx.lastCanvasH = hPx;
-    }
+    return Object.assign(size, { W, H, dpr, wPx: Math.max(2, Math.round(W * effDpr)), hPx: Math.max(2, Math.round(H * effDpr)), fullW, tierR, activeDrs, softer, devNow, isShot: !!args.isShot });
+  }
+  function sizePicture(args) {
+    const { W, H, wPx, hPx, fullW, tierR, activeDrs, softer, devNow } = measurePicture(args);
+    ctx.lastRenderTier = tierR; ctx.softer = softer;
+    ctx.takePaper(size);
+    ctx.lastCanvasW = wPx;
+    ctx.lastCanvasH = hPx;
     // A picture that is softer because its card was late (plan-late.js, SOFTER) is the same picture with fewer pixels. So the rules
     // that go by how many it has (the grids, the shutter's exposures and its filter, how small it may be drawn while it moves) are told
     // how many the whole one has: in the half-plane an iPad's moving picture had up to 1.9 times the pixels at .8 of its size that it
@@ -121,8 +121,13 @@ export function installFrame(ctx) {
     frame.args = args; frame.devNow = devNow; frame.tierR = tierR;
     frame.useBilinear = S.useBilinear; frame.activeDrs = activeDrs;
     frame.W = W; frame.H = H; frame.wPx = wPx; frame.hPx = hPx; frame.fullW = fullW; frame.curDpr = wPx / W;
-    frame.dark = dark;
+    frame.dark = args.dark ?? false;
   }
+  /**
+   * The canvas has the size of the picture that comes, before the card is given the step that comes with it (fluid-gl-canvas.js). Behind that the page stood for the step's passes: 7 ms at each press of the Surface's tab on his laptop, whose figure wears a picture of another size, and as much at the way back
+   * (until Thu 31 Dec 2026). What the step goes by, how large the picture before was, is as it was.
+   */
+  const fitAhead = (args) => { if (ctx.ready && !ctx.lost && ctx.active && args.W > 0 && args.H > 0) ctx.fitCanvas(measurePicture(args)); };
 
   /** Where the piece stands in the picture: the chart, its centre and its scale, and the zoom. */
   function placePicture(args) {
@@ -371,6 +376,7 @@ export function installFrame(ctx) {
       chooseLevels(args);
       if (frame.kindNow !== 'H' || frame.G?.chartId !== UHP_ID) frame.foldDomain = -1;
       const done = frame.kindNow === 'S' ? renderSphericalBranch(ctx, frame) : drawTwoD(args);
+      if (done && ctx.paper) ctx.layPaper();
       if (done && canvas.style.visibility) canvas.style.visibility = '';
       return done;
     } finally {
@@ -383,5 +389,5 @@ export function installFrame(ctx) {
   /** The canvas has its size as the context is opened, before the card is given anything: that is a question to it, and the first picture stood for it behind the first draws of forty programs, 0.1 s on a phone at every visit. */
   function sizeAhead() { const args = ctx.pictureNow?.(); if (args) sizePicture(args); }
 
-  Object.assign(ctx, { render, sizeAhead });
+  Object.assign(ctx, { render, sizeAhead, fitAhead });
 }

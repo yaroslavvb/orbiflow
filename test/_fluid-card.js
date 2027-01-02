@@ -78,7 +78,7 @@ export function readTheirTarget(draws) {
  * The time is the test's own, and `wait` moves it: the engine takes a tenth of a second without a frame for rest, and a busy
  * machine's pause between two frames here read as one (Sun 13 Dec 2026, at a load of 134).
  */
-export function flatEngine(device, getKnob, gpuClass = { phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_high' }[device], name = null) {
+export function flatEngine(device, getKnob, gpuClass = { phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_high' }[device], name = null, more = {}) {
   const { gl, draws } = recordingGL(), param = gl.getParameter;
   if (name) gl.getParameter = (k) => (k === gl.RENDERER ? name : k === gl.MAX_TEXTURE_SIZE ? 16384 : param(k));
   let clock = 1000;
@@ -90,7 +90,7 @@ export function flatEngine(device, getKnob, gpuClass = { phone: 'mobile_mid', ta
   globalThis.document = { createElement: () => canvas };
   globalThis.screen = { width: size[0], height: size[1] };
   globalThis.window = { devicePixelRatio: 2, innerWidth: size[0], innerHeight: size[1], matchMedia: () => ({ matches: touch }) };
-  const f = createFluidGL({ parentElement: canvas.parentElement, setAttribute() {}, addEventListener() {} }, { getKnob, gpuClass });
+  const f = createFluidGL({ parentElement: canvas.parentElement, setAttribute() {}, addEventListener() {} }, { getKnob, gpuClass, ...more });
   f.setVisible(true);
-  return { f, gl, draws, size, wait(ms) { clock += ms; }, restore() { delete performance.now; for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } };
+  return { f, gl, canvas, draws, size, wait(ms) { clock += ms; }, restore() { delete performance.now; for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } };
 }

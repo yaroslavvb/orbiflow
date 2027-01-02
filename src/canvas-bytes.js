@@ -23,9 +23,12 @@
 
 import { begunLate } from './rhythm.js';
 import { nowMs } from './browser.js';
+import { theLine } from './card-line.js';
 import { mayDrawFirst, turnsOf } from './first-draw.js';
 import { GLSL_HEAD, QUAD_VS, cleanupStagedPrograms, createGlBuffer, deletePrograms, finalizeReadyBatch, fitTarget, safeDel, stageProgramSpecs, errorOf } from './gl-utils.js';
 
+/** A picture of four pixels, for all of the way once (ahead). */
+const TRIAL = Object.freeze({ size: 4, to: [1, 0, 0, 1], mid: [2, 2], where: [0, 0, 4, 4], ground: [0, 0, 0] });
 const RUN_MS = 100;        // pictures no farther apart than this are a run, and with no other for so long the last one is fetched by itself (no sooner: the page draws the print once more in the frame that this wakes, and were that still the run, it would wake itself for ever)
 
 const held = new WeakMap();
@@ -61,6 +64,7 @@ void main() {
  *                  lay    null where worn is the layer itself; else how the layer lies on it (placeOf), and `ground`, [r, g, b] of 0..1, under it
  *                  by     what else the picture goes by: where one of these is not what it was a picture ago, the figure is not to wait
  *                  asGood the one that it wears is right until this one comes, whatever it goes by: the first of a run waits too (torus-print.js, drawnFrom)
+ *   ahead(layer)   a figure that wears that layer may be about to come: a step of all that the card is to be shown and asked for it, as a picture begins; true: there is another to come, once its program is linked
  *   rest()       a frame without a picture: the one on its way is put on
  *   drop(keep)   it is not wanted any more, and what was made for its size goes (keep: it stays, for the next is of that size)
  * What it holds: a texture and a buffer on the card and an array of the tile's size, and one more texture where the layer has to be
@@ -68,7 +72,7 @@ void main() {
  */
 export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
   let gl = null, w = 0, h = 0, W = 0, H = 0;                                    // the layer's context and size, and the tile's size
-  let turned = null, tile = null, buffer = null, px = null, untried = false;
+  let turned = null, tile = null, buffer = null, px = null, untried = false, isSure = false;      // (isSure: the card has gone this way before, on this context)
   let staged = null, program = null, isDrawnWith = false, vao = null, off = !webkit;
   let coming = null, stood = null, last = 0, timer = 0;                         // the picture on its way; what the one before stood by, and when it came
 
@@ -88,7 +92,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     if (!gl) return;
     cleanupStagedPrograms(gl, staged); deletePrograms(gl, [program]); safeDel(gl, 'deleteVertexArray', vao);
     gl.canvas.removeEventListener('webglcontextlost', leave);
-    gl = staged = program = vao = null; isDrawnWith = false;
+    gl = staged = program = vao = null; isDrawnWith = isSure = false;
   }
 
   /** The painter whose context this is finds it as it left it. */
@@ -106,7 +110,7 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     if (!px || layer.width !== w || layer.height !== h || tw !== W || th !== H || !lay !== !tile) {
       drop();
       w = layer.width; h = layer.height; W = tw; H = th; untried = true;
-      while (errorOf(gl) !== gl.NO_ERROR && !gl.isContextLost()) { /* what others left */ }
+      if (!isSure) while (errorOf(gl) !== gl.NO_ERROR && !gl.isContextLost()) { /* what others left */ }
       keeping(() => {
         fitTarget(gl, turned = {}, w, h);
         if (lay) {
@@ -143,12 +147,12 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
     gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p);
-    // (asked once for each size: a card that refused a step would dress the figure in black)
-    if (untried && errorOf(gl) !== gl.NO_ERROR) { off = true; leave(); return null; }
-    untried = false;
+    // (asked once for each size: a card that refused a step would dress the figure in black. Where it has gone the way before that is for want of room alone, and the question waits for the next picture's beginning)
+    if (untried) { untried = false; if (isSure) theLine.early(refuses); else refuses(); if (off) return null; isSure = true; }
     held.set(it.worn, { w: W, h: H, px });
     return it.wear;
   }
+  function refuses() { if (gl && errorOf(gl) !== gl.NO_ERROR) { off = true; leave(); } }
   const rest = () => landed()?.();
 
   /** The ground, and the picture where it lies on it, as a 2D canvas draws them. */
@@ -201,5 +205,16 @@ export function createCanvasBytes({ webkit = begunLate(), now = nowMs } = {}) {
     wearLast?.();
     return true;
   }
-  return { take, rest, drop };
+  /**
+   * All of the way once, for a picture of four pixels. It was gone for the first time with the second and the third picture that the figure wore: the page asked in the middle of each whether there was an error, and of the second what the card had to say of the program, and stood for all that the card had been given of it
+   * (until Thu 31 Dec 2026: 47 ms of the tests' iPad on 3333). Here it is asked as a picture begins.
+   */
+  function ahead(layer) {
+    if (off || coming || !layer || (isSure && layer.getContext('webgl2') === gl)) return false;
+    if (!ready(layer, TRIAL)) return !off;
+    ask(TRIAL); refuses();
+    if (!off) { isSure = true; drop(); }
+    return false;
+  }
+  return { take, ahead, rest, drop };
 }

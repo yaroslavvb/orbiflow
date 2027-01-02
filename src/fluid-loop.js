@@ -12,7 +12,7 @@
 // defaults preserve exact existing rendering and simulation behavior.
 
 import { tcAddressText, picToDomMatrix } from './fluid-domain.js';
-import { torusRaster } from './torus-raster.js';
+import { rasterBox, torusRaster } from './torus-raster.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { createFluidGL, SPARK_EMITTERS } from './fluid-gl.js';
 import { createStrokeRound, BRUSH_SLOTS } from './stroke-round.js';
@@ -105,6 +105,8 @@ export function createFluidLoop(deps) {
   };
   /** The piece's copies run backwards for a part, and the engine can show them so (fluid-turn-gl.js). */
   const turnWanted = () => deps.getPrintKind() === 'jets' && !standsIn() && !!turnFor(loop.fluidDomain);
+  /** The level of the quality. */
+  const tierNow = () => deps.getTier?.() ?? 0;
 
   // ---- the engines
 
@@ -141,9 +143,10 @@ export function createFluidLoop(deps) {
       if (isPrintPaused()) loop.needsSeed = true;
     },
     holdOff: () => !deps.isShown2() && restedFor() < STILL_MS,
-    pictureNow() { const r = deps.getDisc?.()?.rect?.(); return r?.width > 0 && r.height > 0 ? { W: r.width, H: r.height, dpr: density(), tier: deps.getTier?.() ?? 0 } : null; },
+    pictureNow() { const r = deps.getDisc?.()?.rect?.(); return r?.width > 0 && r.height > 0 ? { W: r.width, H: r.height, dpr: density(), tier: tierNow() } : null; },
     isKept: () => !!aside,
     handNear: deps.handNear,
+    askPicture() { loop.fluidNeedsRender = true; reqFrame('fluid-canvas'); },
   });
   const ownOpts = { asyncCompile: !!deps.asyncCompile, onReady: handleShadersReady };
   const wavesGL = createWavesGL(deps.canvas, ownOpts), fieldsGL = createFieldsGL(deps.canvas, ownOpts);
@@ -333,6 +336,13 @@ export function createFluidLoop(deps) {
   /** What a picture shows in the place of the fluid's own piece while a slider moves (fluid-loop-slide.js): a word of its frame, or none. */
   function slideShown() { const slide = domain.slideNow(); return slide ? { slide } : null; }
 
+  /** The engine's canvas gets the size of the picture that comes. First of all, for that is a question to the card (fluid-gl-canvas.js); and not while the picture waits for its programs, and the one of before stands. */
+  function fitCanvas() {
+    if (standsIn() || (fluidGL.isShadersReady && !fluidGL.isShadersReady())) return;
+    const disc = deps.getDisc(), { width: W, height: H } = disc.rect(), dpr = density(), isStrip = loop.fluidDomain.kind === 'E' && !!disc.scaleE && !!deps.getTorusCell?.();
+    fluidGL.fitAhead({ ...(isStrip ? rasterBox({ W, dpr }) : { W, H }), dpr, tier: tierNow() });
+  }
+
   // The Fluid, the Jets, and the ink over the Clocks (`clocksOver`): what the pencil laid since the last frame, the exposure,
   // how fast the picture moves, the engine's step by all of that, and the picture.
   function renderFluid(stepSec, pace, frameMotion, clocksOver) {
@@ -344,6 +354,7 @@ export function createFluidLoop(deps) {
     const m = deps.getModel();
     const disc = deps.getDisc();
     const pic = picToDomMatrix(m, loop.fluidDomain);
+    fitCanvas();
     paint.pickStep(false);
     paint.stepHeldPaint(pic);
     paint.flushPaintMoves();
@@ -360,7 +371,7 @@ export function createFluidLoop(deps) {
     const movingTouch = !playing && !painting && !!(frameMotion && frameMotion.movingTouch);
     measureMotion(stepSec, prevZoom, curZoom, movingTouch);
     const { px60 } = motionOut, { motionAlpha } = envOut;
-    const tier = typeof deps.getTier === 'function' ? deps.getTier() : 0;
+    const tier = tierNow();
     // (two fingers that have only paused are not through with their zoom: the Jets' window of finer ink waits for its end)
     const pinched = !!(frameMotion && frameMotion.pinched);
     const swipeFast = !zooming && !playing && !painting && !!(frameMotion && (frameMotion.movingTouch || frameMotion.swiping));
@@ -408,6 +419,8 @@ export function createFluidLoop(deps) {
     if ((!isFluidPrint() && !(clocksOver && isInked())) || !loop.fluidDomain || !engineLive()) return false;
     if (!deps.isShown2()) return false;
     domain.countSlack();
+    // (before a piece of this surface goes over to lie about another place, too, as on the way back to the Pattern. The picture of another surface may have to wait)
+    if (domain.isOfNow()) fitCanvas();
     // (what a pencil draws lies on the piece of now, and so does what another view shows)
     ensureFluidDomain(true, null, (paint.isDown() && domain.isRebuilding()) || domain.isOtherView() ? { force: true } : null);
     if (!loop.fluidDomain) return false;
@@ -433,7 +446,7 @@ export function createFluidLoop(deps) {
       const disc = deps.getDisc ? deps.getDisc() : null;
       step.run(1 / 60, { dyeOnly: false, syncSeed: true });
       paint.syncPaintShine(readRealNow());
-      fluidGL.render(buildRenderOpts(box.width, box.height, dpr, picToDomMatrix(m, loop.fluidDomain), disc && Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: clocksOver, seeding: false }));
+      fluidGL.render(buildRenderOpts(box.width, box.height, dpr, picToDomMatrix(m, loop.fluidDomain), disc && Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: clocksOver, seeding: false, isShot: true }));
       loop.fluidNeedsRender = false;
     }
     fluidGL.redraw();

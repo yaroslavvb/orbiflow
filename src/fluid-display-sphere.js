@@ -318,7 +318,7 @@ export function renderSphericalBranch(ctx, frame) {
   // the picture
   // (the shock filter of a stopped picture goes by the finer of the two inks, as ever)
   beginScene(ctx, frame, sphereOut, Math.min(parentGridS.centerPpt, preGridS.centerPpt));
-  F.targetFbo = sceneOf(sphereOut);
+  F.targetFbo = sceneOf(ctx, sphereOut);
   // (at rest the window hides a part of the ball's own picture wholly, a quarter of a flat map and nearly all of a globe that is near: that part is not painted)
   F.cover = !shut && sphereChildOn && sphereZoomGL?.isActive() ? sphereZoomGL.covers({ motionAlpha: frame.mAlphaR, nTaps: frame.nTaps, activePlay: !!frame.playing, open: frame.shutOpen }) : null;
   const ok = paintSphere(ctx, frame, F);

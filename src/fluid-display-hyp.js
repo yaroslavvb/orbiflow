@@ -191,7 +191,7 @@ export function renderHyperbolicBranch(ctx, frame, out) {
   const paints = !isUhp || F.meshYMax > 0;
   if (paints) mipHypDye(ctx, frame, F);
   beginTwoDBloomScene(ctx, frame, out, true, preGridH.centerPpt);
-  F.mainOutFbo = sceneFboOf(out);
+  F.mainOutFbo = sceneFboOf(ctx, out);
   if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, F);
 
   frame.uhpPeriod = null;

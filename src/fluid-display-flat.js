@@ -233,7 +233,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   mipFlatDye(ctx, frame, F);
   beginTwoDBloomScene(ctx, frame, out, !!(currentDomain.frieze || currentDomain.rosette || euclidChartId !== PLANE_ID || frame.overlay), fidelityGridE.centerPpt);
   F.skipSymFold = !!(flag('fluid.fusePasses') && !currentDomain.frieze);
-  F.mainOutFbo = sceneFboOf(out);
+  F.mainOutFbo = sceneFboOf(ctx, out);
   if (out.shockActive && out.shockPassRef) out.shockVelFn = () => paintShockVelocity(ctx, frame, out, F.pose);
   const flow = measureFlatFlow(ctx, frame, Vi);
   try {
