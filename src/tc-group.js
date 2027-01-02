@@ -447,9 +447,10 @@ export function solvedRows(rows, k, n) {
 /**
  * The offsets nearest to `d` that fit the rows: as few generators changed as can be (none, one, two, …). `fixed`: a
  * generator whose offset in `d` must stand (−1: none must). Null where a fixed offset cannot stand at all.
- * `most`: beyond this many changes the search takes the first that fits, without counting.
+ * `most`: beyond this many changes the search takes the first that fits, without counting. `own`: how many of them are generators. What stands behind those follows from them
+ * (tc-kernel.js, withSlides): it does not count, and stays where it is if that costs no generator more.
  */
-export function offsetsNear(rows, d, n, fixed = -1, most = 4) {
+export function offsetsNear(rows, d, n, fixed = -1, most = 4, own = d.length) {
   const k = d.length, want = d.map((x) => mod(x || 0, n));
   if (offsetsFit(rows, want, n)) return want;
   const S = solvedRows(rows, k, n), t = new Array(k).fill(0);
@@ -465,12 +466,13 @@ export function offsetsNear(rows, d, n, fixed = -1, most = 4) {
     if (j < 0) return true;
     const step = n / S[j][j], f = first(j);
     if (mod(want[j] - f, step) === 0) { t[j] = want[j]; if (go(j - 1, left)) return true; }
-    if (j === fixed || left <= 0) return false;
+    const cost = j < own ? 1 : 0;
+    if (j === fixed || left < cost) return false;
     for (let u = 0; u < S[j][j]; u++) {
       const v = f + u * step;
       if (v === want[j]) continue;
       t[j] = v;
-      if (go(j - 1, left - 1)) return true;
+      if (go(j - 1, left - cost)) return true;
     }
     return false;
   };
@@ -534,6 +536,51 @@ export function permCycleGroups(p) {
 }
 /** A permutation in cycles, colours counted from 1: "(1 2)(3 4 5)", or "e". */
 export const permCycles = (p) => permCycleGroups(p).map((cyc) => '(' + cyc.map((j) => j + 1).join(' ') + ')').join('') || 'e';
+
+/**
+ * The table of an action, filled in as far as the relations force it: `count` rows, one for each color, and two columns for each generator, where it takes the color and where that comes from (-1: not known yet). `words`: the
+ * relations as such columns, the last letter of each first. Whether nothing speaks against the table.
+ */
+// Walk a relator forward and backward. A single missing arrow is forced.
+// Forward and inverse columns make every completed generator a bijection.
+export function propagate(table, width, count, words) {
+  let altered;
+  do {
+    altered = false;
+    for (const word of words) for (let c = 0; c < count; c++) {
+      let i = 0, j = word.length - 1, a = c, b = c;
+      while (i <= j && table[a * width + word[i]] >= 0) a = table[a * width + word[i++]];
+      while (j >= i && table[b * width + (word[j] ^ 1)] >= 0) b = table[b * width + (word[j--] ^ 1)];
+      if (i > j && a !== b) return false;
+      if (i === j) {
+        table[a * width + word[i]] = b;
+        table[b * width + (word[i] ^ 1)] = a;
+        altered = true;
+      }
+    }
+  } while (altered);
+  return true;
+}
+
+/**
+ * Permutations of n colors, one for each of k generators, that keep the relations `words` (propagate) and have generator `gen` at p; null where there are none, or none within `most` tries. Where nothing speaks against it a
+ * generator does to a color what `near` has it do.
+ */
+export function permsWith(words, k, n, gen, p, near, most = 1000) {
+  const width = 2 * k, put = (table, c, g, to) => { table[c * width + 2 * g] = to; table[to * width + 2 * g + 1] = c; return table; };
+  let left = most;
+  const fill = (table) => {
+    if (--left < 0 || !propagate(table, width, n, words)) return null;
+    const at = table.findIndex((to, i) => to < 0 && i % 2 === 0), c = Math.floor(at / width), g = (at % width) / 2;
+    if (at < 0) return Array.from({ length: k }, (_, j) => Array.from({ length: n }, (_, i) => table[i * width + 2 * j]));
+    for (const to of [near[g][c], ...permId(n).filter((x) => x !== near[g][c])]) {
+      const got = table[to * width + 2 * g + 1] < 0 ? fill(put(table.slice(), c, g, to)) : null;
+      if (got || left < 0) return got;
+    }
+    return null;
+  };
+  return fill(p.reduce((table, to, c) => put(table, c, gen, to), new Int8Array(n * width).fill(-1)));
+}
 
 /**
  * What each element of a ball becomes under the map that sends generator i to the pair { p: a permutation, t: a
