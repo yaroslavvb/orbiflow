@@ -16,6 +16,7 @@ import { euclidChartsFor, euclidSubtype } from '../src/euclid-chart.js';
 import { baseFluidDomain, buildFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { makeModel } from '../src/model.js';
 import { tcTurnings } from '../src/tc-kernel.js';
+import { TIME_PARTS } from '../src/tc-open.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { turnFor } from '../src/tc-turn.js';
 
@@ -118,14 +119,14 @@ test('the film is as fine as the picture that is shown and no finer, and that on
   }
 });
 
-/** How long and how wide the pieces are that a reversal makes of the catalogue's flat surfaces: every way in which their generators can turn time round, with some offsets in halves, thirds, quarters, sixths and twelfths of the period. Each shape once, with one assignment that has it, and the charts that bend it. */
+/** How long and how wide the pieces are that a reversal makes of the catalogue's flat surfaces: every way in which their generators can turn time round, with some offsets in every part of the period that the card offers, and with a single step of one of them, which makes the longest (∗2222 in twelfths is twelve times as long as wide). Each shape once, with one assignment that has it, and the charts that bend it. */
 function bentPieces() {
   const shapes = new Map();
   for (const { cat, ascii } of FAMOUS.entries) {
     if (!['wallpapers', 'friezes', 'rosettes'].includes(cat)) continue;
     const m = makeModel(ascii), base = baseFluidDomain(m), sig = tcSigOf(m), charts = euclidChartsFor(euclidSubtype(m)).filter((chart) => chart !== 'plane'); if (!base) continue;
-    for (const rev of tcTurnings(base).list.filter((r) => r.some(Boolean))) for (const n of [2, 3, 4, 6, 12]) for (let j = 0; j < 4; j++) {
-      let x = Math.floor((j * n ** rev.length) / 4); const said = `t${n}.${rev.map((r) => { const v = x % n; x = Math.floor(x / n); return (r ? 'r' : '') + v; }).join('.')}`;
+    for (const rev of tcTurnings(base).list.filter((r) => r.some(Boolean))) for (const n of TIME_PARTS) for (const offsets of [...[0, 1, 2, 3].map((j) => Math.floor((j * n ** rev.length) / 4)), ...rev.map((_, i) => n ** i)]) {
+      let x = offsets; const said = `t${n}.${rev.map((r) => { const v = x % n; x = Math.floor(x / n); return (r ? 'r' : '') + v; }).join('.')}`;
       tcClear(); tcSet({ ...tcParse(said), sig }); const d = buildFluidDomain(m); if (!turnFor(d)) continue;
       const long = [Math.hypot(...d.e1), Math.hypot(...d.e2)], key = `${long.map((v) => v.toFixed(3))}|${charts}`;
       if (!shapes.has(key)) shapes.set(key, { name: `${ascii} ${said}`, long, charts, domain: { kind: 'E', rosette: d.rosette, frieze: d.frieze, e1: d.e1, e2: d.e2 } });
@@ -138,7 +139,7 @@ function bentPieces() {
 test('on every chart that bends the plane the picture of a film lies as the piece does, whatever a reversal makes of it: with as many texels as a square had there neither way of it is much coarser than the other, and it is as fine as the film where these are enough', () => {
   // (until Thu 31 Dec 2026 it was a square: of ∗2222 in sixths of a period, 2.83 long and 16.97 wide, it had 283 texels to a unit one way and 47 the other, where the film has 120. Every edge across that way had a comb of teeth, on Riemann's sphere, the inverted plane, the projective disc and a strip's ring)
   const pieces = bentPieces(), of = (long) => Math.max(...long) / Math.min(...long), seen = new Set(); let laid = 0;
-  assert.ok(pieces.length >= 24 && pieces.some(({ long }) => of(long) > 5.9) && pieces.filter(({ long }) => of(long) > 1.3).length >= 14, pieces.map(({ name, long }) => `${name}: ${long.map((x) => x.toFixed(2))}`).join('; '));
+  assert.ok(pieces.length >= 40 && pieces.some(({ long }) => of(long) > 11.9) && pieces.filter(({ long }) => of(long) > 1.3).length >= 30, pieces.map(({ name, long }) => `${name}: ${long.map((x) => x.toFixed(2))}`).join('; '));
   for (const { long, charts } of pieces) if (of(long) > 1.3) for (const chart of charts) seen.add(chart);
   assert.deepEqual([...seen].sort(), ['inverted', 'proj', 'riemann', 'ring'], 'long pieces are shown on all four');
   for (const [device, { dev: its }] of Object.entries(DEVICES)) for (const { name, long, charts, domain } of pieces) for (const chart of charts) for (const level of [0, 1, 2]) for (const near of [false, true]) {
@@ -150,7 +151,8 @@ test('on every chart that bends the plane the picture of a film lies as the piec
     // (neither way coarser than the film; or, where it has more than they are, than as many texels are laid evenly. His laptop alone, whose film does not go by the view, has a sixth fewer where a square took three readings of the film a place, and these take nine)
     const even = Math.sqrt(many / (long[0] * long[1])), less = its.vast && Math.min(...film) <= 1.024 * square[0] ? 0.9 : 0.97;
     for (const [i, n] of [a, b].entries()) assert.ok(n > less * Math.min(fine[i], even, 2048 / Math.max(...long)), `${what}: ${n.toFixed(0)} texels to a unit, and the film has ${fine[i].toFixed(0)} cells`);
-    if (short > 128) { assert.ok(Math.min(a, b) > 0.97 * Math.max(a, b), `${what}: ${a.toFixed(0)} texels to a unit along, and ${b.toFixed(0)} up`); assert.ok(area(shown) <= (its.vast ? 1.05 : 1.01) * many, `${what}: ${square} in a square`); }
+    // (the sides of the film go by sixteens, and on his laptop the picture goes by those)
+    if (short > 128) { assert.ok(Math.min(a, b) > (1 - Math.max(0.03, 16 / short)) * Math.max(a, b), `${what}: ${a.toFixed(0)} texels to a unit along, and ${b.toFixed(0)} up`); assert.ok(area(shown) <= (its.vast ? 1.05 : 1.01) * many, `${what}: ${square} in a square`); }
     if (of(long) < 1.001) assert.deepEqual(shown, square, what);
     laid++;
   }

@@ -5,7 +5,7 @@ import { tcClear, tcParse, tcSet } from '../../../src/tc-store.js';
 
 // ---- Whether the edges of the Jets' film are straight whichever way of the piece they cross ("Time + Color" with a time reversal), read off the Jets' own picture.
 //
-// "Time + Color" makes a piece up to six times as long as it is wide. Until Thu 31 Dec 2026 the picture of its film was a square on every chart that bends the plane, so it had six times as many texels to a unit one way as the other, and every edge that ran across the long way had
+// "Time + Color" makes a piece many times as long as it is wide, six in sixths of a period. Until Thu 31 Dec 2026 the picture of its film was a square on every chart that bends the plane, so it had as many times the texels to a unit one way as the other, and every edge that ran across the long way had
 // teeth like a comb's. How wide the edges are says nothing of that. So each edge is followed here, and what is left of its line by a smooth one is told: that of the edges which cross the long way, and that of the edges which run along it.
 
 /** So many px an edge is followed to either side, and so far beside it there is another colour. (A tooth is up to twenty px long: over sixteen to either side many looked like a bend) */

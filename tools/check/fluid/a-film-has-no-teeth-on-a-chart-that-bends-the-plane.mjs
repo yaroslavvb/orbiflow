@@ -6,7 +6,7 @@ import { teethOn } from '../helpers/turn-teeth.mjs';
 // His words, Sat 19 Dec 2026: "I want to avoid blur and keep edges sharp". Under his ∗2222, 2222 and ∗∞∞ with time turned round, on Riemann's sphere and on a strip's ring, every edge that ran across the long way of the piece had teeth like a comb's (found on Thu 31 Dec 2026, in what his
 // laptop had reported of the week before).
 //
-// What it was. "Time + Color" makes the piece of such a surface up to six times as long as it is wide, and on every chart that bends the plane the picture of its film was a square: of the 120 cells that the film of ∗2222 has to a unit it showed 283 one way and 47 the other. What it is now: the picture lies as the
+// What it was. "Time + Color" makes the piece of such a surface many times as long as it is wide, six in sixths of a period, and on every chart that bends the plane the picture of its film was a square: of the 120 cells that the film of ∗2222 has to a unit it showed 283 one way and 47 the other. What it is now: the picture lies as the
 // piece does (src/plan-film.js, shownSides). By the numbers test/plan-film.test.js has the whole class, and test/film-on-charts.test.js the edges as a zoom's window draws them; this sees them in the page's own picture. How wide an edge is says nothing of teeth (turn-teeth.mjs has the measure).
 //
 // The list (principle 0): two pieces six times as long as wide, on the inverted plane and on the projective disc, each at rest and stopped. On an M4 and a T4, as what they are and as a small card and his laptop's, an edge that crosses the long way was 0.30 to 0.38 px off a smooth line on the first, and is 0.16 to 0.17 now; on the

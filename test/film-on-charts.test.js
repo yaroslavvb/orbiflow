@@ -1,6 +1,6 @@
 // film-on-charts.test.js — what is seen of a film ("Time + Color" with a time reversal, the Jets) where a chart bends the plane: Riemann's sphere, the inverted plane, the projective disc, a strip's ring.
 //
-// "Time + Color" makes a piece up to six times as long as it is wide, and until Thu 31 Dec 2026 the picture of its film was a square on these charts: every edge that ran across the long way had teeth like a comb's. By the numbers the whole class stands in
+// "Time + Color" makes a piece many times as long as it is wide, six in sixths of a period, and until Thu 31 Dec 2026 the picture of its film was a square on these charts: every edge that ran across the long way had teeth like a comb's. By the numbers the whole class stands in
 // test/plan-film.test.js; here the edges themselves are looked at, as a zoom's window draws them. The shaders' own text is run (_glsl.js), and the page's engine on a card that keeps what it is told (_fluid-card.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';

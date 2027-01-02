@@ -100,7 +100,7 @@ export function shownSides(dev, { need = null, long = [1, 1], ink, film, near = 
 const ONCE = 1.024;
 /**
  * On a chart that bends the plane the same piece lies large here and small there, and no number says what the screen asks for. So the picture has as many texels as the fluid's own ink, a square of `side`, or as a frame may walk (`texels`); and they lie as the piece does, `long` = [along, up], each as long as it is wide on the
- * surface. Until Thu 31 Dec 2026 they lay in a square whatever the shape of the piece, and "Time + Color" makes one up to six times as long as it is wide: of ∗2222 in sixths of a period the film has 120 cells to a unit, and the picture had 283 one way and 47 the other. Every edge that ran across that way had teeth like a comb's.
+ * surface. Until Thu 31 Dec 2026 they lay in a square whatever the shape of the piece, and "Time + Color" makes one many times as long as it is wide, six in sixths of a period and twelve in twelfths: of ∗2222 in sixths the film has 120 cells to a unit, and the picture had 283 one way and 47 the other. Every edge that ran across that way had teeth like a comb's.
  *
  * On one of the largest cards the film does not go by the view, and a place of a picture that is coarser than it both ways is nine readings of it and not three. The square had all of the film across a long piece, and so three. So such a piece has all of the film both ways where that is as many texels, as ∗2222 in sixths has it and
  * his strip on its ring, and else a sixth fewer of them than the square, as 2222 in sixths has it. With as many texels a frame of that took a T4 a seventh longer than with the square, and with all of the film, a quarter more of them, a tenth.
