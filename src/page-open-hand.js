@@ -289,8 +289,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     if (kappaOf() < 0 || isFrieze(m) || isRosette(m) || !unfoldsOnto(ask.activeChart()) || !isPlain({ ...now, deep: disc.placed().deep }) || !standsAsItOpens(m, UNMOVED)) return;
     const by = print().toMiddle(m.kind === 'H' && opensAmid(m.st) && standsAsItOpens(m));
     if (!by) return;
-    // (it is no travel to the meters, as in `put`)
-    if (!sameView(by, I3)) { parts.camera.carryBy(by); parts.loop.camAcc.resetFidelity(); }
+    // (it is no travel to the meters, as in `put`. And where the copies are not alike the one that opens is the one that the Pattern is told from: so that stays, as far off as it lies now, or another one would open. Until the last build before it was
+    // live ooo and oo ended 4.7 and 3.5 aside from behind under Time + Color)
+    if (!sameView(by, I3)) { parts.camera.carryBy(by); if (print().alike !== true) { parts.pane.nameAgain({ ...now, view: mul(by, now.view) }); tcStandAgain(m.st, now.stood); } parts.loop.camAcc.resetFidelity(); }
     led = { ...now, m, by, at: m.st.view.slice(), alike: print().alike };
   }
   /** The side that the eye sees is the one to open; and with Unfold up the Pattern stands for it. (Asked as all of it is made, as the page opens, as Unfold comes up and as a hand has turned the figure: page-print.js, page-guests.js) */
