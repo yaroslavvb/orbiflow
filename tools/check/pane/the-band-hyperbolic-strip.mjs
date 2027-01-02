@@ -1,6 +1,7 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest, settled, state } from '../harness.mjs';
 import { pct } from '../helpers/pct.mjs';
+import { printsOn } from '../helpers/prints-on.mjs';
 import { stepped } from '../helpers/stepped.mjs';
 
 // ---- the band, the fourth chart of the hyperbolic plane (src/chart.js, src/band-line.js; the units: test/band.test.js)
@@ -46,7 +47,7 @@ section(`${BAND_NOTE}: every print is drawn on the band, at rest, while the pict
   // fills in the jagged edge completely", and 16:40, of the black strip under the half-plane)
   for (const [device, sigs] of [['ipad-chrome', ['3333', 'of']], ['laptop', ['3333']], ['pixel-10', ['of']]]) for (const sig of sigs) {
     const { ctx, page } = await stepped(`k=${sig}&chart=band&print=chain&marks=0`, device), prints = await page.evaluate(() => window.orbiflow.state().prints);
-    for (const print of prints) {
+    for (const print of printsOn(sig, prints)) {
       const r = await page.evaluate(async (print) => {
         const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|fields|waves|draw/.test(print), LIN = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         const put = async (chart) => { if (fn.state().chart !== chart) fn.setChart(chart); fn.setPrint(print); await S.breathe(); await S.frames(flows ? 150 : 50); await S.breathe(); if (print === 'clocks') { fn.clocks(1.5); await S.frames(10); }
