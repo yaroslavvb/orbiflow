@@ -3,8 +3,9 @@
 // Until Thu 31 Dec 2026 a lost picture was laid to the page's script wherever a slow frame stood near it, whatever that frame had done:
 // 304 of the 466 that his Pixel 10 lost from 28 to 30 Dec, and script had been at work in some twenty. And 73 of the 91 that began
 // late did not say what had held them, for the words stood with the picture after. So the monitor (vsync.js) keeps here, in rings:
-//   when the draw of each picture began and ended, by the page's loop;
-//   what of the page's own was still at work as a frame was due that began late: the draw before it, and the page's queue (loop.js);
+//   when the draw of each picture began and ended, whichever of the page's loops drew it;
+//   what of the page's own was still at work as a frame was due that began late: the draw before it, and the page's queue (loop.js, which
+//   knows when it was due in WebKit too, where a frame says only when it began);
 //   how long the card's line was as a picture was begun, where that was longer than a picture's time;
 //   when a program was linked, or a target was made.
 // A picture that is in time costs three of these numbers, and no object. What they come to is worked out where a loss is told, and
