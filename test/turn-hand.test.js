@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { patternUnder } from './_pattern-hand.js';
-import { FIXED_STOPS, HOLDS, PULLS, asksForTurn, drawnTo } from '../src/turn-hand.js';
+import { FIXED_STOPS, HOLDS, PULLS, asksForTurn, drawnTo, wentRound } from '../src/turn-hand.js';
 import { wrapTurn } from '../src/gl-math.js';
 
 const DEG = Math.PI / 180, KEYS = [['Shift', { shiftKey: true }], ['Cmd', { metaKey: true }]], SHIFT = KEYS[0][1];
@@ -101,6 +101,26 @@ test('a fast hand feels nothing of the stops, and one that comes to rest near on
     assert.ok(long > 5 && long < 25 && Math.max(...glide.slice(2)) < 0.8 * DEG, `${sig} on ${chart}: it is at the stop after ${long} pictures, by ${deg(Math.max(...glide.slice(2)))} degrees a picture at the most`);
     lift(); S.frames(10); assert.ok(Math.abs(S.turned - by) < 1e-6);
   }
+});
+
+test('how far round a hand goes, drawn straight from one place to another: out of the circle the angle between the two, in it no faster than on it, and in so many steps the same as in one', () => {
+  const R = 48, at = (r, a) => [r * Math.cos(a), r * Math.sin(a)], steps = (a, b, n) => Array.from({ length: n }, (_, i) => wentRound(a.map((v, k) => v + ((b[k] - v) * i) / n), a.map((v, k) => v + ((b[k] - v) * (i + 1)) / n), R)), sum = (all) => all.reduce((s, v) => s + v, 0);
+  for (let i = 0; i < 60; i++) { const a = i / 9, b = a + Math.sin(i) * 1.2, r = 80 + 3 * i; assert.ok(Math.abs(wentRound(at(r, a), at(r, b), R) - (b - a)) < 1e-12, `outside: ${a} to ${b}`); }
+  for (let i = 0; i < 200; i++) {
+    const a = at(20 + ((37 * i) % 180), i), b = at(10 + ((53 * i) % 190), 1.7 * i), long = Math.hypot(a[0] - b[0], a[1] - b[1]), many = steps(a, b, 64);
+    assert.ok(Math.abs(sum(many) - wentRound(a, b, R)) < 1e-9, `${i}: ${sum(many)} in steps, ${wentRound(a, b, R)} in one`); assert.ok(Math.max(...many.map(Math.abs)) <= (1 + 1e-9) * (long / 64 / R), `${i}: faster than on the circle`);
+  }
+  assert.equal(wentRound([3, 4], [3, 4], R), 0); assert.ok(Math.abs(wentRound([-200, 0], [200, 0], R)) < 1e-12, 'straight through the middle it goes no way round');
+});
+
+test('on every chart a hand that goes by close beside the middle, or through it, turns the picture no faster than on a circle of 48 px round that. (Nine px beside it, 12 px a picture, it went 45 degrees in one, and straight through it 96: until Fri 1 Jan 2027)', () => {
+  const said = [], more = { pointerType: 'mouse', ...SHIFT };
+  for (const [sig, chart] of TURNED) for (const [px, past] of [[12, 9], [12, 0], [24, 3], [6, 20]]) {
+    const S = turnable(sig, chart), [x, y] = middleOf(S); let was = 0, most = 0;
+    S.say('pointerdown', 1, [x - 198, y - past], more); S.frames(); for (let u = -198 + px; u <= 198; u += px) { S.say('pointermove', 1, [x + u, y - past], more); S.frames(); most = Math.max(most, Math.abs(S.turned - was)); was = S.turned; }
+    if (!(most <= 1.15 * (px / 48) + 2 * DEG)) said.push(`${sig} on ${chart}, ${px} px a picture and ${past} beside the middle: ${deg(most)} degrees in one, where the circle has ${deg(px / 48)}`);
+  }
+  assert.deepEqual(said, []);
 });
 
 test('a hand that is lifted in the middle of a glide leaves the picture to end it, and one that comes down stops it where it is', () => {

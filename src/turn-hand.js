@@ -19,11 +19,24 @@ export const FIXED_STOPS = Object.freeze([0, 45, 60, 90, 120, 135, 180, 225, 240
 const SLOW = 40 * DEG / 1000, FAST = 120 * DEG / 1000, PACE_TAU = 60, GRIP_MS = 120;
 /** How long a step of the hand takes to come through, ms: as in a drag that slides the picture (pattern-gestures.js, DRAG_TAU); and the sign of a stop to come and to go (turn-sign.js). */
 const HAND_TAU = 22, GLOW_TAU = 50;
-/** What is left of it when it is less than this is made at once, radians; and so near to the middle, px, a pointer has no bearing. */
-const REST = 1e-5, LEAST_R = 8;
+/** What is left of it when it is less than this is made at once, radians; and the circle about the middle, px, inside of which a hand turns the picture no faster than on it (wentRound). */
+const REST = 1e-5, HOLE = 48;
 
 /** Does this press ask for a turn: a finger, a pencil or the main button, with Shift or Cmd held and neither Control nor Alt? */
 export const asksForTurn = (ev) => !!ev && !ev.ctrlKey && !ev.altKey && (pressHolds(ev, 'shift') || pressHolds(ev, 'meta')) && !(ev.pointerType === 'mouse' && ev.button !== 0);
+
+/**
+ * How far round a middle a hand goes, radians, as a clock goes, that is drawn straight from one place to another, [x, y], px from there. Out of a circle of `hole` px that is the angle between the two, and what it holds stays under it. Inside of it the hand turns
+ * the picture no faster than on the circle itself, and the less the nearer to the middle it passes; and what it has under it as it comes out is what it holds from there on. (By the angle alone a hand that went by 9 px beside the middle, 12 px a picture, whipped the
+ * picture round by 45 degrees in one, and one that went through it by 96. Until Fri 1 Jan 2027)
+ */
+export function wentRound([x0, y0], [x1, y1], hole) {
+  const dx = x1 - x0, dy = y1 - y0, far = x0 * x0 + y0 * y0, long = dx * dx + dy * dy, goes = x0 * dx + y0 * dy, past = x0 * dy - y0 * dx;
+  if (!(long > 0)) return 0;
+  // (from which part of the way to which it is in the circle)
+  const cuts = goes * goes - long * (far - hole * hole), half = cuts > 0 ? Math.sqrt(cuts) : 0, enters = cuts > 0 ? clamp((-goes - half) / long, 0, 1) : 1, leaves = cuts > 0 ? clamp((half - goes) / long, 0, 1) : 1, rest = 1 - leaves;
+  return Math.atan2(enters * past, far + enters * goes) + (leaves > enters ? (past * (leaves - enters)) / (hole * hole) : 0) + Math.atan2(rest * past, far + 2 * leaves * goes + leaves * leaves * long + rest * (goes + leaves * long));
+}
 
 /** How far from a stop the picture stands, radians, when the hand is `d` from it: at the stop up to HOLDS, with the hand from PULLS on, and evenly between the two, where it comes to the hand's own pace. */
 export function drawnTo(d) {
@@ -40,13 +53,14 @@ function nearestStop(turn, stops) {
 
 /** The hand of one pane. Its places are px of the pane, its turns radians, anticlockwise on the screen. */
 export function createTurnHand() {
-  let id = null, mid = [0, 0], spot = [0, 0], bearing = NaN;
+  let id = null, mid = [0, 0], spot = [0, 0];
   let hand = 0, seen = 0, shown = 0;          // how far round the hand is; how much of that has come through; and how far round the picture is
   let want = 0, pace = 0, grip = 0;           // how much further a stop would have the picture; how fast the hand goes; and how much of the stop is felt
   let ask = () => null, stops = null, from = 0;   // whom the stops are asked of, what they are, and how far round the picture was when they were asked for
   let near = null, glow = 0, lit = 0;             // the stop that the picture is at or near, how strongly that is shown, and how strongly it is to be
-  let onRing = null;                              // how far round a hand goes there that has a ring, as a clock goes: in its hole that holds nothing (hand-chart.js, roundBy)
-  const drop = () => { id = null; bearing = NaN; hand = seen = shown = want = pace = grip = from = glow = lit = 0; stops = near = null; };
+  const aboutMid = (x0, y0, x1, y1) => wentRound([x0 - mid[0], y0 - mid[1]], [x1 - mid[0], y1 - mid[1]], HOLE);
+  let goesRound = aboutMid;                       // how far round the hand goes from px to px, as a clock goes. (A ring has a hole of its own, in which a hand holds nothing: hand-chart.js, roundBy)
+  const drop = () => { id = null; hand = seen = shown = want = pace = grip = from = glow = lit = 0; stops = near = null; };
   // (a hand begins, and goes on by other stops, as one that is too fast to feel them: a picture that stands a degree beside one glides there with the next steps, and does not leap)
   const asks = () => { hand += shown - seen; seen = from = shown; want = grip = 0; pace = FAST; stops = ask(); if (!stops?.length) { stops = FIXED_STOPS; from = 0; } };
   const H = {
@@ -57,18 +71,9 @@ export function createTurnHand() {
     /** Where the pointer is, and what the picture is turned about. */
     at: () => spot, middle: () => mid,
     /** turnStops(): the stops from how the picture stands now (turn-stops.js); none: the fixed ones. They are asked for as the hand comes down, where the picture stands still as yet: for a surface new to the page it takes some ms. */
-    take(ev, place, middle, turnStops, roundBy = null) { drop(); id = ev.pointerId; mid = middle; spot = place; ask = turnStops; onRing = roundBy; asks(); H.goes(place); },
-    goes(place) {
-      const was = spot;
-      spot = place;
-      if (onRing) { hand -= onRing(...was, ...place); return; }
-      const [dx, dy] = [place[0] - mid[0], mid[1] - place[1]];
-      if (Math.hypot(dx, dy) < LEAST_R) return;
-      const now = Math.atan2(dy, dx);
-      if (!Number.isNaN(bearing)) hand += wrapTurn(now - bearing);
-      bearing = now;
-    },
-    lifts() { id = null; bearing = NaN; lit = 0; },
+    take(ev, place, middle, turnStops, roundBy = null) { drop(); id = ev.pointerId; mid = middle; spot = place; ask = turnStops; goesRound = roundBy ?? aboutMid; asks(); },
+    goes(place) { hand -= goesRound(...spot, ...place); spot = place; },
+    lifts() { id = null; lit = 0; },
     drop,
     /** Something else has moved the picture: the stops are asked for again as the hand goes on. */
     anew() { stops = near = null; glow = lit = 0; },
