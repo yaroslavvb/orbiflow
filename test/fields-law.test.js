@@ -105,11 +105,11 @@ test('in the picture a copy shows what the piece shows, in its own colors, as mu
   const sh = shader(FIELD_FS.E);
   for (const [sig, law] of [...LAWS, ...STEPS]) for (const { id, look } of EQUATIONS) {
     const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: id, size: 1, shape: null }), { piece: P, inks, K, shows } = set, w = 32, h = 32;
-    const tones = (dark, p) => Array.from({ length: 8 }, (_, c) => toneOf(look, dark, inks[p ? p[c] ?? c : c] ?? { a: [0, 0, 0], b: [0, 0, 0] }));
+    const tones = (dark, p) => Array.from({ length: 8 }, (_, c) => toneOf(look, dark, inks[p ? p[c] ?? c : c] ?? { a: [0, 0, 0], b: [0, 0, 0] }, K));
     for (const dark of [1, 0]) {
       sh.set({
         ...toldOf(set, !!dark), uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5],
-        uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2), uSpread: () => [0.35, 0.3, 0.35, 0.8],
+        uKinds: kindsOf(P), uKindCount: P.N, uField: anyFields(w, h, shows, 1), uSlope: anyFields(w, h, shows, 2), uSpread: () => [0.35, 0.3, 0.35, 0.8], uRest: () => [0.2, 0, 0, 0],
       });
       const shown = (z, kind, phase, p = null) => { sh.set({ uPhase: [Math.cos(phase), Math.sin(phase)], uTone: tones(!!dark, p) }); return sh.call('shown', z, kind, 1e-4, 1, 1, 1); };
       let off = 0, lit = 0, late = 0;
@@ -227,6 +227,8 @@ test('over a center that the crests go round about the Pool\'s light goes out, i
     const centers = sources.filter((s) => s.kind === 'cone' && !s.tip), dims = centers.map(({ x }) => { const [a, b] = placeOf(P.kind, x); let most = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (map[4 * (j * w + i) + 3] > 0.5 && Math.hypot(x0 + (i + 0.5) * dx - a, y0 + (j + 0.5) * dx - b) < 1.5 * dx) most = Math.max(most, dimAt(i, j)); return most; });
     assert.equal(dims.filter((v) => v > 0.9).length, out, `${sig} ${law}: ${dims.map((v) => v.toFixed(2)).join()} of the light is out over its centers`);
     assert.ok(dims.every((v) => v > 0.9 || v < 0.05), `${sig} ${law}: ${dims}`);
+    // (and the card is asked how far it is out there where it is so anywhere, and of no other surface)
+    assert.equal(set.begin.rests, pins.some((v, i) => i % 4 === 3 && v > 0), `${sig} ${law}`);
     // (and a texel beside the piece has as much of it as its home; no wider than half a wave all told)
     let off = 0, dark = 0, all = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = 4 * (j * w + i), c = map[o + 3]; if (c > 0.5) { all++; if (dimAt(i, j) > 0.5) dark++; } else if (c > -0.5) { const p = Math.round(map[o]), q = Math.round(map[o + 1]); if (map[4 * (q * w + p) + 3] > 0.5) off = Math.max(off, Math.abs(dimAt(i, j) - dimAt(p, q))); } }
     assert.ok(off < 0.12, `${sig} ${law}: beside the piece ${off.toFixed(2)} more or less than at home`); assert.ok(out || sig === '23i' || dark === 0); assert.ok(dark / all < 0.35, `${sig} ${law}: ${(100 * dark / all).toFixed(0)} % of the piece`); assert.ok(wave > 0);

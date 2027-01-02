@@ -243,7 +243,7 @@ function aboutTips(P, sources, { w, h, x0, y0, dx }, each) {
  * copy whose time runs backwards are of the other way (field-equations.js). `much`: how strong a stir is, 1 where it does not say. `pins`: the stir, and how much more than elsewhere the water loses there at a step (or, below nothing, how much it is smoothed: aboutTips): down a cusp or a funnel, where the texels are too few for a wave, or the
  * piece is one or two of them wide and they tell one another, it runs out as on a beach; and how much its light is dimmed there, for by its second slope so few texels tell a wave badly, and the walls
  * showed as spokes. (Without the first the water of a cusp between two mirrors rose without end.) And its light goes out over a center that the crests go round about, ROUND: what stirs the water there bends it far more than any wave does, and where a beat
- * moves the colors on each such center was a white star with a dark hole in every petal.
+ * moves the colors on each such center was a white star with a dark hole in every petal. `rests`: is the light dimmed anywhere?
  */
 export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, sources }) {
   const { w, h, x0, y0, dx, map } = G, { kind, kinds } = P, W = w * tiles * ways, pins = new Float32Array(4 * W * h), seen = [];
@@ -267,8 +267,8 @@ export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, source
     const z = placeOf(kind, x), far = ((3 * ROUND * wide) / unitAt(kind, z[0] ** 2 + z[1] ** 2)) * (kind === 'E' ? 1 : 1.6), from = (c, o) => Math.max(0, Math.floor((c - far - o) / dx)), to = (c, o, most) => Math.min(most, Math.ceil((c + far - o) / dx));
     for (let j = from(z[1], y0); j < to(z[1], y0, h); j++) for (let i = from(z[0], x0); i < to(z[0], x0, w); i++) { const q = pointOf(kind, x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx), d = q ? farOf(kind, q, x) / (ROUND * wide) : 9; if (d < 3) out[j * w + i] = Math.max(out[j * w + i], Math.exp(-0.5 * d * d)); }
   }
-  const upHorn = P.hasIdeal ? hornsOf(P, sources, dx) : null, inTip = tipsOf(P, sources, dx), inStrait = straitsOf(P, dx);
-  if (upHorn || inTip || inStrait || rounds.length) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+  const upHorn = P.hasIdeal ? hornsOf(P, sources, dx) : null, inTip = tipsOf(P, sources, dx), inStrait = straitsOf(P, dx), rests = !!(upHorn || inTip || inStrait || rounds.length);
+  if (rests) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const a = x0 + (i + 0.5) * dx, b = y0 + (j + 0.5) * dx, x = map[4 * (j * w + i) + 3] < 0 ? null : pointOf(kind, a, b);
     if (!x) continue;
     const up = Math.max(upHorn?.(x) ?? 0, inTip?.(x) ?? 0, inStrait?.(x, unitAt(kind, a * a + b * b) * dx) ?? 0), many = wave / (unitAt(kind, a * a + b * b) * dx), lost = 0.02 * clamp(9 - many, 0, 8) + 0.05 * up, dim = Math.max(clamp((10 - many) / 5, 0, 1), up, out[j * w + i]);
@@ -278,7 +278,7 @@ export function stirOf(P, stirs, G, { wave, wide, tiles, ways, sides = 1, source
     const i = n % w, j = (n - i) / w;
     for (let t = 0; t < tiles * ways; t++) { const o = 4 * (j * W + t * w + i) + 2; if (pins[o] <= CALM * much) pins[o] = Math.min(pins[o] > 0 ? Infinity : pins[o], -CALM * much); }
   });
-  return { start: new Float32Array(4 * W * h), pins };
+  return { start: new Float32Array(4 * W * h), pins, rests };
 }
 
 /** The texels of the piece itself, by their numbers. */
