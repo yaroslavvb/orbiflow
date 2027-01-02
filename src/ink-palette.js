@@ -12,6 +12,8 @@ export const JET_INKS = [
   { name: 'rose',      a: [0.96, 0.22, 0.50], b: [1.00, 0.56, 0.68] },
   { name: 'lime',      a: [0.52, 0.76, 0.06], b: [0.82, 0.92, 0.30] },
 ];
+/** An ink as a swatch shows it: between its two tones, nearer the second. */
+export const swatchOf = ({ a, b }) => [0, 1, 2].map((i) => Math.min(1, 0.35 * a[i] + 0.65 * b[i]));
 
 /**
  * The inks of a colouring of n colours ("Time + Color"), by their numbers in JET_INKS: as far apart round the wheel

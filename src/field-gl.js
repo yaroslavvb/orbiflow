@@ -33,8 +33,10 @@ function stateKind(gl) {
 const PROGRAMS = { ...STEPS_FS, ...READ_FS };
 const into = (name) => (name in STEPS_FS || name === 'move' || name === 'crest' ? stateKind : (gl) => [softKind(gl), softKind(gl)]);
 /** Which of them each way of working needs, and how many passes a step of it has. */
-const NEEDS = { plain: ['plain', 'soft', 'move'], crystal: ['ahead', 'grow', 'wall', 'soft', 'move'], pool: ['swell', 'wall', 'power', 'crest', 'bend', 'move'], states: [] };
+const NEEDS = { plain: ['plain', 'soft', 'move'], crystal: ['ahead', 'grow', 'wall', 'soft', 'move'], pool: ['swell', 'wall', 'power', 'crest', 'bend', 'spread', 'move'], states: [] };
 const PASSES_OF = { plain: 1, crystal: 4, pool: 2 };
+/** The least power of two that is no less than n. The last of the smaller copies of a picture with such sides is its mean; of any other a card takes them from a part of it. On an M4 the last copy of 122 by 122 came from a few texels beside the middle: where the Pool's water is low there all of it was taken for low, and its light was a thicket. */
+const twosOf = (n) => 2 ** Math.ceil(Math.log2(n));
 
 /**
  * The fields on the context `gl`.
@@ -45,7 +47,7 @@ const PASSES_OF = { plain: 1, crystal: 4, pool: 2 };
  */
 export function createField(gl) {
   const P = {}, vao = gl.createVertexArray(), state = stateKind(gl), soft = softKind(gl), isWhole = state.internal === gl.RGBA32F;
-  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, stamp = '', starts = '', states = null, owed = 0, born = null, piece = null, of = '';      // (of: the equation that it has. The loop's set is one object, and says another as soon as it is pressed)
+  let T = null, set = null, left = 0, taken = 0, since = 0, ease = 1, pace = null, isSoft = false, deep = null, stamp = '', starts = '', states = null, owed = 0, born = null, piece = null, of = '';      // (deep: how deep the Pool's floor lay when its light was asked how far it is spread. of: the equation that it has. The loop's set is one object, and says another as soon as it is pressed)
 
   const table = (data, w, h, internal = gl.RGBA32F, format = gl.RGBA) => { const tex = gl.createTexture(); bindTex2D(gl, tex, 0); gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data); setTexParams(gl, gl.TEXTURE_2D, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE); return tex; };
   function target(w, h, kind, count, filter) {
@@ -101,7 +103,7 @@ export function createField(gl) {
     const { grid, tiles, ways, by } = next, first = goesOn || next.begin?.start !== null ? next.begin : next.make(grid, true), { w, h } = grid, was = T, W = w * tiles * ways, S = w * next.shows, isWater = by === 'pool', pins = first?.pins;
     T = {
       w, h, grid, state: by === 'states' ? null : pair(W, h, state, 1, gl.NEAREST), other: by === 'crystal' ? pair(W, h, state, 1, gl.NEAREST) : null, soft: target(S, h, soft, 2, gl.LINEAR),
-      power: isWater ? target(w, h, soft, 2, gl.LINEAR_MIPMAP_NEAREST) : null, crest: isWater ? pair(S, h, state, 1, gl.NEAREST) : null,
+      power: isWater ? target(twosOf(w), twosOf(h), soft, 2, gl.LINEAR_MIPMAP_NEAREST) : null, crest: isWater ? pair(S, h, state, 1, gl.NEAREST) : null,
       map: table(grid.map, w, h), pins: table(pins ?? new Float32Array(4), pins ? W : 1, pins ? h : 1), kinds: was?.kinds ?? null, times: was?.times ?? null,
     };
     if (goesOn && was) {
@@ -148,19 +150,28 @@ export function createField(gl) {
   }
   /** What the picture reads. */
   function soften() {
-    if (isSoft) return;
+    const isWater = set.by === 'pool';
+    if (isSoft && !(isWater && deep !== set.extra[0])) return;
+    const isSame = isSoft;
     isSoft = true;
     if (states) { states.picture(); put(T.soft.tex[0], T.soft.w, T.h, states.at); end(); return; }
     begin();
     bindTex2D(gl, T.state.read.tex[0], 1);
-    if (set.by === 'pool') {
+    if (isWater && !isSame) {
       pass('power', T.power);
       T.power.tex.forEach((tex, i) => { bindTex2D(gl, tex, 5 + i); gl.generateMipmap(gl.TEXTURE_2D); });
       pass('crest', T.crest.write); T.crest.swap();
       // (how it bends beside a wall is told by what lies over that, and by the second slope a hair is much: there it is what it is at home, to the last)
       for (let i = 0; i < FILLS; i++) { bindTex2D(gl, T.crest.read.tex[0], 1); pass('wall', T.crest.write, (u) => { gl.uniform3i(u.uTiles, T.w, set.tiles, set.sides); gl.uniform1i(u.uBacks, 1); gl.uniform4fv(u.uNum, set.num.map((v, k) => (k === 7 ? -0.8 : v))); }); T.crest.swap(); }
       bindTex2D(gl, T.crest.read.tex[0], 1); pass('bend', T.soft);
-    } else pass('soft', T.soft);
+    } else if (!isWater) pass('soft', T.soft);
+    // (and how far its light is spread then: in the pictures that had how strong the waves are, which nothing asks for any more)
+    if (isWater) {
+      deep = set.extra[0];
+      bindTex2D(gl, T.soft.tex[0], 1); bindTex2D(gl, T.soft.tex[1], 4);
+      pass('spread', T.power, (u) => { gl.uniform2i(u.uLit, set.used, set.piece.beats); gl.uniform2f(u.uExtra, deep, 0); });
+      bindTex2D(gl, T.power.tex[0], 5); gl.generateMipmap(gl.TEXTURE_2D);
+    }
     end();
   }
   /** So many steps go into this picture, `sec` after the last. */
@@ -193,7 +204,7 @@ export function createField(gl) {
     bind(u, unit = 0) {
       const { w, h, grid: { x0, y0, dx } } = T, { piece: { N, lat }, kind } = set;
       gl.uniform1i(u.uField, bindTex2D(gl, T.soft.tex[0], unit)); gl.uniform1i(u.uSlope, bindTex2D(gl, T.soft.tex[1], unit + 1));
-      gl.uniform1i(u.uKinds, bindTex2D(gl, T.kinds, unit + 2)); gl.uniform1i(u.uTimes, bindTex2D(gl, T.times, unit + 3));
+      gl.uniform1i(u.uKinds, bindTex2D(gl, T.kinds, unit + 2)); gl.uniform1i(u.uTimes, bindTex2D(gl, T.times, unit + 3)); gl.uniform1i(u.uSpread, bindTex2D(gl, (T.power ?? T.soft).tex[0], unit + 4));
       gl.uniform4f(u.uGrid, x0, y0, dx, kind === 'H' ? -1 : kind === 'S' ? 1 : 0); gl.uniform2f(u.uCells, w, h); gl.uniform1f(u.uAcross, set.shows); gl.uniform1i(u.uKindCount, N);
       if (u.uRound) gl.uniform2i(u.uRound, lat ? lat.pa.length : 0, lat && !lat.frieze ? lat.pb.length : 0);
       gl.activeTexture(gl.TEXTURE0);

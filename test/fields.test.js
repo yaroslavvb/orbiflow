@@ -254,7 +254,8 @@ test('the tone of the far copies is that of the colors that are there, and of no
   for (const { id: equation } of EQUATIONS) for (const dark of [true, false]) {
     const set = buildFields(model, base, tc, { equation, size: 1, shape: null });
     assert.deepEqual(evenTone(loud(set, [0]), dark), evenTone(set, dark), `${equation}: a color that no copy has tells in it`);
-    assert.notDeepEqual(evenTone(loud(set, [1, 2, 3]), dark), evenTone(set, dark), `${equation}: the one that every copy has does not`);
+    // (the Pool's is the still water's, which has none of them: test/fields-picture.test.js)
+    if (equation !== 'pool') assert.notDeepEqual(evenTone(loud(set, [1, 2, 3]), dark), evenTone(set, dark), `${equation}: the one that every copy has does not`);
   }
 });
 

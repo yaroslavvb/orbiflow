@@ -28,6 +28,17 @@ export function srgbChanToLin(c) {
 /** And back. */
 export const linChanToSrgb = (l) => (l <= 0.0031308 ? 12.92 * l : 1.055 * l ** (1 / 2.4) - 0.055);
 
+/** A stored color, [r, g, b] in [0, 1], in OKLab: how light it is to the eye, and its hue as a way out of gray and how far it goes that way. */
+export function labOf(rgb) {
+  const [r, g, b] = rgb.map(srgbChanToLin), [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+/** And back, cut off at what a screen has (field-look.js, fromLab). */
+export function rgbOfLab([L, a, b]) {
+  const [l, m, s] = [L + 0.3963377774 * a + 0.2158037573 * b, L - 0.1055613458 * a - 0.0638541728 * b, L - 0.0894841775 * a - 1.291485548 * b].map((v) => v ** 3);
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map((v) => linChanToSrgb(Math.min(1, Math.max(0, v))));
+}
+
 /** The light a shutter averages, of a stored value in [0, 1]: gl-utils.js, SHUTTER_LIGHT_GLSL. */
 export const lightIn = (c) => { const x = Math.max(c, 0); return x * (x * (0.305306011 * x + 0.682171111) + 0.012522878); };
 /** And the stored value of such a light: lightIn's own inverse. */

@@ -29,7 +29,7 @@ function card() {
 const stepsOf = (set) => { const { field, give } = card(); give(set); field.take(set); return field.told().left; };
 const count = (list, name) => list.filter((n) => n === name).length;
 /** The passes that only read the state for the picture. */
-const READS = ['soft', 'power', 'crest', 'bend'];
+const READS = ['soft', 'power', 'crest', 'bend', 'spread'];
 
 test('the programs of an equation can be asked for before anybody has pressed the print, and are asked for once', () => {
   for (const id of EQUATION_IDS) {
@@ -142,8 +142,11 @@ test('a slider goes on from what is there: another size lays the state over, a n
   assert.equal(field.told().left, tighter.heals);
   const pool = setOf('pool');
   give(pool); field.take(pool); field.step({ whole: true }); did();
+  // (how deep the pool is, is the picture's to say; but how far its light is spread at that Depth is asked anew, once, and the water is as it was)
   field.take(setOf('pool', { shape: 0.7 }, pool)); field.step({ goesOn: true });
-  assert.deepEqual(did(), [], 'how deep the pool is, is the picture\'s to say');
+  assert.deepEqual(did(), ['spread']);
+  field.step({ goesOn: true }); field.step({});
+  assert.deepEqual(did(), []);
   assert.equal(field.isForming(), false);
 });
 
@@ -152,9 +155,24 @@ test('what is read off the state is read once for each state', () => {
   give(set); field.take(set); did();
   field.step({ goesOn: true });
   const first = did();
-  for (const name of ['power', 'crest', 'bend']) assert.equal(count(first, name), 1);
+  for (const name of ['power', 'crest', 'bend', 'spread']) assert.equal(count(first, name), 1);
   field.step({}); field.step({});
   assert.deepEqual(did().filter((n) => READS.includes(n)), []);
+});
+
+test('the mean that the card has of the water is that of the whole grid, whatever its sides are', () => {
+  // (a card makes each smaller copy of a picture of two texels by two of the one before, and leaves out the last of an odd row. So on an M4 the last copy of 122 by 122 was the middle's alone: where a law leaves the water low there, all of it was taken
+  // for low, and on ∗442 with three colors and mirrors that cost half a beat it was lit as if it stood four times as high. Seen Sat 2 Jan 2027, as the Pool was made calm)
+  const last = (of, w, h) => { let a = Array.from({ length: w * h }, (_, n) => of(n % w, Math.floor(n / w))); while (w > 1 || h > 1) { const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), was = a, at = (i, j) => was[Math.min(h - 1, j) * w + Math.min(w - 1, i)]; a = Array.from({ length: W * H }, (_, n) => { const i = 2 * (n % W), j = 2 * Math.floor(n / W); return (at(i, j) + at(i + 1, j) + at(i, j + 1) + at(i + 1, j + 1)) / 4; }); w = W; h = H; } return a[0]; };
+  for (const sig of ['632', '*442', '23i', '*532', '222f']) {
+    const { gl, field, give } = card(), m = makeModel(parseSignature(sig)), set = carryFields(null, buildFields(m, baseFluidDomain(m), null, { equation: 'pool', size: 1, shape: null })), { w, h, map } = set.grid, drew = {}, draw = gl.drawArrays;
+    let name = '', view = null; const use = gl.useProgram;
+    gl.useProgram = (p) => { name = p.name; use(p); }; gl.viewport = (x, y, ...size) => { view = size; }; gl.drawArrays = () => { drew[name] = view; draw(); };
+    give(set); field.take(set); field.step({ whole: true });
+    const own = (i, j) => (i < w && j < h && map[4 * (j * w + i) + 3] > 0.5 ? 1 : 0), high = (i, j) => own(i, j) * ((i / w - 0.5) ** 2 + (j / h - 0.5) ** 2), [W, H] = drew.power;
+    let all = 0, n = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { all += high(i, j); n += own(i, j); }
+    const is = last(high, W, H) / last(own, W, H); assert.ok(Math.abs(is / (all / n) - 1) < 1e-6, `${sig}, ${w} by ${h}: ${(is / (all / n)).toFixed(2)} of it, from a picture of ${W} by ${H}`);
+  }
 });
 
 test('under a slider the Quantum goes on from the states that are there: its picture is never the spots that it began from', () => {

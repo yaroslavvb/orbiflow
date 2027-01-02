@@ -80,8 +80,8 @@ section('past 16 times a moving picture is the mean of the sharp ones that it we
     [`k=3333&chart=klein&print=weave&${RIM}`, 28, 'slide', 14], [`k=3333&chart=klein&print=quotient&${RIM}`, 28, 'zoom', -4], ['k=3333&chart=uhp&print=weave&z=8', 28, 'slide', 14], ['k=2224&chart=uhp&print=quotient&z=8', 28, 'zoom', 4],
     ['k=2224&chart=band&print=quotient&z=8', 28, 'slide', 14], ['k=2224&chart=band&print=quotient&z=8', 28, 'zoom', -4], [`k=3333&chart=disc&print=clocks&${RIM}`, 28, 'zoom', 4], [`k=*642&chart=disc&print=pebbles&${FAR}`, 1e4, 'slide', 14], [`k=3333&chart=disc&print=kagome&${FAR}`, 1e4, 'zoom', 4],
     [`k=2224&chart=disc&print=jets&${RIM}`, 28, 'zoom', -4],
-    // (the Waves, where the soft end of their exposure sets in, and with the whole of it: pixel-shutter.js)
-    [`k=3333&chart=disc&print=fields&${RIM}`, 28, 'slide', 14], [`k=3333&chart=disc&print=fields&${RIM}`, 28, 'slide', 40], [`k=3333&chart=klein&print=fields&${RIM}`, 28, 'zoom', -4], ['k=3333&chart=uhp&print=fields&z=8', 28, 'slide', 14],
+    // (the Waves, where the soft end of their exposure sets in, and with the whole of it: pixel-shutter.js. In the half plane with the whole of it alone: so near the Pool's calm water is next to even, and 14 px of it are 0.4 % away from their own mean, a step or two of the 255)
+    [`k=3333&chart=disc&print=fields&${RIM}`, 28, 'slide', 14], [`k=3333&chart=disc&print=fields&${RIM}`, 28, 'slide', 40], [`k=3333&chart=klein&print=fields&${RIM}`, 28, 'zoom', -4], ['k=3333&chart=uhp&print=fields&z=8', 28, 'slide', 40],
   ]) {
     const a = Math.PI / 6, way = does === 'zoom' ? [does, 0, px] : [does, -px * Math.cos(a), px * Math.sin(a)], stand = () => page.evaluate((a) => window.__deep.stand(...a), [hash + rest, zoom]), go = () => page.evaluate((a) => window.__deep.go(...a), way);
     // (a flick is averaged from the pictures before it too, by a program that the first of them asks for: chain-gl-kept.js. It comes under that very hand, in the fifth picture or the sixth, and the first picture that is made with it has none before it: 3.6 of 9.6 off. So the hand has gone that way once)

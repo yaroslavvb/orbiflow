@@ -2,7 +2,7 @@
 // in a word or three and as a small diagram, a permutation as its cycles, a colour as the Jets draw it.
 
 import { permId, gcd } from './tc-group.js';
-import { tcInk } from './jets.js';
+import { swatchOf, tcInk } from './ink-palette.js';
 import { genIconHtml } from './gen-chip.js';
 import { KIND_WORDS, manyOf } from './gen-names.js';
 
@@ -104,7 +104,4 @@ export function parseCycles(text, n) {
 }
 
 /** The colour number c of n, as the Jets draw it, for a swatch. */
-export function inkCss(n, c) {
-  const k = tcInk(n, c), mix = (i) => Math.round(255 * Math.min(1, 0.35 * k.a[i] + 0.65 * k.b[i]));
-  return `rgb(${mix(0)},${mix(1)},${mix(2)})`;
-}
+export const inkCss = (n, c) => `rgb(${swatchOf(tcInk(n, c)).map((v) => Math.round(255 * v)).join()})`;
