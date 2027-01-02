@@ -43,11 +43,12 @@ const MAX_SPLATS = 16;
 /** The cell the window shows, as the shaders are told it: its kind (0 a wallpaper's, 1 a strip's, 2 a rosette's), its lattice and its symmetries. */
 function createFlatCell(gl) {
   const symM = new Float32Array(12 * 4), symT = new Float32Array(12 * 2), symA = new Float32Array(12 * 4);
-  let kind = 0, symCount = 1, rosette = [0, 0], inv = [1, 0, 0, 1], e1 = [1, 0], e2 = [0, 1], domCenter = [0.5, 0.5];
+  let kind = 0, symCount = 1, turns = 1, rosette = [0, 0], inv = [1, 0, 0, 1], e1 = [1, 0], e2 = [0, 1], domCenter = [0.5, 0.5];
   return {
     load(domain) {
       const syms = domain.syms || [{ M: [1, 0, 0, 1], t: [0, 0], A: [1, 0, 0, 1] }];
       symCount = Math.min(12, Math.max(1, syms.length));
+      turns = Math.min(12, syms.filter(({ A }) => A[0] * A[3] > A[1] * A[2]).length);
       for (let k = 0; k < 12; k++) {
         const s = k < symCount ? syms[k] : syms[0];
         symM.set(s.M, k * 4);
@@ -80,12 +81,17 @@ function createFlatCell(gl) {
       gl.uniform2fv(u.uSymT, symT);
       gl.uniform4fv(u.uSymA, symA);
     },
-    /** What reads the piece's own ink (inkRes by inkRes) at a place of the window. */
-    bindForInk(u, inkRes) {
+    /** What reads the piece's own ink (inkRes by inkRes) at a place of the window, whose corner is at x, y and whose side is `side`. */
+    bindForInk(u, inkRes, x, y, side) {
       gl.uniform4f(u.uInv, inv[0], inv[1], inv[2], inv[3]);
       gl.uniform1f(u.uParentRes, inkRes);
       gl.uniform1i(u.uDomainType, kind);
       gl.uniform2f(u.uRosette, rosette[0], rosette[1]);
+      if (kind !== 2) return;
+      // (all of a rosette's petals are carried as one where the window has them whole: onePetal, fluid-flat-zoom-shaders.js. The turns stand before the mirrors in the list: rosetteSyms, fluid-domain-flat.js)
+      const lo = (0.5 - rosette[0]) / inv[0], hi = (0.5 + rosette[0]) / inv[0];
+      gl.uniform1i(u.uTurns, Math.max(x, y) <= lo && Math.min(x, y) + side >= hi ? turns : 1);
+      gl.uniform4fv(u.uSymM, symM);
     },
     /** The steps of the cell that bring a place of the plane near to where that lies. A strip and a rosette stay where they are. */
     stepsTo(x, y) {
@@ -423,14 +429,14 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
         bindDyeAdvectExtra: (u, anchored) => {
           gl.uniform1i(u.uParentDye, parentDyeTex.attach(2));
           bindWindow(u);
-          cell.bindForInk(u, parentDyeRes);
+          cell.bindForInk(u, parentDyeRes, originX, originY, span);
           if (anchored) setUniform1fIf(gl, u.uParentCrisp, parentCrisp);
         },
         bindDyeMacCormackExtra: (u) => {
           gl.uniform1i(u.uParentDye, parentDyeTex.attach(3));
           rt.setUniform2i(u.uSize, DYE_RES, DYE_RES);
           bindWindow(u);
-          cell.bindForInk(u, parentDyeRes);
+          cell.bindForInk(u, parentDyeRes, originX, originY, span);
           setUniform1fIf(gl, u.uParentCrisp, parentCrisp);
         },
       });

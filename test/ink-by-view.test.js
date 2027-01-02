@@ -175,11 +175,12 @@ test('a zoom opens the window of finer ink where it is the finer of the two, and
   for (const [id, gpuClass] of [['ipad-chrome', 'tablet_high'], ['laptop', 'desktop_high'], ['pixel-10', 'mobile_mid']]) {
     const { viewport: { width, height }, dpr, touch } = pick(id)[0], on = desk(width, height, dpr, { touch, gpuClass });
     try {
-      for (const chart of ['disc', 'log', 'band']) for (const sig of some) {
-        const frame = on.open(sig, chart);
+      // (and a rosette, with mirrors and without: on a Pixel 10 it opens with such a window)
+      for (const [chart, sigs] of [['disc', some], ['log', some], ['band', some], ['plane', ['*5•', '4•']]]) for (const sig of sigs) {
+        const frame = on.open(sig, chart), isOpen = () => { const q = on.f.stats(); return q.hypZoomActive || q.zoomActive; };
         for (const zoom of [1.4, 3]) {
-          let got = null; for (let i = 0; i < 40; i++) { got = frame(zoom); if (i === 5 && !on.f.stats().hypZoomActive) break; }
-          if (on.f.stats().hypZoomActive) open++; else shut++;
+          let got = null; for (let i = 0; i < 40; i++) { got = frame(zoom); if (i === 5 && !isOpen()) break; }
+          if (isOpen()) open++; else shut++;
           assert.ok(got.worstPpt <= 1.03 * got.parentWorstPpt, `${sig} in ${chart} at ${zoom} on ${id}: ${got.worstPpt.toFixed(2)} px to a texel is shown, and the piece's own ink has ${got.parentWorstPpt.toFixed(2)}`);
         }
       }

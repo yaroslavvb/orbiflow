@@ -336,14 +336,14 @@ const onceRound = (m) => (m.uniforms === WIN_UNIFORMS_GLSL ? `
 // besides, and `anchorBody` the anchor's lines, buildDyeAnchorBlock, which stand under `anchorIf` where there is one)
 const SEEP_UNIFORMS = 'uniform float uSeepRate;\nuniform float uSeepCap;\n';
 
-// (alone, it is held to the piece's ink too, uAnchorParent, and reads its own sharp; as the first of two it reads plainly, for the second mends that)
-function buildZoomAdvectDyeFS(m, { glsl, parentSampler, dyeUniforms, anchorIf, anchorBody }) {
+// (alone, it is held to the piece's ink too, uAnchorParent, and reads its own sharp; as the first of two it reads plainly, for the second mends that: `sharpIf`. `homeward`: lines that bring a texel's place, `uv`, to the copy of it that the ink is carried at)
+function buildZoomAdvectDyeFS(m, { glsl, parentSampler, dyeUniforms, homeward, sharpIf, anchorIf, anchorBody }) {
   return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform float uDt;\n${m.extent}uniform float uDissip;\nuniform int uAnchorParent;\n${SEEP_UNIFORMS}${dyeUniforms}out vec4 o;\n${glsl}${inkAtGLSL('1.0 / uTexelSize')}void main() {
-  vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;${onceRound(m)}
+  vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;${onceRound(m)}${homeward}
 ${m.trace}
   vec2 v0 = texture(uVelocity, uv).xy;
 ${rk2TraceGLSL(m)}
-  vec4 cur = clamp(uDissip * (uAnchorParent != 0 ? inkAt(uvOut) : texture(uDye, uvOut)), vec4(0.0), vec4(1.0));
+  vec4 cur = clamp(uDissip * (${sharpIf} ? inkAt(uvOut) : texture(uDye, uvOut)), vec4(0.0), vec4(1.0));
   if (uAnchorParent != 0${anchorIf ? ` && ${anchorIf}` : ''}) {\n${anchorBody('uDye')}${cameIn(m)}\n  }
   o = cur;
 }`;
@@ -440,10 +440,10 @@ export function buildZoomCoreShaders({
   commonGlsl = '', extraVorticityGlsl = '', extraDyeGlsl = '', lamFn = null, winUniforms = false, sizeUniform = 'int uRes', damped = true,
   parentSampler = 'sampler2D uParentDye', extraVorticityUniforms = '', coordInit = '', parentVelBlock = '',
   flowRefExpr = 'max(length(vel), length(parentVel))', cascadeBody = '', hasParentVel = true,
-  postMask = '', lazyNeighbors = false, dyeUniforms = '', anchorIf = '', anchorBody = '',
+  postMask = '', lazyNeighbors = false, dyeUniforms = '', homeward = '', sharpIf = 'uAnchorParent != 0', anchorIf = '', anchorBody = '',
 }) {
   const m = windowMetric(lamFn, winUniforms);
-  const dyeParts = { glsl: commonGlsl + extraDyeGlsl, parentSampler, dyeUniforms, anchorIf, anchorBody, sizeUniform };
+  const dyeParts = { glsl: commonGlsl + extraDyeGlsl, parentSampler, dyeUniforms, homeward, sharpIf, anchorIf, anchorBody, sizeUniform };
   return {
     curl: buildZoomCurlFS(m, commonGlsl),
     vorticity: buildZoomVorticityCascadeFS({

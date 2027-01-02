@@ -31,6 +31,8 @@ const picture = (a, isRound) => {
   const at = isRound ? (i) => a[mod(i, N)] : (i) => a[clamp(i, 0, N - 1)];
   return Object.assign((uv, lod, isTexel) => { if (isTexel) { const v = at(uv[0]); return [v, v, v, v]; } const x = uv[0] * N - 0.5, i = Math.floor(x), v = at(i) + (x - i) * (at(i + 1) - at(i)); return [v, v, v, v]; }, { size: [N, N] });
 };
+/** A picture of n by n such cells, `a` row by row. */
+const sheet = (a, n) => Object.assign(([s, t]) => { const x = clamp(s * n - 0.5, 0, n - 1), y = clamp(t * n - 0.5, 0, n - 1), i = Math.min(n - 2, Math.floor(x)), j = Math.min(n - 2, Math.floor(y)), f = x - i, g = y - j, k = j * n + i, v = (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + n] * (1 - f) + a[k + n + 1] * f) * g; return [v, v, v, v]; }, { size: [n, n] });
 const still = (v) => Object.assign(() => v, { size: [N, N] }), NOTHING = { uSeepRate: 0, uSeepCap: 0, uSeepReach: 1, uAnchorRate: 0, uDyeLock: 0, uDissip: 1, uDt: 1 }, h = 0.02;
 const PIECE = { ...NOTHING, uRes: N, uFrieze: 0, uFuseSync: 0, uRosette: [0, 0, 0], uHasFunnel: 0, uColorSym: 0, uSheets: 0, uDomCenter: [0, 0], uDomHalf: [h, h], uInv: [1 / N, 0, 0, 1 / N] };
 const WINDOW = { ...NOTHING, uTexelSize: [1 / N, 1 / N], uParentDye: still([0, 0, 0, 0]), uInvSpan: 1 / N, uHalfR: h, uWinMode: 0, uWinCenter: [0, 0], uWinHalf: [h, h], uWinRound: 0, uInkIn: 0, uHasParentDye: 0, uRes: N, uRes2: [N, N], uSize: [N, N], uSpan: N, uOrigin: [0, 0], uDomainType: 0, uInv: [0, 0, 0, 0], uParentRes: N, uParentCrisp: 0 };
@@ -101,11 +103,53 @@ test('where the flow turns there is as much ink after a second as there was, to 
   // the same view is with finer ink, Fri 1 Jan 2027. After two seconds, in an eddy of 60: .91, 1.20 and, for this one, 1.03. A cubic that nothing holds has 1.13 then, for what it takes below nothing at a dark side is cut off)
   const n = 48, steps = 60, turn = (u, v) => [0.7 * Math.sin(Math.PI * u) * Math.cos(Math.PI * v), -0.7 * Math.cos(Math.PI * u) * Math.sin(Math.PI * v)], stream = (x) => clamp(3.5 - Math.abs(x - n / 2), 0, 1), cells = (f) => Float64Array.from({ length: n * n }, (_, k) => f((k % n) + 0.5, Math.floor(k / n) + 0.5));
   const back = (x, y) => { for (let s = 0; s < 4 * steps; s++) { const a = turn(x / n, y / n), b = turn((x - a[0] / 8) / n, (y - a[1] / 8) / n); x -= b[0] / 4; y -= b[1] / 4; } return stream(x); };
-  const ink = (a) => Object.assign(([u, v]) => { const x = clamp(u * n - 0.5, 0, n - 1), y = clamp(v * n - 0.5, 0, n - 1), i = Math.min(n - 2, Math.floor(x)), j = Math.min(n - 2, Math.floor(y)), f = x - i, g = y - j, k = j * n + i, w = (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + n] * (1 - f) + a[k + n + 1] * f) * g; return [w, w, w, w]; }, { size: [n, n] });
+  const ink = (a) => sheet(a, n);
   const { text, set } = PASSES['the piece, flat'], sh = program(text), truth = cells(back), sum = (a) => a.reduce((s, v) => s + v, 0); let a = cells(stream); const was = sum(a);
   for (let k = 0; k < steps; k++) { sh.set({ ...set, uRes: n, uInv: [1 / n, 0, 0, 1 / n], uVelocity: Object.assign(([u, v]) => [...turn(u, v), 0, 0], { size: [n, n] }), uDye: ink(a), ...told(true) }); a = cells((x, y) => sh.run({ gl_FragCoord: [x, y, 0, 1] }).o[0]); }
   const inked = [...a.keys()].filter((k) => a[k] > 0.02 || truth[k] > 0.02), off = sum(inked.map((k) => Math.abs(a[k] - truth[k]))) / inked.length, much = sum(a) / was;
   assert.ok(Math.abs(much - 1) < 0.04 && off < 0.215, `${much.toFixed(3)} of the ink, and off by ${off.toFixed(3)}`);
+});
+
+/** What the flat window's pass over a rosette is told on a phone: the engine's own numbers, a list for each list of the program, and where the rosette's middle is in cells of a window of `n` a side. */
+function toldOver(sig, zoom, n) {
+  const m = makeModel(parseSignature(sig)), piece = buildFluidDomain(m), e = flatEngine('phone'), [W, H] = e.size, picToDom = picToDomMatrix(m, piece);
+  try {
+    e.f.setTuning({ ...JET_LOOKS.glow, multiscale: false }); e.f.setDomain(piece, { preserve: false, burst: false, chart: 'plane' });
+    for (let i = 0; i < 12; i++) { e.f.step(1 / 60, { tier: 0 }); e.wait(16); e.f.render({ W, H, dpr: 2, chart: 'plane', zoom, dark: true, jets: true, picToDom, tier: 0 }); }
+    const { u } = e.draws.filter((d) => ends(d, ZOOM_SHADERS.ZOOM_ADVECT_DYE_FS)).pop(), list = (a, k) => Array.from({ length: a.length / k }, (_, i) => a.slice(k * i, k * i + k));
+    return { told: { ...u, uSymM: list(u.uSymM ?? [], 4), uParentDye: still([1, 1, 1, 1]), uTexelSize: [1 / n, 1 / n], uDt: 1, uDissip: 1, uDyeLock: 0, uAnchorRate: 0, uSeepRate: 0 }, mid: u.uOrigin.map((o) => ((piece.e1[0] / 2 - o) / u.uSpan) * n), cell: u.uSpan / n, petals: piece.rosette.n };
+  } finally { e.restore(); }
+}
+
+test('a rosette\'s petals are one petal in the window too: a dark line down the middle of each, which the flow carries out and presses together, is as dark in the one that stands upright as in the others', () => {
+  // (On a Pixel 10 a rosette opens with such a window, and ∗5• had a line a pixel wide down its upright petal and none in the other four (Sat 2 Jan 2027). A line that goes out along a column is never mixed with the columns beside it, and one that goes aslant is at every step.
+  // Here, with each petal carried by itself, there is .02 or .03 of the ink on that line in the upright one and .21 to .29 in the others; by the plain reading of before .02 or .03 and .53 to .60)
+  const n = 56, FAST = 0.7, FOOT = 8;
+  for (const sig of ['*5•', '*3•', '*6•', '5•']) {
+    const { told: set, mid, cell, petals } = toldOver(sig, 1, n), ways = Array.from({ length: petals }, (_, k) => Math.PI / 2 + (2 * Math.PI * k) / petals), ink = (a) => sheet(a, n);
+    /** A cell's way out along a petal and its distance from that petal's middle, in cells. */
+    const by = (q, a) => { const x = (q % n) + 0.5 - mid[0], y = Math.floor(q / n) + 0.5 - mid[1]; return [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)]; };
+    // (out along the petals and in between them, as fast everywhere: it gathers nowhere, for its stream function is r sin(n a))
+    const flow = Object.assign(([s, t]) => { const w = Math.atan2(t * n - mid[1], s * n - mid[0]), a = petals * (w - Math.PI / 2), o = FAST * cell * Math.cos(a), r = (-FAST * cell * Math.sin(a)) / petals; return [o * Math.cos(w) - r * Math.sin(w), o * Math.sin(w) + r * Math.cos(w), 0, 0]; }, { size: [n, n] });
+    const line = (q) => Math.min(1, ...ways.map((a) => by(q, a)).map(([out, off]) => (out > 0 ? clamp(Math.abs(off) - 0.5, 0, 1) : 1)));
+    const cells = [...Array(n * n).keys()].filter((q) => ways.some((a) => { const [out, off] = by(q, a); return out > 0 && Math.abs(off) < 5; })), foot = cells.filter((q) => Math.hypot(...by(q, 0)) < FOOT);
+    const sh = program(ZOOM_SHADERS.ZOOM_ADVECT_DYE_FS); sh.set({ ...set, uVelocity: flow });
+    let a = Float64Array.from({ length: n * n }, (_, q) => line(q));
+    for (let k = 0; k < 30; k++) { sh.set({ uDye: ink(a) }); const next = a.slice(); for (const q of cells) next[q] = sh.run({ gl_FragCoord: [(q % n) + 0.5, Math.floor(q / n) + 0.5, 0, 1] }).o[3]; for (const q of foot) next[q] = line(q); a = next; }
+    // (the mean along each petal, from where the line comes in to well inside the border)
+    const seen = ways.map((w) => { let sum = 0, all = 0; for (let r = FOOT + 3; r < 0.38 * n; r += 0.5) { sum += ink(a)([(mid[0] + r * Math.cos(w)) / n, (mid[1] + r * Math.sin(w)) / n])[0]; all++; } return sum / all; });
+    assert.ok(Math.max(...seen) - Math.min(...seen) < 20 / 255, `${sig}: on the middles of its petals ${seen.map((v) => v.toFixed(2)).join(', ')} of the ink`);
+  }
+});
+
+test('and where a petal can be carried nowhere aslant, near by, in ∗4• and in ∗•, a dark line on its upright mirror, towards which the flow runs from both sides, fills as soon as it did by the plain reading', () => {
+  // (by the sharp reading a line two cells wide has .70 of its dark after a second and by the plain one .61, where the flow comes nearer by a fiftieth of its way in a step)
+  for (const [sig, zoom] of [['*5•', 3], ['*4•', 3], ['*•', 1]]) {
+    const { told: set, mid, cell } = toldOver(sig, zoom, N), flow = Object.assign(([s]) => [-0.02 * cell * (s * N - mid[0]), 0, 0, 0], { size: [N, N] }), sh = program(ZOOM_SHADERS.ZOOM_ADVECT_DYE_FS);
+    const left = (more) => { let a = Float64Array.from({ length: N }, (_, i) => (Math.abs(i + 0.5 - mid[0]) < 1 ? 0 : 1)); for (let k = 0; k < 60; k++) { sh.set({ ...set, uVelocity: flow, uDye: picture(a), ...more }); a = a.map((v, i) => (Math.abs(i + 0.5 - mid[0]) < 8 ? sh.run({ gl_FragCoord: [i + 0.5, mid[1] + 30.5, 0, 1] }).o[3] : v)); } return a.reduce((dark, v) => dark + 1 - v, 0) / 2; };
+    const now = left(), plain = left({ uAnchorParent: 0 }), sharp = left({ uDomainType: 0 });
+    assert.ok(now < plain + 0.01 && sharp > plain + 0.05, `${sig} at ${zoom}: ${now.toFixed(2)} of the line is left after a second, by the plain reading ${plain.toFixed(2)}, and by the sharp one ${sharp.toFixed(2)}`);
+  }
 });
 
 /** The windows that go along with the camera, by the text that reads their ink over into its new place, `d` cells to the side (a flat window goes by whole cells, and reads nothing). */
@@ -168,7 +212,7 @@ const STATES = {
   'at rest': [{}, false], 'under a slow drag': [{ motionAlpha: 0.1, movingTouch: true, px60: 3 }, true], 'under a quick one': [{ motionAlpha: 0.9, movingTouch: true, swipeFast: true, px60: 40 }, true], 'in a run': [{ motionAlpha: 0.6, swipeFast: true, px60: 25 }, true],
   'under Play': [{ playing: true }, true], 'under a pinch': [{ motionAlpha: 0.5, zooming: true, movingTouch: true }, true], 'under a slider': [{ motionAlpha: 0.3, sliderActive: true }, false], 'on a card that is late': [{}, false, true], 'at rest again': [{}, false],
 };
-const VIEWS = [['*642', 1], ['3333', 3.5], ['23∞', 1], ['oo', 1.3], ['oo', 1, { worn: true }], ['632', 1], ['*442', 5], ['∞∞', 1], ['4•', 1], ['*532', 1], ['432', 5]];
+const VIEWS = [['*642', 1], ['3333', 3.5], ['23∞', 1], ['oo', 1.3], ['oo', 1, { worn: true }], ['632', 1], ['*442', 5], ['∞∞', 1], ['4•', 1], ['*5•', 1], ['*532', 1], ['432', 5]];
 /** The Jets of `sig` on such a screen: { kind, ways: { state: the ways } }. */
 function waysIn(sig, zoom, { worn } = {}, device, tier) {
   const m = makeModel(parseSignature(sig)), piece = buildFluidDomain(m), set = buildJets(m, piece), e = flatEngine(device), [W, H] = e.size, picToDom = picToDomMatrix(m, piece), chart = piece.kind === 'S' ? 'globe' : piece.kind === 'E' ? 'plane' : 'disc', got = {};
