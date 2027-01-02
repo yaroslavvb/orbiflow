@@ -18,16 +18,17 @@ const lit = (P) => P.evaluate(() => {
     const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     for (let i = 3; i < data.length; i += 4) if (data[i] > 40) { ink = true; break; }
   }
-  return { on: !!over.on, type: over.type || '', order: over.mark ? over.mark.order : null, ink };
+  return { on: !!over.on, type: over.type || '', order: over.mark ? over.mark.order : null, ink, at: [...(over.at || []), ...(over.to || [])].map(Math.round).join() };
 });
 const point = async (P, cdp, hand, sel) => {
-  const b = sel ? await P.locator(sel).boundingBox() : null;
+  const b = sel ? await P.locator(sel).boundingBox() : null, was = await lit(P);
   const x = b ? b.x + b.width / 2 : 6, y = b ? b.y + b.height / 2 : 6;
   if (hand === 'pen') await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', pointerType: 'pen', x, y, buttons: 0 });
   else await P.mouse.move(x, y);
   await waitFrames(P, 2);
-  // (a row's generator is made and drawn in the first beat that has time for it, and in the seventh picture at the latest: src/tc-over.js, frame. A card that is busy, with the Jets running, may take all of these)
-  for (let i = 0; i < 8; i++) { const now = await lit(P); if (!now.on || now.type) return now; await waitFrames(P, 1); }
+  // (a row's generator is made and drawn in the first beat that has time for it, and in the seventh picture at the latest: src/tc-over.js, frame. A card that is busy, with the Jets running, may take all of these. Until then the one of the row before stands lit: so another one is waited
+  // for, and none where the pointer has left. Two pictures after it the light was told, whatever it was, until Sat 2 Jan 2027, and on a busy machine that was the row's before)
+  for (let i = 0; i < 12; i++) { const now = await lit(P); if (sel ? now.on && now.type && (now.type !== was.type || now.at !== was.at) : !now.on) return now; await waitFrames(P, 1); }
   return lit(P);
 };
 const turnOf = (r, order) => r.on && r.ink && r.type === 'turn' && r.order === order;

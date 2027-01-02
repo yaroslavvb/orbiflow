@@ -126,7 +126,8 @@ section('his note of Mon 14 Dec 2026, 15:54 (n-1214-155443): under Play, a track
     await ctx.close();
   }
 
-  // 3. Pointer sweep: iPad touch flick on 3333 Disc x4 and laptop mouse flick on 2222 Plane
+  // 3. Pointer sweep: iPad touch flick on 3333 Disc x4 and laptop mouse flick on 2222 Plane. (Each event says when the hand made it, 16 ms after the one before. By the machine's clock, where a busy one takes a tenth of a second over a
+  //    picture or over handing an event on, a flick was a slow drag, which turns no Play: until Sat 2 Jan 2027)
   {
     const { ctx, page: P } = await open(ipad, 'k=3333&print=chain&rate=4&play=1', true, true);
     await waitPlayReady(P);
@@ -138,7 +139,8 @@ section('his note of Mon 14 Dec 2026, 15:54 (n-1214-155443): under Play, a track
       const el = document.elementFromPoint(cx, cy) || c;
       const rad = (deg * Math.PI) / 180, vx = 18 * Math.cos(rad), vy = -18 * Math.sin(rad);
       const fr = () => new Promise((res) => requestAnimationFrame(() => res(0)));
-      const send = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 11, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+      let at = performance.now();
+      const send = (type, x, y) => el.dispatchEvent(Object.defineProperty(new PointerEvent(type, { pointerId: 11, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }), 'timeStamp', { value: (at += 16) }));
       let x = cx - 4 * vx, y = cy - 4 * vy;
       send('pointerdown', x, y);
       for (let i = 0; i < 8; i++) { await fr(); x += vx; y += vy; send('pointermove', x, y); }
@@ -161,13 +163,15 @@ section('his note of Mon 14 Dec 2026, 15:54 (n-1214-155443): under Play, a track
     const box = await P.locator('#c2').boundingBox();
     let x = box.x + box.width / 2 - 40 * Math.cos(rad), y = box.y + box.height / 2 + 40 * Math.sin(rad);
     await P.mouse.move(x, y);
-    await P.mouse.down();
+    const cdp = await ctx.newCDPSession(P); let at = Date.now();
+    const hand = (type) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, timestamp: (at += 16) / 1000 });
+    await hand('mousePressed');
     for (let i = 0; i < 8; i++) {
       x += 18 * Math.cos(rad); y -= 18 * Math.sin(rad);
-      await P.mouse.move(x, y);
+      await hand('mouseMoved');
       await P.waitForTimeout(14);
     }
-    await P.mouse.up();
+    await hand('mouseReleased');
     const res = await watchAfterSwipe(P, 600);
     const err = angApart(want, res.dirDeg);
     ok(res.on && err < 10 && res.dirFlips === 0,
