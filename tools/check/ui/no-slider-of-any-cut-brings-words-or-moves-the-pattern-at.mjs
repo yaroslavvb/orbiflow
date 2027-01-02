@@ -4,7 +4,8 @@ import { section, errors, ok, waitFrames, settled, openBare, state, rest } from 
 section('his words of Fri 11 Dec 2026, 22:00, of the sentence on a waist at the rim ("removed the need to have this message ... so we can get rid of that message"), and of 21:59 ("I want to be able to twist different handles without moving the pattern location"): no slider of any cut brings words or moves the pattern, at the rim or not', async () => {
   const err0 = errors.length;
   // (his rule of Mon 30 Nov 2026, that what stands in the middle of the picture stays under a slider: src/slider-hold.js. A Twist leaves the tile there as it lies. A Length gives it another shape, and what stands by the middle may go
-  // by so much of what the Length does, in the plane's own unit. It went by all of it in half of these until Sun 27 Dec 2026, and goes by .3 at the most)
+  // by so much of what the Length does, in the plane's own unit. It went by all of it in half of these until Sun 27 Dec 2026, and goes by .3 at the most. A cut that the tile in the middle does not touch leaves that tile just
+  // where it is, and what goes lies beyond it: so on ooo, which opens on its middle pair since Fri 1 Jan 2027, and whose handles are all past the cuts of that)
   const STAYS = 0.45;
   // (the handles he spoke of and a third one; the pillow's one cut; five cone points cut twice, since 3333 takes one
   //  cut alone; and 23∞, where nothing can be cut and there is no slider to move)
@@ -29,9 +30,9 @@ section('his words of Fri 11 Dec 2026, 22:00, of the sentence on a waist at the 
       const ids = (await state(P)).cuts.map((c) => c.id), ranges = await P.locator('#cards .card input[type="range"]').count();
       // (what stands by the middle of the picture: the cone points, and of each line its place that is nearest to there; the Lengths and the Twists; the words; which targets are lit)
       const look = () => P.evaluate(() => {
-        const o = window.orbiflow, text = (e) => (document.getElementById(e).textContent || '').replace(/\s+/g, ' ').trim(), { cones, lines } = o.scene();
+        const o = window.orbiflow, { st } = o.model(), text = (e) => (document.getElementById(e).textContent || '').replace(/\s+/g, ' ').trim(), { cones, lines } = o.scene();
         const by = [...cones.map(({ f, p }) => ['f' + f, ...p]), ...lines.map(({ c, n: [a, b, z] }) => [c === undefined ? 'loop' : 'c' + c, ...[z * a, z * b, 1 + z * z].map((v) => v / Math.hypot(1, z))])].filter((q) => q[3] < 4);
-        return { by, cuts: o.state().cuts.map((c) => [c.id, c.len, c.tw]).join(' '), words: text('sub3') + ' / ' + text('status'), gliding: o.state().gliding, lit: [...document.querySelectorAll('#cards .card')].filter((c) => { const k = c.querySelector('.show'); return !!k && k.dataset.far === '1'; }).map((c) => c.dataset.cut).join() };
+        return { by, tile: { cuts: (st.pants?.[st.root] || []).map((e) => String(e.c)), view: [...(st.view || [])] }, cuts: o.state().cuts.map((c) => [c.id, c.len, c.tw]).join(' '), words: text('sub3') + ' / ' + text('status'), gliding: o.state().gliding, lit: [...document.querySelectorAll('#cards .card')].filter((c) => { const k = c.querySelector('.show'); return !!k && k.dataset.far === '1'; }).map((c) => c.dataset.cut).join() };
       });
       let here = 0;
       for (const place of ['as it opens', 'slid aside']) {
@@ -56,15 +57,15 @@ section('his words of Fri 11 Dec 2026, 22:00, of the sentence on a waist at the 
             for (let i = 1; i <= 4; i++) { await P.mouse.move(x + (by * i) / 4, y); await waitFrames(P, 2); }
             const mid = await look();
             await P.mouse.up(); await settled(P); await rest(P);
-            const z = await look(), v1 = await P.inputValue(sel), twists = sel.startsWith('#tw'), { mean, first: nearest } = went(twists ? a.by.filter((q) => q[0] !== 'loop') : a.by, z.by), share = mean / Math.abs(v1 - v0);
+            const z = await look(), v1 = await P.inputValue(sel), twists = sel.startsWith('#tw'), { mean, first: nearest } = went(twists ? a.by.filter((q) => q[0] !== 'loop') : a.by, z.by), share = mean / Math.abs(v1 - v0), beyond = a.tile.cuts.length > 0 && !a.tile.cuts.includes(String(id)) && a.tile.view.every((v, i) => Math.abs(v - z.tile.view[i]) < 1e-9);
             // (the line of a loop that goes over a cut turns as that is twisted: its two ends go two ways)
-            slides++; here++; if (!twists) most = Math.max(most, share);
+            slides++; here++; if (!twists && !beyond) most = Math.max(most, share);
             if (z.lit) lits++; else near++;
             const why = [];
             if (v1 === v0) why.push(`the slider stayed at ${v0}`);
             if (mid.words !== a.words || z.words !== a.words) why.push(`the page says "${(z.words !== a.words ? z : mid).words.slice(0, 160)}" where it said "${a.words.slice(0, 80)}"`);
             if (/at the rim|show nothing|the target|slid/i.test(mid.words + z.words)) why.push(`it speaks of the rim: "${z.words.slice(0, 160)}"`);
-            if (mid.gliding != null || z.gliding != null || !(twists ? nearest < 1e-5 : share < STAYS)) why.push(`the pattern moved: what stands in the middle by ${mean.toFixed(3)}, the nearest by ${nearest.toFixed(3)}, as the slider went from ${v0} to ${v1}`);
+            if (mid.gliding != null || z.gliding != null || !(twists ? nearest < 1e-5 : beyond || share < STAYS)) why.push(`the pattern moved: what stands in the middle by ${mean.toFixed(3)}, the nearest by ${nearest.toFixed(3)}, as the slider went from ${v0} to ${v1}`);
             if (z.lit && z.lit !== String(id)) why.push(`the target of cut ${z.lit} is lit, and cut ${id} was moved`);
             if (why.length) rows.push(`${device.id}, ${sig} ${place}, ${sel}: ${why.join('; ')}`);
           }

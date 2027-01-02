@@ -12,7 +12,8 @@ const HIS = 'k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&print=jets&v=0_1.5360032
 const CASES = [
   ['oo, his view, in two colours', HIS, ['n', 2], [0, 1], 'c2.1.0.0.0', 2, 1, 0],
   ['oo in three colours', HIS, ['n', 3], [0, 1], 'c3.1.0.0.0', 3, 1, 0],
-  ['ooo in two colours', 'k=ooo&print=jets', ['n', 2], [0, 1], 'c2.1.0.0.0.0.0.0', 2, 1, 0],
+  // (with the pair in the middle that the generator belongs to, as ooo opened until Fri 1 Jan 2027: about its middle pair, where it opens now, only 22 of a thousand places are carried to a place in sight)
+  ['ooo in two colours', 'k=ooo&print=jets&v=0_-1.5707963268_0.5554884231_1.5707963268', ['n', 2], [0, 1], 'c2.1.0.0.0.0.0.0', 2, 1, 0],
   ['o33 in three colours', 'k=o33&print=jets', ['n', 3], [0, 1], 'c3.1.0.0', 3, 1, 0],
   ['oo, half a period on a handle', HIS, ['m', 2], [0, 1], 't2.1.0.0.0', 2, 2, 1 / 2],
 ];
