@@ -6,9 +6,16 @@
 // What must hold: it is the same surface, with the same jets; nothing of the ink is lost beside the rows; the fluid goes over to it once, and back before the Pattern is seen; and a card that has no finer ink keeps the piece that it had.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { playApart } from '../tools/lib/page-twin/thread.mjs';
+import { computeViewportPptGrid } from '../src/fluid-ppt.js';
 import { makeModel, parseSignature, refresh, setLen, cutsOf } from '../src/model.js';
 import { apply, dist, inv, mul, toDisc, tx } from '../src/hyp.js';
-import { ABOUT, buildFluidDomain, domainShapeKey, foldPoint, pieceAbout, picToDomMatrix } from '../src/fluid-domain.js';
+import { ABOUT, buildFluidDomain, domainShapeKey, foldPoint, pieceAbout, picToDomMatrix, placeAsItOpens } from '../src/fluid-domain.js';
 import { clipKleinDomain, isCompactExactArea } from '../src/fluid-domain-poly.js';
 import { buildJets, jetPackets } from '../src/jets.js';
 import { ROWS, ROWS_VS, WHOLE, pieceRows } from '../src/fluid-piece-rows.js';
@@ -220,4 +227,30 @@ test('under a slider the piece of each shape lies about the same place, and is s
     for (let i = 0; i < 40; i++) S.picture();
     assert.equal(loop.getDomainKey(), domainShapeKey(m) + ABOUT, 'and the fluid is on that of the last'); assert.ok(loop.getDomain().own && dist(place(loop.getDomain()), from) < 0.25, 'about the same place');
   } finally { S.restore(); }
+});
+
+// (of handles, cross-caps and plain mirrors, which open on the middle of all of their pairs of pants since Sat 2 Jan 2027: tree.js, opensAmid. About its own middle the piece of oooo had 3.2 px of the laptop's screen to a cell at the worst there)
+const AMID = ['ooo', 'oooo', 'ooooo', 'ooooooo', 'oox', 'xxxxx', 'oo*'];
+test('for the Pattern the piece of a surface of three pairs of pants and more lies about the place that it opens on, where that is the middle of them all: the ink is finer all over the picture, and nowhere finer than in the middle', () => {
+  const fine = (m, d) => computeViewportPptGrid(d, 'disc', { W: 1376, H: 838, zoom: 1, uhpAngle: 0, dpr: 2, dyeRes: 1024, maxFoldSteps: 48, ...picToDomMatrix(m, d) });
+  for (const sig of AMID) {
+    const m = makeModel(parseSignature(sig)), C0 = placeAsItOpens(m), piece = pieceAbout(m, C0), own = buildFluidDomain(m), is = fine(m, piece), was = fine(m, own);
+    assert.ok(dist(apply(picToDomMatrix(m, piece).M, [0, 0, 1]), [0, 0, 1]) < 1e-6, `${sig}: the middle of the picture is that of the piece`);
+    assert.ok(is.worstPpt < 0.9 * was.worstPpt && is.worstPpt < 1.55 && is.centerPpt <= is.worstPpt, `${sig}: ${is.worstPpt.toFixed(2)} px to a cell at the worst, for ${was.worstPpt.toFixed(2)}`);
+    // (it stays there as a slider makes another shape of the surface, and the loop goes by the very thing: fluid-loop-domain.js, pieceNow)
+    setLen(m, cutsOf(m)[0].id, cutsOf(m)[0].len * 1.2); refresh(m); assert.equal(placeAsItOpens(m), C0, sig);
+  }
+  // (of two pairs a window of finer ink has the half that needs it)
+  for (const sig of ['oo', 'o**', '**xx', 'xxxx', '3333', 'o33', '237', '*2223', '23i', 'of', 'xxx', 'o*', 'ff', '532', '2222', 'o', '2*i']) assert.equal(placeAsItOpens(makeModel(parseSignature(sig))), null, sig);
+});
+
+test('the page has the Jets on that piece on the Pattern, and on the surface\'s own where an assignment is on', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coat-piece-')), REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
+  try {
+    assert.equal(spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, env }).status, 0);
+    const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (js) => ({ act: 'run', js }), says = run('return JSON.stringify(o.fluid().domHalf)'), m = makeModel(parseSignature('ooo'));
+    const { lines, fell } = await playApart({ file: path.join(dir, 'index.html'), walk: { id: 'the piece', device: 'ipad-chrome', address: '#k=ooo&print=jets', theme: 'dark', brief: true, steps: [...rest(60), says, run("o.tc('c2.1.0.0.0.0.0')"), ...rest(40), says, run("o.tc('')"), ...rest(40), says] } });
+    assert.equal(fell, undefined); const at = lines.filter((l) => l.startsWith('  gives "[')).map((l) => JSON.parse(JSON.parse(l.slice(8)))), about = pieceAbout(m, placeAsItOpens(m)).domHalf, own = buildFluidDomain(m).domHalf;
+    assert.deepEqual(at.map((h) => [about, own].findIndex((k) => k.every((v, i) => Math.abs(v - h[i]) < 1e-9))), [0, 1, 0], JSON.stringify(at));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

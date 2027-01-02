@@ -623,7 +623,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const plain = skinPrint(model, 'quotient', { dark: true }), had = isPlaced() && !place.isLeft && place.C0;
     if (!plain) return;
     // (else the place stays, on whatever is made of the surface: the fluid's piece lies about it)
-    spot = coatPlace(model, shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home), mesh, shape.home, { scale: pxOf(mesh), side: sizeNow(), across: plainSide(), eye: toEye(), own: had ? viewAbout(model, had) : isPainted(shape.id) ? shape.from : null, stays: !!had });
+    spot = coatPlace(model, shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home), mesh, shape.home, { scale: pxOf(mesh), side: sizeNow(), across: plainSide(), eye: toEye(), own: had ? viewAbout(model, had) : inv(shape.home), stays: !!had });
     if (spot) place = { of: pants, root, mesh, spot, C0: had || spot.C0, isFiner: had ? place.isFiner : null };
   }
   /** Has that place been sought on this surface? */

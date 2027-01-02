@@ -5,7 +5,7 @@
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { apply, mul, inv } from './hyp.js';
 import { norm3, transpose3 } from './gl-math.js';
-import { geometry, keyOf, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
+import { centreView, cloneState, geometry, homeRoot, keyOf, opensAmid, star238cWallSwapsFromMats, applyColorSwap } from './tree.js';
 import { sphereGroup } from './sphere.js';
 import { scrollIsometry } from './scroll-frame.js';
 import { tcPlan, tcApplies, tcOfWalls, tcReshaped, tcTextOn, tcToldFrom, tcViewInto } from './tc-kernel.js';
@@ -140,6 +140,18 @@ export function pieceAbout(model, C0, own = baseFluidDomain(model)) {
   if (!at || at.cusps.length !== own.cusps.length || own.cusps.some(({ key }) => at.cusps.every((c) => c.key !== key))) return null;
   const mid = mul(C0, own.C0inv);
   return { ...at, own, mid, midInv: inv(mid), splatRadius: own.splatRadius, _inradius: own._inradius, tcSig: tcSigOf(model) };
+}
+
+/**
+ * The place that a surface opens on, as pieceAbout takes it, where the fluid's piece is to lie about it for the Pattern; null: about its own middle. So it is on those of three pairs of pants and more that open on the middle of them all
+ * (tree.js, centreView): all of such a piece is in sight there as large as anywhere, and a window of finer ink can cover no part of it that would be enough. Left about its own middle the piece of oooo had 3.2 px of the laptop's screen to a
+ * cell at the worst, and has 1.9. (Of two pairs such a window covers the half that needs it: oo has 1.0 with one, and would have 1.6.) It stays where it is on the surface as a slider makes another shape of that
+ */
+const opening = new WeakMap();
+export function placeAsItOpens({ kind, st }) {
+  if (kind !== 'H' || !opensAmid(st) || st.pants.length < 3) return null;
+  if (!opening.has(st.pants)) { const home = cloneState(st); home.root = homeRoot(home); const geo = geometry(centreView(home)); opening.set(st.pants, geo.M[homeOfPiece(home, geo)].slice()); }
+  return opening.get(st.pants);
 }
 
 /** The surface's own piece for the fluid, whatever colouring or timing is on (the dialog reads the generators off it). */

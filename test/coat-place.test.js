@@ -48,7 +48,7 @@ function closed(sig, far = 0) {
   const scale = 850 / r;
   return {
     model, shape, mesh, made, plain, scale, corners,
-    place: (turn = 0, more = {}) => coatPlace(model, made, mesh, shape.home, { scale, side: SIDE, across: 580, eye: seenFrom(shape, scale, turn).eye, own: isPainted(shape.id) ? shape.from : null, ...more }),
+    place: (turn = 0, more = {}) => coatPlace(model, made, mesh, shape.home, { scale, side: SIDE, across: 580, eye: seenFrom(shape, scale, turn).eye, own: inv(shape.home), ...more }),
     /** As the page had it until then: a shape that has a name in the copies nearest to the Pattern's middle; and the page's own figure as its sheet lies, in the disc whose radii are true where that has room for it (torus-print.js, ownCell). */
     was() {
       if (isPainted(shape.id)) { startRadialParams(areaOfState(model.st), true); const reach = radialParam('equi'), equi = 0.96 / shape.wide < 1.25 && shape.reach < 0.96 * reach; return { shape: { ...shape, view: I3 }, ...(equi ? { reach } : { lens: Math.max(1, 0.96 / shape.wide) }) }; }
@@ -101,8 +101,7 @@ test('the figure has more of its pixels than it had, from any side: a half of th
 test('what the eye sees has the most of them: from the side that it was sought for oo and ooo have a sixth fewer px of the screen to one, and no surface has many more', () => {
   const said = [];
   for (const sig of ['oo', 'ooo', 'o33', 'oof', '22*22', '3333']) {
-    // (ooo a little aside from where it opens: about the middle of its tile both of the eyes find that very place)
-    const s = sig === 'ooo' ? closed(sig, 0.7) : SURFACES.get(sig), [own, other] = [0.35, 0.35 + Math.PI].map((turn) => s.px(s.place(turn), 0.35).ppt); said.push([sig, own / other]);
+    const s = SURFACES.get(sig), [own, other] = [0.35, 0.35 + Math.PI].map((turn) => s.px(s.place(turn), 0.35).ppt); said.push([sig, own / other]);
   }
   // (it is sought by some hundred of the triangles, and the meter goes by others)
   assert.ok(said.every(([, k]) => k < 1.15) && said.slice(0, 2).every(([, k]) => k < 0.9), said.map(([sig, k]) => `${sig} ${k.toFixed(2)}`).join(', '));
