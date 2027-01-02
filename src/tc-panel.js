@@ -122,7 +122,7 @@ function colorRow(v, i, name, { dis }) {
 /** Under Color with "Any permutation" on: the generator's permutation of the colours. */
 function permRow(v, i, name, { dis, shownPerms }) {
   const n = v.n;
-  return [' tc-gen-perm', permStripHtml(i, permAt(shownPerms, i, n), !dis ? tcValidPerms(v.base, v.set, n, i) : [permId(n)], n, name, dis)];
+  return [' tc-gen-perm', permStripHtml(i, permAt(shownPerms, i, n), !dis ? tcValidPerms(v.base, v.list, n, i) : [permId(n)], n, name, dis)];
 }
 
 /**
@@ -182,7 +182,7 @@ function iconOf(v, i, { shownPerms, noTime }) {
   return m ? { ...icon, m: angle < 0 ? otherSide(order, m) : m } : icon;
 }
 
-/** The generators, a row to each. */
+/** The generators, a row to each, and behind them the surface's own translations (tc-look.js). */
 function gensHtml(v, which, ctx) {
   const time = which === 'time', pair = which === 'coupled', row = time ? timeRow : pair ? pairRow : v.a.generic ? permRow : colorRow;
   return `<div class="tc-gens${time ? ' tc-gens-time' : pair ? ' tc-gens-pair' : ''}"${time ? ` data-m="${v.m}"` : ''} role="group" aria-label="The generators">` + v.gens.map((g, i) => {

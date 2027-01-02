@@ -1072,7 +1072,7 @@ test('the card is wired for it: both ways of time on every generator, and what a
   assert.match(ui, /No time reversal for \$\{[^}]+\} on this surface/, 'a gray way says why');
   assert.doesNotMatch(ui, /data-act="turn" data-val="/, 'the Reversal row was removed (n-1220-090028 / n-1220-115225)');
   assert.match(ui, /tcTurnings\(/);
-  assert.match(ui, /offsetsWith\(v\.rows, v\.rev, 2, gen, back\)/, 'a press takes with it the fewest generators that must follow');
+  assert.match(ui, /withRow\(v\.rows, v\.rev, 2, gen, back\)/, 'a press takes with it the fewest generators that must follow');
   assert.match(ui, /follows?', to fit the group|'follow' : 'follows'\}, to fit the group/, 'and the card says who followed');
   assert.match(ui, /offsetsNear\(rows, cur, m\)/, 'the offsets after a change of the turnings: the nearest that fit');
   assert.match(ui, /offsets? changed to fit the symmetry/);

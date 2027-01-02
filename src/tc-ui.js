@@ -14,6 +14,10 @@
 // when one is chosen moves the others as little as the group's relations ask (offsetsWith). A set of permutations
 // that does not fit the relations is kept in the card and not put on the picture until it does.
 //
+// On a wallpaper and a strip the surface's own translations stand under the generators, in every tab (his words, Thu 31 Dec 2026, 21:00, at 4∗2: "I'm
+// realizing one of the generators is translation. Actually, this is the case for all wallpapers. So in my color and time symmetries, also add the
+// translation generators"). A row of theirs says what the turns and the mirrors make of it, and offers what it can have, as any other does.
+//
 // A generator may also turn time round (his words, Sat 19 Dec 2026: "also support generic space-time crystal. It's
 // not only that I have offsets, but I also can do negation of time ... design a proper UI that lets me all explore
 // time reversal symmetries"; Xu and Wu, arXiv:1703.03388). Under Time each generator has both ways that its time can
@@ -75,8 +79,8 @@ function rewrite(pop, html, mended) {
   for (const gi of mended) intoSight(pop.querySelector(`.tc-perm-strip[data-gen="${gi}"] .tc-pchip[aria-checked="true"]`));
 }
 
-/** A generator's letters: the standard ones a, b, c; a smaller set's by their words in those. (What the card shows is its name: tc-look.js, `shown`.) */
-const nameOf = (g, set) => (set ? wordText(g.word).replace(/ /g, '') : g.name);
+/** A generator's letters: the standard ones a, b, c; a smaller set's, and a translation's, by their words in those. (What the card shows is its name: tc-look.js, `shown`.) */
+const nameOf = (g, set) => (set || g.word.length > 1 ? wordText(g.word).replace(/ /g, '') : g.name);
 
 /**
  * The card. deps:
@@ -90,7 +94,7 @@ const nameOf = (g, set) => (set ? wordText(g.word).replace(/ /g, '') : g.name);
  *   defer?(f, ms)  f is called between two pictures with the time it may take, `ms` at the most, and again after a later one
  *              as long as it returns true
  *   atRest?()  nothing on the page moves, and no hand has been on it for a while
- *   onBeforeOpen?(), onOpen(), onClose(), onChange(), onTabSwitch({ from, to, offsetPx }), onCentreGen(base, set, i)
+ *   onBeforeOpen?(), onOpen(), onClose(), onChange(), onTabSwitch({ from, to, offsetPx }), onCentreGen(base, list, i): tcGens(base, list)[i]
  */
 export function createTcDialog(deps) {
   const { pop, page, overlay } = deps;
@@ -247,7 +251,7 @@ export function createTcDialog(deps) {
     if (i < 0 || ev.target.closest('input')) return;
     ev.preventDefault();
     lit.preview(i, 'mouse');
-    deps.onCentreGen(view.base, view.set || 0, i);
+    deps.onCentreGen(view.base, view.list, i);
   });
   pop.addEventListener('click', (ev) => {
     const t = ev.target instanceof Element ? ev.target.closest('[data-act]') : null;

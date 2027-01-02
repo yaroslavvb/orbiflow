@@ -8,17 +8,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CARDS } from '../src/cards.js';
 import { FAMOUS } from '../src/famous-data.js';
-import { makeModel, parseSignature, sigText, recentre, shift, settle, refreshView, cutsOf, setLen, setTw, rangeOf } from '../src/model.js';
+import { makeModel, parseSignature, sigText, pan, recentre, shift, settle, refreshView, cutsOf, setLen, setTw, rangeOf } from '../src/model.js';
 import { I3, ORIGIN, apply, dist, footOn, slide, slideOn, unitPt } from '../src/hyp.js';
 import { scene } from '../src/pattern.js';
-import { namedPlaces } from '../src/gen-names.js';
+import { namedPlaces, slideShown } from '../src/gen-names.js';
 import { copyNear, findSpecialTarget } from '../src/place-target.js';
 import { nearestOf } from '../src/play-way-near.js';
 import { frameOfLine } from '../src/play-line.js';
 import { createPlayController } from '../src/play-controller.js';
 import { createPagePlaces } from '../src/page-places.js';
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
-import { tcGroup } from '../src/tc-kernel.js';
+import { tcGens, tcGroup, withSlides } from '../src/tc-kernel.js';
 import { seenIso } from '../src/play-iso.js';
 import { playState } from './support/play-state.js';
 
@@ -71,13 +71,13 @@ function wayHomeOf(m, play, { told = [], on = false } = {}) {
       url: { address: () => told.push('address'), touch() {} },
       pane: { pane: null, paneBuild: () => told.push(m.st.view.slice()), panePush() {}, settleAll: () => settle(m) },
       aim: { uhpAngleFor: () => 0, aim: {}, aimNow() {}, aimedDisc: () => false },
-      camera: { standAnew() {}, moveStep: ({ S }) => { made = S; shift(m, S); return true; } },
+      camera: { standAnew() {}, fenceFlat() {}, moveStep: ({ S }) => { made = S; shift(m, S); return true; } },
       timeColor: { tcCardBase: () => null },
       play: { ...play, asked: () => (on ? {} : null), takeUp: () => on, stopPlay() {}, clearPlay() {}, getPath: () => path },
     },
   });
-  /** Reload is pressed, with that place kept or that way chosen: the motion it makes from home; null: home itself. Or the row of a generator of Time + Color has a right press: { base, gen: which of the usual set }. */
-  return ({ place = null, way = null, base = null, gen = 0 }) => { page.choice.centreAt = place; path.dir = way; made = null; if (base) assert.ok(places.centreOnGen(base, 0, gen)); else places.wayHome(); return made; };
+  /** Reload is pressed, with that place kept or that way chosen: the motion it makes from home; null: home itself. Or the row of a generator of Time + Color has a right press: { base, gen: which of the set `set`, the usual one }. */
+  return ({ place = null, way = null, base = null, set = 0, gen = 0 }) => { page.choice.centreAt = place; path.dir = way; made = null; if (base) assert.ok(places.centreOnGen(base, set, gen)); else places.wayHome(); return made; };
 }
 
 /** The most tiles that one press or one hover may walk. */
@@ -118,6 +118,26 @@ test('a right press on a generator\'s row in Time + Color brings its point or it
     });
   }
   assert.ok(presses > 50, `${presses} presses`);
+});
+
+test('n-1231-210050: a right press on the row of a translation of the plane brings the step that is lit for it to the middle, on every wallpaper and strip', () => {
+  // (the card says "right-click to center" on every row, and on those of `o` and `∗∗` nothing came of it, for a slide of the plane has no line of its own)
+  let presses = 0;
+  for (const sig of ['o', '2222', '442', '333', '632', '**', '*x', 'xx', '*2222', '22*', '22x', '2*22', '*442', '4*2', '*333', '3*3', '*632', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i']) {
+    const m = makeModel(parseSignature(sig)), base = baseFluidDomain(m), { p0 } = tcGroup(base), set = withSlides(0), press = wayHomeOf(m, playOf(m));
+    tcGens(base, set).forEach(({ M, what }, gen) => {
+      if (what.type !== 'slide') return;
+      recentre(m);
+      const far = m.st.view[2];
+      pan(m, [1.3, m.st.frieze ? 0 : 0.7], [0, 0]);
+      press({ base, set, gen });
+      assert.notEqual(m.st.view[2], far, `${sig}: the picture has come from home`);
+      const { steps, mid } = slideShown(m, base, p0, M), at = apply(m.st.view, mid);
+      assert.ok(Math.abs(at[0]) < 1e-9 && (m.st.frieze || Math.abs(at[1]) < 1e-9), `${sig}: the middle of the step is at ${at}, ${steps} steps on`);
+      presses++;
+    });
+  }
+  assert.equal(presses, 17 * 2 + 7);
 });
 
 test('the first press of a visit is as quick: to go to the point one way goes round, the ways of the surface are not all looked up', () => {

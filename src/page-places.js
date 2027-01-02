@@ -16,8 +16,9 @@ import { euclidSubtype, isFrieze, defaultRiemannView } from './euclid-chart.js';
 import { mul, inv, frameToward, dist, footOn, pointOn, tidyFar, straightStep, partStep, ORIGIN } from './hyp.js';
 import { stepSphere } from './sphere.js';
 import { picToDomMatrix } from './fluid-domain.js';
-import { tcGens } from './tc-kernel.js';
-import { describeIso, invIso, mul3 } from './tc-group.js';
+import { tcGens, tcGroup } from './tc-kernel.js';
+import { apply3, describeIso, invIso, mul3 } from './tc-group.js';
+import { slideShown } from './gen-names.js';
 import { isoTargetOf } from './play-way-matrix.js';
 import { copyNear } from './place-target.js';
 import { nearestOf } from './play-way-near.js';
@@ -216,6 +217,8 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     try {
       const P = picToDomMatrix(page.view.m, base);
       if (!P) return null;
+      // (a slide of the plane has no line of its own: the step that is lit for it is brought there, tc-over.js)
+      if (page.view.m.kind === 'E' && describeIso('E', M).type === 'slide') return { kind: 'E', p: apply3(page.view.m.st.view, slideShown(page.view.m, base, tcGroup(base).p0, M).mid) };
       const Mpic = page.view.m.kind === 'H' ? tidyFar(mul(inv(P.M), mul(M, P.M)))
         : page.view.m.kind === 'E' ? mul3(invIso('E', P.Vi), mul3(M, P.Vi))
           : page.view.m.kind === 'S' ? mul3(P.view, mul3(M, invIso('S', P.view))) : null;

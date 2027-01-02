@@ -142,7 +142,7 @@ test('n-1223-173021: each of the two books is measured under its own head, which
 test('n-1219-125855: right-click generator centring wired across Time+Color, Play ways, Reload places, and canvas', () => {
   const tc = tcSrc();
   assert.match(tc, /pop\.addEventListener\('contextmenu'/);
-  assert.match(tc, /deps\.onCentreGen\(view\.base, view\.set \|\| 0, i\)/);
+  assert.match(tc, /deps\.onCentreGen\(view\.base, view\.list, i\)/);
   assert.match(tc, /right-click to center/);
   const cp = read('centre-pop.js');
   assert.match(cp, /pop\.addEventListener\('contextmenu'/);

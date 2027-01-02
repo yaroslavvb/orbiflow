@@ -32,7 +32,7 @@ import { stepOf } from './tree.js';
 import { wayTo } from './tile-locate.js';
 import {
   I3, mul3, apply3, invIso, flipsIso, moveOf, fixOf, gapOf, inSteps, cayleyBall, cayleyBallBy, wordOf, mapBall, relationLatticeBy, latticeAdd, latticeHas, dirichletFaces, dirichletCell,
-  standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, flowValue, flowOf, permId, permShift, permCycles, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
+  standardGensBy, smallerSetsBy, rankBound, describeIso, imageOf, valKey, valMul, valInv, valIsId, flowValue, flowOf, permId, permShift, permCycles, permsWith, offsetsWith, offsetsFit, twistSums, turningsOf, wordText, reduceWord, gcd, mod,
 } from './tc-group.js';
 import { shapeOfKey, tcGet, tcImages, tcInfo, tcIsPlain, tcParse, tcText, tcSetInfo, tcLive, tcUid, tcRewrite, tcEffective, tcStep, tcBeats, TC_PERIOD } from './tc-store.js';
 import { TURN_MAX_WALLS } from './tc-turn.js';
@@ -152,12 +152,13 @@ export function tcGroup(base) {
   // walls alone, and on a surface of handles the generators took a third of a second to find, `ooo`, or most of
   // one, `oooo`: every step of a slider there waited that long for a print that never read them. The relations and the
   // smaller sets too; or each a step at a time before anybody asks, tcAhead, and it is gone on with from there)
-  let told = null;
+  let told = null, slides = null;
   const found = {}, grp = {
     kind, p0, scale, els, faces, rows: new Map(), words: null, found,
     get walls() { return (told ||= base.geo ? wallsTold(base) : { all: faces, own: faces.map((_, i) => i), whole: true }); },
     get reach() { return kind === 'H' ? reachOf(grp) : far; },
     get std() { return found.std.get(); }, get small() { return found.small.get(); },
+    get slides() { return (slides ||= slidesOf(grp, base)); },
   };
   found.std = inSteps((function* () { return yield* standardGensBy(kind, p0, ownWalls(grp), { scale, reach: grp.reach, otherWay: OTHER_WAY.test(base.key), told: grp.walls }); })());
   found.rows = inSteps(rowsBy(grp));
@@ -375,10 +376,74 @@ export function tcOfWalls(base, text) {
   return at.includes(-1) || [a.col, a.time].some((l) => l.length && l.length !== round.length) ? null : { ...a, col: of(a.col), time: of(a.time), rev: of(a.rev) };
 }
 
-/** The generators of the set `set` (0 the standard one), or null. Asking for the standard set does not look for smaller ones. */
+/**
+ * The two shortest slides that make the lattice of e1 and e2: first the one that lies nearer to level, to the right, then the other, up. Where several pairs are as short it is the one whose first is the most level, and of two mirror
+ * images the one that is turned farther against the clock: so among triangles the two are a third of a turn apart, as in the crystallographers' tables. They are told by how they lie and not by which is the shorter, for those two
+ * change places as a slider goes over the square, where `2222` opens.
+ */
+export function shortSlides(e1, e2) {
+  const steps = [-2, -1, 0, 1, 2], all = steps.flatMap((i) => steps.map((j) => ({ i, j, x: i * e1[0] + j * e2[0], y: i * e1[1] + j * e2[1] })));
+  const size = Math.hypot(...e1), near = 1e-4;       // (a shape that an address says to five decimals has the two that it had)
+  let best = null;
+  for (const a of all) for (const b of all) {
+    if (!(a.x > near * size && b.y > near * size) || Math.abs(a.i * b.j - a.j * b.i) !== 1) continue;
+    const turn = Math.atan2(a.y, a.x), by = [(a.x * a.x + a.y * a.y + b.x * b.x + b.y * b.y) / (size * size), Math.abs(turn), -turn - Math.atan2(b.y, b.x)];
+    const at = best ? by.findIndex((v, k) => Math.abs(v - best.by[k]) > near) : 0;
+    if (at >= 0 && (!best || by[at] < best.by[at])) best = { by, two: [[a.x, a.y], [b.x, b.y]] };
+  }
+  return best.two;
+}
+/** The translations of a flat surface that its card lists, each with its word in the standard generators: a wallpaper's two (shortSlides), a strip's one. None on a rosette and on a ball, which have no such motion, and none on the hyperbolic plane. */
+function slidesOf({ kind, p0, scale, std }, base) {
+  const ways = kind !== 'E' || base.rosette ? [] : base.frieze ? [base.e1] : shortSlides(base.e1, base.e2);
+  if (!ways.length) return [];
+  const want = ways.map(([x, y]) => slideE(x, y)), reach = 3 * Math.max(scale, ...ways.map((v) => Math.hypot(...v)));
+  const ball = cayleyBall(kind, p0, std.map((g) => g.M), { maxDepth: 12, maxCount: 3000, reach, scale, want, words: true });
+  return want.map((M, i) => ({ M, what: describeIso(kind, M), move: moveOf(kind, M, p0), at: ball.wantIdx[i] })).filter(({ at }) => at >= 0).map(({ at, ...g }) => ({ ...g, word: wordOf(ball, at) }));
+}
+
+const WITH_SLIDES = 8;
+/**
+ * The set `set` as the card lists it, with the surface's translations behind its generators (his note of Thu 31 Dec 2026, 21:00, of 4∗2: "this is the case for all wallpapers. So in my color and time symmetries, also add the
+ * translation generators"). To all that takes a set here it is one like the others, with members more than it needs: so what a translation can have, which way its time can run and what makes way for it are read off the relations, as
+ * for any generator. The store and the address know the set alone, and what a translation has follows from that (tcListed).
+ */
+export const withSlides = (set) => set + WITH_SLIDES;
+/** How a set and the standard one are told by each other: { mats, words: its members in the standard generators, back: these in its own, own: how many of its members are generators }. Null for the standard one, which is told by itself. */
+function setOf(base, grp, set) {
+  if (set < WITH_SLIDES) return set ? grp.small[set - 1] : null;
+  const list = tcGens(base, set), its = set - WITH_SLIDES, { back, mats } = its ? grp.small[its - 1] : { back: grp.std.map((_, i) => [[i, 1]]), mats: grp.std };
+  return { mats: list.map((g) => g.M), words: list.map((g) => g.word), back, own: mats.length };
+}
+/** The values of all that such a list has, by those of the set's own generators, `images`. */
+export function tcListed(base, set, images, m) {
+  const { words, back, own } = setOf(base, tcGroup(base), withSlides(set)), std = back.map((w) => valueOfWord(w, images, m));
+  return words.map((w, i) => (i < own ? images[i] : valueOfWord(w, std, m)));
+}
+
+/**
+ * The relations of such a list, for permsWith (tc-group.js): the group's, that each translation is its word, and what each generator makes of a translation by how it turns the plane. (The last follow from the others, but without them
+ * the search is long: twenty thousand tries on `4∗2` with six colors, and some sixty with them)
+ */
+function listedWords(base, grp, set) {
+  const { words, back } = setOf(base, grp, set), list = tcGens(base, set), undo = (w) => w.map(([g, s]) => [g, -s]).reverse(), say = (w) => w.flatMap(([g, s]) => (s > 0 ? back[g] : undo(back[g])));
+  const slides = list.flatMap((g, i) => (g.what.type === 'slide' ? [{ i, v: g.what.dir }] : [])), [a, b] = slides, times = (i, by) => Array.from({ length: Math.abs(Math.round(by)) }, () => [i, Math.sign(by)]);
+  const cross = ([x, y], [u, v]) => x * v - y * u, along = (v) => (b ? [...times(a.i, cross(v, b.v) / cross(a.v, b.v)), ...times(b.i, cross(a.v, v) / cross(a.v, b.v))] : times(a.i, v[0] / a.v[0]));
+  const out = [...orderWords(grp.kind, grp.std.map((g) => g.M)).map(({ w, n }) => Array.from({ length: n }, () => w).flat()), ...tcRelations(base).words].map(say);
+  words.forEach((w, i) => out.push([[i, -1], ...say(w)]));
+  list.forEach(({ M }, g) => { for (const { i, v: [x, y] } of slides) if (i !== g) out.push([[g, 1], [i, 1], [g, -1], ...undo(along([M[0] * x + M[1] * y, M[3] * x + M[4] * y]))]); });
+  return out.sort((v, w) => v.length - w.length).map((w) => w.map(([g, s]) => 2 * g + (s < 0 ? 1 : 0)).reverse());
+}
+
+/** The generators of the set `set` (0 the standard one; or with the translations behind them, withSlides), or null. Asking for the standard set does not look for smaller ones. */
 export function tcGens(base, set = 0) {
   const grp = tcGroup(base);
   if (!grp) return null;
+  if (set >= WITH_SLIDES) {
+    // (none that the set has already: `o` has two of its own, `∗∗` the one along its mirrors, or that one backwards)
+    const own = tcGens(base, set - WITH_SLIDES) || [], has = own.filter((g) => g.what.type === 'slide').map((g) => g.what.dir), isOwn = ({ what: { dir: [x, y] } }) => has.some(([u, v]) => Math.min(Math.hypot(x - u, y - v), Math.hypot(x + u, y + v)) < 1e-6 * grp.scale);
+    return [...own, ...(has.length < grp.slides.length ? grp.slides.filter((g) => !isOwn(g)) : [])].map((g, i) => ({ ...g, name: LETTERS[i] }));
+  }
   if (!set) return grp.std.map((g, i) => ({ M: g.M, what: g.what, move: g.move, word: [[i, 1]], name: LETTERS[i] }));
   return tcGenSets(base)[set] || null;
 }
@@ -449,7 +514,7 @@ export function tcRows(base, set = 0, rev = null) {
   let rows;
   if (!set) rows = inSteps(rowsBy(grp, sg(Array.from({ length: grp.std.length }, (_, i) => rev[i])))).get();
   else {
-    const basis = [], small = grp.small[set - 1];
+    const basis = [], small = setOf(base, grp, set);
     if (!small) return [];
     const k = grp.std.length, ks = small.mats.length;
     // (each standard generator is a word in the set's, and turns time round as that word does)
@@ -501,16 +566,15 @@ export function tcCheck(base, set, images, m) {
 
 // Keep the validation ball only for the duration of a batch of colourings.
 export function tcChecker(base, set) {
-  const grp = tcGroup(base), gens = tcGens(base, set);
+  const grp = tcGroup(base), gens = tcGens(base, set), small = set && gens ? setOf(base, grp, set) : null;
   const mats = grp ? grp.std.map(g => g.M) : [], orders = grp ? orderWords(grp.kind, mats, grp.walls.tell) : [];
   return (images, m) => {
     if (!grp || !gens || images.length !== gens.length) return { ok: false, bad: 'the generators are not these', std: null };
     const n = images.length ? images[0].p.length : 1;
     let std = images;
-    if (set) {
+    if (small) {
       // (a smaller set: each standard generator is a word in it, and has that word's value; the set's own members,
       // words in the standard ones, must then come out with the values they were given)
-      const small = grp.small[set - 1];
       std = small.back.map((w) => valueOfWord(w, images, m));
       for (let i = 0; i < images.length; i++) {
         if (valKey(valueOfWord(small.words[i], std, m)) !== valKey(images[i])) return { ok: false, bad: LETTERS[i] + ' does not come out with its own value', std: null };
@@ -587,17 +651,22 @@ function permLevels(p, most) {
 export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, checks = 240, ms = 120, check = null } = {}) {
   const grp = tcGroup(base), gens = tcGens(base, set), k = images.length;
   if (!grp || !gens || k !== gens.length || !(gen >= 0 && gen < k)) return { ok: false, sure: false };
-  const verify = check || tcChecker(base, set);
+  const verify = check || tcChecker(base, set), small = setOf(base, grp, set), own = small?.own ?? k;
+  // (a translation behind the generators follows from them, unless it is the one that was set)
+  if (own < k) images = tcListed(base, set - WITH_SLIDES, images, m).map((v, i) => (i === gen ? images[i] : v));
   const first = verify(images, m);
   if (first.ok) return { ok: true, perms: images.map((v) => v.p.slice()), moved: 0, changed: [] };
-  const n = images[0].p.length, mats = grp.std.map((g) => g.M), small = set ? grp.small[set - 1] : null;
+  const n = images[0].p.length, mats = grp.std.map((g) => g.M);
   const orders = orderWords(grp.kind, mats, grp.walls.tell), id = { p: permId(n), t: 0 };
   // (what the generators and their products of two show by what they are: cheap, and no set that fails it fits)
   const quick = (vals) => {
     let std = vals;
     if (small) {
       std = small.back.map((w) => valueOfWord(w, vals, m));
-      for (let i = 0; i < k; i++) if (valKey(valueOfWord(small.words[i], std, m)) !== valKey(vals[i])) return false;
+      for (let i = 0; i < k; i++) {
+        const v = valueOfWord(small.words[i], std, m);
+        if (i >= own && i !== gen) vals[i] = v; else if (valKey(v) !== valKey(vals[i])) return false;
+      }
     }
     for (const { w, n: ord } of orders) {
       const v = valueOfWord(w, std, m);
@@ -608,7 +677,8 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
     return true;
   };
   const others = [];
-  for (let i = 0; i < k; i++) if (i !== gen) others.push(i);
+  for (let i = 0; i < own; i++) if (i !== gen) others.push(i);
+  const changedIn = (perms) => others.filter((i) => perms[i].some((x, c) => x !== images[i].p[c]));
   const lists = others.map((i) => permLevels(images[i].p, most)), whole = lists.every((l) => l.all);
   const deepest = lists.reduce((a, l) => a + l.levels.length - 1, 0);
   const t0 = nowMs();
@@ -648,10 +718,12 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
     if (fits.length) {
       let best = fits[0];
       for (const f of fits) if (f.kinds < best.kinds) best = f;
-      return { ok: true, perms: best.perms, moved: D, changed: others.filter((i) => best.perms[i].some((x, c) => x !== images[i].p[c])) };
+      return { ok: true, perms: best.perms, moved: D, changed: changedIn(best.perms) };
     }
   }
-  return { ok: false, sure: whole && !cut };
+  // (there were too many to try. On a list with translations it is then some that fit, as near to what is on as they come: permsWith comes to its end there)
+  const some = own < k && !(whole && !cut) ? permsWith(listedWords(base, grp, set), k, n, gen, images[gen].p, images.map((v) => v.p), 5000) : null;
+  return some ? { ok: true, perms: some, changed: changedIn(some) } : { ok: false, sure: whole && !cut };
 }
 
 /** Cycle lengths (>= 2, sorted descending) of a permutation, plus its order and parity (1 = odd, 0 = even). */
@@ -693,6 +765,8 @@ export function tcValidPerms(base, set, n, gen, { cap = 40, ms = 60 } = {}) {
   const rows = tcRows(base, set), zero = new Array(k).fill(0);
   const canOdd = !!offsetsWith(rows, zero, 2, gen, 1);
   const check = tcChecker(base, set);
+  // (a list with translations: whether a permutation can be had is found out to the end there, and in no time. By the clock of 60 ms one of four colors on a translation of `2222` was missed)
+  const words = set >= WITH_SLIDES ? listedWords(base, grp, set) : null, near = gens.map(() => id);
   const t0 = nowMs();
 
   // Enumerate candidate permutations ordered by transposition distance from identity, then simplest cycle shape.
@@ -725,6 +799,7 @@ export function tcValidPerms(base, set, n, gen, { cap = 40, ms = 60 } = {}) {
       typeOk.set(tk, true);
       return true;
     }
+    if (words) { typeOk.set(tk, !!permsWith(words, k, n, gen, cand.p, near)); return typeOk.get(tk); }
     const left = ms - (nowMs() - t0);
     if (left <= 1) { typeOk.set(tk, false); return false; }
     const imgs = Array.from({ length: k }, (_, i) => ({ p: i === gen ? cand.p : id, t: 0 }));

@@ -35,18 +35,19 @@ test('n-1226-110858: on every surface, in every set of its generators, each row 
     const { look, countsOf } = createTcLook({ page: { view: { m } }, getBase: () => base }), first = look();
     let had = false;
     for (let set = 0; set < first.sets.length; set++) {
-      // (the list of turnings holds the first 64: a surface of four handles has 256, and there each generator turns by itself)
-      const turnings = first.off ? [] : tcTurnings(base, set).list, can = first.sets[set].map((_, i, all) => turnings.some((r) => r[i]) || (!first.off && tcTurnsFit(base, set, all.map((_, j) => (j === i ? 1 : 0)))));
+      // (the list of turnings holds the first 64: a surface of four handles has 256, and there each generator turns by itself. `all`: with the translations that stand behind the generators of a flat one)
+      tcSet({ ...tcFresh(), sig: first.sig, set });
+      const { list, gens, own: { k } } = look(), turnings = first.off ? [] : tcTurnings(base, set).list, all = first.off ? [] : tcTurnings(base, list).list, can = gens.map((_, i) => all.some((r) => r[i]) || (!first.off && tcTurnsFit(base, list, gens.map((_, j) => (j === i ? 1 : 0)))));
       for (const rev of [[], ...turnings.filter((r) => r.some(Boolean)).slice(0, 4)]) {
         tcSet({ ...tcFresh(), sig: first.sig, set, m: 2, time: first.sets[set].map(() => 0), rev });
         const v = look(), dis = !!v.off, ctx = { dis, ...countsOf(v, dis), plainTime: !rev.length, plainColor: true, draft: null, pinned: -1, noTime: false, whyNot: '', problem: '' };
         const { html, bare } = panelHtml(v, 'time', ctx);
         if (bare) { assert.ok(!can.some(Boolean), `${sig}: no row, and time can be turned round`); continue; }
-        const rows = rowsOf(html);
+        const rows = rowsOf(html), turned = all.find((r) => r.slice(0, k).every((x, i) => x === (rev[i] || 0)));
         assert.equal(rows.length, v.gens.length, `${sig}, set ${set}: a row to a generator`);
         had = true;
         rows.forEach(({ group, ways }, i) => {
-          const name = v.names[i].label, says = `${sig}, set ${set}, ${name}, turned ${rev.join('') || 'none'}`, on = rev[i] ? 1 : 0;
+          const name = v.names[i].label, says = `${sig}, set ${set}, ${name}, turned ${rev.join('') || 'none'}`, on = turned?.[i] ? 1 : 0;
           assert.equal(group, `The way time runs for ${name}`, says);
           assert.deepEqual(ways.map((w) => [w['data-act'], w['data-gen'], w['data-val'], w.role, w.inner]), [0, 1].map((back) => ['dir', String(i), String(back), 'radio', timeDirSvg(back)]), `${says}: on, then back, each a drawing and no word`);
           assert.deepEqual(ways.map((w) => w['aria-checked']), [String(!on), String(!!on)], `${says}: the way that is on is lit`);
@@ -95,10 +96,10 @@ test('n-1226-110858: a press on ◀ turns a generator\'s time round and a press 
   // (∗333: the three together, whichever is pressed, and the card says who followed)
   atTime(t, '*333', '', (card, press, _, pop) => {
     press(1, 1);
-    assert.equal(backs(card), 'BBB');
+    assert.equal(backs(card), 'BBBFF', 'and no translation, of four mirrors each');
     assert.match(pop.innerHTML, /∗3₁–∗3₂ and ∗3₁–∗3₃ follow, to fit the group/);
     press(2, 0);
-    assert.equal(backs(card), 'FFF');
+    assert.equal(backs(card), 'FFFFF');
   });
 });
 
@@ -118,7 +119,7 @@ test('n-1226-110858: a press on the way that is on changes nothing, none of it i
   atTime(t, '*632', 't2.r0.0.0', (card, press) => {
     const told = [];
     window.dispatchEvent = (ev) => told.push(ev.detail.control);
-    assert.equal(backs(card), 'BFF');
+    assert.equal(backs(card).slice(0, 3), 'BFF');
     assert.equal(press(0, 1), 't2.r0.0.r0');
     assert.deepEqual(told, []);
   });

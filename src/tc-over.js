@@ -19,7 +19,7 @@ import { ownWalls, tcLocate } from './tc-kernel.js';
 import { mirrorStretch } from './tc-mirror.js';
 import { step as pointAlong } from './draw-geom.js';
 import { createGenOmit } from './gen-omit.js';
-import { homeSteps, slideOf } from './gen-names.js';
+import { homeSteps, onBand, slideOf, slideShown } from './gen-names.js';
 import { marked, otherSide, turnTails, tailPieces, arrowHeadPath, polylineArrowPlacements, markLocalRadius, markMost, mirrorPen, arrowStep, MARK_FILL, LIT_INK, LIT_RIM } from './marks.js';
 import { deepMiddle, layDeepSide } from './hyp-deep-zoom.js';
 import { foldPoint } from './fluid-domain-fold.js';
@@ -365,8 +365,6 @@ const CLOSE_PX = 2;
 const manyIn = (c) => !!c && c.lines.length + c.walls.length + c.horos.length + c.ways.length > MANY_LINES;
 /** What goes along a line has arrowheads on it. */
 const goesAlong = (fig) => fig.type === 'slide' || fig.type === 'limit' || fig.type === 'glide';
-/** The point that a slide of the plane is shown from, for it has no line of its own: the piece's. On most strips that lies a little beyond the edge of the band, and there the slide is shown from within it. */
-const onBand = ({ st }, p0) => { const most = 0.7 * (st.L / 2); return st.frieze && Math.abs(p0[1]) > most ? [p0[0], Math.sign(p0[1]) * most, 1] : p0; };
 
 /**
  * A dashed line's row, begun so that a dash begins where it passes the middle of the window: a moving picture has more of the line beyond the window than one
@@ -505,8 +503,9 @@ export function createTcOverlay(deps) {
   function homeMotion(kind, d, grp, P, m, from, motion) {
     stayed = null; kept = null;
     if (kind === 'E') {
-      const steps = homeSteps(m, d, grp.p0);
-      return steps && slideOf(d, steps);
+      // (a right click on its row brings a slide to the middle: page-places.js)
+      const way = !!shown.fig?.way, its = way && d.tc ? d.tc.base : d, steps = way ? slideShown(m, its, grp.p0, shown.M)?.steps : homeSteps(m, d, grp.p0);
+      return steps && slideOf(its, steps);
     }
     if (kind === 'S') {
       const V = P.view, c = [V[6], V[7], V[8]];           // (the point of the sphere in the middle of the globe)

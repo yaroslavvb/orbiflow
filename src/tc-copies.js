@@ -279,6 +279,7 @@ export function figureCopies(grp, fig, list, was = null, since = null, round = n
     if (went && !(kind === 'H' && went[0][2] > Math.max(FAR_OFF, FAR_BY * own[0][2]))) return went;
     return !went || alongH(n, own) === alongH(n, went) ? own : [own[0], onH(own[0].map((v, i) => -2 * mink(own[0], own[1]) * v - own[1][i]))];
   };
+  const isSame = (a, b) => [0, 1].every((i) => Math.abs(b[i] - a[i] - (fig.way[1][i] - fig.way[0][i])) < 1e-6 * scale);
   if (fig.line) once('l', lineKey(kind, fig.line, scale));
   if (fig.wall) onceWall(fig.wall);
   if (fig.centre) oncePoint(fig.centre);
@@ -308,7 +309,8 @@ export function figureCopies(grp, fig, list, was = null, since = null, round = n
       const c = fix(apply3(C, fig.centre));
       if (oncePoint(c)) out.marks.push({ centre: c, near: fig.near ? fig.near.map((x) => fix(apply3(C, x))) : null, C });
     }
-    if (fig.way) { const a = fix(apply3(C, fig.way[0])); if (once('w', keyOf(a, unit))) out.ways.push([a, fix(apply3(C, fig.way[1]))]); }
+    // (the same slide from another place. What a turn or a mirror makes of it is another one, and on 4∗2 arrows to all four sides lay over the whole picture)
+    if (fig.way) { const [a, b] = fig.way.map((x) => fix(apply3(C, x))); if (isSame(a, b) && once('w', keyOf(a, unit))) out.ways.push([a, b]); }
     if (fig.horo) { const n = apply3(C, fig.horo.n); if (once('h', keyOf(n))) out.horos.push({ n, C }); }
   }
   return out;
