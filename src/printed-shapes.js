@@ -41,6 +41,14 @@ export function homeShape(m) {
   return homes.get(key);
 }
 
+/**
+ * The eye { az, el } that a surface's closed figure opens to; null: the stage's own (round-plate.js, HOME_EYE). The bodies of oo and ooo face that one, and lay flat before it: as the cut opened one saw where it ran, and not that what
+ * it parts stands out from what is behind. So they are seen from the right and a little above, as he had oo (his words of Fri 1 Jan 2027, 14:07: "it helps if it's at an angle a little bit … it helps me visualize the cut"), and their holes
+ * are as open as they were. (The pillows face it too, and have no hole: seen so they lean to one side, and their cut is no plainer. All others stand turned to a side as it is)
+ */
+const ASLANT = Object.freeze({ az: 0.3, el: 0.42 });
+export const firstEye = (m) => (/^(?:double|triple)$/.test(printedShape(m)) ? ASLANT : null);
+
 export const movingShapes = {
   double: 'Double torus',
   triple: 'Triple torus',

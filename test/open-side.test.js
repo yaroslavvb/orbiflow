@@ -15,8 +15,10 @@ import { openSheet } from '../src/open-sheet.js';
 import { paperOf } from '../src/open-shape.js';
 import { makeOpen, openOf, openShape } from '../src/open-unfold.js';
 import { printedUnfold, turnIn } from '../src/printed-unfold.js';
+import { firstEye } from '../src/printed-shapes.js';
+import { HOME_EYE } from '../src/round-plate.js';
 import { loop } from '../src/loop.js';
-import { azElRollOf, fromAxes } from '../src/turn.js';
+import { axesOf, azElRollOf, fromAxes, viewOf } from '../src/turn.js';
 
 const model = (name) => makeModel(parseSignature(name)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => v.map((x) => x / Math.hypot(...v));
 /** One of every kind that is a front and a back: handles, pillows, spikes, a cross-cap, mirrors beside other things, a funnel, a cusp; bent, round and flat, a strip and a rosette. */
@@ -217,4 +219,26 @@ test('a surface of handles, cross-caps and plain mirrors opens on the middle of 
   // (the line between the two pairs of oo, level, through the middle of the picture: "the black line, the equator, ends up directly in the center")
   const m = model('oo'), mids = m.st.pants.map((_, y) => apply(m.geo.M[y], m.geo.hex[y].centre));
   assert.ok(Math.abs(mids[0][0]) < 1e-9 && Math.abs(mids[0][0] + mids[1][0]) < 1e-9 && Math.abs(mids[0][1] + mids[1][1]) < 1e-9 && mids[0][1] * mids[1][1] < 0, JSON.stringify(mids));
+});
+
+/** How large each hole of a figure is that one sees through, in px of a picture of N by N: what of it is bare, and not joined to the ground about the figure. */
+function holesIn(near, N) {
+  const of = new Uint8Array(N * N), sizes = [];
+  const fill = (o) => { let n = 0; for (const todo = [o]; todo.length;) { const q = todo.pop(); if (near[q] > -Infinity || of[q]) continue; of[q] = 1; n++; if (q % N) todo.push(q - 1); if (q % N < N - 1) todo.push(q + 1); if (q >= N) todo.push(q - N); if (q < N * N - N) todo.push(q + N); } return n; };
+  for (let i = 0; i < N; i++) for (const o of [i, N * N - 1 - i, i * N, i * N + N - 1]) fill(o);
+  for (let o = 0; o < N * N; o++) { const n = fill(o); if (n > 8) sizes.push(n); }
+  return sizes.sort((a, b) => a - b);
+}
+
+// (Of oo he said, turned so: "it helps if it's at an angle a little bit ... slightly tilted as I look into the picture. So it helps me visualize the cut". The stage's own eye stands 9 degrees aside of their front.)
+test('the figures of oo and ooo open at an angle, with every one of their holes still open to the eye; and every other figure opens to the eye that it had', () => {
+  for (const name of [...TWO, ...ONE, 'o', '**', '222222', 'ooooo']) {
+    const m = model(name), first = firstEye(m);
+    if (!['oo', 'ooo'].includes(name)) { assert.equal(first, null, name); continue; }
+    const shape = printedUnfold(m, CELL), at = standsIn(shape), [x, y, z] = standing(shape).e, N = 200;
+    const [was, is] = [HOME_EYE, first].map(({ az, el }) => ({ aside: az - Math.atan2(-x, y), up: el - Math.asin(z), holes: holesIn(seenBy(at, shape.mesh.at(1).tri, axesOf(viewOf(az, el)), N).near, N) }));
+    const why = `${name}: ${JSON.stringify(was)}, and now ${JSON.stringify(is)}`;
+    assert.ok(Math.abs(was.aside) < 0.2 && Math.abs(is.aside) > 0.35 && Math.abs(is.aside) < 0.6 && Math.abs(is.up) < 0.25, why);
+    assert.ok(is.holes.length === name.length && is.holes[0] > 0.6 * was.holes[0] && is.holes.reduce((a, b) => a + b) > 0.9 * was.holes.reduce((a, b) => a + b), why);
+  }
 });

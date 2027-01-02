@@ -9,6 +9,7 @@ import { mix, retarget } from './figure-layout.js';
 import { keyOf } from './tree.js';
 import { cross3, dot3, norm3 } from './gl-math.js';
 import { eyeTo } from './ink-side.js';
+import { firstEye } from './printed-shapes.js';
 import { HOME_EYE } from './round-plate.js';
 
 const NOOP_GPU = () => {};
@@ -90,7 +91,7 @@ export function createPageDraw3({
   const MODEL = 'another drawing';
   let stoodFor = null, stoodIn = null, seen = null;
   /**
-   * A figure opens on the side that its ink is on, and stands round to it where another print of it is put on, if no hand has turned it. It is asked as the figure comes into sight and in another print, and no more: neither a slider nor a stroke of
+   * A figure opens to its own first eye (printed-shapes.js), but on the side that its ink is on, and stands round to it where another print of it is put on, if no hand has turned it. It is asked as the figure comes into sight and in another print, and no more: neither a slider nor a stroke of
    * the pencil is to turn it. Where it shows its ink as it stands, it stays (eyeTo). So it does where the scissors have it bare, beside the Pattern in its two colours or by itself as 22 and 3×: he has not taken its print off, and it is there again
    * after them. (The shape that they cut shows its ink from wherever the whole one does: of all of them, Wed 30 Dec 2026, a tenth of what one sees at the least.) Another drawing of the surface is another thing in its place, and has the usual home.
    */
@@ -100,9 +101,9 @@ export function createPageDraw3({
     const known = inkPlaces(), ink = mode === 'paint' && known, shape = closedShape();
     // (not known yet, or the figure has the print of before on it still, or Unfold or Zip it up is open, which begins and ends where the figure stands, in a print of its own)
     if (known === undefined || shape === undefined || (ink && !shape)) return;
-    const now = stoodFor === m ? stage.home : null, soft = seen === m && !model && stoodIn !== MODEL;
+    const now = stoodFor === m ? stage.home : null, soft = seen === m && !model && stoodIn !== MODEL, first = model ? null : firstEye(m);
     stoodFor = m; stoodIn = kind;
-    stage.homeAt?.(ink ? eyeTo(shape, ink, HOME_EYE, now) : null, soft);
+    stage.homeAt?.((ink && eyeTo(shape, ink, first ?? HOME_EYE, now)) || first, soft);
   }
 
   function renderSurface(ctx) {
