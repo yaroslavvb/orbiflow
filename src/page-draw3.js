@@ -103,7 +103,7 @@ export function createPageDraw3({
     if (known === undefined || shape === undefined || (ink && !shape)) return;
     const now = stoodFor === m ? stage.home : null, soft = seen === m && !model && stoodIn !== MODEL, first = model ? null : firstEye(m);
     stoodFor = m; stoodIn = kind;
-    stage.homeAt?.((ink && eyeTo(shape, ink, first ?? HOME_EYE, now)) || first, soft);
+    stage.homeAt?.((ink && eyeTo(shape, ink, first ?? HOME_EYE, now, HOME_EYE)) || first, soft);
   }
 
   function renderSurface(ctx) {
