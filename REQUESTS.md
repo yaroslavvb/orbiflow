@@ -39000,7 +39000,7 @@ His answer to "Should Triskele join the short list of layers that a press opens?
 
 **Built.** A press opens Jets, Waves, Swirls, Weave, Quotient and Triskele, and the print in front where that is another. They are six, so on a phone they stand in three even rows. A rosette with a fluid has four of them. One with more than twelve turns has the Triskele beside the print in front, where a press used to open the long list.
 
-**How it was checked.** *4 and 6:* in Node every kind of surface with every print of the short list in front (`test/print-list-forms.test.js`). *0:* the browser's section on the two lists. Looked at on a phone upright and on its side, in Chromium.
+**How it was checked.** *4 and 6:* in Node every kind of surface with every print of the short list in front (`test/print-list-forms.test.js`). *0:* in the browser's section on the two lists a press is right on every kind of surface and no row of it has an empty half. Two checks of that section fail on this cloud machine, and in the same way on the code from before the Pinwheels (`c1f2637`): under a heavy picture the list is not open after a hold of 750 ms. Opened by the right button it is open and inside its window at all ten of his sizes. So run the section once on a Mac. Looked at on a phone upright and on its side, in Chromium.
 
 **Not tried.** His devices.
 
