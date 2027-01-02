@@ -5,7 +5,7 @@
 //                             that draws: it asks loop.request('surface') for a turn and draws in S.tick(t, pace)
 //   S.setPose(pose, deco)     deco: { color(f) -> [r,g,b], name(f), order(f) (a cone point's, for its mark), port(key) -> { name, color, order } (an end of a handle, a crown, a mirror's corner), selected: Set(keys), cutNo(c) -> text, cutSide(c) -> piece id,
 //                                     loop: { piece, a, b, n, total, cap: [x, y, z, angle] | null } | null }   (the arc from a to b in the plane across n; the loop Cut will pinch)
-//   S.eye()                   the direction from the figure to the eye
+//   S.eye()                   the direction from the figure to the eye;  S.eyeAtRest(): and what it will be once the figure has run on from a hand
 //   S.view                    where the eye is, in the numbers the page's address holds: { az, el, zoom, roll }, and x, y, where the figure stands in its
 //                             pane (place-hand.js, placeUnit); and lean, where a hand has brought it nearer about a place of it (figure-hold.js), what of that
 //                             is the zoom's, right and down, and the zoom at which nothing of it is left; and rolled, how much of `roll` a hand has given a figure that stands part of the way open. Read whole, or set whole;  S.place()  where a hand has
@@ -45,7 +45,7 @@
 
 import { handleSilhouetteError } from './handle-faceting.js';
 import { cutBandStats } from './cut-band-jagged.js';
-import { createTurner, viewOf, azElRollOf, axesOf, qangle, qmul, qconj, qpow, qunit, flingVelocity, SPIN_TURN } from './turn.js';
+import { createTurner, viewOf, azElRollOf, axesOf, qangle, qmul, qconj, qpow, qunit, swing, flingVelocity, SPIN_TURN } from './turn.js';
 import { calmMotion, screenDensity } from './browser.js';
 import { stampOf, stepCoastingTail, trimTrail, GEST_R, createGestureTracker, createTwinTracker, createStepClock, twinReleaseVelocities, TWIN_LIFT, RUN_TAU, ZOOM_RUN_TAU, RUN_END, CATCH_SPEED, CATCH_LEFT } from './release.js';
 import { createBlur3, createGuard, fineTaps, FINE_TAPS, MAX_TAPS, MOST, momentHullParts, hullSegmentCount, gatherTapCount, tooSwift, BLUR3_PROGRAM_SPECS } from './blur3.js';
@@ -269,7 +269,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     },
   });
   /** The direction from the figure to the eye. */
-  S.eye = () => axesOf(turner.q).e;
+  S.eye = S.eyeAtRest = () => axesOf(turner.q).e;
   /** The view as it is held: the unit quaternion [x, y, z, w] that takes the world to the eye (turn.js). A copy, for the checks. */
   Object.defineProperty(S, 'q', { enumerable: false, get: () => turner.q.slice() });
   // (with no WebGL, or shaders that will not compile, the page still asks these of the stage)
@@ -2402,6 +2402,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     run.vx *= k; run.vy *= k;
     if (Math.hypot(run.vx, run.vy) < RUN_END) run = null;
   }
+  /** The direction to the eye once the figure has run on from the hand that let it go, and all that a hand has asked of it is played out; or once it has come round by itself. (As along one line from here. After a stroke that was bent it ends a few degrees from there) */
+  S.eyeAtRest = () => {
+    if (run?.goes) return axesOf(viewOf(home.az, home.el)).e;
+    let h = wRemH + wLeadH, v = wRemV + wLeadV;
+    if (run && !run.turn) { const far = RUN_TAU * TURN * Math.max(0, 1 - RUN_END / Math.hypot(run.vx, run.vy)); h += far * run.vx; v += far * run.vy; }
+    return axesOf(qmul(swing(h, v), turner.q)).e;
+  };
   /** The pointer p has come up where it went down. The second time on one place is no tap of its own: the figure comes nearer there, and what the first tap has chosen, or let go of, is as it was. */
   function tap(ev, p) {
     const { left, top } = getRect(), x = ev.clientX - left, y = ev.clientY - top, isMain = !(ev.pointerType === 'mouse' && (ev.button > 0 || ev.ctrlKey)), back = takesBack;

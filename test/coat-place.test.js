@@ -135,9 +135,10 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 /** A motion of the plane, back. */
 const invE = ([a, b, x, c, d, y]) => { const k = a * d - b * c; return [d / k, -b / k, (b * y - d * x) / k, -c / k, a / k, (c * x - a * y) / k, 0, 0, 1]; };
 /** The painter of the figure with a stage and a disc that write down what they are told. */
-function stand(sig, kind, { dec = false, card = 'desktop_high', level = 0, len = 0 } = {}) {
+function stand(sig, kind, { dec = false, card = 'desktop_high', level = 0, len = 0, slid = 0 } = {}) {
   const m = makeModel(parseSignature(sig)), told = { chart: '', zoom: 1, off: [0, 0], frames: [], kept: 0, level };
   if (len) setLen(m, cutsOf(m)[0].id, len);
+  if (slid) shift(m, tx(slid));
   if (m.kind === 'H') startRadialParams(areaOfState(m.st), true);
   const page = { view: { m, chartKind: 'disc' }, print: { kind, cut: 'own', torusMode: 'paint' }, layout: { decomposing: dec, mainTab: 'surface' }, pane: {} };
   const disc = { cellScale: 1, setChart: (c) => { told.chart = c; }, setZoom: (z) => { told.zoom = z; }, setPart: (finer, off = [0, 0]) => { told.off = off; }, invalidateSize() {} };
@@ -242,14 +243,23 @@ test('where an assignment gives the copies colors and times of their own each pl
   } finally { tcClear(); }
 });
 
+/** So many px of the laptop's screen lie over one of the picture that the closed figure reads, as it is told of it. */
+const pxOn = ({ shape, near, view, cell, ...frame }, size = SIDE) => { const { pos } = shape.mesh.at(1), n = pos.length / 3, corners = new Float32Array(12 * n); let r = 0; for (let i = 0; i < n; i++) { corners.set([pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], 12 * i); r = Math.max(r, Math.hypot(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2])); } return createPrintMeter()({ vp: seenFrom(shape, 850 / r, 0.35).vp, corners, stride: 12, size, frame: { ...frame, shape, near, view, cell } }, W, H).ppt; };
+// (Of oo and ooo the Pattern opens on another place than the sheet since Sat 2 Jan 2027, and from there the search came to rest on a worse one)
+test('that place is sought from the middle of the figure\'s own sheet: it is as good a one wherever the Pattern stands as the figure comes up', () => {
+  for (const sig of ['oo', 'ooo', '3333', 'o33', 'ooooo']) {
+    const [home, ...others] = [0, 0.7, 1.9].map((slid) => pxOn(stand(sig, 'jets', { slid }).frame()));
+    assert.ok(others.every((px) => Math.abs(px - home) < 2e-3 * home), `${sig}: ${home.toFixed(3)} px of the screen to one of the picture, and with the Pattern slid ${others.map((px) => px.toFixed(3))}`);
+  }
+});
+
 // (it is read off the one tile that it is made of then. Until Sat 2 Jan 2027 the picture had the Pattern's middle in its own, wherever that stood: where ooo opens since that day a px of it lay over 29 of the screen, and over thousands once the Pattern had been slid)
 test('and that picture has the middle of the figure\'s own sheet in its middle, wherever the Pattern stands: as fine as it ever was there, and with the scissors on the small pane\'s again', () => {
-  const px = ({ shape, near, view, cell, ...frame }, size = SIDE) => { const { pos } = shape.mesh.at(1), n = pos.length / 3, corners = new Float32Array(12 * n); let r = 0; for (let i = 0; i < n; i++) { corners.set([pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], 12 * i); r = Math.max(r, Math.hypot(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2])); } return createPrintMeter()({ vp: seenFrom(shape, 850 / r, 0.35).vp, corners, stride: 12, size, frame: { ...frame, shape, near, view, cell } }, W, H).ppt; };
   for (const [sig, law, most] of [['oo', 'c2.1.0.0.0', 2.5], ['ooo', 'c2.1.0.0.0.0.0', 7], ['3333', 'c3.1.1.1', 3.3]]) for (const far of [0, 2.4]) {
     const { print, page, frame, m } = stand(sig, 'jets'); if (far) { shift(m, tx(far)); print.paint(true); print.paint(true); }
     try {
       tcSet({ ...tcParse(law), sig: tcSigOf(m) }); for (let i = 0; i < 3; i++) print.paint(true);
-      const { near, cell } = frame(), its = px(frame()); assert.ok(!near && cell.own && its < most, `${sig}, slid by ${far}: ${its.toFixed(1)} px of the screen to one`);
+      const { near, cell } = frame(), its = pxOn(frame()); assert.ok(!near && cell.own && its < most, `${sig}, slid by ${far}: ${its.toFixed(1)} px of the screen to one`);
       page.layout.decomposing = true; for (let i = 0; i < 3; i++) print.paint(true); assert.ok(!frame().cell.own, `${sig}: beside the scissors`);
       page.layout.decomposing = false; for (let i = 0; i < 3; i++) print.paint(true); assert.ok(frame().cell.own, `${sig}: and after them`);
     } finally { tcClear(); }

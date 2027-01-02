@@ -168,13 +168,11 @@ function drawnBack(begin, steps) {
   return (t) => { const x = Math.max(0, Math.min(1, t)) * N, i = Math.min(N - 1, Math.floor(x)); return Math.exp(by[i] + (x - i) * (by[i + 1] - by[i])); };
 }
 
-/** Half a turn about the picture's upright. */
-const HALF_ROUND = [0, 1, 0, 0];
 /** So much of the picture's half height, as the pass has it (gl3-printed.js, sizeOf), the open tile may take on its way; the share of a unit by which what stands one before the figure's middle is nearer the eye. */
 const ROOM = 0.96, NEARER = 0.94 * Math.tan(0.25);
 /**
  * A petal that turns up comes nearer the eye and is the larger for it: drawn as the tile's size asks, it would go over the picture's edge on its way. How much smaller each moment of
- * the opening is to be drawn, so that it does not. (Reckoned from the home eye, for a picture that is as high as the figure is wide)
+ * the opening is to be drawn, so that it does not. (Reckoned from the home eye, for a picture that is as high as the figure is wide; and so for the back as well. Seen from behind, no opening of the catalog goes farther out with it than 0.95 of the picture)
  * at(t, pos, every): its points on the way, n of them, or every so many; unit: of what one is told in, in the mesh's own; shut: how large that is in the picture while the figure is closed
  */
 export function* trimOf({ n, at, unit, shut: begins }, start, rest) {
@@ -232,8 +230,10 @@ export function* makeOpen(model, pole = 1, behind = false) {
   if (!behind) { keep(opened, form, yield* openFrom(model, figure, pole, false)); return; }
   // (a plate and a hat are one leaf, and keep the cut that their sheet has, from wherever one looks at them. So its front is asked for first; and by that it is known how upright the picture ends: torus-print.js, toMiddle)
   yield* makeOpen(model, pole);
-  const front = openOf(model, pole) ?? null;
-  keep(opened, form, front?.petals ? (yield* openFrom(model, figure, pole, true)) ?? front : front);
+  const plain = formOf(model, pole), front = openOf(model, pole) ?? null, back = front?.petals ? yield* openFrom(model, figure, pole, true) : null;
+  // (so the front is kept for as long as this one is, though the oldest of the few goes first. One surface seen from both sides has four of the six, and of ooo the front was gone once three others had been opened: from behind it ended upside down then)
+  opened.delete(plain);
+  keep(opened, form, back ?? front); keep(opened, plain, front);
 }
 /** -> what is made of it; null where it does not open so */
 function* openFrom(model, figure, pole, behind) {
@@ -257,7 +257,7 @@ function* openFrom(model, figure, pole, behind) {
   made.waists = waistsOf(model, mul(w.home, o.into));
   made.edges = edgesPast(made.waists, o.edges, o.places);
   yield* rest();
-  made.trim = yield* trimOf({ n: o.n, at: (t, pos, every) => o.unbend.at(ease(1 - t), pos, every), unit: o.unit, shut: o.unit / 1.048 }, behind && made.start ? qmul(HALF_ROUND, made.start) : made.start, rest);
+  made.trim = yield* trimOf({ n: o.n, at: (t, pos, every) => o.unbend.at(ease(1 - t), pos, every), unit: o.unit, shut: o.unit / 1.048 }, made.start, rest);
   made.copies = yield* copiesOf(o);
   if (plane.kappa > 0 && !(yield* sideBySide(o, made.copies, rest))) return null;
   // (on the globe and in the plane all the copies that are planned are tried for the one that has least to go. By single steps across a side and back the tile of 22× came to lie below the picture's edge:

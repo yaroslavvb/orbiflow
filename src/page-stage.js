@@ -31,6 +31,16 @@ export function createKeyOver({ key, pane, isOpen, middle }) {
 
 export function createPageStage({ page, parts, dom: { $ } }) {
   let placeSeen = null, asideSeen = null;                // (where a hand had put the figure in its pane by the last picture, and how much farther aside it stood for a place of it that a hand holds)
+  let hasTurned = false;                                 // (since it was last asked which side of it is to open)
+  /**
+   * The figure stands as a hand has turned it, and nothing of that goes on. Turned round it opens on its other side, which is then made ahead as well: it takes half a second of work and more, and is not for the picture in which the way sets out.
+   * It is asked once after a turn, as the stage falls idle and in each of its pictures, for with a print that runs it never does. (Nothing of it under the hand, one that holds still too: it was some in each picture of a drag)
+   */
+  function rests() {
+    if (!hasTurned || parts.stage.loopState(performance.now()).animating) return;
+    hasTurned = false;
+    if (parts.loop?.torusPrint?.looksRound()) parts.print.makeOpening();
+  }
   return createStage3($('c3'), $('labels3'), {
     onShadersReady: () => { page.pane.dirty3 = true; request(); },
     isUsed: () => !!parts.layout?.shown3(),
@@ -48,11 +58,11 @@ export function createPageStage({ page, parts, dom: { $ } }) {
       // (two fingers that go along as they pinch may change that alone, and the address has to know)
       if (aside !== asideSeen) { const first = asideSeen === null; asideSeen = aside; if (!first) parts.url.touch(); }
       if (put !== placeSeen) { const first = placeSeen === null; placeSeen = put; if (!first) { parts.url.touch(); parts.meters.getSkipLog()?.recordAction('place'); } }
-      if (k !== page.figure.eyeSeen) { const first = page.figure.eyeSeen === null; page.figure.eyeSeen = k; if (!first) { parts.url.touch(); if (!parts.stage.turnsItself?.()) parts.meters.getSkipLog()?.recordAction('surface-turn'); } }
+      if (k !== page.figure.eyeSeen) { const first = page.figure.eyeSeen === null; page.figure.eyeSeen = k; hasTurned = true; if (!first) { parts.url.touch(); if (!parts.stage.turnsItself?.()) parts.meters.getSkipLog()?.recordAction('surface-turn'); } }
+      rests();
     },
     onFrame: (at, pace) => parts.meters.recordFrame('surface', at, pace),
-    // (and turned round it opens on its other side, which is made ahead as well, once the figure rests)
-    onIdle: () => { parts.meters.endStreak('surface'); if (parts.loop?.torusPrint?.looksRound()) parts.print.makeOpening(); },
+    onIdle: () => { parts.meters.endStreak('surface'); rests(); },
     onStill: (at) => parts.meters.syncMon.idle(at),
     pacer: parts.pacer,
     loop,

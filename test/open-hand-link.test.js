@@ -167,7 +167,7 @@ test('a link to a surface that was opened from behind has the same side open, al
     // (Unfold does not open onto the half-plane, which has the Pattern as the surface opens: back on the disc it stands about the tile again)
     assert.equal(there.address, open.address, what);
     assert.ok(open.behind && round.behind && slid.behind, `${what}: its back is what was cut, for the eye saw that`);
-    assert.deepEqual([open, round].map((s) => [word(s, 'v'), word(s, 'side')]), [[null, null], [null, 'back']], `${what}: ${round.address}`);
+    assert.deepEqual([open, round].map((s) => [word(s, 'v'), word(s, 'side')]), [[null, 'back'], [null, 'back']], `${what}: ${round.address}`);
     // (in the middle of the picture, where Reload brings it at the end as well; and the Pattern at home again once the figure is shut)
     for (const s of [open, there, round, end]) assert.ok(Math.hypot(s.goes[2], s.goes[5]) < 1e-5, `${what}: the tile ends ${Math.hypot(s.goes[2], s.goes[5])} aside`);
     await opensAgain(open, what); await opensAgain(slid, `${what}, turned round and slid`);
