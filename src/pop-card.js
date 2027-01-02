@@ -11,10 +11,10 @@ export const focusQuiet = (el) => { if (!el) return; try { el.focus({ preventScr
 
 /**
  * The frame of a card: whether it is up, what its key says of that, and what it hears while it is up. `place()` puts it
- * where it stands (none where its styles do), `close(back)` shuts it (back: the keyboard goes back to its key) and `keys(ev)` hears every key but
+ * where it stands, `close(back)` shuts it (back: the keyboard goes back to its key) and `keys(ev)` hears every key but
  * Escape. A card opens and shuts in an order of its own, with steps of its own between these.
  */
-export function createPopFrame({ pop, key, place = () => {}, close, keys = null, onOpen = null, onClose = null }) {
+export function createPopFrame({ pop, key, place, close, keys = null, onOpen = null, onClose = null }) {
   let open = false, stopBar = null;
   // (Escape shuts it wherever the keyboard is: a key of the card that went gray leaves it on the page)
   const heard = (ev) => {

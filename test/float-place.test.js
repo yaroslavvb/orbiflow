@@ -3,7 +3,7 @@
 // then windows full of keys at random.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { barMoved, cardSpot, menuSpot, noteSpot, overlaps, watchBar } from '../src/float-place.js';
+import { barMoved, cardSpot, menuSpot, noteSpot, overlaps, placeBesideBar, watchBar } from '../src/float-place.js';
 
 const box = (l, t, r, b) => ({ l, t, r, b });
 const inside = (b, win) => b.l >= win.l && b.t >= win.t && b.r <= win.r && b.b <= win.b;
@@ -102,6 +102,44 @@ test('n-1217-110549: a menu opens at the key that was held, whatever else is up:
     // (under the key wherever 132 px of it, or all of it, has room there)
     if (H - 8 - (k.b + 8) >= Math.min(h, 132)) assert.ok(Math.abs(m.t - (k.b + 8)) < 1e-9, 'under where it fits, ' + say);
   }
+});
+
+/** A page as the rules look at it: its window, the bar with the picture beside it or under it, the keys in sight, and what is open with the keys that stand in that. And the card at the price, w by h, asked where it stands there. */
+function priceStands({ win: [W, H], bar, main = 'pattern', keys = [], open = [], w, h }) {
+  const el = (b, more) => ({ hidden: false, checkVisibility: () => true, getBoundingClientRect: () => ({ left: b.l, top: b.t, right: b.r, bottom: b.b, width: b.r - b.l, height: b.b - b.t }), ...more }), up = open.map((b) => el(b));
+  const ownerDocument = {
+    defaultView: { innerHeight: H, getComputedStyle: () => ({ getPropertyValue: () => '0' }) }, documentElement: { clientWidth: W },
+    getElementById: (id) => (id === 'ctrl-bar' ? el(bar, { dataset: { main } }) : up[id.at(-1)]),
+    querySelectorAll: (sel) => (sel.includes('aria-controls') ? up.map((_, i) => ({ getAttribute: () => `open-${i}` })) : keys.map((b) => el(b))),
+  };
+  return placeBesideBar({ ownerDocument, offsetWidth: w, scrollHeight: h - 2, contains: () => false });
+}
+test('the card at the price stands beside the bar or under it, and beside or under what is open there: on no key, and over and under nothing that is up', () => {
+  // (his note of Fri 1 Jan 2027, 13:43. The styles alone put it beside the bar: with the scissors on it lay on the first lines of the list of prints, and under Time + Color; on a phone under Play's card. As they stood on his screens, for ∗642)
+  const laptop = { win: [1705, 1082], bar: box(1353, 65, 1689, 107), keys: [box(1353, 65, 1545, 107), box(1356, 118, 1400, 150), box(1502, 115, 1540, 153)], w: 255, h: 141 }, ipad = { ...laptop, win: [1376, 894], bar: box(1024, 65, 1360, 111), keys: [box(1024, 65, 1204, 111), box(1027, 122, 1071, 154)] };
+  const phone = { win: [443, 771], bar: box(10, 51, 433, 97), keys: [box(10, 51, 277, 97), box(16, 551, 60, 587), box(217, 548, 255, 586)], w: 255, h: 141 }, unfold = box(161, 112, 282, 154), window800 = { ...phone, win: [800, 760], bar: box(14, 55, 771, 97), keys: [box(14, 55, 290, 97)] };
+  const spot = (o) => { const { left, top, room } = priceStands(o); assert.ok(room >= Math.min(o.h, 300), JSON.stringify({ left, top, room })); return [left, top]; };
+  assert.deepEqual([spot(laptop), spot(ipad), spot(phone)], [[1082, 65], [753, 65], [10, 100]], 'with nothing open');
+  assert.deepEqual([spot({ ...laptop, open: [box(1113, 115, 1337, 353)] }), spot({ ...laptop, open: [box(985, 115, 1337, 423)] }), spot({ ...laptop, open: [box(1245, 46, 1401, 182)] }), spot({ ...ipad, open: [box(656, 119, 1008, 479)] })], [[842, 65], [714, 65], [974, 65], [385, 65]], 'the scissors on: left of the list of prints, of Time + Color and of Reload\'s list');
+  assert.deepEqual(spot({ ...laptop, open: [box(1345, 167, 1697, 475)] }), [1082, 65], 'where it hangs under the bar it is not in the way');
+  assert.deepEqual([spot({ ...window800, open: [box(173, 105, 509, 368)] }), spot({ ...phone, open: [box(99, 105, 435, 380)] })], [[525, 100], [10, 388]], 'Play\'s card under the bar: right of it, or under it');
+  assert.deepEqual(spot({ ...phone, main: 'surface', keys: [...phone.keys, unfold] }), [10, 161], 'over the Surface under the keys at the top of the picture');
+  // (16 lines over the Surface, in Spacesheep's frame: as tall as the keys under it let it be)
+  assert.deepEqual(priceStands({ ...phone, win: [443, 721], main: 'surface', keys: [unfold, box(16, 529, 60, 565)], h: 385 }), { left: 10, top: 161, room: 360 });
+
+  // windows at random, the bar over the picture or at its right, keys about it and something open near the bar: inside the window always, and where it has the room that it says, on nothing
+  let seed = 5, whole = 0;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646, R = (a, b) => Math.round(a + (b - a) * rnd());
+  for (let n = 0; n < 2000; n++) {
+    const W = R(360, 1920), H = R(560, 1082), isColumn = W > 900, l = isColumn ? W - 352 : 10, bar = box(l, 60, W - 10, 104), w = R(180, 310), h = R(70, 400), keys = [bar];
+    const ow = R(150, 352), oh = R(130, 480), ol = isColumn ? l - 16 - ow + R(0, 60) : R(8, Math.max(8, W - 8 - ow)), ot = R(104, 130), open = n % 4 ? [box(Math.max(8, ol), ot, Math.max(8, ol) + ow, ot + oh)] : [];
+    for (let i = 0; i < 6; i++) { const x = R(0, W - 46), y = R(112, H - 46), k = box(x, y, x + 38, y + 38); if (!open.some((o) => overlaps(k, o))) keys.push(k); }
+    const { left, top, room } = priceStands({ win: [W, H], bar, main: n % 3 ? 'pattern' : 'surface', keys, open, w, h }), c = box(left, top, left + w, top + Math.min(h, room)), say = `${n}: ${JSON.stringify({ W, H, w, h, open, c })}`;
+    assert.ok(c.l >= 8 && c.r <= W - 8 && c.t >= 8 && c.b <= H - 8, 'inside the window, ' + say);
+    if (room > 0) assert.ok(![...keys, ...open].some((k) => overlaps(c, k)), 'on no key and on nothing that is open, ' + say);
+    if (room >= h) whole++;
+  }
+  assert.ok(whole > 1000, `${whole} of 2000 whole`);
 });
 
 test('watchBar notifies cards when barMoved fires or the window resizes, and stops after unsubscribe', () => {

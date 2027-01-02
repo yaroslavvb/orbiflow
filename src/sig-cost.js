@@ -1,7 +1,7 @@
 // sig-cost.js — Conway's cost of the surface that is typed: beside it in its field where there is room, and else in the
 // field's own title; and the card at the cost, which says where it comes from.
 
-import { dismissOutside, nearKey } from './float-place.js';
+import { boxOf, capTo, dismissOutside, nearKey, placeBesideBar, putAt } from './float-place.js';
 import { TITLES } from './gen-names.js';
 import { createPopFrame } from './pop-card.js';
 import { costParts, dollarsOf, formatConwayCost } from './signature.js';
@@ -53,16 +53,24 @@ function cardHtml(sig) {
 const REST = 150, GRACE = 400;
 /**
  * The card is up while a mouse, a Pencil held over the glass or the keyboard is on the cost, or the pointer on the card. A tap of a finger or of the Pencil keeps it up, and he can type on beside it: it goes at the next tap there, at
- * Escape, and at a press anywhere but on itself, the name and the pad of signs. Gives come(), a mouse is on the cost; tap(); and say(sig), the cost in sight is that signature's now (null: none is).
+ * Escape, and at a press anywhere but on itself, the name and the pad of signs. What else is open goes before a tap, as before the press of any key that opens something (closeOthers); a hand that rests there has pressed nothing, and the card
+ * stands beside what is open. Gives come(), a mouse is on the cost; tap(); shut(); and say(sig), the cost in sight is that signature's now (null: none is).
  */
-function createCostCard({ $, costEl }) {
+function createCostCard({ $, costEl, closeOthers }) {
   const pop = $('cost-pop'), by = new Set();                 // (by: what keeps it up: the pointer, 'hand', the keyboard, 'keys', a 'tap')
   let sig = null, timer = 0;
-  const shut = () => { by.clear(); sync(); }, frame = createPopFrame({ pop, key: costEl, close: shut });
+  const shut = () => { by.clear(); sync(); }, frame = createPopFrame({ pop, key: costEl, place, close: shut });
+  function place() {
+    if (!frame.isOpen()) return;
+    pop.style.maxHeight = '';
+    const { left, top, room } = placeBesideBar(pop), bar = boxOf(pop.parentElement);
+    putAt(pop, { left: left - bar.l, top: top - bar.t });    // (it stands in the bar: a list on a phone that goes at the tap on the cost lets the page down again, and the bar with it)
+    capTo(pop, room, 88);
+  }
   function sync() {
     const on = !!sig && by.size > 0;
     if (on === frame.isOpen()) return;
-    if (on) { frame.show(); frame.listen(); } else { frame.hide(); frame.unlisten(); }
+    if (on) { frame.show(); place(); frame.listen(); } else { frame.hide(); frame.unlisten(); }
   }
   const hold = (what) => { by.add(what); sync(); }, drop = (what) => { by.delete(what); sync(); };
   const come = () => { clearTimeout(timer); hold('hand'); }, left = () => { clearTimeout(timer); timer = setTimeout(drop, GRACE, 'hand'); };
@@ -75,20 +83,20 @@ function createCostCard({ $, costEl }) {
   dismissOutside((ev) => { if (by.size && !(ev.target instanceof Element && ev.target.closest('#cost-pop, #sig-cost, #custom-in, #sig-pad'))) shut(); }, () => {});
 
   return {
-    come,
-    tap() { if (by.has('tap')) shut(); else hold('tap'); },
+    come, shut,
+    tap() { if (by.has('tap')) shut(); else { closeOthers(); hold('tap'); } },
     say(next) {
       sig = next;
-      if (sig) pop.innerHTML = cardHtml(sig);
+      if (sig) { pop.innerHTML = cardHtml(sig); place(); }
       else { by.delete('hand'); by.delete('keys'); }         // (neither is on a cost that is gone. What a tap has opened is back with the next one, when the name that he types can be read again)
       sync();
     },
   };
 }
 
-/** Gives syncCost(parsed): the cost of that signature is told, or of the last one again; null tells none. */
-export function createSigCost({ $, field }) {
-  const box = field.parentElement, costEl = $('sig-cost'), widthOf = createTextMeter(), card = createCostCard({ $, costEl });
+/** Gives syncCost(parsed): the cost of that signature is told, or of the last one again; null tells none. And shut(): the card goes. closeOthers(): whatever else is open does. */
+export function createSigCost({ $, field, closeOthers }) {
+  const box = field.parentElement, costEl = $('sig-cost'), widthOf = createTextMeter(), card = createCostCard({ $, costEl, closeOthers });
   let lastParsed = null, cachedBoxW = 0, pressedBy = '';
   const noRoom = () => { delete box.dataset.cost; box.style.removeProperty('--cost-pad'); };
   const syncCost = (parsed = lastParsed) => {
@@ -144,5 +152,5 @@ export function createSigCost({ $, field }) {
     }).observe(box);
   }
   window.addEventListener('resize', () => { cachedBoxW = box.clientWidth; syncCost(); }, { passive: true });
-  return syncCost;
+  return { syncCost, shut: card.shut };
 }

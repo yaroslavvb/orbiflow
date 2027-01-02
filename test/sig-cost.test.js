@@ -101,10 +101,10 @@ function builtPage() {
 }
 after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 const rest = (ms) => Array.from({ length: Math.ceil(ms / 16) }, () => ({ act: 'rest' })), on = (act, sel, more = {}) => [{ act, on: sel, ...more }, ...rest(50)];
-/** The card's lines, or '' where it is away; and the name, the cost beside it, where the keyboard is, and the titles that a browser would show. */
+/** The card's lines, or '' where it is away, and what else is open; and the name, the cost beside it, where the keyboard is, and the titles that a browser would show. */
 const SAYS = { act: 'run', js: `const pop = document.getElementById('cost-pop'), cost = document.getElementById('sig-cost'), f = document.getElementById('custom-in');
   return JSON.stringify({ card: pop.hidden ? '' : [...pop.querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent).join(' ')).join(' | '), cost: cost.hidden ? '' : cost.textContent, name: f.value, at: document.activeElement?.id || '', caret: f.selectionStart,
-    pad: !document.getElementById('sig-pad').hidden, open: cost.getAttribute('aria-expanded'), titles: [f.title, cost.title] });` };
+    pad: !document.getElementById('sig-pad').hidden, open: cost.getAttribute('aria-expanded'), titles: [f.title, cost.title], beside: [...document.querySelectorAll('#path-pop, #centre-pop, #tc-pop, #print-menu, #views-note, #sv-board')].filter((e) => !e.hidden).map((e) => e.id) });` };
 /** How wide the field is at his screens. (The twin lays nothing out: there it is 40 px, and no cost finds room in it) */
 const FIELD = { laptop: 192, 'ipad-chrome': 180, 'pixel-10': 267 };
 async function walk(device, address, steps) {
@@ -147,11 +147,11 @@ test('the keyboard has the card at the cost, which stands between the name and t
 test('a finger opens the card with a tap on the cost and shuts it with the next, there or outside; he can type on beside it, and the cost takes neither the pad nor the caret from him', async () => {
   const pad = (...ids) => ids.map((id) => on('tap', `#sig-pad .sig-key[data-pad="${id}"]`)), tap = () => on('tap', '#sig-cost');
   await Promise.all(['pixel-10', 'ipad-chrome'].map(async (device) => {
-    const [up, stays, away, twice, outside, beside, wrong, right, shut, done, book] = await walk(device, '#k=632&print=quotient', [
-      tap(), SAYS, rest(1200), SAYS, rest(700), tap(), SAYS, rest(700), tap(), tap(), SAYS, rest(700), tap(), on('tap', '#print-pick'), SAYS, on('tap', '#print-pick'), rest(700),
+    const [up, stays, pressed, away, twice, outside, beside, wrong, right, shut, done, book] = await walk(device, '#k=632&print=quotient', [
+      tap(), SAYS, rest(1200), SAYS, rest(700), on('tap', '#cost-pop'), SAYS, rest(700), tap(), SAYS, rest(700), tap(), tap(), SAYS, rest(700), tap(), on('tap', '#print-pick'), SAYS, on('tap', '#print-pick'), rest(700),
       tap(), on('tap', '#custom-in'), SAYS, pad('back', '(', '1'), SAYS, pad('2', ')'), SAYS, rest(700), tap(), SAYS, rest(700), tap(), pad('done'), SAYS, on('tap', '#famous-key'), SAYS,
     ]);
-    assert.deepEqual([up.card, up.at, up.pad, up.open], [S632, '', false, 'true'], `${device}: a tap on the cost`); assert.equal(stays.card, S632, `${device}: it stays as the finger has gone`);
+    assert.deepEqual([up.card, up.at, up.pad, up.open], [S632, '', false, 'true'], `${device}: a tap on the cost`); assert.deepEqual([stays.card, pressed.card], [S632, S632], `${device}: it stays as the finger has gone, and under a tap on itself`);
     assert.deepEqual([away.card, twice.card, outside.card], ['', '', ''], `${device}: a second tap, one that comes at once, and a press on a key of the page`);
     assert.deepEqual([beside.card, beside.at, beside.pad, beside.caret], [S632, 'custom-in', true, 3], `${device}: a tap on the name brings the pad, and leaves the card`);
     assert.deepEqual([wrong.name, wrong.card, wrong.pad], ['63(1', '', true], device);
@@ -165,6 +165,26 @@ test('a Pencil has the card as a mouse has it while it is held over the cost, an
   const [over, gone, tapped, stays, shut] = await walk('ipad-chrome', '#k=632&print=quotient', [hover('#sig-cost', 'pen'), rest(250), SAYS, hover(''), rest(600), SAYS, hover('#sig-cost', 'pen'), tap, SAYS, hover(''), rest(900), SAYS, tap, SAYS]);
   assert.deepEqual([over.card, gone.card], [S632, '']);
   assert.deepEqual([tapped.card, stays.card, shut.card], [S632, S632, ''], 'by its tap, which comes once');
+});
+/** Everything else that opens over the page, by its key. Play's card and Reload's list come by a hold, or by the browser's own word for one (contextmenu); the board of drawings is the Surface's. */
+const OPENS = { 'print-menu': '#print-pick', 'views-note': '#views-key', 'tc-pop': '#print-tc', 'path-pop': '#go2', 'centre-pop': '#reset2', 'sv-board': '#sv-key' }, HELD = new Set(['#go2', '#reset2']);
+const opened = (id, act) => [...(id === 'sv-board' ? on('click', '#tab-surface') : []), ...(HELD.has(OPENS[id]) ? [{ act: 'pointerdown', on: OPENS[id] }, ...Array.from({ length: 3 }, () => ({ act: 'rest', ms: 400 })), { act: 'pointerup' }] : [{ act, on: OPENS[id] }]), ...rest(700)];                        // (for 0.6 s a second tap at the place of a key that has opened something is that key's own, and here every key's place is given by a rule)
+test('what else is open goes before a tap on the cost, as before the press of any key that opens something; under a hand that only rests there it stays, and the card comes beside it', async () => {
+  const ids = Object.keys(OPENS), tap = [...on('tap', '#sig-cost'), ...rest(300)];
+  const [pixel, ipad, laptop] = await Promise.all([
+    ...['pixel-10', 'ipad-chrome'].map((device) => walk(device, '#k=632&print=clocks', ids.map((id) => [opened(id, 'tap'), SAYS, tap, SAYS, tap, rest(700)]))),
+    walk('laptop', '#k=632&print=clocks', ids.map((id) => [opened(id, 'click'), SAYS, hover('#sig-cost'), rest(250), SAYS, hover(''), rest(600), key('Escape'), rest(200), SAYS])),
+  ]);
+  for (const [i, id] of ids.entries()) {
+    for (const [device, all] of [['pixel-10', pixel], ['ipad-chrome', ipad]]) assert.deepEqual(all.slice(2 * i, 2 * i + 2).map((s) => [s.beside, s.card]), [[[id], ''], [[], S632]], `${device}: a tap on the cost with ${id} up`);
+    assert.deepEqual(laptop.slice(3 * i, 3 * i + 3).map((s) => [s.beside, s.card]), [[[id], ''], [[id], S632], [[], '']], `a mouse that rests on the cost with ${id} up`);
+  }
+});
+test('and the card goes as anything else opens, also where no press has come down beside it', async () => {
+  // (a key pressed by the keyboard or a script, with the mouse still on the cost: a press of a hand elsewhere shuts the card by itself)
+  const ids = Object.keys(OPENS).filter((id) => id !== 'sv-board'), press = (id) => [{ act: 'run', js: HELD.has(OPENS[id]) ? `document.querySelector('${OPENS[id]}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))` : `document.querySelector('${OPENS[id]}').click()` }, ...rest(200)];
+  const all = await walk('laptop', '#k=632&print=clocks', ids.map((id) => [hover('#sig-cost'), rest(250), SAYS, press(id), SAYS, hover(''), key('Escape'), rest(600)]));
+  for (const [i, id] of ids.entries()) assert.deepEqual(all.slice(2 * i, 2 * i + 2).map((s) => [s.beside, s.card]), [[[], S632], [[id], '']], id);
 });
 test('the field\'s own title, which tells the cost where it has no room beside the name, tells what it is the sum of', () => {
   const title = (text) => conwayCostTitle(formatConwayCost(parseSignature(text)), costRows(parseSignature(text)));

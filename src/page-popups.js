@@ -1,4 +1,4 @@
-// page-popups.js — one card, menu or list is up at a time: what opens puts the others away.
+// page-popups.js — one card, menu or list is up at a time: what opens puts the others away. (The card at the cost does by a tap; one that a mouse brings by resting there stands beside what is open: sig-cost.js.)
 
 export function createPagePopups({ parts }) {
   /** Dismiss every floating popup, menu and card except `keep` ('' closes all). */
@@ -9,6 +9,7 @@ export function createPagePopups({ parts }) {
     if (keep !== 'print') parts.printMenu?.closePrintMenu(false);
     if (keep !== 'views') parts.views?.closeViewsNote(false);
     if (keep !== 'sv') parts.surfaceViews?.close(false);
+    if (keep !== 'cost') parts.sigField?.shutCost();
   }
   const closeViewsNote = (restoreFocus = false) => parts.views.closeViewsNote(restoreFocus);
 

@@ -76,7 +76,7 @@ test('n-1220-112505: closePopups covers every floating popup/menu and every open
   const at = js.indexOf('function closePopups(');
   assert.ok(at > 0, 'closePopups exists in page.js');
   const body = js.slice(at, js.indexOf('\n}', at));
-  for (const key of ['path', 'centre', 'tc', 'print', 'views', 'sv']) {
+  for (const key of ['path', 'centre', 'tc', 'print', 'views', 'sv', 'cost']) {
     assert.match(body, new RegExp(`keep !== '${key}'`), `closePopups handles '${key}'`);
   }
   assert.match(js, /onBeforeOpen:\s*\(\)\s*=>\s*closePopups\('tc'\)/, 'tcDialog closes conflicting dialogs before opening');
@@ -84,7 +84,13 @@ test('n-1220-112505: closePopups covers every floating popup/menu and every open
   assert.match(js, /installCentrePop\(\{[\s\S]*?closeOthers:\s*\(\)\s*=>\s*closePopups\('centre'\)/, 'centrePop closes conflicting dialogs');
   assert.match(js, /onViewsNoteChange:\s*\(open, all\)\s*=>\s*\{\s*if \(open\) closePopups\('views'\)/, 'viewsNote closes conflicting dialogs');
   assert.match(js, /createSurfaceViews\(\{[\s\S]*?closeOthers:\s*\(\)\s*=>\s*closePopups\('sv'\)/, 'surfaceViews closes conflicting dialogs');
+  assert.match(uiSrc(), /createSigCost\(\{[^}]*closeOthers:\s*\(\)\s*=>\s*parts\.popups\.closePopups\('cost'\)/, 'the card at the price closes conflicting dialogs before a tap opens it');
   assert.match(uiSrc(), /makeWay = \(\) => popups\.closePopups\('print'\);[\s\S]*?key\.addEventListener\('click', makeWay, true\);/, 'print-pick closes conflicting dialogs before opening');
+});
+
+test('each key that opens one of them says which it is: by that the card at the price knows what is open beside it', () => {
+  const html = read('page.template.html');
+  for (const id of ['path-pop', 'centre-pop', 'tc-pop', 'print-menu', 'views-note', 'sv-board']) assert.match(html, new RegExp(`<button[^>]* aria-expanded="false"[^>]* aria-controls="${id}"`), id);
 });
 
 test('n-1220-112505: createPathPop calls onOpen before exposing the dialog', () => {
