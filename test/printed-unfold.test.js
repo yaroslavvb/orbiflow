@@ -192,7 +192,8 @@ test('the copy the picture ends on is one of the pattern’s own, near its middl
       // (g carries the tile's own place to the one taken: a motion of the group, so Pattern's walk has the root's tile there)
       const walk = tilesNear(root.geo, Math.acosh(Math.max(1, g[8])) + 1.6, { from: { y: root.st.root, par: 0, M: I3 } });
       assert.ok(walk.some((t) => t.y === root.st.root && !t.par && matDiff(t.M, g) < 1e-5 * g[8]), sig + ': no motion of the group');
-      assert.ok(shape.view[8] < Math.cosh(2.5), `${sig}: slid by ${Math.acosh(shape.view[8])}`);
+      // (the sheet that oo and ooo are made of lies about their first pair of pants, 1.2 and 1.9 from where they open)
+      assert.ok(shape.view[8] < Math.cosh(sig === 'ooo' ? 4 : sig === 'oo' ? 2.9 : 1.3), `${sig}: slid by ${Math.acosh(shape.view[8])}`);
     }
   }
 });

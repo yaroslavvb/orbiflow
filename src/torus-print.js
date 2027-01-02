@@ -331,6 +331,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Has the page's own figure, painted, a picture of its own now? (Not with the scissors on, nor where the companion pane draws the print, which knows the Pattern's own view alone.) */
   const owns = () => !page.layout.decomposing && page.print.torusMode === 'paint' && !paneDraws();
+  /**
+   * And a body that has a name, where its copies are not alike: it is read off the one sheet that it is made of then, and that lies in the middle of its picture too. (Until Sat 2 Jan 2027 the picture had the Pattern's middle in its own. Of oo and ooo
+   * the sheet lies about the first pair of pants, and the Pattern opens 1.2 and 1.9 from there: under an assignment the Jets on ooo had 29 px of the laptop's screen to one of their picture.) In Poincaré's disc, whose px are as long as they
+   * are wide: in the one whose radii are true they lie three times as long as wide over the handles of ooo, and the ink had a comb there
+   */
+  const wearsOne = () => isDiscShape(shape?.id) && !near && alike(page.view.m) !== true, hasSheet = () => isPainted(shape?.id) || wearsOne();
+  let sheet = null;
+  function ownSheet(s) {
+    if (isPainted(s.id)) return s;
+    const mesh = s.mesh.at(1); if (sheet?.mesh !== mesh) sheet = { mesh, wide: Math.tanh(reachOf(mesh, I3) / 2) };
+    return { kappa: s.kappa, mesh: s.mesh, wide: sheet.wide, from: inv(s.home) };
+  }
   /** A shape as the picture has it that the figure wears: a place of the sheet is a place of the picture, where that is the figure's own (ownCell). */
   const pictured = [null, null];                                               // (closed, and open)
   function inPicture(s) {
@@ -679,7 +691,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (open && shape.kappa >= 0 && journey.tile > MOST_OUT) return 'pattern';
     if (open) return open.alike() || journey.t > 0 ? 'tile' : shape.kappa ? 'round' : journey.tile > 0 ? 'pattern' : 'tile';
     if (free && spot && !papered) return 'spot';
-    if (free && isPainted(shape.id)) return 'own';
+    if (free && hasSheet()) return 'own';
     if (!isDiscShape(shape?.id)) return shape?.id === PAINTED.S ? 'ball' : 'repeat';
     return paneDraws() ? 'whole' : page.layout.decomposing ? 'pane' : rule ? 'unread' : 'close';
   }
@@ -739,7 +751,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const model = page.view.m, { kind } = page.print;
     if (way === 'spot') { const { near, from, lens, sides, off } = spot; return { way, opens: false, near, from, mark: `${lens}|${sides}`, chart: 'disc', ...discIn(lens, sides, off), cell: { disc: true, reach: 0, lens, sides, aside: beside(off, sides) } }; }
     if (way === 'own' || way === 'tile') {
-      const s = way === 'own' ? shape : opening(), c = ownCell(s, kind, disc), as = { way, opens: way === 'tile', chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc' }, laid = way === 'own' ? overSheet(s) : null;
+      const s = way === 'own' ? ownSheet(shape) : opening(), c = ownCell(s, kind, disc), as = { way, opens: way === 'tile', chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc' }, laid = way === 'own' ? overSheet(s) : null;
       if (!laid) return { ...as, from: s.from, mark: `${c.reach}|${c.lens}`, zoom: c.lens || 1, cell: c };
       const { unit, sides, off } = laid, mark = `${unit}|${sides}|${off}`, cell = { ...c, sides, aside: beside(off, sides) };
       if (c.ball) return { ...as, from: s.from, mark, ...discIn(unit / RADIUS, sides, off), cell: { ...cell, lens: unit / RADIUS } };
@@ -968,7 +980,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     onCellChange?.();
   }
   /** Have the scissors come on, or gone, since the stage was laid? Or has a flow another place to be read at by now, which goes by them, and by whether an assignment gives the copies colours of their own (wantsSpot)? */
-  const swapped = () => !rule && ((isPainted(shape?.id) && !!(laid?.from || laid?.opens) !== owns()) || (!!shape && spotOf !== wantsSpot()));
+  const swapped = () => !rule && ((hasSheet() && !!(laid?.from || laid?.opens) !== owns()) || (!!shape && spotOf !== wantsSpot()));
   /** The stage laid anew for a figure that is read elsewhere from now on. wearing: as reset has it. */
   function swap(wearing = true) {
     const { way } = laid ?? {};
