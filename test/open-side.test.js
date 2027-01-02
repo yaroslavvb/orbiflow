@@ -8,9 +8,9 @@ import { openSheet as sheetOn } from './_open-hand-helpers.js';
 import { CELL, opening } from './_open-helpers.js';
 import { standing } from '../src/gl3-printed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
-import { unitPt } from '../src/hyp.js';
+import { rot, unitPt } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
-import { makeModel, opensAmid, parseSignature, recentre, standsAsItOpens, viewToken } from '../src/model.js';
+import { cutsOf, makeModel, parseSignature, recentre, refreshView, setLen, settle, standsAsItOpens, viewToken } from '../src/model.js';
 import { openSheet } from '../src/open-sheet.js';
 import { paperOf } from '../src/open-shape.js';
 import { makeOpen, openOf, openShape } from '../src/open-unfold.js';
@@ -18,6 +18,7 @@ import { printedUnfold, turnIn } from '../src/printed-unfold.js';
 import { firstEye } from '../src/printed-shapes.js';
 import { HOME_EYE } from '../src/round-plate.js';
 import { loop } from '../src/loop.js';
+import { opensAmid } from '../src/tree.js';
 import { axesOf, azElRollOf, fromAxes, viewOf } from '../src/turn.js';
 
 const model = (name) => makeModel(parseSignature(name)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => v.map((x) => x / Math.hypot(...v));
@@ -150,17 +151,21 @@ test('and it is read off a picture of that side which stands there, in a print t
 const middleIn = (S) => { const { camera } = S.picture().f, p = apply(camera, [0, 0, 1]); return { far: Math.hypot(p[0], p[1]) / (S.m.kind === 'E' ? Math.hypot(camera[0], camera[3]) : 1), turn: S.m.kind === 'H' ? turnIn(camera) : S.m.kind === 'E' ? Math.atan2(camera[3], camera[0]) : Math.atan2(camera[3] - camera[1], camera[0] + camera[4]) }; };
 const apartBy = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+/** An eye before the front of a figure, and one behind it. */
+const FRONT = { az: -0.32, el: 0.2 }, BACK = { az: 2.8, el: 0.3 };
 /** The Pattern of a hyperbolic surface, slid by a hand. */
-const slid = (m) => { m.st.view = mul(PLANES[1].frame([0, 0, 1], unitPt([0.3, 0.2, 1])), m.st.view); };
+const slid = (m) => { m.st.view = mul(PLANES[1].frame([0, 0, 1], unitPt([0.3, 0.2, 1])), m.st.view); refreshView(m); };
+/** And turned on its place, as two fingers or Shift do it, by a third of a turn. */
+const turned = (m) => { m.st.view = mul(rot(2), m.st.view); refreshView(m); };
 /** Surfaces of handles, cross-caps and plain mirrors: their Patterns open on the middle of the tile. */
 const AMID = ['oo', 'ooo', 'oooo', 'oox', 'xxxx', 'o**', '**xx', '****'];
 
 // (On the page before, the last stretch took the middle of ooo 1.4 of the plane's units aside, a third of the disc, and that of oo 0.64; and from behind it would have been 2.4 and 1.8.)
 test('of a surface that opens on the middle of its tile what is in the middle there is in the middle all the way on, and as upright; from behind it is the mirror image; and the Pattern is home again once the figure is shut', () => {
   for (const name of AMID) {
-    assert.ok(opensAmid(model(name)), name);
+    assert.ok(opensAmid(model(name).st), name);
     const turns = [];
-    for (const eye of [{ az: -0.32, el: 0.2 }, { az: 2.8, el: 0.3 }]) {
+    for (const eye of [FRONT, BACK]) {
       const S = sheetOn(name, { kind: 'quotient', eye }), was = [];
       for (const tile of [0, 0.3, 0.7, 0.9, 0.999]) { S.way(0, tile); S.frames(2, S.wake); was.push(middleIn(S)); }
       const why = `${name} from ${eye.az}: ${was.map(({ far, turn }) => `${far.toFixed(3)} at ${((180 * turn) / Math.PI).toFixed(0)}`)}`;
@@ -180,31 +185,83 @@ test('of a surface that opens on the middle of its tile what is in the middle th
   }
 });
 
-// ("the unfolding respects the default view": his rule of 12 Dec 2026. The star of 632 stands in the middle there, and a cone point of 532, 222 or 3333 in its place)
-test('on every other surface the way ends on the Pattern as that opens, from the front and from behind; and where he has moved the Pattern, it ends where he has it', () => {
-  for (const name of ['3333', '237', 'o2', 'o33', 'xxx', '23*', '532', 'x', '222', '632', '2222', '22x', '22*', '23i', '*642', '*2223', 'of', 'oof', '3.', '*6.', 'ii', '22i']) {
-    assert.ok(!opensAmid(model(name)), name);
-    for (const az of [-0.32, 2.8]) {
-      const S = sheetOn(name, { kind: 'quotient', tile: 0.5, eye: { az, el: 0.2 } }), home = model(name).st.view;
-      assert.deepEqual(S.m.st.view, home, `${name} from ${az}`);
-      S.toEnd(); S.frames(3, S.wake); assert.deepEqual(S.m.st.view, home, `${name} from ${az}, at the end`);
+// ("the unfolding respects the default view": his rule of 12 Dec 2026. The star of 632 stands in the middle there, and a cone point of 532, 222 or o33 in its place)
+test('on every surface that opens elsewhere the way ends on the Pattern as that opens, from the front and from behind; and where he has moved the Pattern, it ends where he has it, from either side', () => {
+  for (const name of ['o2', 'o33', '23*', '532', 'x', '222', '632', '22*', '23i', '*642', '*2223', 'of', 'oof', '3.', '*6.', 'ii', '22i']) {
+    for (const eye of [FRONT, BACK]) {
+      const S = sheetOn(name, { kind: 'quotient', tile: 0.5, eye }), home = model(name).st.view;
+      assert.deepEqual(S.m.st.view, home, `${name} from ${eye.az}`);
+      S.toEnd(); S.frames(3, S.wake); assert.deepEqual(S.m.st.view, home, `${name} from ${eye.az}, at the end`);
     }
   }
-  for (const name of ['oo', 'ooo']) {
-    const S = sheetOn(name, { kind: 'quotient', ready: slid, eye: { az: -0.32, el: 0.2 } }), had = S.m.st.view.slice();
-    S.way(0, 0.5); S.frames(2, S.wake); assert.deepEqual(S.m.st.view, had, `${name}, slid before`);
+  // (slid, turned on its place, and put aside in its pane)
+  for (const [name, more] of [['oo', { ready: slid }], ['ooo', { ready: slid }], ['3333', { ready: slid }], ['ooo', { ready: turned }], ['3333', { ready: turned }], ['ooo', { off: [0.2, 0], zoom: 1.5 }]]) for (const eye of [FRONT, BACK]) {
+    const S = sheetOn(name, { kind: 'quotient', eye, ...more }), had = S.m.st.view.slice();
+    S.way(0, 0.5); S.frames(2, S.wake); assert.deepEqual(S.m.st.view, had, `${name} from ${eye.az}, moved before: ${Object.keys(more)}`);
   }
 });
 
-test('from its end over to the Pattern, the picture stays as it was seen; and the next time it is as if nobody had moved it', () => {
-  const S = sheetOn('ooo', { kind: 'quotient', eye: { az: 2.8, el: 0.3 } });
-  S.toEnd(); S.frames(3, S.wake);
-  const seen = S.m.st.view.slice();
-  S.parts.openHand.stays(); S.parts.openHand.unroll(null);
-  assert.deepEqual(S.m.st.view, seen);
-  S.parts.stage.view = { ...S.parts.stage.view, az: -0.32, el: 0.2 };
-  S.parts.print.makeOpening(true); S.parts.openHand.takeSide(true); S.way(0, 0.5); S.frames(3, S.wake);
-  assert.ok(!S.told.shape.behind && middleIn(S).far < 1e-6, `from the front: ${middleIn(S).far}`);
+/** Far along the way of the copies, a hair before its end. */
+const LAST = 0.999, along = (S, ...tiles) => tiles.map((tile) => { S.way(0, tile); S.frames(2, S.wake); return middleIn(S); });
+/** Shut, and Unfold put away. */
+const shutAway = (S) => { S.way(0.5, 0); S.frames(2, S.wake); S.way(1, 0); S.frames(2, S.wake); S.putAway(); };
+
+// (Until the last build before it was live only the seven of handles, cross-caps and plain mirrors were: from behind the last stretch took 3333 aside by 1.3 of the plane's units, 222222 by 1.8 and ××× by 1.5, which on the page before had stayed in the
+// middle from there too, for they were cut in front)
+test('where the Pattern has the tile in its middle that opens in front, the one that opens from behind ends there in its place, upright as its mirror image; and the Pattern is home again once the figure is shut', () => {
+  for (const name of ['3333', '222222', '22222', '***', '642', 'iii', 'ffff', '288', 'xxx', '2222', '22x']) {
+    const [front, back] = [FRONT, BACK].map((eye) => {
+      const S = sheetOn(name, { kind: 'quotient', eye }), home = model(name), was = along(S, 0, 0.9, LAST), why = `${name} from ${eye.az}`;
+      assert.equal(S.told.shape.behind, eye === BACK, why);
+      // (in front it ends on the Pattern as that opens, as it did)
+      if (eye === FRONT) assert.deepEqual(S.m.st.view, home.st.view, why);
+      assert.ok(was.every(({ turn }) => apartBy(turn, was[0].turn) < 1e-6), `${why}: nothing turns in the last stretch`);
+      S.toEnd(); S.frames(2, S.wake);
+      const { goes } = S.told.shape, far = S.m.kind === 'H' ? Math.acosh(Math.max(1, goes[8])) : Math.hypot(goes[2], goes[5]);
+      S.fromEnd(0.4); S.frames(2, S.wake); shutAway(S);
+      assert.ok(standsAsItOpens(S.m) && viewToken(S.m) === viewToken(home), `${why}: and shut`);
+      return { far, turn: was[2].turn };
+    });
+    assert.ok(front.far < 0.2 && Math.abs(back.far - front.far) < 1e-6 && apartBy(back.turn, -front.turn) < 1e-6, `${name}: the middle ends ${front.far.toFixed(3)} aside from the front, and ${back.far.toFixed(3)} from behind, turned by ${front.turn.toFixed(3)} and ${back.turn.toFixed(3)}`);
+  }
+});
+
+/** The first Length of a surface made longer or shorter by its slider, with nobody having moved the Pattern. */
+const longer = (by) => (m) => { const [{ id, len }] = cutsOf(m); setLen(m, id, by * len); settle(m); };
+
+// (From behind ooo ended 4.3 aside with its Pattern at 1.02 times, 2.2 with its first Length a fifth shorter, and oo 2.9 and 1.8)
+test('a Pattern that is only nearer, or has another Length, is nobody\'s: from behind it ends as near to the middle as from the front, as near as he has it, and is then as it was', () => {
+  for (const [name, more] of [['ooo', { zoom: 1.02 }], ['oo', { zoom: 2 }], ['3333', { zoom: 2 }], ['ooo', { ready: longer(0.8) }], ['oo', { ready: longer(1.3) }], ['o**', { ready: longer(1.8) }], ['***', { ready: longer(1.3) }]]) {
+    const [front, back] = [FRONT, BACK].map((eye) => {
+      const S = sheetOn(name, { kind: 'quotient', eye, ...more }), had = makeModel(parseSignature(name)), why = `${name} ${JSON.stringify(more)}${more.ready ? ' slid' : ''} from ${eye.az}`; more.ready?.(had);
+      const [, { far }] = along(S, 0.5, LAST);
+      // (and an address tells it as it was, for the page that it opens does the same)
+      if (eye === BACK) assert.ok(S.parts.openHand.asOpened()?.view.every((v, i) => Math.abs(v - had.st.view[i]) < 1e-9), `${why}: in an address`);
+      shutAway(S);
+      assert.ok(S.m.st.view.every((v, i) => Math.abs(v - had.st.view[i]) < 1e-9) && S.m.st.root === had.st.root && S.page.view.patZoom === (more.zoom ?? 1), `${why}: and shut`);
+      return far;
+    });
+    assert.ok(front < 0.15 && back < front + 1e-3, `${name} ${Object.keys(more)}: ${front.toFixed(3)} from the front, ${back.toFixed(3)} from behind`);
+  }
+});
+
+// (Asked at half of the copies' way it said nothing, for the tile is in the middle there whatever the end is: until the last build before it was live the next one from the front ended 4.2 aside)
+test('from its end over to the Pattern, the picture stays as it was seen; and the next time it is as if nobody had moved it, but where he has', () => {
+  for (const moved of [false, true]) {
+    const S = sheetOn('ooo', { kind: 'quotient', eye: BACK });
+    S.toEnd(); S.frames(3, S.wake);
+    const seen = S.m.st.view.slice(), home = model('ooo').st.view;
+    S.parts.openHand.stays(); S.parts.openHand.unroll(null);
+    assert.deepEqual(S.m.st.view, seen);
+    if (moved) slid(S.m);
+    const his = S.m.st.view.slice();
+    S.parts.stage.view = { ...S.parts.stage.view, ...FRONT };
+    S.parts.print.makeOpening(true); S.parts.openHand.takeSide(true);
+    const [{ far }] = along(S, LAST);
+    assert.equal(S.told.shape.behind, false);
+    if (moved) assert.deepEqual(S.m.st.view, his); else assert.ok(far < 1e-6, `from the front: ${far}`);
+    shutAway(S); assert.ok((moved ? his : home).every((v, i) => Math.abs(v - S.m.st.view[i]) < 1e-9), 'and shut');
+  }
 });
 
 // (Of the surfaces without cone points, corners and funnels: on the others something of their own tells where the pattern opens. oo had the middle of its first pair there, 0.64 from that of its tile.)

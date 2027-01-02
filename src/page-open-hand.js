@@ -22,7 +22,8 @@
 // larger and higher up as yet (disc.js, seenAs).
 
 import { request } from './loop.js';
-import { opensAmid, standsAsItOpens, whileNamed } from './model.js';
+import { standsAsItOpens, whileNamed } from './model.js';
+import { opensAmid } from './tree.js';
 import { calmMotion, nowMs } from './browser.js';
 import { isNone, lessOf, wayOf } from './open-hand.js';
 import { heldAt } from './open-ball.js';
@@ -32,7 +33,7 @@ import { ORIGIN } from './hyp.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { tcAddressText } from './fluid-domain.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
-import { isRosette } from './euclid-chart.js';
+import { isFrieze, isRosette } from './euclid-chart.js';
 import { unfoldsOnto } from './chart-kinds.js';
 import { smooth } from './gl-math.js';
 import { WHEEL } from './wheel-kind.js';
@@ -52,6 +53,8 @@ const GATHERS = 0.029, FASTEST = 3, AFAR = 1400;
 const FARTHEST = 11;
 /** The hand rests, ms after the picture last moved. */
 const REST = 260;
+/** So near to where its surface opens (model.js, standsAsItOpens) the Pattern is nobody's: a slider keeps what is in the middle there, and has the view so far from home by now at the most. */
+const UNMOVED = 0.25;
 
 export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   const { disc, stage } = parts, canvas = $('c3');
@@ -260,15 +263,16 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   let told = null, peak = 0;
   // ---- where nobody has moved the Pattern
   /**
-   * Of oo, ooo and their like, whose Pattern opens on the middle of its tile (model.js, opensAmid), what is in the middle as that lies flat is in the middle at the end as well, and as upright (his notes of Fri 1 Jan 2027, 14:04 and
-   * 14:07). Seen from behind another tile opens, the mirror image of that one. So a Pattern that stands as its surface opens is stood about the tile that is to open, out of sight, before anything of it does; and as its surface opens
-   * again once the figure has shut. Where he has moved it himself the way ends there; and on every other surface it ends on the Pattern as that opens, from either side.
-   * led: how it stood as its surface opens (its name, and the copies' colours), by what motion it was taken from there, the view that it has had since, and which copies of the tile looked alike (torus-print.js, alike). null: it is not
-   * Unfold's to stand anywhere
+   * Of oo, ooo and their like, whose Pattern opens on the middle of its tile (tree.js, opensAmid), what is in the middle as that lies flat is in the middle at the end as well, and as upright (his notes of Fri 1 Jan 2027, 14:04 and
+   * 14:07). Seen from behind another tile opens, the mirror image of that one. So a Pattern that stands as its surface opens is stood about the tile that is to open, out of sight, before anything of it does; and as it stood again once the
+   * figure has shut. And on every other surface where the Pattern has the tile in its middle that opens in front, 3333 and 2222 among them, the one that opens from behind is stood in its place (torus-print.js, toMiddle): else the last stretch took
+   * that aside by as much as the two lie apart, 1.3 of the plane's units on 3333. Where the Pattern stands elsewhere, or he has moved it himself, the way ends on it as it stands. (Brought nearer about its middle it is not moved.)
+   * led: how it stood before (its name, and the copies' colours), by what motion it was taken from there, the view that it has had since, and which copies of the tile looked alike (torus-print.js, alike). null: it is not Unfold's to
+   * stand anywhere.   inFront: and the Pattern itself is in front so (stays)
    */
-  let led = null;
+  let led = null, inFront = false;
   const isShut = (at) => !at || (at.t === 1 && !at.tile);
-  const isPlain = ({ zoom, off, deep }) => zoom === 1 && !off.some(Boolean) && !deep;
+  const isPlain = ({ off, deep }) => !off.some(Boolean) && !deep;
   const isLed = () => { const m = page.view.m, { hand } = print(), at = hand ?? standsNow(); return !!led && led.m === m && sameView(at.view, led.at) && isPlain(hand ? placedBefore() : { ...at, deep: disc.placed().deep }); };
   function leadBack() {
     const was = isLed() && !print().hand ? led : null;
@@ -281,8 +285,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function lead() {
     leadBack();
     const m = page.view.m, now = standsNow();
-    if (!opensAmid(m) || !unfoldsOnto(ask.activeChart()) || !isPlain({ ...now, deep: disc.placed().deep }) || !standsAsItOpens(m)) return;
-    const by = print().toMiddle();
+    // (a globe has no such middle, and a strip and a rosette lie about a line or a point)
+    if (kappaOf() < 0 || isFrieze(m) || isRosette(m) || !unfoldsOnto(ask.activeChart()) || !isPlain({ ...now, deep: disc.placed().deep }) || !standsAsItOpens(m, UNMOVED)) return;
+    const by = print().toMiddle(m.kind === 'H' && opensAmid(m.st) && standsAsItOpens(m));
     if (!by) return;
     // (it is no travel to the meters, as in `put`)
     if (!sameView(by, I3)) { parts.camera.carryBy(by); parts.loop.camAcc.resetFidelity(); }
@@ -294,8 +299,8 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   // (how long the way is laid out goes by how far the tile has to go: page-guests.js, ownOpening)
   function standAbout() { lead(); print().stoodAnew(); if (told) print().layAnew(); }
-  /** From the end of Unfold he goes to the Pattern, which comes to the front as he sees it there. (Shut otherwise, it is where its surface opens, out of sight) */
-  const stays = () => { led = null; };
+  /** From the end of Unfold he goes to the Pattern, which comes to the front as he sees it there, and is led on from where its surface opens the next time, if he has not moved it by then. (Shut otherwise, it is where its surface opens, out of sight) */
+  const stays = () => { inFront = true; };
   /** A chart has been taken that the stage unfolds onto: back from one that it does not, the Pattern is stood about the tile again. */
   function stand() { if (!print().hand && !isLed()) standAbout(); }
   /**
@@ -334,7 +339,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     const wasEnd = told?.tile === 1;
     // (the way sets out: where a hand has just turned the figure round, what is left to be made of its other side is made now)
     if (isShut(told) && !isShut(journey) && print().facing !== print().behind) parts.print.makeOpening(true);
-    if (!journey) leadBack();
+    if (!journey) { if (!inFront) leadBack(); inFront = false; }
     told = journey;
     print().unfold(shownOf(journey));
     // (shut, and from the end on, the Pattern stays as a hand has left it, and nothing is given back. Until Fri 25 Dec 2026 it leapt there under the first drag, from 1 to 29 times and to where it had stood before all

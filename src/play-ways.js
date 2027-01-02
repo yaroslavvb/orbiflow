@@ -7,7 +7,7 @@
 // Which kinds of way a surface has, and what each is called, is in play-way-list.js.
 
 import { isHalfPlane } from './plan-pattern.js';
-import { featuresOf, recentre } from './model.js';
+import { atHome, featuresOf } from './model.js';
 import { scene } from './pattern.js';
 import { namedPlaces, tellApart } from './gen-names.js';
 import { namerOf } from './play-iso.js';
@@ -15,8 +15,6 @@ import { addCuts, addGlides, addHandles, addHoros, addMirrors, addOrbits, addSli
 
 /** A way that follows no generator of its own. isBack: the picture goes to the left by it, or against the clock (gen-chip.js). */
 const move = (id, title, kind, label, isBack = false) => { const name = plain(label, kind === 'orbit' ? 'turn' : 'slide'); if (isBack) name.icon.isBack = true; return { id, title, kind, name }; };
-/** The surface as it stands at home. */
-const atHome = (m) => { const home = { ...m, st: { ...m.st } }; recentre(home); return home; };
 /** What finds the ways of each kind (the word an id begins with); a slide's needs the handles', for it is none of theirs. */
 const FINDS = { orbit: [addOrbits], horo: [addHoros], mirror: [addMirrors], handle: [addHandles], slide: [addHandles, addSlides], trans: [addHandles, addSlides], glide: [addGlides], cut: [addCuts] };
 

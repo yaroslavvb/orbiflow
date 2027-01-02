@@ -12,7 +12,7 @@ import { modelOfEuclid } from './euclid-model.js';
 import { flatFit, FRIEZE_PERIOD, FRIEZE_STRIP_SCALE } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
-import { apply, inv, mul, rot } from './hyp.js';
+import { ORIGIN, apply, inv, mul, rot } from './hyp.js';
 import { keyOf } from './tree.js';
 import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
@@ -160,6 +160,8 @@ const GONE_BY = Object.freeze({ H: ALL_OUT, E: ALL_OUT, S: 0.85 });
 const REST = 600, WARM = 2, HELD = 500;
 /** So little of the copies' way is behind the tile where a hand has moved it, before any of them comes. */
 const FIRST = 1e-9;
+/** So near to the middle of the picture, of the plane's own unit, the Pattern has a tile in its middle (toMiddle): 40 px on a disc 800 wide. */
+const AMID = 0.2;
 /** So long after a press of Unfold, ms, the first picture that comes to a bare figure goes over it, and does not take its place at a stroke. */
 const CHANGES = 1500;
 /** The Pattern's middle in the middle of its pane. */
@@ -1550,11 +1552,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    /** The motion of a hyperbolic Pattern that would have the tile's middle in the middle of the picture, as upright as it is there from the front: from behind the picture is the mirror image of that one. null where nothing is known to open. */
-    toMiddle() {
-      const closed = shape ?? printedNow(page.view.m), openFrom = (side) => openShape(page.view.m, closed, alike(page.view.m), poleOf(page.view.chartKind), null, side), open = closed && opensOnStage(closed.id) ? openFrom(behind) : null;
-      const front = open?.behind ? openFrom(false) : null;
-      return open && mul(rot(front ? -front.turn : open.turn), inv(open.goes));
+    /**
+     * The motion of the Pattern that would have the middle of the open tile in that of the picture, as upright as it is there from the front: from behind the picture is the mirror image of that one. null where nothing is known to open.
+     * amid: false, from behind alone, where the tile that opens in front has its middle about there as the Pattern stands (within AMID, whichever of its copies, for they all look alike), and to that very place; else null
+     */
+    toMiddle(amid = true) {
+      const m = page.view.m, closed = shape ?? printedNow(m), openFrom = (side, same = alike(m)) => openShape(m, closed, same, poleOf(page.view.chartKind), null, side), open = closed && opensOnStage(closed.id) ? openFrom(behind) : null;
+      const front = open?.behind ? openFrom(false) : null, { inv, toOrigin, dist } = PLANES[open?.kappa ?? 1], at = amid ? ORIGIN : front && apply(openFrom(false, true).goes, ORIGIN);
+      return open && at && dist(at, ORIGIN) < AMID ? mul(mul(inv(toOrigin(at)), rot(front ? -front.turn : open.turn)), inv(open.goes)) : null;
     },
     /** Which side of the figure is to open: `facing`, does the eye see its back; `behind`, is it the back that opens, or has opened. sideIs(word): as an address says it, until the figure is shut */
     looksRound, takeSide, sideWord, get facing() { return seesBack(); }, get behind() { return behind; }, get alike() { return alike(page.view.m); }, sideIs(word) { sideTold = word ? word === 'back' : null; },
