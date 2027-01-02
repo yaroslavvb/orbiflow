@@ -1496,6 +1496,9 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
 .tc-gens-time { --two: 64px; --beside: var(--two); }
 @media (pointer: coarse) { .tc-gens-time { --two: 72px; } }
 @media (max-width: 700px) { .tc-gens-time[data-m="4"]:not(.tc-gens-tight) { --beside: calc(2 * var(--two) + 4px); } }
+/* (a translation behind the generators has three offsets where they have two, or six under them, as soon as some of them turn time round: that room is kept too, where the words leave it, and on a phone the room of four) */
+.tc-gens-slides:is([data-m="3"], [data-m="6"], [data-m="12"]):not(.tc-gens-tight) { --beside: calc(1.5 * var(--two) + 2px); }
+@media (max-width: 700px) { .tc-gens-slides:is([data-m="8"], [data-m="12"]):not(.tc-gens-tight) { --beside: calc(2 * var(--two) + 4px); } }
 .tc-gen-time { grid-template-columns: minmax(26px, auto) minmax(0, 1fr) auto minmax(var(--beside), auto); grid-template-rows: minmax(32px, auto); }
 @supports (grid-template-columns: subgrid) {
   /* (the last of the list's tracks holds a row's own padding as well, 6 px) */
@@ -1542,6 +1545,8 @@ html.toy .empty { flex: 1 1 100%; padding: 4px 6px; border: 0; font-size: 14px; 
   .tc-gen-stack > .tc-chips { grid-area: 1 / 2 / span 2; flex-wrap: nowrap; }
   .tc-gens-tight > .tc-gen-stack > .tc-chips, .tc-gens-apart > .tc-gen-stack > .tc-chips { grid-row: 3; flex-wrap: wrap; }
 }
+/* (on a phone of 360 px the number of a translation stands under its word whichever key is lit. Beside it there was room until a press: a lit key is 3 px wider, and the row grew under the hand) */
+@media (max-width: 365px) { .tc-gen-stack > .tc-what { max-width: 69px; } }
 .tc-part { font-size: 1.12em; line-height: 1; }
 .tc-gone { visibility: hidden; font-weight: 650; }   /* (the place of a chip that went with a press, as wide as that was while it was lit: no other key goes from under the hand) */
 .tc-wheel { flex: none; display: block; margin: 0 -2px; }   /* (in the column of the generators' marks, which are 16 px wide) */

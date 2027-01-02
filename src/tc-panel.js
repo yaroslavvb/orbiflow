@@ -185,7 +185,7 @@ function iconOf(v, i, { shownPerms, noTime }) {
 /** The generators, a row to each, and behind them the surface's own translations (tc-look.js). */
 function gensHtml(v, which, ctx) {
   const time = which === 'time', pair = which === 'coupled', row = time ? timeRow : pair ? pairRow : v.a.generic ? permRow : colorRow;
-  return `<div class="tc-gens${time ? ' tc-gens-time' : pair ? ' tc-gens-pair' : ''}"${time ? ` data-m="${v.m}"` : ''} role="group" aria-label="The generators">` + v.gens.map((g, i) => {
+  return `<div class="tc-gens${time ? ` tc-gens-time${v.k > v.own.k ? ' tc-gens-slides' : ''}` : pair ? ' tc-gens-pair' : ''}"${time ? ` data-m="${v.m}"` : ''} role="group" aria-label="The generators">` + v.gens.map((g, i) => {
     // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
     //  it is in a word or three, on every row, as before: a hand and the checks find a row by it. One that belongs to no
     //  feature is called by that word itself: it has its mark alone, and its number after the word)
