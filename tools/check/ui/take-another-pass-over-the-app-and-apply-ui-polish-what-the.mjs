@@ -65,7 +65,10 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
     const line = (pg) => pg.evaluate(() => {
       const p = document.getElementById('custom-pop'), f = document.querySelector('.custom-field'), b = document.getElementById('ctrl-bar'), pad = document.getElementById('sig-pad'), foot = document.querySelector('.win-foot');
       const r = p.getBoundingClientRect(), fr = f.getBoundingClientRect(), br = b.getBoundingClientRect();
+      // (a press goes through the word to what lies under it, since Wed 30 Dec 2026: it is asked what is seen there)
+      p.style.pointerEvents = 'auto';
       const at = document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + r.height / 2);
+      p.style.pointerEvents = '';
       // (the figure's round arrow: in the field's row since his note of Fri 11 Dec 2026, 16:40, and not on the picture)
       const arrow = document.getElementById('reset2'), ar = arrow.getBoundingClientRect();
       const under = ar.width > 0 ? document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2) : null;
@@ -105,10 +108,11 @@ section('his ask of Mon 7 Dec 2026, 20:54: "take another pass over the app and a
       await ctx.close();
     }
     {
+      // (it stood in the column until Wed 30 Dec 2026, over the bar of tabs and the pad of signs, which went down under the finger that typed: on-a-phone-what-is-read-is-whole-and-what-is-typed-stays-under-the-finger.mjs)
       const { ctx, page } = await openBare(phone(880, 448), 'k=2345&print=chain');
       await rest(page);
       const a = await tops(page); await refuse(page); const b = await tops(page), l = await line(page);
-      ok(l.shown && l.pos === 'static' && Math.abs(b.c2 - a.c2) < 0.6 && l.bottom <= l.next + 0.6 && l.top >= l.fieldBottom - 0.6, 'a phone on its side: the picture is beside the column and the bar of tabs is under the field, so the line keeps to the column\'s flow there: it lies over nothing, and the picture stays', `(the pattern ${told(b.c2 - a.c2)} px lower; the line ends ${told(l.next - l.bottom)} px over what follows it)`);
+      ok(l.shown && l.pos === 'absolute' && Math.abs(b.c2 - a.c2) < 0.6 && Math.abs(b.foot - a.foot) < 0.6 && l.right <= l.barLeft - 8 && l.left >= 8 && Math.abs(l.top - l.barTop) < 1.1 && l.onTop, 'a phone on its side: the picture is beside the column and the bar of tabs is under the field, so the line stands beside the field there as on a desk, and the picture and the bar stay where they were', `(the pattern ${told(b.c2 - a.c2)} px lower, the bar ${told(b.foot - a.foot)}; the line ends ${told(l.barLeft - l.right)} px before the field begins)`);
       await ctx.close();
     }
   }

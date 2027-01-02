@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="build" content="__BUILD__">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Eight simple patterns for orbifolds, compared by whether they show left from right: live on 146 surfaces, measured, and set beside what Conway and others drew.">
+<title>Pattern Lab: which way does it turn?</title>
+<link rel="icon" href="data:,">
+<style>/* CSS */</style>
+<body>
+<header>
+  <p class="over">Orbiflow · pattern study · 1 January 2027</p>
+  <h1>Which way does it turn?</h1>
+  <p class="lead">The Quotient gives <b>632</b> and <b>∗632</b> the same picture, though one has no mirror and the other is all mirrors. Here are seven other patterns, live on any surface. My pick is <a href="#pinwheel">Pinwheels</a>.</p>
+  <div id="hero" class="hero"></div>
+  <nav><a href="#lab">Lab</a><a href="#choices">Choices</a><a href="#numbers">Numbers</a><a href="#eye">Test your eye</a><a href="#sources">Conway and others</a><a href="#pick">My pick</a></nav>
+</header>
+<main>
+<section id="lab">
+  <h2>The lab</h2>
+  <div class="pair">
+    <figure><canvas id="first" aria-label="The pattern. Drag to move it, pinch or scroll to zoom."></canvas><figcaption id="says-first"></figcaption></figure>
+    <figure id="beside"><canvas id="second" aria-label="The same view under the pattern to compare."></canvas><figcaption id="says-second"></figcaption></figure>
+  </div>
+  <p id="trouble" role="status"></p>
+  <div class="desk">
+    <div class="row"><span class="name">Surface</span><div id="surfaces" class="chips"></div><label class="typed"><span class="hidden">Any Conway symbol</span><input id="symbol" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="any symbol"></label></div>
+    <div class="row"><span class="name">Pattern</span><div id="patterns" class="chips"></div></div>
+    <div class="row"><span class="name">Beside it</span><div id="besides" class="chips"></div></div>
+    <div id="knobs" class="knobs"></div>
+    <div class="row"><span class="name">Color</span><div id="colours" class="chips"></div></div>
+    <div class="row" id="row-figures"><span class="name">Figure</span><div id="figures" class="chips"></div></div>
+    <div class="row" id="row-seed"><span class="name">Point</span><div id="seeds" class="chips"></div></div>
+    <div class="row"><span class="name">View</span><div id="charts" class="chips"></div></div>
+    <div class="row"><span class="name"></span><div class="chips"><button id="play">Play</button><button id="flip">See it in a mirror</button><button id="marks">Generators</button><button id="day">Light</button><button id="reset">Start again</button><button id="copy">Copy link</button><a id="mini" class="chip" target="_blank" rel="noopener">Open in Mini</a></div></div>
+  </div>
+  <div class="tries"><h3>Four things to try</h3><div id="tries"></div></div>
+  <div class="wall"><button id="wall-some">Show this pattern on 24 surfaces</button> <button id="wall-all">On all 146</button><div id="wall" class="grid"></div></div>
+</section>
+<section id="choices"><h2>The choices</h2><p>Tap a picture to open it in the lab.</p><div id="cards"></div></section>
+<section id="numbers">
+  <h2 id="verdict"></h2>
+  <p>I laid each picture on its own mirror image as well as it would go and measured what was left over. Without a mirror in the symbol a lot should be left. With <b>∗</b> or <b>×</b>, nothing.</p>
+  <div class="scroll"><table id="table"></table></div>
+  <p class="small" id="table-note"></p>
+</section>
+<section id="eye">
+  <h2>Test your eye</h2>
+  <p>Two pictures, each turned at random. Is the right one the same hand as the left, or its mirror image? Sixteen pairs, two for each pattern, in one color. It stays in this browser.</p>
+  <div id="test"><button id="begin" class="strong">Start</button></div>
+</section>
+<section id="sources"><h2>What Conway and others drew</h2><div id="literature"></div></section>
+<section id="pick">
+  <h2>My pick</h2>
+  <div id="advice"></div>
+</section>
+</main>
+<footer><p>Build __BUILD__. Every picture is drawn by <a href="https://yaroslavvb.github.io/orbiflow/orbiflow-mini/">Orbiflow Mini</a>’s engine. Nothing here is reported to anybody. <a href="https://github.com/yaroslavvb/orbiflow/tree/main/pattern-lab">Source</a>.</p></footer>
+<script type="module">/* JS */</script>
+</html>

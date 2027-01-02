@@ -127,16 +127,17 @@ export function simFaceRes(dev, s) {
  * lower level (`surrogateActive`: stepIters), and whether every second one is put off, its time and its splats carried to
  * the next (`putsOff`). `dev` is the step's view: the engine's, under the step's own class where it names one.
  * `surrogateOn` is the flag fluid.motionSurrogate as the engine read it; the others are the step's options as it was
- * handed them, `playOrPaint` the engine's word for Play or a brush, and `inPairs` the loop's that several steps go to one
- * picture (a time reversal's solve, a stopped print that is grown: fluid-step.js). Fills and returns `out`.
+ * handed them, `playOrPaint` the engine's word for Play or a brush, and `inPairs` that nobody sees them one by one: several go
+ * to one picture (a time reversal's solve, a stopped print that is grown: fluid-step.js), or the picture is a film's, which
+ * goes by the clock (fluid-gl-sphere-step.js). Fills and returns `out`.
  *
  * putsOff is not of BASE. There every thinner step was put off by turns, so on a phone and on a weak card all of them from
  * level 1 on, at rest too. But level 1 is the best that the Pixel 10's card is ever given (classifyGpu): on that phone the ink of
  * every ball stood still in one picture of two and went two steps in the next, for as long as anybody looked (counted on Thu
  * 31 Dec 2026; "Maybe the quality should drop gradually", his note of Fri 11 Dec, 17:57). A thin step in each picture asks its
  * card for no more than the one with the spots of two pictures in it did, and in the mean for what a wallpaper asks at rest. A
- * card that is late with it gives up its picture's size first (plan-late.js), and then these steps, at level 2. Where several
- * steps go to one picture nobody sees them by twos, and they stay so.
+ * card that is late with it gives up its picture's size first (plan-late.js), and then these steps, at level 2. Where nobody
+ * sees them by twos they stay so.
  */
 export function stepCadence(dev, s, out) {
   const { gpuClass } = dev;

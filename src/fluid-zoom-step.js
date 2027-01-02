@@ -63,8 +63,10 @@ export function tellLongs(gl, u, longs, n, wide) {
   longTo.set(u, isLong ? Math.max(was, n) : 0);
 }
 
-/** Fill the window anew when it has moved: its flow (runVel; null: none, and the old one is cleared where clearVel says so) and its ink. */
+/** Fill the window anew when it has moved: its flow (runVel; null: none, and the old one is cleared where clearVel says so) and its ink. (Where nobody sees them they stay as they are, and are old.) */
 export function finishZoomReproject(rt, st, simRes, clearVel, clearPressure, runVel, runDye) {
+  st.needsStepAfterShift = st.isMoved = true;
+  if ((st.isOld = st.unseen)) return;
   const { vel, pressure } = rt.getFbos();
   rt.setPassState();
   if (runVel) runVel();
@@ -72,7 +74,6 @@ export function finishZoomReproject(rt, st, simRes, clearVel, clearPressure, run
   runDye();
   st.dyeReprojections++;
   if (clearPressure && pressure) { rt.clearFbo(pressure.read.fbo, simRes); rt.clearFbo(pressure.write.fbo, simRes); }
-  st.needsStepAfterShift = true;
 }
 
 /**

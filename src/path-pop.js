@@ -67,6 +67,11 @@ function createPaceRow({ rate, out, tickRow, getPath, set }) {
   return { draw, reset() { drawn = ''; } };
 }
 
+/** Two ways of a list that undo each other: Left and Right of a strip, CCW and CW of a rosette and of a ring. */
+const OTHER = { cw: 'ccw', ccw: 'cw' };
+/** What a path's `dir` names at this pace, and the `dir` that goes along the way of a name: with a pace below nought, which a link may have, it is the other of two such ways. (The dial turns its dot about too. Until Thu 31 Dec 2026 such a link lit Right where the strip went to the left) */
+const atPace = (dir, rate) => (rate < 0 ? OTHER[dir] ?? dir : dir);
+
 /** The paths by name: a key for each of `ways`, [{ id, label, title?, name?, kind? }]. The one whose id is null is the page's own. `goes()`: whether Play is on. */
 function createWayList({ doc, box, isOpen, getPath, set, goes, onHover, onChosen, onRight }) {
   let ways = [], sig = '', lastOn = '';
@@ -75,7 +80,7 @@ function createWayList({ doc, box, isOpen, getPath, set, goes, onHover, onChosen
    *  that the path has not, slide.0, or the path one that the line has not, orbit.2.) */
   function wayOf(p) {
     if (!ways.length || p.dir === null) return p.dir === null ? (ways.find((w) => w.id === null) || null) : null;
-    const dirId = typeof p.dir === 'string' && p.dir.startsWith('trans') ? 'slide' + p.dir.slice(5) : p.dir;
+    const dirId = typeof p.dir === 'string' && p.dir.startsWith('trans') ? 'slide' + p.dir.slice(5) : atPace(p.dir, p.rate);
     const match = ways.find((w) => w.id === dirId);
     if (match) return match;
     if (typeof dirId === 'string') {
@@ -99,7 +104,8 @@ function createWayList({ doc, box, isOpen, getPath, set, goes, onHover, onChosen
   }
   function draw(p) {
     box.hidden = ways.length === 0;
-    const next = ways.map((w) => `${w.id === null ? '' : w.id}:${w.label}`).join('|');
+    // (by all that a key says: Spin has one id and one word on Riemann's sphere and on the inverted plane, and goes the other way round there)
+    const next = ways.map((w) => [w.id, w.label, w.title, w.name?.icon?.isBack ? 'back' : ''].join(':')).join('|');
     const way = wayOf(p);
     const on = way ? (way.id === null ? '' : String(way.id)) : (p.dir === null ? '' : String(p.dir));
     if (next !== sig) {
@@ -125,7 +131,7 @@ function createWayList({ doc, box, isOpen, getPath, set, goes, onHover, onChosen
     //  chosen, as any other is: his note of Wed 23 Dec 2026, 10:54, "when I select a trajectory … it should start
     //  playing right away". Until then its key put it down there too, and nothing went.)
     if (again && goes()) { set({ dir: null }); return; }
-    const dir = raw === '' ? null : (/^\d+$/.test(raw) ? Number(raw) : raw);
+    const dir = raw === '' ? null : (/^\d+$/.test(raw) ? Number(raw) : atPace(raw, getPath().rate));
     if (!again) set({ dir });
     if (dir !== null) onChosen(dir);
   }

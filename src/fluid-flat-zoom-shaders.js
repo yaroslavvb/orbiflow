@@ -3,7 +3,7 @@
 // step (fluid-zoom-shaders.js builds them), its splats, its ink by tiles, and the picture of a film run backwards.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, E_SYM_UNIFORMS_GLSL, WINDOW_FILM_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, E_SYM_UNIFORMS_GLSL, WINDOW_FILM_GLSL, ownInkGLSL } from './fluid-shaders-common.js';
 import { INK_TILE_VS_GLSL, INK_FS_HEAD, E_NEAR_GLSL, inkLoopGLSL, INK_TILE } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
@@ -167,7 +167,8 @@ void main() {
       if (uIsVel != 0) {
         o = vec4(textureLod(uPrevTex, prevUv, 0.0).xy * zDomainMask(rawUv, uDomainType, uRosette, 1), 0.0, 1.0);
       } else {
-        o = sampleParentDyeCrisp(uPrevTex, prevUv, float(uSize.x), 2, 0.0) * zDomainMask(rawUv, uDomainType, uRosette, 0);
+        // (under a zoom, one lay after another, by the soft cubic. Where a zoom has come to rest, 2, there is one, and its ink is read so that the picture's finest edges stay as steep as they were: by the soft one they were a twelfth less so, for ten pictures)
+        o = sampleParentDyeCrisp(uPrevTex, prevUv, float(uSize.x), 2, uHasPrevChild > 1 ? 0.15 : 0.0) * zDomainMask(rawUv, uDomainType, uRosette, 0);
       }
       return;
     }
@@ -188,7 +189,7 @@ ${FINE_EDDIES_GLSL}
 }`;
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window shows the film's two inks, mixed as the piece shows them (WINDOW_FILM_GLSL). Their layers
-// are pictures of the piece, read where the window's place lies on it. (Until the film is soft there is no window: fluid-display-flat.js, FILM_SOFT_PX)
+// are pictures of the piece, read where the window's place lies on it. (Until the film is soft there is no window: fluid-display-flat.js, FILM_SOFT_PX) Beyond the sides of a strip and the rim of a rosette there is no ink.
 export const ZOOM_TURN_SHOW_FS = GLSL_HDR + `
 uniform sampler2D uInk;
 uniform ivec2 uSize;
@@ -200,7 +201,7 @@ uniform vec2 uRosette;
 out vec4 o;
 ` + ZOOM_DOMAIN_GLSL + WINDOW_FILM_GLSL + `
 void main() {
-  vec4 ink = texelFetch(uInk, ivec2(gl_FragCoord.xy), 0);
+  vec4 ink = ${ownInkGLSL('texelFetch(uInk, ivec2(gl_FragCoord.xy), 0)')};
   vec2 rawUv = zWorldToRawUv(uOrigin + (gl_FragCoord.xy / vec2(uSize)) * uSpan, uInv, uDomainType);
   vec2 pUv = zWrapDomainUv(rawUv, uDomainType);
   vec4 shown = withFilm(ink, pUv, pUv);

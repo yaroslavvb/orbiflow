@@ -403,6 +403,14 @@ test('sphereZoomGL pole-drift deadband and fast-drag suppression skip redundant 
   resetFlags();
 });
 
+test('a zoom that comes to rest while the window is held, as under a fast Play, leaves it as fine as any other once it is let go', () => {
+  const { gl } = createMockWebGL2(), fmt = { internal: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT, filter: gl.LINEAR }, sz = createFluidSphereZoomGL(gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt }), d532 = buildFluidDomain(makeModel(parseSignature('532'))), dyeCube = { tex: { id: 101 } }, velCube = { tex: { id: 102 } };
+  const ask = (zoom, wantHalfR, suppress, n) => { for (let i = 0; i < n; i++) sz.syncWindow(d532, { wantHalfR, zoom, view: { zoom, W: 1200, H: 800 }, parentPpt: 4.5, parentVelTex: velCube, parentDyeTex: dyeCube, dt: 1 / 60, suppress }); return sz.halfR(); };
+  // (its steps hold a side of .4 where .25 is asked)
+  assert.equal(ask(3, 0.4, false, 20), 0.4); assert.equal(ask(4.8, 0.25, true, 40), 0.4, 'nothing of it is seen, and it stays as it is'); assert.equal(ask(4.8, 0.25, false, 20), 0.25);
+  sz.dispose();
+});
+
 test('sphereZoomGL sphereShutFade smoothly suppresses unshuttered child during Play shutter travel and recovers at rest', () => {
   resetFlags();
   const env = createMockWebGL2();
@@ -715,7 +723,7 @@ function jetsOnPaper(sig, text, { chart = 'globe', zoom = 1, W = 1705, H = 1082,
   const m = makeModel(parseSignature(sig));
   tcSet({ ...tcParse(text), sig: tcSigOf(m) });
   const d = buildFluidDomain(m), jets = buildJets(m, d), back = jets.jets.map((j) => d.tc.vals[j.tcv].r), turn = turnFor(d), period = turn.period;
-  const at = { chart, zoom, tier: 0, view: picToDomMatrix(m, d), clock: 0, gain: 0, given: 0 };
+  const at = { chart, zoom, tier: 0, view: picToDomMatrix(m, d), clock: 0, gain: 0, given: 0 };                         // (given: how many pushes the jets have asked for)
   const draw = () => { fluid.render({ W, H, dpr, chart: at.chart, zoom: at.zoom, picToDom: at.view, dark: true, jets: true, tier: at.tier }); return card.take(); };
   fluid.setDomain(d, { preserve: false, burst: false, chart }); draw(); fluid.setDomain(d, { preserve: false, burst: false, chart });
   return {
@@ -723,7 +731,7 @@ function jetsOnPaper(sig, text, { chart = 'globe', zoom = 1, W = 1705, H = 1082,
     /** One step of the loop: the jets, those of the copies that run backwards silent, and the film's clock (fluid-turn-solve.js, drive). */
     step(dt = 1 / 60) {
       at.clock += dt;
-      jetPackets(jets, at.clock, dt, undefined, true).forEach((packet, i) => { if (!back[i]) { fluid.queueSplat(packet); at.given++; } });
+      jetPackets(jets, at.clock, dt, undefined, true).forEach((packet, i) => { if (!back[i]) { fluid.queueSplat(packet); if (!packet.inkOnly) at.given++; } });
       fluid.setHoldClock(at.clock);
       at.gain = fluid.turnStats().ready ? Math.min(1, at.gain + dt / TURN_SOLVE.ramp) : 0;
       fluid.setTurn({ on: true, clock: at.clock, gain: at.gain, nozzle: jets.radius, jets });
@@ -776,21 +784,22 @@ test('432 on the stereographic view, at home and under its window: the jets and 
   try {
     solveOnPaper(p);
     const pace = sphereChartPace('stereo');
-    // (at home the ball's own picture is as fine as the screen, and it has no window: plan-fluid-render.js, sphereWindow)
-    for (const zoom of [1, 2]) {
+    // (at home the ball's own picture is as fine as the screen, and it has no window; from two and a half times on the window's ink is the finer. Until Thu 31 Dec 2026 it was there at twice: plan-fluid-render.js, sphereChildEnter)
+    for (const zoom of [1, 4]) {
       p.at.zoom = zoom;
       for (let i = 0; i < 30; i++) { p.step(); p.draw(); }                     // (until the window has come)
       const before = p.at.given;
-      let laid = 0, carried = 0, steps = 0, layers = 0;
+      let laid = 0, inked = 0, carried = 0, steps = 0, layers = 0;
       for (let i = 0; i < 120; i++) {
         for (const x of p.step()) {
-          // (a pass of the ink writes three faces, and one of the flow six: the first of the two is counted)
-          if (x.tag === 'SPLAT_DYE_FS' && !x.set.uFaceBase) laid += x.set.uPktCount;
+          // (of its ink none, which nobody sees under a whole film: fluid-gl-film.js, readUnseen. A pass of the pushes writes all six faces)
+          if (x.tag === 'SPLAT_VEL_FS') laid += x.set.uPktCount;
+          if (/^(SPLAT_DYE_FS|ADVECT_DYE_FS|MACCORMACK_DYE_FS)$/.test(x.tag)) inked++;
           if (x.tag === 'ADVECT_VEL_FS') { carried += x.set.uDt / pace; steps++; }
         }
         layers += p.draw().filter((x) => x.tag === 'film:layer').length;
       }
-      assert.equal(laid, p.at.given - before, `zoom ${zoom}: every packet of two seconds is laid on the ball`);
+      assert.deepEqual([laid, inked], [p.at.given - before, 0], `zoom ${zoom}: every push of two seconds comes to the ball, and no ink of its own`);
       assert.ok(Math.abs(carried - 2) < 1e-9, `zoom ${zoom}: and its flow is carried for ${carried.toFixed(3)} s`);
       assert.equal(steps, 120, `zoom ${zoom}: in every frame`);
       assert.equal(layers, 240, `zoom ${zoom}: and both the film's inks move in every one`);

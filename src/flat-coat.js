@@ -8,8 +8,11 @@
 //     the one picture      2.7  3.3       34  41      11  15       9.8  11      13   19      5.8  7.3     6.3  8.1
 //     at rest              1.3  1.3       2.8  3.3    1.8  2.3     1.0  1.1     1.1  1.5     1.2  1.5     1.5  1.9
 //
+// (Over nine tenths of the shape at rest: ×× has 3.5 of them at any Length from 2 on, for it is drawn out unevenly and has all the px there may be, ∗× at 1 has 3.1, 3∗3 and 22× at 5 have 2.5, and most have 1.6 or fewer)
+//
 // So once nothing moves the print is painted a few times more, each time a part of that picture from nearer by, as the parts of an open tile are (open-picture.js, finerParts), and they are laid side by side in one picture that has as many px
 // either way as the shape shows there. Its px go to the way that is drawn out: ∗2222 at 5 takes 2.2 million of them, where the square has 4.2. Under a slider, as the print runs and as the shape opens it is the one picture, as before.
+// (The donut and the strip of ∗∗ wear one picture closed and open, and so they open in the sharp one)
 // (Found Wed 30 Dec 2026: the ends of the stones on the donut at a Length of 5 went over 60 to 90 px, beside a Pattern where they were an edge. The shapes of the hyperbolic plane have sharp pictures since Tue 22 Dec: fine-coat.js)
 //
 //   planOf({ mesh, view, lie, scale, size, whole })   -> { box, wide, high, parts, soft, was }, or null where the one picture is as sharp as the screen
@@ -22,9 +25,9 @@
 //   layPart(g, picture, part)   what is painted, on a canvas as large as the part
 //   createFlatCoat({ stage, busy, subject, paint, tell }) -> {
 //     off()          the one picture is worn again.  true: the sharp one was there
-//     renew(byHand)  the print has been painted once more, and is as it was by all that one can say, as where an end is chosen under the scissors: what is worn stays, and is painted once more too, at the next rest. byHand: did somebody press or turn
-//                    anything since the last one?  false: it is to go after all: none is worn, or a second press came before that was done, as from picture to picture under a slider
-//     again()        see to it at the next rest
+//     renew(why)     the print has been painted once more, and is as it was by all that one can say, but for what is chosen under the scissors: what is worn stays, and is painted once more too. why, and so when: fine-coat.js, ONCE_MORE.
+//                    false: it is to go after all: none is worn, or a hand has it painted from picture to picture
+//     again(ms)      see to it at the next rest, or so many ms from now
 //     seen(shape)    the shape as it is read off the sharp picture;  the same one while there is none
 //     drop(), state()
 //   }
@@ -35,9 +38,8 @@ import { nowMs } from './browser.js';
 import { mul } from './three-planes.js';
 import { recordWith } from './body-figure.js';
 import { SHARP } from './fine-pictures.js';
+import { ONCE_MORE, REST } from './fine-coat.js';
 
-/** How long the page has stood still, ms, before the first part is painted (fine-coat.js, REST); and where it was the page itself that had the print painted once more: under the scissors it makes something ready once a second, and paints its small pane after each (page-copies.js). */
-const REST = 230, ALONE = 1200;
 /** No more parts than this, and no more px in all of the picture that they make: of a card that has the largest pictures, and of another. (The hyperbolic shapes have up to six pictures of 4 million, or eight of 1.3) */
 const PARTS = 12, MOST = Object.freeze({ large: 8e6, small: 5e6 }), LARGE = 1600;
 /** And no side longer than this: every card has room for it. */
@@ -97,9 +99,12 @@ export function planOf({ mesh, view, lie, scale, size, whole = false }) {
   const sides = [box[2] - box[0], box[3] - box[1]], had = [0, 1].map((c) => size * Math.hypot(lie[c], lie[2 + c])), was = Math.max(px[0] / had[0], px[1] / had[1]);
   if (!(was > WORTH * SHARP)) return null;
   // (as many px either way as the shape shows there; and where that is more than there may be, as much fewer both ways)
-  const asks = [0, 1].map((c) => (px[c] * sides[c]) / SHARP), less = Math.min(1, Math.sqrt(most / (asks[0] * asks[1])), LONGEST / Math.max(...asks)), [wide, high] = asks.map((v) => Math.max(16, Math.round(v * less)));
-  const A = [lie[0] * sides[0], lie[2] * sides[0]], B = [lie[1] * sides[1], lie[3] * sides[1]], need = Math.max(wide / Math.hypot(...A), high / Math.hypot(...B)) / size, { m, n, k } = partsFor(A, B, need);
+  const asks = [0, 1].map((c) => (px[c] * sides[c]) / SHARP), less = Math.min(1, Math.sqrt(most / (asks[0] * asks[1])), LONGEST / Math.max(...asks)), wants = asks.map((v) => v * less);
+  const A = [lie[0] * sides[0], lie[2] * sides[0]], B = [lie[1] * sides[1], lie[3] * sides[1]], need = Math.max(wants[0] / Math.hypot(...A), wants[1] / Math.hypot(...B)) / size, { m, n, k } = partsFor(A, B, need);
   const turn = Math.atan2(A[1], A[0]), c = Math.cos(turn), s = Math.sin(turn), f = k * size, parts = [];
+  // (and no more than are painted, `own`: the twelve parts of a donut of 5 have 1900 px round its long circle, where the shape shows 5000. Laid 5000 px high all the same, until Thu 31 Dec 2026, before it was live, they took 43 MB of the card for what
+  // fits into 19, and the page's top line called the shape sharp by them. What the one way leaves the other may have)
+  const own = [A, B].map((v) => f * Math.hypot(...v)), has = wants.map((v, c) => Math.min(v, own[c])), [wide, high] = has.map((v, c) => Math.max(16, Math.round(own[1 - c] < wants[1 - c] ? Math.min(asks[c], own[c], most / has[1 - c], LONGEST) : v)));
   // (from a px of the new picture to one of what is painted: along its rows, and down)
   const along = (d, by) => { const x = (d[0] * f) / by, y = (d[1] * f) / by; return [c * x + s * y, c * y - s * x]; }, X = along(A, wide), Y = along(B, high), det = X[0] * Y[1] - X[1] * Y[0], reads = [X, Y].map((v) => Math.ceil(Math.hypot(...v) / 2));
   for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) {
@@ -109,8 +114,7 @@ export function planOf({ mesh, view, lie, scale, size, whole = false }) {
     parts.push({ at: [0.5 + lie[0] * mid[0] + lie[1] * mid[1], 0.5 + lie[2] * mid[0] + lie[3] * mid[1]], k, turn, rect: [x, y, x1 - x, y1 - y], reads,
       to: [...back, (x1 - x) / 2 - back[0] * half - back[2] * half, (y1 - y) / 2 - back[1] * half - back[3] * half] });
   }
-  const has = [Math.min(wide / sides[0], f * Math.hypot(lie[0], lie[2])), Math.min(high / sides[1], f * Math.hypot(lie[1], lie[3]))];
-  return { box, wide, high, parts, was, soft: Math.max(px[0] / has[0], px[1] / has[1]) };
+  return { box, wide, high, parts, was, soft: Math.max((px[0] * sides[0]) / wide, (px[1] * sides[1]) / high) };
 }
 
 export function layPart(g, picture, { rect: [, , wide, high], to, reads: [m, n] }) {
@@ -127,19 +131,21 @@ export function layPart(g, picture, { rect: [, , wide, high], to, reads: [m, n] 
 
 export function createFlatCoat({ stage, busy, subject, paint, tell }) {
   // worn: the plan of the picture that is worn, null while it is the one as ever;  plan: of the one that is being painted, or that says there is none to be, with done, how many of its parts are laid. Each with the shape that it was
-  // made for (key) and how large that was shown (scale);  read: the shape as it is read off the one that is worn;  worn.old: the print has been painted anew since, 'by hand' or 'alone'
-  let worn = null, plan = null, done = 0, timer = 0, since = 0, still = REST, read = null;
+  // made for (key) and how large that was shown (scale);  read: the shape as it is read off the one that is worn;  worn.old: the print has been painted anew since, and why;  due: when the timer comes
+  let worn = null, plan = null, done = 0, timer = 0, since = 0, still = REST, read = null, due = 0;
   function wait(ms) {
-    if (timer) return;
+    if (timer && due <= nowMs() + ms) return;
+    clearTimeout(timer); due = nowMs() + ms;
     timer = setTimeout(() => { timer = 0; begin(); }, ms);
     timer.unref?.();
   }
   function again(ms = REST) { since = nowMs(); still = ms; wait(ms); }
   function off() { const was = !!worn; worn = plan = null; return was; }
-  function renew(byHand) {
-    if (!worn || (byHand && worn.old === 'by hand')) return false;
-    worn.old = byHand ? 'by hand' : worn.old ?? 'alone'; plan = null;
-    again(byHand ? REST : ALONE);
+  function renew(why) {
+    if (!worn || (why === 'by hand' && worn.old === why)) return false;
+    if (why !== 'alone' || !worn.old) worn.old = why;
+    plan = null;
+    again(ONCE_MORE[worn.old]);
     return true;
   }
   function begin() {
@@ -159,7 +165,7 @@ export function createFlatCoat({ stage, busy, subject, paint, tell }) {
       done = 0;
       // (brought nearer still, one that has all the px there may be is no other)
       plan = { ...(next && !(worn?.key === it.key && !worn.old && worn.wide === next.wide && worn.high === next.high && worn.parts.length === next.parts.length) && next), key: it.key, scale: it.scale };
-      stage.whenLarger?.(NEARER * stage.figurePx(), again);
+      stage.whenLarger?.(NEARER * stage.figurePx(), () => again());
       return !!plan.parts;
     }
     if (!plan?.parts) return false;
@@ -172,7 +178,7 @@ export function createFlatCoat({ stage, busy, subject, paint, tell }) {
   /** From a place of the one picture to one of the sharp one. */
   const into = ([x, y, x1, y1]) => [1 / (x1 - x), 0, -x / (x1 - x), 0, 1 / (y1 - y), -y / (y1 - y), 0, 0, 1];
   return {
-    off, renew, again: () => again(),
+    off, renew, again,
     seen(shape) {
       if (!worn || !shape || shape.opens) return shape;
       if (read?.of !== shape) read = { of: shape, as: recordWith(shape, { view: mul(into(worn.box), shape.view) }) };

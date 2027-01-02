@@ -212,14 +212,17 @@ test('a window takes a long frame as the sixtieths that it is made of: the strea
       frame(60, 0.05); assert.deepEqual(frames(8), [1, 1, 1, 1, 1, 0, 0, 0], name);
       isBusy = true; assert.deepEqual(frames(5), [1, 1, 1, 1, 1], `${name}, a late card`); isBusy = false; assert.equal(last(frames(90)), 59, `${name}, after it`);
       const longer = frames(140, 20); assert.deepEqual([longer[0], last(longer)], [0, 121], `${name}: the frames in parts went from 33 ms to 50, and the second of those is at once, and 120 more`);
-      // (in a fast swipe on a weaker card the whole grid sits every other step out and makes up for it in the next. That is no long frame: one lay, as ever)
-      const steps = [], swipe = { playing: false, tier: 1, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' };
-      for (let i = 0; i < 6; i++) {
-        const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 }, way = frame(60, 0.01, { ...swipe, stepClock });
-        steps.push(stepClock.steps);
-        assert.ok(way.split(' ').filter((w) => w === 'lay').length <= 1, `${device} ${sig}, frame ${i} of a swipe: ${way}`);
+      // (in a fast swipe on a weaker card the whole grid sits every other step out at the lowest level and makes up for it in the next. That is no long frame: one lay, as ever. At the level above it goes on in every frame since Thu 31 Dec 2026: motionGatesNext, plan-fluid-step.js)
+      for (const tier of [1, 2]) {
+        const steps = [], swipe = { playing: false, tier, motionAlpha: 0.85, swipeFast: true, px60: 24, gpuClass: 'mobile_mid' };
+        for (let i = 0; i < 6; i++) {
+          const stepClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 }, way = frame(60, 0.01, { ...swipe, stepClock });
+          steps.push(stepClock.steps);
+          assert.ok(way.split(' ').filter((w) => w === 'lay').length <= 1, `${device} ${sig}, level ${tier}, frame ${i} of a swipe: ${way}`);
+        }
+        const said = `${device} ${sig}, level ${tier}: the grid's steps in a swipe, ${steps}`;
+        if (tier === 1) assert.ok(steps.every((n) => n === 2), said); else assert.ok(steps.includes(0) && steps.includes(2), said);
       }
-      assert.ok(steps.includes(0) && steps.includes(2), `${device} ${sig}: the grid's steps in a swipe, ${steps}`);
     } finally { restore(); }
   }
 });

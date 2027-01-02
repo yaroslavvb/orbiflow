@@ -1842,6 +1842,8 @@ export function attachPatternGestures(
   D.moving = () => D.carried() || levels.isOn() || wheeling || zooming || turning || !!run || !!gest.turn || gest.over || !!softPend.dx || !!softPend.dy || waiting();
   D.holding = () => (pts.size === 1 || !!twin || place.held()) && performance.now() - heldAt < HOLD_MS;
   D.hasHand = () => pts.size > 0 || place.held() || gest.tracker.runs > 0;
+  /** Do two fingers have hold of the picture, whether they move or not: on the glass, or on a trackpad in Safari, which tells when they are lifted? (Of a trackpad's pinch in Chrome, a wheel's to the page, nobody tells the end.) */
+  D.pinched = () => !!twin || gest.tracker.runs > 0;
   /**
    * Where the hand is that moves the picture, or last was (a run, a swipe being played out): { x, y, r }, px of the
    * picture's frame; r is half of how far two fingers are apart, 0 for one finger, a mouse, a wheel (whose hand is

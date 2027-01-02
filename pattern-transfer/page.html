@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="build" content="__BUILD__">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Wallpaper patterns drawn once in the flat plane and carried to spheres, hyperbolic surfaces, cusps and handles by averaging, live, with a pen of your own.">
+<title>Drawn flat, worn anywhere</title>
+<link rel="icon" href="data:,">
+<style>/* CSS */</style>
+<body>
+<header>
+  <p class="over">Orbiflow · pattern study 2 · 2 January 2027</p>
+  <h1>Drawn flat, worn anywhere</h1>
+  <p class="lead" id="lead"></p>
+  <div id="hero" class="hero"></div>
+  <nav><a href="#lab">Try it</a><a href="#patterns-all">The patterns</a><a href="#how">How it works</a><a href="#paper">The paper and this</a><a href="#limits">Limits</a><a href="#pick">My pick</a></nav>
+</header>
+<main>
+<section id="lab">
+  <h2>Try it</h2>
+  <div class="pair">
+    <figure><canvas id="first" aria-label="The pattern on its own wallpaper. Drag to move it, pinch or scroll to zoom."></canvas><figcaption id="says-first"></figcaption></figure>
+    <figure><canvas id="second" aria-label="The same pattern on the surface you chose. Drag to move it, pinch or scroll to zoom."></canvas><figcaption id="says-second"></figcaption></figure>
+  </div>
+  <p id="trouble" role="status"></p>
+  <div class="desk">
+    <div class="row"><span class="name">Pattern</span><div id="patterns" class="chips"></div></div>
+    <div class="row" id="pens"><span class="name">Your pen</span><div class="chips"><button id="pen">Draw on either picture</button><span id="inks" class="inks"></span><button id="thin">Thin</button><button id="thick">Thick</button><button id="mirrors">Mirrors</button><button id="undo">Undo</button><button id="clear">Clear</button></div></div>
+    <div class="row"><span class="name">Surface</span><div><div id="surfaces"></div><label class="typed"><span>Any Conway symbol</span> <input id="symbol" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="e.g. 2*32"></label></div></div>
+    <div class="row"><span class="name">Averaging</span><div class="settle"><button id="settle" class="strong">Watch it settle</button><input id="settled" type="range" min="0" max="1" step="0.01" value="1" aria-label="How far the averaging has gone"><span id="strain" class="small"></span></div></div>
+    <div class="row"><span class="name">Look</span><div class="chips"><button id="finer">Finer</button><button id="net">Show the triangles</button><button id="day">Dark</button><button id="play">Play</button><span id="charts" class="chips"></span></div></div>
+  </div>
+  <div class="wall"><button id="wall-some">Show this pattern on 24 surfaces</button><div id="wall" class="grid"></div></div>
+</section>
+<section id="patterns-all"><h2>The patterns</h2><p>Each was drawn once, for the plane. Nothing was redrawn for the other surfaces. Tap a picture to open it above.</p><div id="cards"></div></section>
+<section id="how"><h2>How it works</h2><div id="steps" class="steps"></div></section>
+<section id="paper"><h2>The paper and this page</h2><div id="sources"></div></section>
+<section id="limits"><h2>Limits</h2><div id="limited"></div></section>
+<section id="pick"><h2>My pick</h2><div id="advice"></div></section>
+</main>
+<footer><p>Build __BUILD__. Every picture is drawn by <a href="https://yaroslavvb.github.io/orbiflow/orbiflow-mini/">Orbiflow Mini</a>’s engine. Nothing here is reported to anybody. The first study is the <a href="https://yaroslavvb.github.io/orbiflow/pattern-lab/">Pattern Lab</a>. <a href="https://github.com/yaroslavvb/orbiflow/tree/main/pattern-transfer">Source</a>.</p></footer>
+<script type="module">/* JS */</script>
+</html>

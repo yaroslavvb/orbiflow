@@ -1,9 +1,9 @@
 // exposure.js: how long a moving frame is exposed. One rule for every shutter of the page. Its second part, the
 // soft end, is in the flat pane (chain-gl-geom.js, resolveBlurPlan), the globe's two passes and the one pass of
 // the flat sphere charts (sphere-gl.js), the Clocks' own shutter on the sphere (clocks-shutter-gl.js), since
-// Sun 13 Dec 2026 the fluid's in every chart (fluid-display-exposure.js, fluid-sphere-gl.js), and since Sun 27 Dec 2026
+// Sun 13 Dec 2026 the fluid's in every chart (fluid-display-exposure.js, fluid-sphere-gl.js), since Sun 27 Dec 2026
 // what is shown in space: the Surface's (gl3.js, longOpen), and that of Zip it up and of Unfold's sheet of paper
-// (vendor/zipper/render3d-exposure.js). The Ripples' shutter still keeps the plain box at every speed (QUEUE.md, item 17).
+// (vendor/zipper/render3d-exposure.js); and since Thu 31 Dec 2026 the Waves' and the Ripples', the last (pixel-shutter.js).
 //
 // A frame shows the way the picture came since the frame before: behind the picture and never ahead of it, along
 // the path it really took, at evenly spaced moments, averaged as light (DESIGN_PRINCIPLES.md, principle 3). That
@@ -19,8 +19,8 @@
 // once more over a fraction of the step, behind it, which makes a trapezoid (1 + softEnd) steps long, a tent of
 // two steps at 1, and keeps the product of the two averages of every wave: a twentieth where the box kept a
 // fifth. The soft end assumes the picture came the same way before the step, so it is never longer than the step
-// before really was. (The Jets' and the Fluid's over the hyperbolic plane follows that step as it came:
-// fluid-display-hyp-shut.js, previousFlowTravel.)
+// before really was. (The Jets' and the Fluid's over the hyperbolic plane, and the Waves' and the Ripples' in every chart,
+// follow that step as it came: fluid-display-hyp-shut.js, previousFlowTravel; pixel-shutter.js, softTail.)
 //
 // The numbers, in that view's own frames (tools/perf/motion-naturalness.mjs, its ghost reading: the weights of
 // ghost-model.js on every wave too fast for the frame rate, for an eye at rest; Chromium at the iPad's size, the

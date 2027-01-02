@@ -9,6 +9,9 @@
 // So the field is worked out once, on the surface's own piece, whatever the law costs, and a copy is told from it by the number of its value. (The fluid of the Jets
 // has a piece as large as all the copies that differ, and a film of its last period for a time that runs backwards: a flow has no such symmetry.)
 //
+// And where time by itself moves the colors on (tc-store.js, `step`: his "advancing by half a period, also rotates the colors") every color is the next one a beat later, A_{c+s}(x, t + a beat) = A_c(x, t). So the colors that a beat carries into one
+// another are one field, a family, which each of them has as many beats later as it takes to come to it from the first. The walls then change the families' places, and a family may come over a wall some beats later than its offset says: `late`.
+//
 // All places are told in one frame, with the piece's own point p0 at the middle of the chart: a point of the hyperboloid, of the plane (x, y, 1) or of the
 // sphere, p0 = (0, 0, 1) in each; and its place in the chart, z: Poincaré's disc, the plane itself, or the sphere from the point opposite the middle. A ball's piece may lie far to one side of p0, half of the ball about a
 // place near its edge: there the frame has the piece's own middle in the middle, and p0 beside it (`own`).
@@ -18,6 +21,7 @@ import { apply3, invIso, maxAbsDiff3, mul3 } from './gl-math.js';
 import { flipsIso } from './tc-group.js';
 import { jetFrames } from './jet-nozzles.js';
 import { ROSETTE_CELL } from './euclid-rosette.js';
+import { MAX_FLUID_WALLS } from './domain-capacity.js';
 
 const TAU = 2 * Math.PI, I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], OPPOSITE = I3.map((x) => -x);
 /** How far the piece is followed in its chart where it has no end: in a cusp or a funnel, and on a ball toward the point opposite its middle. */
@@ -75,6 +79,9 @@ export const farOf = (kind, x, y) => (kind === 'H' ? Math.acosh(Math.max(1, x[2]
  *   own            the piece's own point p0 in that frame, the middle but on a ball
  *   kind, walls    { w (where the wall's motion carries the middle), g, gInv, flip, vi (its value's number) }, and In, Out: from the domain's frame to this one and back
  *   N, mul, kinds  the values, their table of products, and each as { t (a part of the period), r, p (the colors' places), f (the copy is turned over; told only where there are two `sides`) }; n: how many colors
+ *   shown, of      the numbers of the colors that are there, of so many that the law has (colorsOf): all that follows counts by their places in that list
+ *   colors, beats, step   how many there are, how many beats the period has, and by how many colors a beat moves them on (1 and 0: by none). With a step `n`, `t` and `p` are of the families, `late` says by how much more of the
+ *                  period each comes later than the first (null: none does), and `whole` has { t, p } of the colors themselves, by which the picture goes
  *   sides          2 where a mirror costs half a period (twoSided), else 1
  *   lat            of a flat surface: its two slides { e1, e2, inv }, and the numbers of the powers of their values, `pa` and `pb`; null: it has none
  *   turn, at       of a flat surface: how far its frame is turned against the plane's own axes (after a cut on 2222, scroll-frame.js), and its point there
@@ -90,12 +97,12 @@ export function fieldPiece(base, tc = null) {
   const own = kind === 'S' ? apply3(In, p0) : [0, 0, 1], walls = list.map(({ g, gInv, vi }) => { const G = into(g); return { g: G, gInv: into(gInv), w: apply3(G, own), flip: flipsIso(kind, G), vi }; });
   // (a ball without a symmetry has no wall, and no chart has all of it. Its field is one that is alike at opposite places, so that half of the ball has it)
   if (kind === 'S' && !walls.length) walls.push({ g: OPPOSITE, gInv: OPPOSITE, w: own.map((x) => -x), flip: true, vi: 0 });
-  const N = tc ? tc.N : 1, m = tc ? tc.m : 1, n = tc ? tc.n : 1;
-  const kinds = tc ? tc.vals.map((v) => ({ t: v.t / m, r: v.r ? 1 : 0, p: v.p, f: 0 })) : [{ t: 0, r: 0, p: [0], f: 0 }];
+  const N = tc ? tc.N : 1, m = tc ? tc.m : 1, of = tc ? tc.n : 1, shown = colorsOf(tc), n = shown.length, step = shown.indexOf(tc?.step ?? 0);
+  const { families, beats, to } = familiesOf({ n, step, beats: tc?.beats ?? 1 }), kinds = tc ? tc.vals.map((v) => kindOf({ ...v, p: shown.map((c) => shown.indexOf(v.p[c])) }, m, to, families, beats)) : [{ t: 0, r: 0, p: [0], f: 0, late: null, whole: { t: 0, p: [0] } }];
   const slide = ([x, y]) => [cos * x - sin * y, sin * x + cos * y], [i0, i1, i2, i3] = base.inv ?? [0, 0, 0, 0];
   const L = kind === 'E' && !base.rosette ? { e1: slide(base.e1), e2: slide(base.e2), inv: [i0 * cos - i1 * sin, i0 * sin + i1 * cos, i2 * cos - i3 * sin, i2 * sin + i3 * cos], frieze: !!base.frieze, pa: tc ? tc.lat.pa : [0], pb: tc ? tc.lat.pb : [0] } : null;
   const c = 0.5 * ROSETTE_CELL, P = {
-    kind, key: base.key, own, walls, In, Out, N, n, mul: tc ? tc.mul : [0], kinds, lat: L, sides: 1, turn, at: [p0[0], p0[1]], sign: '',
+    kind, key: base.key, own, walls, In, Out, N, n: families, shown, of, colors: n, beats, step, mul: tc ? tc.mul : [0], kinds, lat: L, sides: 1, turn, at: [p0[0], p0[1]], sign: '',
     strip: base.frieze ? { lo: -base.stripHalf - p0[1], hi: base.stripHalf - p0[1] } : null,
     rim: base.rosette ? { x: c - p0[0], y: c - p0[1], r: c * base.rosette.rim } : null,
     // (a cusp or a funnel. The far corners of a closed surface of four handles are as good as at the rim, and the fluid's own word for that is not this one: a third of such a surface had no Storm)
@@ -104,10 +111,31 @@ export function fieldPiece(base, tc = null) {
   P.reach = (a) => reachOf(P, Math.cos(a), Math.sin(a));
   measure(P);
   if (isHalved(P)) twoSided(P);
-  const round = (x) => Math.round(1e4 * x) / 1e4 + 0, tells = P.walls.map(({ w, vi }) => { const k = P.kinds[vi]; return `${round(Math.atan2(w[1], w[0]))}:${w.map(round)}:${round(k.t)}${k.r}${k.f}${k.p}`; });
-  P.sign = `${kind}${P.n}|${tells.sort().join('|')}`;
+  const round = (x) => Math.round(1e4 * x) / 1e4 + 0, tells = P.walls.map(({ w, vi }) => { const k = P.kinds[vi]; return `${round(Math.atan2(w[1], w[0]))}:${w.map(round)}:${round(k.t)}${k.r}${k.f}${k.p}${k.late?.map(round) ?? ''}`; });
+  P.sign = `${kind}${P.n}${beats > 1 ? `/${n}+${P.step}` : ''}|${tells.sort().join('|')}`;
   return P;
 }
+/**
+ * The numbers of the colors that are there: those that the first, the piece's own, becomes in some copy or with some beat. Of four that go on by two at a time, on a surface that changes none by one, there are two, and the film is that of two
+ * colors. (Told as four it had a field that nobody saw: the Pool a third of its light less, the Crystal paler gems, and with eight no room for the second side of a mirror. A reader's find, Thu 31 Dec 2026.) A law that leaves the first alone is told as it is.
+ */
+function colorsOf(tc) {
+  const { n = 1, step = 0, vals = [] } = tc ?? {}, there = new Set([0]);
+  for (const c of there) { there.add((c + step) % n); for (const { p } of vals) there.add(p[c]); }
+  return there.size > 1 ? [...there].sort((a, b) => a - b) : Array.from({ length: n }, (_, c) => c);
+}
+/** The families of the colors that a beat carries into one another: how many, after how many beats a color is back, and of each color its family, and how many beats it takes to come to it from the first of that. */
+function familiesOf({ n, step, beats }) {
+  const families = n / beats, to = new Array(n);
+  for (let family = 0; family < families; family++) for (let k = 0; k < beats; k++) to[(family + k * step) % n] = { family, k };
+  return { families, beats, to };
+}
+/** The value `v` of a copy as the fields have it, `m` parts to the period. (In whole numbers until the last: which offsets are one is asked by the last digit.) */
+function kindOf(v, m, to, families, beats) {
+  const at = Array.from({ length: families }, (_, family) => to[v.p[family]]), of = m * beats, first = at[0].k, late = at.map(({ k }) => mod(first - k, beats) / beats);
+  return { t: mod(v.t * beats - first * m, of) / of, r: v.r ? 1 : 0, p: at.map(({ family }) => family), f: 0, late: late.some(Boolean) ? late : null, whole: { t: v.t / m, p: v.p } };
+}
+
 /**
  * Are the two one piece under one law, whatever their walls and the kinds of their copies are called? Each wall of the one stands where one of the other does, to a thousandth of its way, and costs the same; but for one that touches the piece in a
  * corner alone, which is found or not by the last digits. (By the words of their signs three handles were another piece after every fourth cut, and seven cones after one of six. A slow slide of a Length moves the walls by less than that at a step:
@@ -115,8 +143,8 @@ export function fieldPiece(base, tc = null) {
  */
 export function isSamePiece(a, b) {
   if (a.sign === b.sign) return true;
-  if (a.kind !== b.kind || a.n !== b.n || a.sides !== b.sides || Math.abs(a.area / b.area - 1) > 1e-4) return false;
-  const costs = (P, { vi, flip }) => { const { t, r, p, f } = P.kinds[vi]; return `${Math.round(1e4 * t) % 1e4}:${r}:${f}:${p}:${flip}`; };
+  if (a.kind !== b.kind || a.colors !== b.colors || a.step !== b.step || a.n !== b.n || a.sides !== b.sides || Math.abs(a.area / b.area - 1) > 1e-4) return false;
+  const costs = (P, { vi, flip }) => { const { t, r, p, f, late } = P.kinds[vi]; return `${Math.round(1e4 * t) % 1e4}:${r}:${f}:${p}:${late?.map((x) => Math.round(1e4 * x)) ?? ''}:${flip}`; };
   const isIn = (P, Q) => P.walls.every((wall) => Q.walls.some((o) => Math.hypot(o.w[0] - wall.w[0], o.w[1] - wall.w[1], o.w[2] - wall.w[2]) < SAME * (P.kind === 'E' ? P.size : Math.max(1, Math.abs(wall.w[2]))) && costs(P, wall) === costs(Q, o)) || !isSide(P, wall));
   return isIn(a, b) && isIn(b, a);
 }
@@ -131,7 +159,7 @@ function isSide({ kind, own, ways }, wall) {
  * Does a mirror cost half a period, and leave a color where it is? The law is B(g x) = −B(x) there, so that such a field is nothing all along it: a dark line on the edge of every tile (*442 with half a period on its mirrors, found on
  * Thu 31 Dec 2026).
  */
-const isHalved = ({ walls, kinds }) => walls.some(({ g, flip, vi }) => { const { t, r, p } = kinds[vi]; return flip && !r && Math.abs(t - 0.5) < 1e-9 && p.some((to, c) => to === c) && maxAbsDiff3(mul3(g, g), I3) < 1e-6; });
+const isHalved = ({ walls, kinds }) => walls.some(({ g, flip, vi }) => { const { t, r, p, late } = kinds[vi]; return flip && !r && p.some((to, c) => to === c && Math.abs(mod(t + (late?.[c] ?? 0), 1) - 0.5) < 1e-9) && maxAbsDiff3(mul3(g, g), I3) < 1e-6; });
 /**
  * So there each color has two fields, which every motion that turns the surface over exchanges: F and F′, with F′(g x) = −F(x) over such a mirror. Along it one is the other half a period later, and neither is nothing. Both are shown everywhere,
  * in the one ink, and what they show together keeps the law as one does. The values are told apart by the side then: v, and v + N for the copies that are turned over.
@@ -142,6 +170,26 @@ function twoSided(P) {
     sides: 2, N: all, kinds: [0, 1].flatMap((f) => kinds.map((k) => ({ ...k, f }))), walls: walls.map((w) => ({ ...w, vi: w.vi + (w.flip ? N : 0) })),
     mul: Array.from({ length: all * all }, (_, i) => { const a = Math.floor(i / all), b = i % all; return mul[(a % N) * N + (b % N)] + (a >= N === b >= N ? 0 : N); }),
   });
+}
+
+/**
+ * The law as the card has it (field-gl.js), a row for each kind of copy, KIND_ROW places of four numbers:
+ *   0      (cos, −sin) of 2π times the part of the period that it is behind; 1 where its time runs backwards, and 2 more where it is turned over; 0
+ *   1, 2   where each of the eight colors goes there; where a beat moves the colors on, each family of them
+ *   3, 4   by how much more of the period each of those comes later than the first
+ *   5      what the picture goes by, where every color is its own: as the first, by the offset itself, and last where each of the eight colors goes, three digits of two for each, from the first on: twenty-four, as many as the number has
+ *   6      and the way back: which color has come to be each of the eight, in the same digits; 0, 0, 0
+ */
+export const KIND_ROW = 7;
+export function kindRows({ N, n, colors, kinds }) {
+  const rows = new Float32Array(4 * KIND_ROW * N);
+  kinds.forEach(({ t, r, p, f, late, whole }, v) => {
+    const o = 4 * KIND_ROW * v, turn = (by) => [Math.cos(TAU * by), -Math.sin(TAU * by), r + 2 * f];
+    let to = 0, from = 0;
+    for (let i = 0; i < 8; i++) { const j = colors > 1 ? whole.p[i] ?? i : i; rows[o + 4 + i] = n > 1 ? p[i] ?? i : i; rows[o + 12 + i] = late?.[i] ?? 0; to += j * 8 ** i; from += i * 8 ** j; }
+    rows.set(turn(t), o); rows.set([...turn(whole.t), to, from], o + 20);
+  });
+  return rows;
 }
 
 /** How far the piece goes from its middle the way (c, s), as its chart has it: half the way to where the nearest wall's motion carries the middle stands the wall. */
@@ -179,6 +227,17 @@ function measure(P) {
 }
 
 const mod = (a, n) => ((a % n) + n) % n;
+/** So many fours of walls there are at the most. */
+export const WALL_FOURS = Math.ceil(MAX_FLUID_WALLS / 4);
+/**
+ * The walls as the picture's shader looks for the one that a place is farthest beyond (field-shaders.js, farthest), four at a time: of each the three numbers whose product with the place, a point of the surface's frame, is how far that is beyond it
+ * (`beyond`, below), in three rows of WALL_FOURS times four. Where there is none they are nought, and nothing is beyond that.
+ */
+export function wallFours({ kind, own, walls }) {
+  const out = new Float32Array(12 * WALL_FOURS);
+  walls.slice(0, MAX_FLUID_WALLS).forEach(({ w: [a, b, c] }, i) => { (kind === 'H' ? [a, b, 1 - c] : kind === 'S' ? [a - own[0], b - own[1], c - own[2]] : [a, b, -0.5 * (a * a + b * b)]).forEach((v, e) => { out[4 * WALL_FOURS * e + i] = v; }); });
+  return out;
+}
 /**
  * Which copy of the piece the point x lies in, and where it is at home: { x (its home), vi (the number of the value of that copy) }, and with `G` asked for the
  * motion that brings it home. The shader's own steps (field-shaders.js, homeOf): whole slides of the lattice first, and then over the wall that it is farthest beyond, until it is in.

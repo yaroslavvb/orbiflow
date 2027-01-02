@@ -49,7 +49,8 @@ export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, way
   /** What the dial has to show of the path `p`: the tick it is on, the way the arrow points, and the ticks themselves. */
   function reading(p, dState) {
     const isDeg = typeof p.dir === 'number', way = wayOf(p);
-    const live = isDeg || p.dir === null ? null : dState ? dState.activeDir : activeDir();
+    // (with no way chosen too the arrow is where Play goes, or would: a swipe or a turn may have led it off the page's own way. Until Thu 31 Dec 2026 it showed that one yet)
+    const live = isDeg ? null : dState ? dState.activeDir : activeDir();
     const own = dState ? dState.ownDir : ownDir();
     const at = isDeg ? dState?.lit ?? nearest(p.dir) : live !== null ? nearest(live) : own;
     const points = dState?.tickPoints || pointsOf(getTicks(), new Set(getLineTicks())), dot = points.find(({ deg }) => deg === at)?.angle ?? at;
@@ -57,7 +58,8 @@ export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, way
     const isOrbit = p.dir !== null && way?.kind === 'orbit';
     return {
       p, isDeg, way, at, shown, isOrbit,
-      cw: isOrbit && (p.dir === 'cw' ? p.rate > 0 : p.rate < 0),
+      // (Spin goes against the clock too, but as one sees it from infinity's side, and its key says which: play-ways.js, asSeen)
+      cw: isOrbit && (dState?.isClock ?? (p.dir === 'cw' || (p.dir === 'spin' && !!way.name && !way.name.icon.isBack)) === p.rate > 0),
       orbitDeg: dState && Number.isFinite(dState.orbitDeg) ? dState.orbitDeg : 0,
       points,
     };
@@ -154,7 +156,8 @@ export function createPathDial({ doc, dial, getPath, getTicks, getLineTicks, way
   dial.addEventListener('keydown', (ev) => {
     const ticks = getTicks(), d = ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? 1 : ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' ? -1 : 0;
     if (!d || !ticks.length) return;
-    const p = getPath(), at = typeof p.dir === 'number' ? on ?? nearest(p.dir) : nearest(ownDir() ?? 0), i = ticks.indexOf(at);
+    // (from the dot that is lit, or with no way chosen from the one by which Play would go as the pale arrow points)
+    const p = getPath(), pale = p.dir === null && on !== null ? (p.rate < 0 ? (on + 180) % 360 : on) : null, at = typeof p.dir === 'number' ? on ?? nearest(p.dir) : nearest(pale ?? ownDir() ?? 0), i = ticks.indexOf(at);
     choose(ticks[(i + d + ticks.length) % ticks.length]);
     ev.preventDefault(); ev.stopPropagation();
   });

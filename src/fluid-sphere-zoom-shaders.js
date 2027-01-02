@@ -4,7 +4,7 @@
 // that lays the window over the ball's picture.
 
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, WINDOW_FILM_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, WINDOW_FILM_GLSL, ownInkGLSL } from './fluid-shaders-common.js';
 import { TURN_BLOWN_S_GLSL } from './fluid-turn-shaders.js';
 import { SHADE_FLUID_GLSL, fineEddiesGLSL, sampleWindowInkGLSL } from './fluid-shaders-shade.js';
 import { PEIRCE_GLSL, SHEET_GLSL } from './sphere-chart.js';
@@ -376,7 +376,7 @@ out vec4 o;
 void main() {
   vec3 r0, r1, r2, home = sphereHome(normalize(uBNow * stereoToS2(uvToW(gl_FragCoord.xy / vec2(uSize), uWinHalf))), r0, r1, r2);
   vec2 uv = pageUv(pageAt(home));
-  o = withFilm(textureLod(uInk, gl_FragCoord.xy / vec2(uSize), 0.0), blownAt(home, uv), uv);
+  o = withFilm(${ownInkGLSL('textureLod(uInk, gl_FragCoord.xy / vec2(uSize), 0.0)')}, blownAt(home, uv), uv);
 }`;
 
 // The pushes of a chunk of splats, laid at home and carried back to where the texel is.

@@ -1,7 +1,8 @@
 // layout.mjs — where things stand and whether they show. No layout is worked out: of the page's style sheet are read only
-// what hides an element (display, visibility, pointer-events), its background and the variables; a box is given by a rule,
-// the same for every build. The page's two panes get the places the page gives them at the window's size, everything else a
-// place by where it stands in the tree. So a difference of layout alone (a margin, a colour, a wrap) is in no log.
+// what hides an element (display, visibility, pointer-events), what a finger may do on it (touch-action, by which the page
+// tells a picture from a card), its background and the variables; a box is given by a rule, the same for every build. The
+// page's two panes get the places the page gives them at the window's size, everything else a place by where it stands in
+// the tree. So a difference of layout alone (a margin, a colour, a wrap) is in no log.
 import { world } from './world.mjs';
 import { looked } from './log.mjs';
 import { fits, readSelector } from './selectors.mjs';
@@ -10,7 +11,7 @@ import { declarations, kebab } from './elements.mjs';
 // ---------------------------------------------------------------------------------------------- the style sheet
 
 let sheet = null;                    // the rules, by what their last part names: '#id', '.class', 'tag' or ''
-const READ = /^(?:display|visibility|pointer-events|background(?:-color)?|--.*)$/;
+const READ = /^(?:display|visibility|pointer-events|touch-action|background(?:-color)?|--.*)$/;
 
 /** The next question reads the page's style sheet anew (a new page). */
 export function forgetSheet() { sheet = null; styles.clear(); shows.clear(); keptFor = -1; }

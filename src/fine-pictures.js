@@ -148,7 +148,7 @@ export function* finePlaces(model, made, mesh, { scale, side, most, handed = fal
       if (!(now < sum)) { yield* share(pictures); break; }
       pictures = next; sum = now;
     }
-    return { pictures, sum };
+    return { pictures, sum, much: pictures.map((_, k) => samples.reduce((a, s) => a + (s.k === k ? s.area : 0), 0)) };
   }
   // (one for the whole surface: about its own middle, as near as it can be)
   let whole = 1;
@@ -177,7 +177,7 @@ export function* finePlaces(model, made, mesh, { scale, side, most, handed = fal
     if (got.sum - next.sum < WORTH * first) break;
     got = next;
   }
-  return { pictures: got.pictures.map(({ middle, lens }) => ({ from: mul(toMiddle(middle), model.st.view), lens })), blur: Math.exp(got.sum / all) * SHARP, one: Math.exp(first / all) * SHARP };
+  return { pictures: got.pictures.map(({ middle, lens }, k) => ({ from: mul(toMiddle(middle), model.st.view), lens, much: got.much[k] / all })), blur: Math.exp(got.sum / all) * SHARP, one: Math.exp(first / all) * SHARP };
 }
 
 export function* fineParts(model, made, pictures, painted = false, handed = false) {
@@ -190,6 +190,23 @@ export function* fineParts(model, made, pictures, painted = false, handed = fals
   yield;
   const n = tri.length / 3, of = new Uint32Array(n), runs = [], tops = pictures.map(() => 1 + 1e-6), wide = geoMaxHexR(geo);
   let since = 0;
+  /**
+   * None of the pictures reaches a triangle, as the last of a spike or of a crown's point, which nobody was asked about as they were chosen. So one of them is made wide enough: the one that loses the least by it, by how much of the figure is read in it (much). Where they are
+   * painted already it is read in the nearest. (Until Thu 31 Dec 2026 that was the one that was made wider, whatever else it had: for two triangles by the point of 22∗∞ the picture with nearly half of its closed shape in it was as wide as the disc, and had 7 px of the
+   * laptop's screen to one of its own, for 1.4)
+   */
+  const reach = high.slice();
+  function widened(pairs, over, a, b, c) {
+    let least = Infinity, at = 0, top = 0;
+    for (let q = 0; q < pairs.length; q++) {
+      const { k } = pairs[q], [u, v, w] = [over[3 * q], over[3 * q + 1], over[3 * q + 2]];
+      const h = Math.max(u * places[a] + v * places[a + 1] + w * places[a + 2], u * places[b] + v * places[b + 1] + w * places[b + 2], u * places[c] + v * places[c + 1] + w * places[c + 2]);
+      const loss = (painted ? 0 : (pictures[k].much ?? 1) * Math.log(lensOf(reach[k]) / lensOf(Math.max(reach[k], h)))) + 1e-9 * h;
+      if (loss < least) { least = loss; at = q; top = h; }
+    }
+    const { k } = pairs[at]; reach[k] = Math.max(reach[k], top);
+    return at;
+  }
   for (let p = 0; p < parts.length; p++) {
     // (the sheet of a surface that is all funnel has no hexagon, and no middle by which its copies could be told to be far from a picture)
     const { first, count, start, from } = parts[p], mid = geo.hex[start.at[0]]?.centre, seen = new Map();
@@ -204,13 +221,12 @@ export function* fineParts(model, made, pictures, painted = false, handed = fals
     for (let i = first; i < first + count; i += 3) {
       const a = 3 * (from + tri[i]), b = 3 * (from + tri[i + 1]), c = 3 * (from + tri[i + 2]);
       const x = places[a] + places[b] + places[c], y = places[a + 1] + places[b + 1] + places[c + 1], z = places[a + 2] + places[b + 2] + places[c + 2], len = Math.sqrt(Math.max(1e-12, z * z - x * x - y * y));
-      let best = Infinity, at = -1, low = Infinity, near = 0;
+      let best = Infinity, at = -1;
       for (let q = 0, o = 0; q < m; q++, o += 3) {
         const h = over[o] * x + over[o + 1] * y + over[o + 2] * z, w = (len + h) / lens[q];
-        if (h < low) { low = h; near = q; }
         if (w < best && h <= most[q] * len) { best = w; at = q; }
       }
-      if (at < 0) at = near;                                                    // (none was made for it: the nearest is made wide enough)
+      if (at < 0) { at = widened(pairs, over, a, b, c); since += m; }
       let run = seen.get(at);
       if (run === undefined) { run = runs.length; seen.set(at, run); runs.push({ from, start, M: pairs[at].M, picture: pairs[at].k, first: 0, count: 0 }); }
       of[i / 3] = run; runs[run].count += 3;

@@ -302,7 +302,7 @@ export function installDomain(ctx) {
     const { kind } = domain, oldDomain = ctx.currentDomain;
     // (on a ball the ink stays where it is, whatever assignment is on: the same ball by its key without that one's number)
     const kept = !!(preserve && oldDomain && oldDomain.kind === kind && (kind !== 'S' || shapeOfKey(oldDomain.key) === shapeOfKey(domain.key)));
-    if (kept && kind !== 'S') ctx.filmIntoInk();
+    if (kept) ctx.filmIntoInk(); else ctx.forgetOldInk();          // (on a ball the fluid's own ink stays, and what of it has rested is made new)
     const isMoved = kept && kind === 'H' && isMovedTo(oldDomain, domain);
     if (worn !== null) ctx.worn = worn > 0 && ctx.windowHasAll ? 1 : worn;
     const fitted = kind === 'S' ? null : fitGrids(domain, kept, isMoved);

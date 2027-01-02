@@ -1,6 +1,6 @@
 // cusp-stones.test.js — the stone that the Pebbles have at a cusp, and at a corner at infinity, in the half-plane and on the band, whose pictures go on past the pane on every side and so have a list of what comes in.
-// A stone there is a row of strips, one for each turn of the cusp, each from its stretch of the rim nine down the cusp; and past the rim one disc, which a GL painter lays where the cusp's own point is listed
-// (src/chain-gl-cusps.js, drawStoneDiscs). His ask of Thu 24 Dec 2026, 20:11, for a pass over the page; found on Fri 25 Dec, as the crowns' new stones were read:
+// A stone there is a row of strips, one for each turn of the cusp, each from its stretch of the rim nine down the cusp; and past the rim one disc, which the painter lays where the cusp's own point is listed
+// (src/chain-gl-cusps.js, drawStoneDiscs; and since Thu 31 Dec 2026 the 2D canvas too: src/disc-paint-2d.js, layCuspDisc, test/first-pictures.test.js). His ask of Thu 24 Dec 2026, 20:11, for a pass over the page; found on Fri 25 Dec, as the crowns' new stones were read:
 //   - a point beside the picture was left out, however far its disc came in, and what the strips did not cover was black: the corners of the band on ∞ff, zoomed in;
 //   - high up in a cusp nothing was listed at all, and the whole half-plane was black: six up at zoom 1.2, three at zoom 3;
 //   - with the strips' own length for its reach such a stone left nothing out: every tile of the walk and every neck was listed on 22∗∞;
@@ -109,12 +109,13 @@ test('past 16 times no stone is left out of the list that the picture stands in,
   assert.ok(asked > 1500, `${asked} places of stones asked`);
 });
 
-test('where a GL painter lays its disc a stone at a cusp counts as far as its rim goes, and leaves out what is out of the picture; on the 2D canvas, which has the strips alone, it counts to their end', () => {
+test('where a GL painter lays its disc a stone at a cusp counts as far as its rim goes, and leaves out what is out of the picture; for the 2D canvas it counts to the end of its strips, and the cusps whose disc comes in are listed for it as well', () => {
   for (const [sig, less] of [['23∞', 0.8], ['2∞∞', 0.85], ['22*∞', 0.85], ['333*∞', 0.85], ['o*∞', 0.85]]) {
-    const [gl, canvas] = [true, false].map((on) => { const P = pebblesOn(sig, 'uhp', { gl: on }), first = P.first().tiles.length, sc = P.list(); return { first, reach: P.reach(), tiles: sc.tiles.length, strips: sc.cones.length + sc.rims.length }; });
+    const [gl, canvas] = [true, false].map((on) => { const P = pebblesOn(sig, 'uhp', { gl: on }), first = P.first().tiles.length, sc = P.list(); return { first, reach: P.reach(), tiles: sc.tiles.length, strips: sc.cones.length + sc.rims.length, up: sc.ideal.length }; });
     assert.ok(gl.reach < 1.8 && canvas.reach > 9, `${sig}: the farthest stone reaches ${gl.reach.toFixed(2)} from its place, and ${canvas.reach.toFixed(2)} with its strips`);
     assert.ok(gl.tiles < less * canvas.tiles && gl.strips < less * canvas.strips, `${sig}: ${gl.tiles} tiles and ${gl.strips} copies of its strands, of ${canvas.tiles} and ${canvas.strips}`);
     assert.ok(gl.first < 0.95 * canvas.first, `${sig}: ${gl.first} tiles in the first picture, of ${canvas.first}`);
+    assert.ok(gl.up > 0 && canvas.up >= gl.up, `${sig}: ${canvas.up} cusps for the canvas, and the card has ${gl.up}`);
   }
 });
 

@@ -1,6 +1,6 @@
 // pane-2d.js — the page's pane as a browser with no graphics card has it, and as every visit has it until the card has made its programs: the pictures that the 2D canvas paints, in plain Node. Nothing is drawn: what is filled and stroked is kept, with its ink, its width and its places.
 //
-//   pane(t, W, H)          { D, got, end }: the pane (disc.js), W by H px, and what its last picture has: got.fills, got.strokes = [{ row (places), ink, alpha, width, n (when it was laid, among all of both) }…]; and got.made, the same of the canvases that a painter has made for itself
+//   pane(t, W, H)          { D, got, end }: the pane (disc.js), W by H px, and what its last picture has: got.fills, got.strokes = [{ row (places), ink, alpha, width, dash, n (when it was laid, among all of both) }…]; and got.made, the same of the canvases that a painter has made for itself
 //   surface(sig, far)      { m, sc, n, feats, orders, unit, frames }: a surface with its scene, as the page hands it to a painter
 //   draw(P, S, chart, more, zoom)  a picture of it in the chart, at rest: `more` of what the painters are told
 //   strands(S, G, W, H, { sel, cones, zoom })  { lines, marks }: what the card's strands are handed for the same picture, G the chart's geometry: the lines, each a row of LINE_FLOATS numbers (its half width the fourth, its ink the ninth to the twelfth); and of the points `cones` the marks,
@@ -25,17 +25,18 @@ export class Path {
   moveTo(x, y) { this.rows.push((this.row = [this.put(x, y)])); this.at = [x, y]; }
   lineTo(x, y) { if (this.row) this.row.push(this.put(x, y)); else this.moveTo(x, y); this.at = [x, y]; }
   quadraticCurveTo(a, b, x, y) { const [x0, y0] = this.at; for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t; this.row.push(this.put(u * u * x0 + 2 * u * t * a + t * t * x, u * u * y0 + 2 * u * t * b + t * t * y)); } this.at = [x, y]; }
-  arc(x, y, r, a, b) { for (let i = 0; i <= 24; i++) this.lineTo(x + r * Math.cos(a + ((b - a) * i) / 24), y + r * Math.sin(a + ((b - a) * i) / 24)); }
+  arc(x, y, r, a, b, back = false) { const turn = 2 * Math.PI, by = back ? a - b : b - a, w = (by >= turn ? turn : ((by % turn) + turn) % turn) * (back ? -1 : 1); for (let i = 0; i <= 24; i++) this.lineTo(x + r * Math.cos(a + (w * i) / 24), y + r * Math.sin(a + (w * i) / 24)); }
+  ellipse(x, y, rx, ry, turn, a, b) { const [c, s] = [Math.cos(turn), Math.sin(turn)]; for (let i = 0; i <= 24; i++) { const w = a + ((b - a) * i) / 24, u = rx * Math.cos(w), v = ry * Math.sin(w); this.lineTo(x + c * u - s * v, y + s * u + c * v); } }
   closePath() { if (this.row) this.row.closed = true; }
   rect() {} addPath(p) { this.rows.push(...p.rows); }
 }
 /** An ink that goes from one color to another: `stops`, these. */
 const fade = () => ({ stops: [], addColorStop(at, ink) { this.stops.push(ink); } });
 function recorder() {
-  const fills = [], strokes = [], st = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '', by: ONE }, stack = []; let path = new Path(), n = 0;
-  const lay = (into, ink) => (p) => { for (const row of (p instanceof Path ? p : path).rows) into.push({ row, ink: st[ink], alpha: st.globalAlpha, width: st.lineWidth, n: n++ }); };
+  const fills = [], strokes = [], st = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '', dash: [], by: ONE }, stack = []; let path = new Path(), n = 0;
+  const lay = (into, ink) => (p) => { for (const row of (p instanceof Path ? p : path).rows) into.push({ row, ink: st[ink], alpha: st.globalAlpha, width: st.lineWidth, dash: st.dash, n: n++ }); };
   const own = {
-    beginPath() { path = new Path(); path.by = st.by; }, save() { stack.push({ ...st }); }, restore() { Object.assign(st, stack.pop()); path.by = st.by; }, transform(...m) { st.by = times(st.by, m); path.by = st.by; }, setTransform() { st.by = ONE; path.by = ONE; },
+    beginPath() { path = new Path(); path.by = st.by; }, save() { stack.push({ ...st }); }, restore() { Object.assign(st, stack.pop()); path.by = st.by; }, transform(...m) { st.by = times(st.by, m); path.by = st.by; }, setTransform() { st.by = ONE; path.by = ONE; }, setLineDash(dash) { st.dash = dash; },
     fill: lay(fills, 'fillStyle'), stroke: lay(strokes, 'strokeStyle'), clearRect() { fills.length = strokes.length = 0; }, measureText: (s) => ({ width: 7 * s.length }), createRadialGradient: () => fade(), createLinearGradient: () => fade(), getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(4 * w * h).fill(120) }),
   };

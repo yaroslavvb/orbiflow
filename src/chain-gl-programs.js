@@ -87,7 +87,7 @@ export const LACKS = Object.freeze({ message: 'a program that is still to be mad
  *      isLight()            whether the card draws into a picture in light
  *      isShown()            whether a picture is up on the context's canvas
  *      isUnderHand()        whether a hand moves the picture
- *      onReady()            the picture at hand can be drawn, or is to be painted once more }
+ *      onReady(again)       the picture at hand can be drawn;  again: it is to be painted once more, as it stands, over a first draw that it has no need of }
  */
 let painters = 0;
 export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, take, isLight, isShown, isUnderHand, onReady }) {
@@ -293,7 +293,7 @@ export function createStrandPrograms({ gl: contextOf, asyncCompile, corners, tak
       for (let it = pick(isQuick); it; it = pick(isQuick)) { under.push(it); if (turns.isMet(it.key)) again += it.weight; else sum += it.weight; }
       if (!under.length && laterDraws.some(isFirst) && isInCrowd()) return true;
       if (!under.length) under.push(...[pick(isFirst)].filter(Boolean));
-      if (under.length) { if (!paintAgain?.(underPicture)) onReady(); return true; }
+      if (under.length) { if (!paintAgain?.(underPicture)) onReady(true); return true; }
     }
     if (!wanted) {
       one ||= pick((it) => isFolding(it.name) && isFree(it)) || pick(isFree);

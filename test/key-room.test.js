@@ -8,6 +8,7 @@ import { ALL_ROOM, roomUnderKey } from '../src/key-room.js';
 import { createStage3 } from '../src/gl3.js';
 import { createKeyOver } from '../src/page-stage.js';
 import { createFigureMesh } from '../src/gl3-figure.js';
+import { posedAs } from '../src/gl3-model.js';
 import { build } from '../src/figure-layout.js';
 import { pose } from '../src/figure.js';
 import { cutsOf, makeModel, parseSignature, piecesOf } from '../src/model.js';
@@ -15,6 +16,8 @@ import { createMotionPacer } from '../src/vendor/motion/motion-60hz.js';
 import { fakeClock } from './_clock.js';
 import { swapGlobals } from './_dom.js';
 import { createProxyMockGl } from './_gl-mock.js';
+import { CELL, shapeOf } from './_open-helpers.js';
+import { printedUnfold } from '../src/printed-unfold.js';
 
 /** His phone upright: the figure's pane, and the key in it. */
 const PANE = { key: [149, 8, 272, 50], mid: [210.5, 210.5], high: 421 };
@@ -106,7 +109,7 @@ function stage({ calm = false } = {}) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), page = swapGlobals({ window: { devicePixelRatio: 1, addEventListener() {}, matchMedia: () => ({ matches: calm, addEventListener() {} }) } });
   const heard = {}, gl = createProxyMockGl(), rect = { left: 11, top: 104, width: 421, height: 421 };
   const canvas = gl.canvas = { width: 0, height: 0, style: {}, clientWidth: 421, clientHeight: 421, getContext: (kind) => (kind === 'webgl2' ? gl : null), addEventListener(type, fn) { (heard[type] ??= []).push(fn); }, setAttribute() {}, setPointerCapture() {}, getBoundingClientRect: () => rect };
-  const T = { key: PANE.key, mesh: null, rect }, S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), keyOver: () => T.key });
+  const T = { key: PANE.key, mesh: null, rect, isZipped: false }, S = createStage3(canvas, null, { loop: { request() {} }, pacer: createMotionPacer({ rate: '60hz' }), keyOver: () => T.key, roomStays: () => T.isZipped });
   let beat = clock.now();
   return Object.assign(T, {
     S, end() { page.restore(); clock.uninstall(); }, tell() { S.invalidateRect(); S.request(); },
@@ -138,6 +141,20 @@ test('the stage puts a closed figure clear of the key from its first picture on,
     });
   }
   assert.equal(went, 9, 'of them would lie under it');
+});
+
+test('it is clear of the key as it is seen from its home, and a print that has its ink on another side gives the eye another one', () => {
+  // (the Swirls and the Scrolls do, on 30 of 148 shapes: S.homeAt, with the lane that brings it. Until then a stage has the one home, and this one is told of another)
+  const live = (S, eye) => { if (S.homeAt) S.homeAt(eye); else S.home = { zoom: 1, ...eye }; S.view = { ...S.view, zoom: 1, ...eye }; };
+  let went = 0, stay = 0;
+  for (const eye of [{ az: 2.1, el: 0.2 }, { az: 1.25, el: 1.1 }]) for (const sig of ['ff', 'o33', 'oooo', '*333', '532', 'oof']) {
+    const free = on({}, (T) => { T.key = null; live(T.S, eye); T.put(sig); T.frame(); T.frame(); return T.top(); });
+    on({}, (T) => {
+      live(T.S, eye); T.put(sig); T.frame(); T.frame(); const top = T.top(), { down, size } = T.S.keyRoom(), at = `${sig} from ${eye.az}, ${eye.el}: ${free.toFixed(1)} px, then ${top.toFixed(1)}`;
+      if (free < PANE.key[3] - 1) { went++; assert.ok(top > PANE.key[3] + 3 && top < PANE.key[3] + 13, at); } else if (free > PANE.key[3] + 1) { stay++; assert.ok(down === 0 && size === 1, `${at}, ${down} px lower`); }
+    });
+  }
+  assert.ok(went > 2 && stay > 2, `${went} make room, and ${stay} have it`);
 });
 
 test('a figure in sight goes to its new room by and by as its key comes, or goes: under the scissors and out of them; and at once where the reader asks for less motion', () => {
@@ -191,6 +208,18 @@ test('the same surface in another figure, as Plain has one, goes to the room of 
   });
 });
 
+test('as the scissors go the room is found as the key is back and once the cuffs are in, and not in every picture between', () => {
+  // (the mesh is another one in each of them, and by each the room was worked out, of some tens of thousands of points: 23 times in the third of a second after the scissors)
+  on({}, (T) => {
+    let asked = 0; const key = new Proxy([...PANE.key], { get: (a, i) => { if (i === '3') asked++; return a[i]; } });         // (where the key ends is read once in a picture, and more often as the room is worked out)
+    T.put('oooo'); for (let i = 0; i < 6; i++) T.frame();
+    T.key = null; T.tell(); T.S.setCuff(true, true); for (let i = 0; i < 40; i++) T.frame();
+    T.key = key; T.tell(); T.S.setCuff(false); const all = []; for (let i = 0; i < 40; i++) { asked = 0; T.frame(); if (asked) all.push(asked); }
+    assert.ok(all.length > 15 && all[0] > 1, `${all.length} pictures`); assert.ok(all.filter((n) => n > 1).length <= 2, `the room is worked out in ${all.filter((n) => n > 1).length} of ${all.length} pictures`);
+    assert.ok(T.S.keyRoom().down > 15);
+  });
+});
+
 test('another surface stands clear of the key at once, and a hand that turns the figure moves nothing of its room', () => {
   on({}, (T) => {
     T.put('3333'); T.frame(); T.frame(); T.put('oooo'); T.frame(); const first = T.top(); for (let i = 0; i < 40; i++) T.frame();
@@ -199,5 +228,50 @@ test('another surface stands clear of the key at once, and a hand that turns the
     T.say('pointerdown', [200, 250]); for (let i = 1; i <= 20; i++) { T.say('pointermove', [200 + 6 * i, 250 + 2 * i]); T.frame(); assert.equal(JSON.stringify(T.S.keyRoom()), room); }
     T.say('pointerup', [320, 290]); for (let i = 0; i < 60; i++) T.frame();
     assert.notDeepEqual(T.S.camera().q, q, 'the hand has turned it'); assert.equal(JSON.stringify(T.S.keyRoom()), room);
+  });
+});
+
+/** The surface in its print, as Unfold has it: t of the way is still to go to the flat tile. isAnew: it is put up so, another surface than the one before. */
+function opens(T, sig, isAnew = false) {
+  const m = makeModel(parseSignature(sig)), shape = T.shape?.of === sig ? T.shape : Object.assign(sig === '**' ? printedUnfold(m, CELL) : shapeOf(m), { of: sig });
+  T.shape = shape;
+  if (isAnew) { T.S.setPose(posedAs(shape.id, [0, 0, 0], 1.1), DECO); T.S.frame([0, 0, 0], 1.1, true); }
+  return (t) => { T.S.setTorusUnfold({ t, tile: 0, zoom: 1, off: [0, 0], cell: null, cellScale: 1, lit: 1, hand: null, shape }); };
+}
+
+test('how much of its size the key leaves a figure goes with its place as Unfold opens it, and is no way of the eye: no picture of that is smeared', () => {
+  // (∗∗ and 2∗ are smaller for the key on his phone. Back at the figure at a stroke, from a place of the way, the eye was farther away than in the picture before, and the shutter was open for that: a picture that was 2 px larger all round)
+  on({}, (T) => {
+    T.key = [130, 8, 291, 84]; T.put('3333'); for (let i = 0; i < 6; i++) T.frame();          // (a larger key than his phone has, so that this one is smaller for it)
+    const to = opens(T, '2*', true); to(1); for (let i = 0; i < 40; i++) T.frame();
+    const { size } = T.S.keyRoom(); assert.ok(size < 0.99, `${size} of its size`);
+    for (const t of [0.5, 1, 0.2, 0.9, 1]) { to(t); T.frame(); const { blurActive, travel } = T.S.blurInfo(); assert.deepEqual([blurActive, travel], [false, 0], `at ${t}`); assert.equal(T.S.keyRoom().size, size); }
+    T.S.view = { ...T.S.view, az: 0.4 }; T.frame(); T.S.zoomBy(1.2); let smears = 0; for (let i = 0; i < 6; i++) { T.frame(); if (T.S.blurInfo().blurActive) smears++; }
+    assert.ok(smears > 0, 'and an eye that goes nearer is exposed as ever');
+  });
+});
+
+test('a surface that is put up while Unfold is open has no room of the one before: all of the pane, until it shuts', () => {
+  on({}, (T) => {
+    T.put('oooo'); for (let i = 0; i < 6; i++) T.frame();
+    assert.ok(T.S.keyRoom().down > 15);
+    const to = opens(T, '**', true); to(0.4); for (let i = 0; i < 4; i++) T.frame();
+    assert.deepEqual(T.S.keyRoom(), { ...ALL_ROOM }, 'the strip has no closed mesh there');
+    to(1); for (let i = 0; i < 40; i++) T.frame();
+    assert.ok(T.S.keyRoom().down > 5 || T.S.keyRoom().size < 1, 'and shut it makes room for the key');
+  });
+});
+
+test('as Zip it up goes over a figure that stays where it stood, though the press takes its print off and the bare one has another outline; and what is put up under the patch has its own room as that is shut', () => {
+  // (in one picture oo went 27 px down on his phone, and ∗∗ as much up; six more of 147 shapes went by less, and ∗∗ by 15 px on the laptop: found by the reader of the joined tree, Thu 31 Dec 2026, before it was live)
+  for (const [shut, words] of [['oooo', 'the same surface'], ['o33', 'another']]) on({}, (T) => {
+    T.put('oooo'); for (let i = 0; i < 6; i++) T.frame();
+    const room = T.S.keyRoom(); assert.ok(room.down > 15);
+    T.isZipped = true; T.put('3333'); for (let i = 0; i < 6; i++) { T.frame(); assert.deepEqual(T.S.keyRoom(), room, 'under the patch'); }
+    if (shut !== 'oooo') { T.put(shut); T.frame(); }
+    T.isZipped = false; T.put(shut); T.frame(); const at = T.middle(), then = T.S.keyRoom();
+    assert.ok(shut === 'oooo' ? then.down === room.down : then.down !== room.down && then.down > 0, `${words}: ${then.down} px down, for ${room.down}`);
+    for (let i = 0; i < 40; i++) T.frame();
+    assert.ok(Math.abs(T.middle() - at) < 0.01, `${words} is there in its first picture`);
   });
 });

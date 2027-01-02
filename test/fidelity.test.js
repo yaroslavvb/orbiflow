@@ -2146,6 +2146,9 @@ test('spherical fluid empirical blur detection upgrades *432 and 2*2 views promp
   meter.ensureFidelityGlAttached(engine);
   await meterMade();
   meter.ensureFidelityGlAttached(engine);
+  // (the line is up: put away, as a visitor has it, it is not painted)
+  meter.setTopline(true, false);
+  await new Promise((r) => setTimeout(r, 30)); paintCalls = 0;
   meter.fidelity.sampleMetrics({ ppt: 1.38, worstPpt: 1.38, simPpt: 5.52, source: 'fluid-s' });
   meter.fidelity.sampleFrame(tex, 800, 800, { discMask: [0.42, 0.42, 0.5], aspect: 1.0, speedPx: 0 });
   for (let i = 0; i < 2; i++) {

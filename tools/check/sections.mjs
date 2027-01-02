@@ -395,6 +395,7 @@ export const FILES = [
   'pane/past-16-times-a-moving-picture-is-the-mean-of-its-way.mjs',
   'pane/alt-and-a-drag-takes-the-whole-picture-along-in-its-pane.mjs',
   'motion/two-taps-on-one-place-bring-the-picture-nearer-there.mjs',
+  'motion/a-pinch-a-twist-and-a-trackpad-hold-the-place-of-a-figure-that-is-under-them.mjs',
   'pane/a-print-with-a-canvas-of-its-own-is-exposed-in-every-motion.mjs',
   'pane/what-is-laid-over-a-moving-picture-goes-through-its-shutter.mjs',
   'unfold/zip-landing.mjs',

@@ -7,28 +7,34 @@
 //   - Overlay layers: cut preview, fading feature names/tags, outer rim, and ideal cusp dots
 // What the painters of the other charts paint by too is in paint-2d.js, and which copy bears a name in copy-labels.js.
 
-import { apply, footOf, inv, mcross, mdot, unitLn } from './hyp.js';
+import { I3, apply, footOf, inv, mcross, mdot, mul, unitLn } from './hyp.js';
 import { arcOn, traceDiscLine } from './arcs.js';
 import { projectInto, scaleMax, projectIdeal, uhpReachSeen, funnelView, bandReachSeen, bandBeyond, bandCurve, bandLineScale, radialBand, radialCurve, radialLineEnd, radialLineSeen, radialStretch, closesIn } from './chart.js';
 import { markShape, markTurn, marked, isRingOrder, markBadge, MARK_UNIT, MARK_FILL, MARK_SHAPE_MIN, MARK_BADGE_MIN, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, markMost, nameAbove, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend, mirrorInk, transInk, planeGlideInk, crossInk, arcInk, mirrorPen, dashPen, glowInk, markGlowInk, markInks, plateInk, refusedInk, underCutInk, beyondInk, themeOf, beyondCorners, clipSegmentRect, hypLineScreenRuns, traceArrowHeadsOnPolyline, CUSP_LEAST, CUSP_ARROW, cuspDot, cuspInward, cuspStandsIn, cuspDotIn, cuspArrowIn, cuspArcParams, traceCuspArrow, arrowHeadPath, arrowHeadHalves, arrowHeadsPath, mirrorInk4, transInk4, generatorLineSample, crowdedAt, lineRoom, arcPen, hypBasePx, hypDashSpec, hypArrowSpec, euclidDashSpec, euclidArrowSpec, euclidLineCoord, getHypLineAnchors, hypLinePhase, traceHypDashedLine, traceHypLineArrows, euclidLineArrowPlacements } from './marks.js';
 import { deepLine, deepMiddle, deepRadius, deepSight, layDeepSide, stretchBetween } from './hyp-deep-zoom.js';
-import { radialRoom, radialScales } from './radial-chart.js';
+import { radialR, radialRoom, radialScales } from './radial-chart.js';
+import { fadeZ } from './chain-gl-insts.js';
+import { rimRing } from './chain-gl-rim.js';
+import { tileGround } from './chain-gl-sheets.js';
 import { isStripGeom } from './strip-chart.js';
 import { holeRadius, isRingGeom } from './ring-chart.js';
-import { parseCssColor } from './chain-gl-geom.js';
+import { figureOutline, parseCssColor } from './chain-gl-geom.js';
 import { TILES_LONG, eachCuspEnd } from './chain-gl-cusps.js';
 import { FINE_PX, finerKept, isNearer, subdivideH2, createSubE2Cache } from './smooth.js';
 import { createKagomeCells } from './kagome-geom.js';
 import { steppedPath } from './line-steps.js';
 import { calmMotion, density } from './browser.js';
 import { clamp01, mod, parseHexRgb, wrapTurn } from './gl-math.js';
-import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketInMap, tierMap, tierBody, collarTiers, paintCollarTiers, projectPt2D, shutAt } from './paint-2d.js';
+import { hexOfRgb } from './color-sym.js';
+import { TAU, strokeRim, strokeHole, strokeDeepRim, bothBeyond, strokeChosen, chosenLook, GLOW_WIDE, COMMA_ROUND_PX, roundKeep, noteSpan, paintFigures, FADE_LEVELS, fadeStops, EDGE_FLOOR, edgeInk, rimHalf, glowHalf, gapHalf, bandLeftOut, paintOver, paintPile, paintChosenBands, collarPlaces, recordMarkStat, ringStep, strideOf, marksByLook, fillMarks, paintLitApart, outlinesFirst, bucketAsCard, LIT_FINER, bucketInMap, tierMap, tierBody, collarTiers, layTiers, paintCollarTiers, projectPt2D, wayRound, runsBack, sideInPiece, shutAt, NONE, NOBODY } from './paint-2d.js';
 import { TAG_NEAR_H, TAG_NEAR_E, TAG_IN, TAG_OUT, drawNames } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, rowsBy, cameBy, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 
 /** The curves drawn in an open funnel: how far beyond its cuff each runs. And how far beyond the cuff its name stands. */
 const FUNNEL_LEVELS = [0.5, 1, 1.5, 2, 2.5, 3], FUNNEL_NAME_AT = 0.45;
+/** So far from its true way, px, a figure's side may lie; and from so large on, px, a comma is led by all of its points, as the card's is, and not by those that a small one needs (paint-2d.js, roundKeep). */
+const OFF_PX = 0.25, LARGE_FIGURE_PX = 24;
 /** A cusp so far beside the pane, in parts of the picture's largest mark, may still reach into it with the arc about it. */
 const CUSP_REACH = 6.4;
 /** A strength from 0 to 1 by sixteenths. */
@@ -56,6 +62,41 @@ function comesNear(sight, x, y, z, far) {
   const { c, r, side, high } = sight, down = z - y;   // (1 / down: how high the place lies there)
   if (side < Infinity) return Math.abs(x) - Math.sinh(far) < side * down && Math.exp(-far) < high * down;
   return c[2] * z - c[0] * x - c[1] * y < Math.cosh(r + far);
+}
+
+/** Goes a strand to the picture's rim, whatever becomes of the copies round it? What runs up a cusp or a funnel, or past a crown's neck, does, and no list's end is seen on it (chain-gl-insts.js, bindChartProgram: open). */
+const goesToRim = (poly) => !!poly && (!!poly.open || poly.half > 0);
+/** A copy that is no mirror image. */
+const UPRIGHT = { T: I3 };
+/** So many places of a horocycle on either side of the one nearest the middle. */
+const HOROCYCLE = 24;
+/**
+ * What lies up the cusp X from its horocycle `long` on, for the stone there, as the card has it (chain-gl-cusps.js, drawStoneDiscs): laid into `path` the way round of all that a tier fills (paint-2d.js, runsBack). A copy of such a stone is a strip that
+ * runs up the cusp with a chord for each of its sides, and the list has so many of them and no more: until Thu 31 Dec 2026 the great stone of 23∞ on the half-plane was cut off by a slanting edge in the first pictures.
+ */
+function layCuspDisc(path, { G, W, H, cx, cy, isDisc, isUhp, isKlein }, X, long) {
+  const N = [X[0] / long, X[1] / long, X[2] / long], { x, y, rad, atInf } = projectIdeal(G, N), z = N[2], ex = N[0] / z, ey = N[1] / z;
+  if (!(rad >= 0.5)) return;
+  if (isUhp && !G.deep) {
+    if (rad < 8000) { if (x + rad > -2 && x - rad < W + 2) { path.moveTo(x + rad, y - rad); path.arc(x, y - rad, rad, TAU, 0, true); } return; }
+    // (the cusp is the top of the picture, or its foot lies far out: all that is over the line, or the long low arc)
+    const top = -H, over = (px) => { const d = px - x; return atInf ? G.y0 - G.S * z : Math.abs(d) < rad ? G.y0 - (d * d) / (rad + Math.sqrt(rad * rad - d * d)) : top; };
+    path.moveTo(W + 40, top); path.lineTo(-40, top);
+    for (let i = 0; i <= HOROCYCLE; i++) { const px = -40 + ((W + 80) * i) / HOROCYCLE; path.lineTo(px, Math.max(top, over(px))); }
+    path.lineTo(W + 40, top);
+    return;
+  }
+  if (isDisc) { path.moveTo(x - rad * ex + rad, y + rad * ey); path.arc(x - rad * ex, y + rad * ey, rad, TAU, 0, true); return; }
+  if (isKlein) { const turn = Math.atan2(-ey, ex); path.moveTo(x, y); path.ellipse(x - rad * ex, y + rad * ey, rad, G.Rpx / Math.sqrt(1 + z * z), turn, TAU, 0, true); return; }
+  // (the other charts have no such round one: through its places, from far up on the one side of the cusp to far up on the other)
+  const sh = 0.5 * (z - 1 / z), ch = 0.5 * (z + 1 / z), q = [0, 0, 0], at = [0, 0, 0];
+  path.moveTo(x, y);
+  for (let i = HOROCYCLE; i >= -HOROCYCLE; i--) {
+    const t = Math.tan((i / (HOROCYCLE + 0.5)) * (Math.PI / 2)), u = 0.5 * t * t;
+    q[0] = sh * ex - t * ey + u * N[0]; q[1] = sh * ey + t * ex + u * N[1]; q[2] = ch + u * z;
+    projectInto(G, q, at); path.lineTo(at[0], at[1]);
+  }
+  shutAt(path, x, y);
 }
 
 /** A run of places, laid into a path. */
@@ -150,8 +191,53 @@ export function createDiscPaint2D() {
     return entry.off * px > FINE_PX ? finerKept(entry, px, (within) => back(subdivideH2(rimOf(poly, half), { within }).pts)) : entry;
   };
 
+  const pointLists = new Map();
+  /** Which of an outline's n points a copy is laid by, as spanAll works them out: every st-th and the last; of a rim (`half` points of them) and of its way back along the feature's line the same ones of both. */
+  const pointsOf = (n, half, st) => {
+    const key = (n * 8192 + half) * 16 + st;
+    let list = pointLists.get(key);
+    if (list) return list;
+    list = [];
+    for (const [a, b] of half ? [[0, half], [half, n]] : [[0, n]]) { for (let j = a; j < b; j += st) list.push(j); if ((b - a - 1) % st) list.push(b - 1); }
+    if (pointLists.size > 400) pointLists.clear();
+    pointLists.set(key, list);
+    return list;
+  };
+
   const funnelSeen = new Float64Array(3);   // (a funnel's [skip, showLevels, rho]: chart.js, funnelView)
   const tintQuad = new Float64Array(8);
+  /**
+   * The lines of the open funnels of the feature f that run `far` beyond the waist, as the folding painter is to have them: `px` wide in its picture of the piece (canvas-bands.js, lineAt), and so in this one the thinner the farther out they go, and on Klein's
+   * chart twice as wide in the middle. (Until Thu 31 Dec 2026 they came up so many px wide in this one, and were three times as wide a second later at twice the size)
+   */
+  function strokeFolded(ctx, f, far, px, { G, Rpx, funnels, bands }) {
+    // (widths: a path for each width, by quarters of an octave at the waist and by halves for the faint ones beyond it)
+    const widths = new Map(), per = far ? 2 : 4, at = [0, 0, 0], q = [0, 0, 0], ch = Math.cosh(far), sh = Math.sinh(far), LEAST = 0.25, cap = ctx.lineCap; let wide = 0;
+    for (const { n: normal, f: of } of funnels) {
+      if (of !== f || funnelView(G, normal, Rpx, funnelSeen)[0] || (far && !funnelSeen[1])) continue;
+      const n = unitLn(normal), foot = footOf(n), way = mcross(n, foot);
+      wide ||= bands.lineAt(n, far, px);
+      // (from its place nearest the middle out to either side, in stretches of some 24 px, till nothing of it is left to see)
+      for (const side of [-1, 1]) for (let t = 0, step = 0, x = 0, y = 0, k = 0, w = 1, was = null; t < 12 && w > LEAST; t += step) {
+        const a = Math.cosh(t) * ch, b = side * Math.sinh(t) * ch;
+        for (let c = 0; c < 3; c++) q[c] = foot[c] * a + way[c] * b - n[c] * sh;
+        projectInto(G, q, at);
+        const long = Math.hypot(at[0] - x, at[1] - y), here = 0.5 * (k + at[2]);
+        if (step && long > 0.05) {
+          // (across it a unit has the px that its area leaves, for along it the stretch is as long as it is)
+          const own = (wide * here * here * step * ch) / long, key = Math.round(per * Math.log2((w = own + bands.gone * (px - own))));
+          let path = widths.get(key);
+          if (!path) widths.set(key, (path = new Path2D()));
+          if (path !== was) path.moveTo(x, y);
+          path.lineTo(at[0], at[1]); was = path;
+        }
+        [x, y, k] = at; step = Math.min(0.5, 24 / (k * ch));
+      }
+    }
+    ctx.lineCap = 'butt';                                                         // (where one width ends the next begins: with round ends a faint line had a dot there)
+    for (const [key, path] of widths) { ctx.lineWidth = 2 ** (key / per); ctx.stroke(path); }
+    ctx.lineCap = cap;
+  }
   // ---- the open funnels. Beyond its cuff a funnel holds nothing of the pattern: that half of the plane is tinted in
   // the funnel's colour, with the curves that run at one depth after another beyond the cuff (hypercycles; on the
   // surface they are closed curves, each longer than the last by the cosh of its depth: the funnel flares), fainter
@@ -282,7 +368,7 @@ export function createDiscPaint2D() {
               g.area.arc(cx, cy, Rpx + 2, -(phi - al), -(phi + al) + TAU, false);
               g.area.closePath();
             }
-            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { layLevel(g.levels[j], n, FUNNEL_LEVELS[j]); g.has[j] = true; }
+            if (showLevels) for (let j = 0; j < FUNNEL_LEVELS.length; j++) { if (!p.bands) layLevel(g.levels[j], n, FUNNEL_LEVELS[j]); g.has[j] = true; }
           }
           layCuff(g.cuff, n);
         }
@@ -291,16 +377,17 @@ export function createDiscPaint2D() {
         layCuff(g.cuff, n);
       }
       // (the funnel's name stands in its largest copy: the one the middle is in, or whose cuff passes nearest)
-      // (of two equally near, as on a symmetric shape: the upper one, then the one further left, whatever order the list comes in)
-      const near = about ? apply(about.to, n) : n, p0 = footOf(near), was = g.best;
-      if (!was || (Math.abs(near[2] - was.near[2]) > 1e-7 * (1 + Math.abs(near[2])) ? near[2] > was.near[2] : Math.abs(p0[1] - was.p0[1]) > 1e-6 * (1 + p0[2]) ? p0[1] > was.p0[1] : p0[0] < was.p0[0])) g.best = { n, near, p0, foot: about ? apply(about.from, p0) : p0, rho, openInf: isUhp && (n[2] - (G.deep ? n[1] : G.sinA * n[0] + G.cosA * n[1]) >= 0) };
+      // (of two equally near, as on a symmetric shape: the upper one, then the one further left, whatever order the list comes in. And of two whose waist goes through the middle itself, as on 22f as it opens, the one that lies above it, or on
+      // its left: told by the last digit of a foot it was now the one, now the other, and a name stays with its copy. So the small pane beside the scissors lost its f half a second after the press: until Thu 31 Dec 2026)
+      const near = about ? apply(about.to, n) : n, p0 = footOf(near), was = g.best, isAsNear = (a, b, by) => Math.abs(a - b) <= by;
+      if (!was || (!isAsNear(near[2], was.near[2], 1e-7 * (1 + Math.abs(near[2]))) ? near[2] > was.near[2] : !isAsNear(p0[1], was.p0[1], 1e-6 * (1 + p0[2])) ? p0[1] > was.p0[1] : !isAsNear(p0[0], was.p0[0], 1e-6 * (1 + p0[2])) ? p0[0] < was.p0[0] : !isAsNear(near[1], was.near[1], 1e-6) ? near[1] < was.near[1] : near[0] > was.near[0] + 1e-6)) g.best = { n, near, p0, foot: about ? apply(about.from, p0) : p0, rho, openInf: isUhp && (n[2] - (G.deep ? n[1] : G.sinA * n[0] + G.cosA * n[1]) >= 0) };
     }
     if (!usedGL && !bare) for (const [f, g] of funnelArt) {
       const on = selC.has(f);
       ctx.fillStyle = o.colors[f];
       ctx.globalAlpha = (dark ? 0.16 : 0.1) * (on ? 2 : 1); ctx.fill(g.area);
       ctx.strokeStyle = o.colors[f]; ctx.lineWidth = finer;
-      for (let j = 0; j < g.levels.length; j++) { if (!g.has[j]) continue; ctx.globalAlpha = (dark ? 0.5 : 0.42) * Math.pow(0.74, j); ctx.stroke(g.levels[j]); }
+      for (let j = 0; j < g.levels.length; j++) { if (!g.has[j]) continue; ctx.globalAlpha = (dark ? 0.5 : 0.42) * Math.pow(0.74, j); if (p.bands) strokeFolded(ctx, f, FUNNEL_LEVELS[j], finer, p); else ctx.stroke(g.levels[j]); }
       ctx.globalAlpha = 1;
     }
     return funnelArt;
@@ -359,7 +446,7 @@ export function createDiscPaint2D() {
             const idx3 = 3 * keep[j];
             keepPts[3 * j] = allPts[idx3]; keepPts[3 * j + 1] = allPts[idx3 + 1]; keepPts[3 * j + 2] = allPts[idx3 + 2];
           }
-          pre[pi] = { allPts, mAll, keepPts, mKeep };
+          pre[pi] = { allPts, mAll, keepPts, mKeep, curve: null };
         }
         const euPad = isHypC ? 0 : scaleE * euMaxR + 12, hypR = Math.acosh(hypZ);   // (how far the figures go from their place)
         for (const c of list) {
@@ -376,12 +463,16 @@ export function createDiscPaint2D() {
             if (tx0 + euPad < 0 || tx0 - euPad > W || ty0 + euPad < 0 || ty0 - euPad > H) continue;
           }
           if (k * size < 1.4 || (over && !selC.has(f))) continue; // a speck: its dot will do (over the pane: only the chosen ones, as outlines)
-          const T = c.T, T0 = T[0], T1 = T[1], T2 = T[2], T3 = T[3], T4 = T[4], T5 = T[5], T6 = T[6], T7 = T[7], T8 = T[8];
-          const round = k * size >= COMMA_ROUND_PX, step = round ? 1 : (k * size < 2.2 ? 2 : 1);
-          if (layer) { if (round) commaStats.round += polys.length; else commaStats.plain += polys.length; }
+          const T = c.T, isRound = k * size >= COMMA_ROUND_PX, step = isRound ? 1 : (k * size < 2.2 ? 2 : 1);
+          if (layer) { if (isRound) commaStats.round += polys.length; else commaStats.plain += polys.length; }
+          let own = T;
           for (let pi = 0; pi < pre.length; pi++) {
-            const pr = pre[pi];
-            const pts = round ? pr.keepPts : pr.allPts, m = round ? pr.mKeep : pr.mAll;
+            // (a large copy goes by the card's own outline: all of a comma's points lead its curve. And a chart draws a straight side as a curve, as each of a Pinwheel's planks: there it is laid in pieces, as fine as it is large here. Until Thu 31 Dec 2026
+            // those were straight from corner to corner, and bent as the card's came)
+            const pr = pre[pi], curve = isRound && !over ? (pr.curve ||= figureOutline(polys[pi], isHypC)) : null, isBent = !!curve && curve.bends * k > OFF_PX, round = isRound && !isBent, isLed = round && !(curve && curve.ladder && k * size > LARGE_FIGURE_PX);
+            let pts = isLed ? pr.keepPts : pr.allPts, m = isLed ? pr.mKeep : pr.mAll;
+            if (isBent) { pts = curve.at(2 ** Math.max(1, Math.min(6, Math.ceil(0.5 * Math.log2((curve.off * k) / OFF_PX))))); m = pts.length / 3; if (own === T) own = mul(T, C); }
+            const U = isBent ? own : T, T0 = U[0], T1 = U[1], T2 = U[2], T3 = U[3], T4 = U[4], T5 = U[5], T6 = U[6], T7 = U[7], T8 = U[8];
             let x0 = 0, y0 = 0, mx0 = 0, my0 = 0, lx = 0, ly = 0;
             let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
             for (let j = 0; j < m; j += step) {
@@ -394,8 +485,8 @@ export function createDiscPaint2D() {
                 const rx = G.cosA * x - G.sinA * y, ry = G.sinA * x + G.cosA * y, pk = G.S / Math.max(1e-9, z - ry);
                 px = G.cx + pk * rx; py = G.y0 - pk;
               } else if (isBand) {
-                const c = 1 / Math.sqrt(1 + y * y);
-                px = G.cx + G.S * Math.asinh(x * c); py = G.cy - G.S * Math.atan(y);
+                const along = G.S * Math.asinh(x / Math.sqrt(1 + y * y)), up = G.S * Math.atan(y);
+                if (G.upright) { px = G.cx - up; py = G.cy - along; } else { px = G.cx + along; py = G.cy - up; }
               } else if (isKlein) {
                 const invZ = 1 / Math.max(1, z);
                 px = G.cx + G.Rpx * x * invZ; py = G.cy - G.Rpx * y * invZ;
@@ -430,11 +521,11 @@ export function createDiscPaint2D() {
     }
   }
 
-  /** The corners of the plane's band along l, `half` wide to each side, from beyond one edge of the picture to beyond the other. */
+  /** The corners of the plane's band along l, `half` wide to each side: from l.a to l.b, where it has ends (a strip's), or from beyond one edge of the picture to beyond the other. */
   const planeBand = (l, half, { W, H, cx, cy, scaleE }) => {
-    const big = Math.hypot(W, H) / scaleE, nx = -l.t[1], ny = l.t[0];
-    const P = (a, b) => [cx + scaleE * (l.p[0] + l.t[0] * a + nx * b), cy - scaleE * (l.p[1] + l.t[1] * a + ny * b)];
-    return [P(-big, half), P(big, half), P(big, -half), P(-big, -half)];
+    const { p, t, a, b } = l, big = Math.hypot(W, H) / scaleE, dl = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) || 1 : 0, [ux, uy] = dl ? [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl] : t;
+    const [q, r] = dl ? [a, b] : [[p[0] - ux * big, p[1] - uy * big], [p[0] + ux * big, p[1] + uy * big]], P = (c, by) => [cx + scaleE * (c[0] - uy * by), cy - scaleE * (c[1] + ux * by)];
+    return [P(q, half), P(r, half), P(r, -half), P(q, -half)];
   };
 
   // ---- the weave: bands along lines (o.weave: groups, the lowest first, each { color, lines: [{ n | p, t, half }] }).
@@ -476,16 +567,7 @@ export function createDiscPaint2D() {
           projectInto(G, _projV, _proj);
           if (firstPt) { path.moveTo(_proj[0], _proj[1]); firstPt = false; } else path.lineTo(_proj[0], _proj[1]);
         }
-      } else {
-        let corners;
-        if (l.a && l.b) {
-          const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], dl = Math.hypot(dx, dy) || 1;
-          const nx = -dy / dl, ny = dx / dl;
-          const P = (q, b) => [cx + scaleE * (q[0] + nx * b), cy - scaleE * (q[1] + ny * b)];
-          corners = [P(l.a, half), P(l.b, half), P(l.b, -half), P(l.a, -half)];
-        } else corners = planeBand(l, half, p);
-        corners.forEach((q, i) => (i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1])));
-      }
+      } else layPts(path, planeBand(l, half, p));
       path.closePath();
       return path;
     };
@@ -540,7 +622,8 @@ export function createDiscPaint2D() {
       if (isRadial) { const pts = radialBand(G, unitLn(l.n), half); if (pts) layShut(path, pts); return; }
       if (!isBand && layHypLune(path, l, half)) return;
       if (isUhp) {
-        const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny, b = nz + ny, s = Math.sinh(half);
+        // (by its left side first, whichever way its normal shows, for so all bands of an ink run round the same way: paint-2d.js, runsBack. Until Thu 31 Dec 2026 the ground showed wherever a band that stands upright was crossed by another)
+        const [nx, ny, nz] = uhpRotN(G, l.n), a = nz - ny, b = nz + ny, s = nx < 0 ? -Math.sinh(half) : Math.sinh(half);
         const vTop = (G.y0 + 8) / G.S, N = 14;
         let x0 = 0, y0 = 0;
         for (let i = 0; i <= N; i++) {
@@ -719,14 +802,17 @@ export function createDiscPaint2D() {
   // ---- collars, tier by tier; within a tier by width (a few buckets), so that a tier is a handful of strokes.
   // A feature's entry is its rim (the chainmail), or a list of strands (prints.js): each a ribbon with a dark
   // edge (the default), a line in the feature's colour ('plain'), a thin dark line ('edge') or a filled shape ('fill').
-  function paintCollars(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null } = p;
+  // toRim: a list that is given what of it goes to the picture's rim (goesToRim), feature by feature, to be laid there once more over the ground in which the list of the copies ends (paintListEnd).
+  function paintCollars(ctx, p, toRim = null) {
+    const { o, G, W, H, cx, cy, Rpx, scaleE, collarWmax, isUhp, isBand, isKlein, isRadial, isDisc, dark, edge, isFluid, over, usedGL, lod, fastLod, sc, n, byF, collarByF = null, selC, RIB, sight = null, bands = null, dpr = 1 } = p;
     if (usedGL || isFluid || !o.collar || !o.collar.length) return;
     const tileMode = !!(collarByF && o.collar.byTile), lit = litEntries(o.collar, selC);
     const activeByF = tileMode ? collarByF : byF;
     const activeN = tileMode ? o.collar.length : n;
     const bucketStep = fastLod ? 4 : 6, invLn2 = bucketStep / Math.LN2;
-    const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
+    // (what lies over a print with a canvas of its own is this one's for good)
+    let finer = 1;
+    const bucketIn = (map, w) => (over ? bucketInMap : bucketAsCard)(map, w, invLn2, bucketStep, finer), under = over || !lit.size ? '' : groundOf(p);
     const pathIn = (t, look, w) => (look === 'fill' ? tierBody(t) : bucketIn(tierMap(t, look), w).d);
     const levelGap = o.levelGap || 0, near = !o.sliding && isNearer(p.zoom, isUhp) ? density() : 0;
     // (the points a, a + s, ... below b of a strand, as the picture shows them at the copy with the frame TT: where
@@ -745,8 +831,9 @@ export function createDiscPaint2D() {
           k = G.S / Math.max(1e-12, den); km = k;
           sx = G.cx + k * rx; sy = G.y0 - k;
         } else if (isBand) {
-          const c = 1 / Math.sqrt(1 + y * y);
-          sx = G.cx + G.S * Math.asinh(x * c); sy = G.cy - G.S * Math.atan(y);
+          // (on a pane that is higher than wide the strip stands upright: chart.js, projectInto. Until Thu 31 Dec 2026 the first pictures on a phone had the Pebbles, the bands and the figures lying across the pane there, and all of it turned as the card's came)
+          const c = 1 / Math.sqrt(1 + y * y), along = G.S * Math.asinh(x * c), up = G.S * Math.atan(y);
+          if (G.upright) { sx = G.cx - up; sy = G.cy - along; } else { sx = G.cx + along; sy = G.cy - up; }
           k = G.S * c; km = k;
         } else if (isKlein) {
           const zz = z > 1 ? z : 1, invZ = 1 / zz;
@@ -773,8 +860,34 @@ export function createDiscPaint2D() {
     const spanAll = (poly, TT, m, hN, st) => {
       if (hN) { span(poly, TT, 0, hN, st); if ((hN - 1) % st) span(poly, TT, hN - 1, hN, 1); span(poly, TT, hN, m, st); if ((m - hN - 1) % st) span(poly, TT, m - 1, m, 1); } else { span(poly, TT, 0, m, st); if ((m - 1) % st) span(poly, TT, m - 1, m, 1); }
     };
-    // (a copy that lies beyond the half-plane's or the band's picture)
-    const away = () => (isUhp || isBand) && (seen.xhi < -40 || seen.xlo > W + 40 || seen.yhi < -40 || seen.ylo > G.y0 + 40);
+    const hasEdge = isUhp || isBand, beyond = (xlo, xhi, ylo, yhi) => xhi < -40 || xlo > W + 40 || yhi < -40 || ylo > G.y0 + 40;
+    /**
+     * Does a copy lie beyond the half-plane's or the band's picture? some: those of its places that have been looked at, where they are not all. Between two of them it may come in: a ring by the height of its arc over that chord, of which it is given twice as
+     * much, and a cell by its corner, half as far as the two are apart where that is a right angle. (Until Thu 31 Dec 2026 it was given nothing: at 8 times a ring of 33× whose every eighth point lay beyond the edge was missing from the first pictures, though a
+     * sixth of it was in sight)
+     */
+    const away = (some = null, open = false) => {
+      let { xlo, xhi, ylo, yhi } = seen;
+      if (!hasEdge || !beyond(xlo, xhi, ylo, yhi)) return false;
+      const across = Math.max(xhi - xlo, yhi - ylo), long = 8 * (W + H), X = X2Buf, Y = Y2Buf;
+      if (!some || beyond(xlo - across, xhi + across, ylo - across, yhi + across)) return true;   // (nothing of it rises farther than it is wide)
+      for (let i = open ? 1 : 0, j = some[i ? 0 : some.length - 1]; i < some.length; j = some[i++]) {
+        const q = some[i], dx = X[q] - X[j], dy = Y[q] - Y[j], l = Math.sqrt(dx * dx + dy * dy);
+        if (!(l > 0) || l > long) continue;                                       // (so long a stretch runs up a cusp, and straight)
+        const rise = Math.max(0.55, (across - Math.sqrt(Math.max(0, across * across - l * l))) / l), x = X[j] + 0.5 * dx, y = Y[j] + 0.5 * dy, rx = Math.abs(dy) * rise, ry = Math.abs(dx) * rise;
+        xlo = Math.min(xlo, x - rx); xhi = Math.max(xhi, x + rx); ylo = Math.min(ylo, y - ry); yhi = Math.max(yhi, y + ry);
+      }
+      return beyond(xlo, xhi, ylo, yhi);
+    };
+    /**
+     * How many px the plane's unit has across the stretch from the point a to the point b of `pts`, where it has k as an area goes. In Klein's disc and in a radial view a unit has one scale along the radius and another across it (chain-gl-shaders.js,
+     * ACROSS_PX_GLSL): a stretch that takes so much longer a way there than on the plane is so much narrower. (Until Thu 31 Dec 2026 a band had the mean of the two whichever way it ran, and those of oo in the equal-area disc, which run out to its rim
+     * and are as wide on the card as in the middle, came up twice as wide)
+     */
+    const acrossOf = (pts, a, b, k) => {
+      const p = pts[a], q = pts[b], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], X = X2Buf[b] - X2Buf[a], Y = Y2Buf[b] - Y2Buf[a], px2 = X * X + Y * Y;
+      return px2 > 0.0025 ? k * k * Math.sqrt(Math.max(0, dx * dx + dy * dy - dz * dz) / px2) : k;
+    };
     // (the chainmail itself may have been drawn by chain-gl.js, on its own canvas under this one: then not here)
     const kMinFill = 1.1, boxMin = 0.6, kMinMail = 1.1;
     const pxStepTarget = 2.4 + 1.6 * lod, subThresh = 2.0 + 1.5 * lod;
@@ -786,12 +899,15 @@ export function createDiscPaint2D() {
       if (!got) continue;
       const strands = got.strands ? got : [got];
       const baseCol = o.colors[f % Math.max(1, o.colors.length)] || '#0072B2';
-      const at = collarPlaces(tileMode ? null : sc, activeByF, f);
-      if (!at.length) continue;
-      const tiers = collarTiers(got, strands, baseCol, viewFlipE);
+      const at = collarPlaces(tileMode ? null : sc, activeByF, f), ups = !tileMode && sc.ideal && sc.ideal.length && strands.some((s) => s && s.cuspE > 0) ? sc.ideal.filter((c) => c.f === f && c.X) : NONE;
+      if (!at.length && !ups.length) continue;
+      finer = lit.has(f) ? LIT_FINER : 1;
+      const tiers = collarTiers(got, strands, baseCol, viewFlipE), apart = toRim && strands.some(goesToRim) ? collarTiers(got, strands, baseCol, viewFlipE) : null;
       for (const poly of strands) {
         const m = poly ? poly.length : 0, open = !!(poly && poly.open);
         if (m < (got.strands && open ? 2 : 3)) continue;
+        // (into: the tier of its copy at c. Its colour comes in its turn in the feature's own tiers all the same)
+        const into = apart && goesToRim(poly) ? (c) => { tiers.of(poly, c); return apart.of(poly, c); } : (c) => tiers.of(poly, c);
         const rib = poly.rib || RIB, wmax = collarWmax(poly), look = poly.look || 'mail';
         // (a fine ribbon, the chainmail's: where it is under half a pixel wide it is listed at its own width, and drawn fainter for it below)
         const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5;
@@ -808,7 +924,17 @@ export function createDiscPaint2D() {
         let top = 1;                                                              // (how far the strand goes from its copy's place, with the half of its width)
         if (sight) for (let j = 0; j < m; j++) if (poly[j][2] > top) top = poly[j][2];
         const far = Math.acosh(top) + 2 * rib;
+        // (how wide a stretch is from its point a to its point b, where a unit has k px across it; inPiece: canvas-bands.js, wideAt)
+        const w0 = rib * 2, gone = bands ? bands.gone : 0, way = look === 'fill' ? wayRound(spE || poly) : 0;
+        let inPiece = null, meanOf = null, mean = 0;
+        const wideAt = (a, b, k) => {
+          const w = inPiece ? 0.5 * (inPiece[a] + inPiece[b]) * k : 0;
+          if (inPiece && !gone) return w;
+          const own = Math.max(wFloor, Math.min(wmax, w0 * k));
+          return inPiece ? w + gone * (own - w) : own;
+        };
         if (!isEuclid) ensureBuf(m);
+        if (look === 'fill' && poly.cuspE > 0) for (const { X } of ups) layCuspDisc(tierBody(into(UPRIGHT)), p, X, poly.cuspE);
         for (const c of at) {
           const T = c.T;
           if (!comesNear(sight, T[2], T[5], T[8], far)) continue;
@@ -828,7 +954,8 @@ export function createDiscPaint2D() {
             let fx = 0, fy = 0;
             const T0 = T[0] * scaleE, T1 = T[1] * scaleE, T2 = T[2] * scaleE;
             const T3 = T[3] * scaleE, T4 = T[4] * scaleE, T5 = T[5] * scaleE;
-            for (let j = 0; j < smE; j++) { const q = spE[j], px = cx + T0 * q[0] + T1 * q[1] + T2 * q[2], py = cy - (T3 * q[0] + T4 * q[1] + T5 * q[2]); if (j === 0) { d.moveTo(px, py); fx = px; fy = py; } else d.lineTo(px, py); }
+            const back = look === 'fill' && runsBack(way, T);
+            for (let j = 0; j < smE; j++) { const q = spE[back ? smE - 1 - j : j], px = cx + T0 * q[0] + T1 * q[1] + T2 * q[2], py = cy - (T3 * q[0] + T4 * q[1] + T5 * q[2]); if (j === 0) { d.moveTo(px, py); fx = px; fy = py; } else d.lineTo(px, py); }
             if (!open && look !== 'fill') d.lineTo(fx, fy);
             continue;
           }
@@ -847,7 +974,7 @@ export function createDiscPaint2D() {
             ensureBuf(m);
             unseen(); spanAll(poly, T, m, hN, 8);
             if (seen.kMax * 1.2 < kMinFill) continue;                                // too small to see
-            if (away()) continue;
+            if (hasEdge && away(pointsOf(m, hN, 8), open)) continue;
             const st = poly.h ? strideOf(pxStepTarget / (seen.kMax * poly.h)) : 1;
             let drawPoly = poly, dm = m, dhN = hN;
             if (st === 1 && seen.kMax * (poly.h || 0.15) > subThresh) {
@@ -858,28 +985,29 @@ export function createDiscPaint2D() {
             if (away()) continue;
             if (seen.xhi - seen.xlo < boxMin && seen.yhi - seen.ylo < boxMin) continue;
             // (the line round a small shape: no thinner than EDGE_MIN on the screen, and fainter instead. See where it is stroked.)
-            const d = pathIn(tiers.of(poly, c), look, Math.max(EDGE_FLOOR, Math.min(wmax, rib * 2 * seen.k)));
-            if (dhN) {
-              for (let j = 0; j < dhN; j += st) { if (j === 0) d.moveTo(X2[0], Y2[0]); else d.lineTo(X2[j], Y2[j]); }
-              if ((dhN - 1) % st) d.lineTo(X2[dhN - 1], Y2[dhN - 1]);
-              for (let j = dhN; j < dm; j += st) d.lineTo(X2[j], Y2[j]);
-              if ((dm - dhN - 1) % st) d.lineTo(X2[dm - 1], Y2[dm - 1]);
-            } else {
-              for (let j = 0; j < dm; j += st) { if (j === 0) d.moveTo(X2[0], Y2[0]); else d.lineTo(X2[j], Y2[j]); }
-              if ((dm - 1) % st) d.lineTo(X2[dm - 1], Y2[dm - 1]);
+            const laid = pointsOf(dm, dhN, st), end = laid.length - 1, back = look === 'fill' && runsBack(way, T);
+            let wide = Math.max(EDGE_FLOOR, Math.min(wmax, w0 * seen.k));
+            if (bands && look === 'edge') {
+              // (one width for the whole of a copy's line, by the mean of its places)
+              if (meanOf !== laid) { const own = bands.wideAt(drawPoly, T, w0, poly.wmax || 11, EDGE_FLOOR); mean = 0; for (const j of laid) mean += own[j]; mean /= laid.length; meanOf = laid; }
+              let here = 0;
+              for (let i = 0; i <= end; i++) here += K2[laid[i]];
+              here *= mean / laid.length; wide = here + gone * (wide - here);
             }
+            const d = pathIn(into(c), look, wide);
+            for (let i = 0; i <= end; i++) { const j = laid[back ? end - i : i]; if (i) d.lineTo(X2[j], Y2[j]); else d.moveTo(X2[j], Y2[j]); }
             if (!open && look !== 'fill') d.lineTo(X2[0], Y2[0]);                // (not closePath: see the plane's, above)
             continue;
           }
-          const map = tierMap(tiers.of(poly, c), look);
+          const map = tierMap(into(c), look);
           ensureBuf(m);
           let counted = open && poly.h && poly.i0 !== undefined;
-          let dm = m, step;
+          let dm = m, step, pts = poly;
           if (!counted && m >= 16) {
             unseen(); span(poly, T, 0, m, 8);
             if (open && (m - 1) % 8) span(poly, T, m - 1, m, 1);
             if (seen.kMax * 1.1 < kMinMail) continue;                               // too small to see
-            if (away()) continue;
+            if (hasEdge && away(pointsOf(open ? m : 8 * Math.ceil(m / 8) - 7, 0, 8), open)) continue;   // (of a closed one every eighth, and not its last)
             step = stepOf(poly);
             if (step >= 8) {
               step = 8;
@@ -889,7 +1017,7 @@ export function createDiscPaint2D() {
             } else {
               if (seen.kMax * (poly.h || 0.15) > subThresh) {
                 const sub = getSubH2(poly, 0, fastLod, seen.kMax * near);
-                if (sub.pts !== poly) { dm = sub.pts.length; ensureBuf(dm); unseen(); span(sub.pts, T, 0, dm, 1); }
+                if (sub.pts !== poly) { pts = sub.pts; dm = pts.length; ensureBuf(dm); unseen(); span(pts, T, 0, dm, 1); }
                 else { unseen(); span(poly, T, 0, m, 1); }
               } else {
                 unseen(); span(poly, T, 0, m, 1);
@@ -903,9 +1031,10 @@ export function createDiscPaint2D() {
             if (step === 1 && seen.kMax * (poly.h || 0.15) > subThresh) {
               const sub = getSubH2(poly, 0, fastLod, seen.kMax * near);
               if (sub.pts !== poly) {
-                dm = sub.pts.length;
+                pts = sub.pts;
+                dm = pts.length;
                 ensureBuf(dm);
-                unseen(); span(sub.pts, T, 0, dm, 1);
+                unseen(); span(pts, T, 0, dm, 1);
                 counted = false;
               }
             }
@@ -916,7 +1045,9 @@ export function createDiscPaint2D() {
           // A rim with no room at all is a point: a cone point that lies on another feature's line (on 22*3 both cone
           // points lie on the neck of the crown). It is drawn as what a ring comes to as it closes: a dot as wide as
           // the ribbon. (Left to the strokes of a ring of no length, some copies of it were drawn and some were not.)
-          if (!open && xhi - xlo < 0.2 && yhi - ylo < 0.2) { if (poly.level === undefined) { const d = bucketIn(map, Math.max(0.5, Math.min(wmax, rib * 2 * kmax))).d; d.moveTo(X2[0], Y2[0]); d.lineTo(X2[0] + 0.02, Y2[0]); } continue; }
+          inPiece = bands && bands.wideAt(pts, T, w0, poly.wmax || 11, wFloor);
+          const side = inPiece && !gone ? sideInPiece(bands.pxOf(pts), !!got.fine) : 0;
+          if (!open && xhi - xlo < 0.2 && yhi - ylo < 0.2) { if (poly.level === undefined) { const d = bucketIn(map, Math.max(0.5, wideAt(0, 0, kmax))).d; d.moveTo(X2[0], Y2[0]); d.lineTo(X2[0] + 0.02, Y2[0]); } continue; }
           const last = open ? dm - 1 : dm;
           let prevEntry = null, prevEnd = -1;
           for (let j = 0; j < last;) {
@@ -925,8 +1056,8 @@ export function createDiscPaint2D() {
             j2 = Math.min(j2, last);
             const a = j, b2 = j2 % dm, kk = (K2[a] + K2[b2]) * 0.5;
             if (kk * 0.9 >= kMinMail) {
-              const w = Math.max(wFloor, Math.min(wmax, rib * 2 * kk));
-              const entry = bucketIn(map, w);
+              const entry = bucketIn(map, wideAt(a, b2, isKlein || isRadial ? acrossOf(pts, a, b2, kk) : kk));
+              entry.side = side;
               if (entry === prevEntry && prevEnd === a) {
                 entry.d.lineTo(X2[b2], Y2[b2]);
               } else {
@@ -943,14 +1074,17 @@ export function createDiscPaint2D() {
           }
         }
       }
-      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine);
+      if (apart) { layTiers(tiers.byCol, apart.byCol); toRim.push([apart.byCol, lit.has(f), edge, dark, !!got.fine, 0, under]); }
+      paintCollarTiers(ctx, tiers.byCol, lit.has(f), edge, dark, !!got.fine, dark || !o.folds ? 0 : dpr, under);
     }
   }
 
   // ---- the cone points themselves
   // (a cut is shown by the cone points it parts, not by a line: those on its carved side are drawn large, in their colour)
   function paintCones(ctx, p) {
-    const { o, G, W, H, cx, cy, Rpx, scaleE, chart, uhpAngle, isUhp, isBand, isDisc, dark, ground, ink, isFluid, over, usedGL, isDomainGL, selC, conesShown, glDrewCones, hasRingOrder, markStats } = p;
+    const { o, G, W, H, cx, cy, Rpx, scaleE, chart, uhpAngle, isUhp, isBand, isDisc, dark, ground, ink, isFluid, over, usedGL, isDomainGL, selC, conesShown, glDrewCones, hasRingOrder, markStats, pen = 1 } = p;
+    // (where a zoom has made the marks larger, what is chosen lies over them as it does over the card's: as large as at zoom 1, with its glow. Under such a mark nobody would see that)
+    if (pen !== 1 && !glDrewCones && selC.size) { paintCones(ctx, { ...p, selC: NOBODY }); paintCones(ctx, { ...p, pen: 1, glDrewCones: true }); return; }
     const big = o.mark || null;
     // Each is marked as crystallographers mark a point of its order: a lens for 2, a triangle for 3, a square ...
     // (marks.js; his note of Thu 3 Dec 2026: "use crystallographic symbols like in [Classification of Surfaces] to
@@ -959,7 +1093,8 @@ export function createDiscPaint2D() {
     const ords = o.orders || null, markFrames = (o.commas && o.commas.frames) || null, hypK = o.kind === 'H';
     // (how large a point's mark may be on the surface: less than a tenth of a unit where it has little room, marks.js)
     const mu = o.markUnit || null, unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
-    const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE), most = markMost(W, H), reach = MARK_REACH * most;
+    // (and the largest is as large on the figure in a finer part of the picture that it wears: disc.js, setPart)
+    const kRef = markRefScale(hypK ? 'H' : 'E', G, scaleE), most = markMost(W, H) * (p.finer ?? 1), reach = MARK_REACH * most * pen;
     const putMark = (target, c, r, x, y) => {
       const n = ords ? ords[c.f] : 0;
       if (!marked(n) || r < MARK_SHAPE_MIN || !c.T) { markStats.dots++; target.moveTo(x + r, y); target.arc(x, y, r, 0, TAU); return; }
@@ -987,7 +1122,7 @@ export function createDiscPaint2D() {
           if (ring) ports.push({ c, ...ring, x: px, y: py, alpha: 1 });
           continue;
         }
-        const rRes = markLocalRadius(k, kRef, unitOf(c), { most });
+        const rRes = markLocalRadius(k, kRef, unitOf(c), { most, pen });
         if (rRes.rawR >= CHOSEN_FROM * most) { const r = Math.max(CHOSEN_LEAST * most, rRes.r); cones.push({ c, r, x: px, y: py, alpha: 1, glow: markGlow(r, most) }); }
       }
       strokeGlows(ctx, smearRings(ctx, ports, { core: hiCol }), hiCol, ringsPath);
@@ -1009,7 +1144,7 @@ export function createDiscPaint2D() {
     const paintBigCone = (c, showHi) => {
       if (!projC(c.p)) return;
       const px = _proj[0], py = _proj[1];
-      const rRes = largeMarkSize(_proj[2], kRef, unitOf(c), most);
+      const rRes = largeMarkSize(_proj[2], kRef, unitOf(c), most, pen);
       if (!(rRes.alpha > 0)) return;
       const R2 = rRes.r, ord = ords ? ords[c.f] : 0;
       const lit = showHi && selC.has(c.f), one = [{ c, n: ord, r: R2, x: px, y: py, alpha: rRes.alpha, glow: markGlow(R2, most) }];
@@ -1024,7 +1159,7 @@ export function createDiscPaint2D() {
       ctx.globalAlpha = 1;
     };
     if (!glDrewCones) {
-      const bigCones = [], ringBadges = [], plain = marksByLook(most);
+      const bigCones = [], ringBadges = [], plain = marksByLook(most * pen);
       // (over a print of this canvas too: it draws the first picture of a visit, until the card has its programs. Until Mon 28 Dec 2026 a chosen mark had its glow from the card alone, and came by it a moment later)
       const glows = !over || isFluid || usedGL;
       if (glows && selC.size) paintSelectedCones(false);
@@ -1033,7 +1168,7 @@ export function createDiscPaint2D() {
         if (big && big.has(c.f)) { bigCones.push(c); continue; }
         if (!projC(c.p)) continue;
         const px = _proj[0], py = _proj[1];
-        const rRes = plainMarkSize(_proj[2], kRef, unitOf(c), big, most);
+        const rRes = plainMarkSize(_proj[2], kRef, unitOf(c), big, most, pen);
         if (!(rRes.alpha > 0)) continue;
         const rr = rRes.r, ord = ords ? ords[c.f] : 0;
         if (isRingOrder(ord) && rr >= MARK_BADGE_MIN * most) {
@@ -1093,7 +1228,7 @@ export function createDiscPaint2D() {
       if (moves && selC.has(f)) { strokeBy(ctx, strokes(f), chosenLook(pen, inkAt(o.colors[f], isFluid ? 0.65 : 1), dark)); continue; }
       if (selC.has(f)) { ctx.lineWidth = pen + GLOW_WIDE; ctx.strokeStyle = glowInk(dark); ctx.stroke(g.cuff); }
       if (isFluid) ctx.globalAlpha = 0.65;
-      ctx.lineWidth = pen * finer; ctx.strokeStyle = o.colors[f]; ctx.stroke(g.cuff);
+      ctx.lineWidth = pen * finer; ctx.strokeStyle = o.colors[f]; if (p.bands && !isFluid) strokeFolded(ctx, f, 0, pen * finer, p); else ctx.stroke(g.cuff);
       if (isFluid) ctx.globalAlpha = 1;
     }
     if (!marksOff && !over && funnels && funnels.length) {
@@ -1184,7 +1319,7 @@ export function createDiscPaint2D() {
     const lay = (pen, l) => { if (!flat) { traceHypLine(pen, l.n, p); return; } const [ax, ay, bx, by] = ends(l); pen.moveTo(ax, ay); pen.lineTo(bx, by); };
     if (!lines.length && !stretches.length) return;
     p.generatorStroke = true;
-    strokeBy(ctx, [(pen) => { for (const l of lines) lay(pen, l); for (const [a, b] of stretches) { pen.moveTo(cx + scaleE * a[0], cy - scaleE * a[1]); pen.lineTo(cx + scaleE * b[0], cy - scaleE * b[1]); } }], chosenLook(mirrorPen(false, markMost(p.W, p.H)), o.mirrorInk || mirrorInk(dark, p.isFluid), dark));
+    strokeBy(ctx, [(pen) => { for (const l of lines) lay(pen, l); for (const [a, b] of stretches) { pen.moveTo(cx + scaleE * a[0], cy - scaleE * a[1]); pen.lineTo(cx + scaleE * b[0], cy - scaleE * b[1]); } }], chosenLook(mirrorPen(false, markMost(p.W, p.H)), o.mirrorInk || mirrorInk(dark, p.isFluid), dark, p.pen));
     // (a glide's arrowheads, over its line as the card's strands have them. Those of the folding painter's picture lie in that)
     const its = p.glDrewLines ? [] : lines.filter((l) => flat && !l.mirror);
     if (!its.length) return;
@@ -1195,7 +1330,7 @@ export function createDiscPaint2D() {
 
   /** Arrowheads for the picture p of the flat plane: (path, l, seg) lays those of the line l along the stretch `seg` of it, px. */
   function flatHeads(p) {
-    const { o, G, W, H, cx, cy, scaleE } = p, opts = markArrowOpts(o.kind, G, scaleE, markMost(W, H)), spec = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85), view = o.model?.st?.view || null, at = { cx, cy, scaleE };
+    const { o, G, W, H, cx, cy, scaleE } = p, opts = markArrowOpts(o.kind, G, scaleE, markMost(W, H), p.pen), spec = euclidArrowSpec(scaleE / Math.max(1e-6, p.zoom || 1), 85), view = o.model?.st?.view || null, at = { cx, cy, scaleE };
     return (path, l, seg) => arrowHeadsPath(path, euclidLineArrowPlacements(at, view, l, seg, spec, opts));
   }
 
@@ -1254,12 +1389,12 @@ export function createDiscPaint2D() {
 
   // Euclidean mirror lines, vertical frieze mirror segments, translation axes, and dashed glide axes
   function paintPlaneLines(ctx, p, sample) {
-    const { o, G, W, H, cx, cy, scaleE, dark, isFluid, selK, linesShown, segsShown, glidesShown } = p;
+    const { o, G, W, H, cx, cy, scaleE, dark, isFluid, selK, linesShown, segsShown, glidesShown, pen = 1 } = p;
     const mInkE = o.mirrorInk || mirrorInk(dark);
     const tInkE = transInk(dark, isFluid);
     const cInkE = planeGlideInk(dark);
     const big = Math.hypot(W, H) / scaleE + 2;
-    const most = markMost(W, H), dashes = () => steppedPath(G, { pen: dashPen(false, most) });
+    const most = markMost(W, H), dashes = () => steppedPath(G, { pen: pen * dashPen(false, most) });
     const mirP = new Path2D(), crossP = dashes(), crossSolidE = dashes(), crossHeads = new Path2D();
     const transP = new Path2D(), transHeads = new Path2D();
     const specE = euclidDashSpec(scaleE / Math.max(1e-6, p.zoom || 1), false, most);
@@ -1316,10 +1451,10 @@ export function createDiscPaint2D() {
         hasMir = true;
       }
     }
-    if (hasMir) { ctx.lineWidth = mirrorPen(false, most); ctx.strokeStyle = mInkE; ctx.stroke(mirP); p.generatorStroke = true; }
+    if (hasMir) { ctx.lineWidth = pen * mirrorPen(false, most); ctx.strokeStyle = mInkE; ctx.stroke(mirP); p.generatorStroke = true; }
     if (hasTr) {
       p.generatorStroke = true;
-      ctx.lineWidth = mirrorPen(isFluid, most); ctx.strokeStyle = tInkE; ctx.stroke(transP);
+      ctx.lineWidth = pen * mirrorPen(isFluid, most); ctx.strokeStyle = tInkE; ctx.stroke(transP);
       ctx.fillStyle = tInkE; ctx.fill(transHeads);
     }
     if (hasCr || (glidesShown && glidesShown.length)) {
@@ -1765,28 +1900,63 @@ export function createDiscPaint2D() {
     }
   }
 
+  // ---- the ground, as the card's painter has it: a visit's first pictures are this canvas's, and nothing is to change over as that one's come
+  const inkOf = (rgb) => `rgb(${rgb.map((v) => Math.round(255 * v)).join(',')})`;
+  /** The page's; or, of a print that is laid by tiles, their mean, wherever they end in pieces too small to be told apart. */
+  function groundOf(p) {
+    const { o, W, H, isUhp, isBand, dark, edge, marksOff, segsShown, RIB, zoom } = p;
+    const mean = o.kind === 'H' && o.collar && o.collar.byTile ? tileGround({ collar: o.collar, model: o.model, isUhp, isBand, drawLines: !marksOff, segs: segsShown, mirrorInk: o.mirrorInk, dark, most: markMost(W, H), lineRoom: lineRoom(o.model), ribbon: RIB, zWmax: Math.max(1, zoom), edgeRgb: parseHexRgb(edge) }, (poly, most) => (poly.wmax || 11) * most) : null;
+    return mean ? hexOfRgb(mean) : p.ground;
+  }
+  /** By the disc's rim the light of the copies that the list leaves out (chain-gl-rim.js). Has it any there? */
+  function paintRimLight(ctx, { o, G, cx, cy, Rpx, isDisc, RIB, ground, edge }) {
+    const ring = o.kind === 'H' && isDisc && o.model ? rimRing({ collar: o.collar, commas: o.commas, weave: o.weave, colors: o.colors, ribbon: RIB, edgeRgb: parseHexRgb(edge), gRgb: parseHexRgb(ground), model: o.model, isDisc, G, sceneR: o.sceneR || 0 }) : null;
+    if (!ring) return false;
+    const [[from]] = ring, light = ctx.createRadialGradient(cx, cy, from * Rpx, cx, cy, Rpx);
+    for (const [r, rgb] of ring) light.addColorStop((r - from) / (1 - from), inkOf(rgb));
+    ctx.fillStyle = light; ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, TAU); ctx.arc(cx, cy, from * Rpx, TAU, 0, true); ctx.fill();
+    return true;
+  }
+  /**
+   * Where the list ends the strands' painter lets the copies go by and by, over the ground (chain-gl-insts.js, fadeZ): here that is laid over them. The folding painter has its picture to the rim. (Until Thu 31 Dec 2026 the soft disc of the first
+   * pictures had a ragged edge, up to 10 px farther out than the card's.) again(): lays there once more what goes to the rim all the same (goesToRim).
+   */
+  function paintListEnd(ctx, { G, cx, cy, Rpx, isKlein, isRadial }, ground, ends, again) {
+    const at = (z) => (isRadial ? radialR(G.rk, G.ra, Math.acosh(z)) : isKlein ? Math.sqrt(1 - 1 / (z * z)) : Math.sqrt((z - 1) / (z + 1))), [from, to] = ends.map(at), [r, g, b] = parseHexRgb(ground).map((v) => Math.round(255 * v));
+    if (!(from < 1)) return;
+    const over = ctx.createRadialGradient(cx, cy, from * Rpx, cx, cy, to * Rpx), ring = () => { ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, TAU); ctx.arc(cx, cy, from * Rpx, TAU, 0, true); };
+    for (let i = 0; i <= 8; i++) { const t = i / 8; over.addColorStop(Math.max(0, Math.min(1, (at(ends[0] + (ends[1] - ends[0]) * t) - from) / Math.max(1e-6, to - from))), `rgba(${r},${g},${b},${(t * t * (3 - 2 * t)).toFixed(4)})`); }
+    ctx.fillStyle = over; ring(); ctx.fill();
+    if (again) { ctx.save(); ring(); ctx.clip(); again(); ctx.restore(); }
+  }
+
   /**
    * Paint all hyperbolic/Euclidean pattern layers (inside clip) onto `ctx`.
    * Leaves `ctx` saved & clipped so either blur handover or `paintOverlay` closes it cleanly.
    */
   function paintPattern(ctx, p) {
-    const { o, G, W, H, ground, isFluid, over, usedGL } = p, deep = G && G.deep;
+    const { o, G, W, H, isFluid, over, usedGL } = p, deep = G && G.deep;
     p.sight = deep ? deepSight(deep, W, H) : null;
     ctx.save();
     layPlane(ctx, p);
-    if (!over && !usedGL && !isFluid) { ctx.fillStyle = ground; ctx.fill(); }
+    const bare = over || usedGL || isFluid ? '' : groundOf(p);
+    if (bare) { ctx.fillStyle = bare; ctx.fill(); }
     ctx.clip();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // (a print is what has a list, and an end of it. A surface with no Kagome has bare ground there, and the tint of its open funnels, for good, and the canvas keeps that)
+    const isPrinted = !!((o.collar && o.collar.length) || (o.weave && o.weave.length) || (o.commas && o.commas.polys && o.commas.polys.some((figures) => figures && figures.length)));
+    const ends = bare && isPrinted && !paintRimLight(ctx, p) && o.kind === 'H' && !o.folds && !deep && !isRingGeom(G) ? fadeZ(G, o.sceneR || 0) : null;
 
     const funnelArt = paintFunnels(ctx, p);
     paintFriezeTint(ctx, p);
     // (past 16 times each point goes through the camera's own projection, as in a radial view, whatever the chart is: by the charts' own formulas a print stood at other places than the card has it. The weaves know those alone,
     // and are the card's there)
-    const laid = deep ? { ...p, isUhp: false, isBand: false, isKlein: false, isDisc: false, isRadial: true } : p, outlineFirst = outlinesFirst(o.collar);
+    const laid = deep ? { ...p, isUhp: false, isBand: false, isKlein: false, isDisc: false, isRadial: true } : p, outlineFirst = outlinesFirst(o.collar), toRim = ends && !outlineFirst ? [] : null;
     if (outlineFirst) paintCollars(ctx, laid);
     paintCommas(ctx, laid);
     if (!deep) paintWeave(ctx, p);
-    if (!outlineFirst) paintCollars(ctx, laid);
+    if (!outlineFirst) paintCollars(ctx, laid, toRim);
+    if (ends) paintListEnd(ctx, p, bare, ends, toRim?.length ? () => toRim.forEach((tiers) => paintCollarTiers(ctx, ...tiers)) : null);
     paintCuspEnds(ctx, p);
     // (the marks last, as every painter has them: a corner's lies whole where its mirrors cross)
     paintFunnelCuffs(ctx, p, funnelArt);

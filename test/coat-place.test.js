@@ -350,6 +350,8 @@ test('a round figure\'s picture has a window of finer ink where that is finer th
     const { uBlendWeight, ...told } = over.u, sh = shader(SPHERE_ZOOM_SHADERS.SPHERE_ZOOM_COMPOSITE_FS), three = (m) => [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)]; assert.ok(uBlendWeight > 0.99, sig);
     // (the ball's texels, 768 to a quarter of a turn, and the window's, 1280 to its side, in the middle of each)
     assert.ok((4 * told.uHalfR) / 1280 < Math.PI / 2 / 768, `${sig}: ${told.uHalfR}`);
+    // (and that side goes by thirds of an octave, as ever. Over a ball in a pane it is just what the picture asks since Thu 31 Dec 2026)
+    const step = 3 * Math.log2(told.uHalfR); assert.ok(Math.abs(step - Math.round(step)) < 1e-6, `${sig}: ${told.uHalfR}`);
     sh.set({ ...told, uPicToDom: three(told.uPicToDom), uBInv: three(told.uBInv), uBlendWeight: 1, uChildDye: () => [0.2, 0.3, 0.1, 0.6] });
     for (const [x, y] of read) { sh.set({ gl_FragCoord: [x, y, 0, 1] }); const part = sh.run()?.o[3] ?? 0; assert.ok(part > 0.97, `${sig}: at ${x.toFixed(0)}, ${y.toFixed(0)} it has ${part} of its weight`); }
     // (what flows in over its side is the ball's own ink, and another one for some way. With 0.07 between that side and what is read 432 had a step of the light across it, 20 of 255 and more on a tenth of its seam)

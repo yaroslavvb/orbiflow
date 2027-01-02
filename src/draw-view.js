@@ -398,7 +398,7 @@ export function createDrawView(deps) {
     const pr = prepare(size);
     layLines(pr);
     if (!pr) { shutter.hide(); clear(size); return false; }
-    const t = time(), dt = frameSpan(t), going = moves(pr);
+    const t = time(), dt = frameSpan(t), going = goes = moves(pr);
     const key = [copiesKey, pr.rev, pr.dark ? 1 : 0, tiles.hideKey(), state.tilesWant, tiles.gl.counts().made].join('|');
     const fits = canvas.width > 0 && Math.abs(canvas.width / Math.max(1, size.W) - density()) < 0.01;
     // (the picture on the screen is this one already: its record stays, with one more frame that was not drawn)
@@ -473,7 +473,8 @@ export function createDrawView(deps) {
   // makes of things that move by themselves that it is one, and when they stop: the page counts those frames, their rate
   // and their late ones, as it counts the pane's (onFrame, onIdle). The Clocks' loop does the same since Mon 14 Dec
   // 2026; before that neither print's own motion was in any count.
-  let ownMotion = false;
+  // (goes: does anything move in the drawing, as it was last drawn?)
+  let ownMotion = false, goes = false;
   const endOwnMotion = () => { if (ownMotion) { ownMotion = false; if (typeof deps.onIdle === 'function') deps.onIdle(); } };
   const drawSeen = () => (deps.asSeen ? deps.asSeen(draw) : draw());            // (as the page's own loop draws the pattern: page-loop.js, asSeen)
   const tick = (t) => {
@@ -490,6 +491,8 @@ export function createDrawView(deps) {
         else endOwnMotion();
       }
     } else endOwnMotion();
+    // (a drawing in which nothing moves does not go on: the shape that wears one was painted sixty times a second for as long as it stood there)
+    if (goes && held === null && deps.isShown?.() !== false) deps.onGoingOn?.();
     goOn();
     if (!raf) endOwnMotion();
   };

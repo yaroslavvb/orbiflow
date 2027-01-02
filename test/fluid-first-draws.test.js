@@ -17,6 +17,10 @@ import { FAR_PROGRAMS } from '../src/fluid-far-shaders.js';
 import { CHART_PROGRAMS } from '../src/fluid-shaders-chart-shut.js';
 import { SLIDE_PROGRAMS } from '../src/fluid-slide-shaders.js';
 import { FLOW_PLANE_FAST_FS } from '../src/chain-gl-shaders.js';
+import { zoomPasses } from '../src/fluid-zoom-step.js';
+import { ZOOM_INK, ZOOM_PASSES, ZOOM_TURN_SHOW_FS } from '../src/fluid-flat-zoom-shaders.js';
+import { HYP_ZOOM_INK, HYP_ZOOM_PASSES, HYP_ZOOM_TURN_SHOW_FS } from '../src/fluid-hyp-zoom-shaders.js';
+import { SPHERE_ZOOM_PASSES, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS } from '../src/fluid-sphere-zoom-shaders.js';
 import { buildSphereMrtShader } from '../src/fluid-sphere-shaders.js';
 import { LUT_SPECS } from '../src/sphere-chart.js';
 import { PEIRCE_ID, LEE_ID } from '../src/chart-ids.js';
@@ -71,13 +75,13 @@ const FILM = Object.fromEntries(Object.entries(TURN_PROGRAMS).reverse().map(([na
  * The page's loop on a stand-in card, in the page's way (asyncCompile). khr: whether the card says when a program is linked; card: its name; refuses: it links
  * none, or none whose name this matches; floats: it draws into pictures of 32-bit floats; phone: it is a phone's. While `at.slow` it is at each program that is begun, and is through with none.
  */
-function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, phone = false } = {}) {
+function visit({ khr = true, card = 'Apple M4', refuses = false, floats = true, phone = false, more = {} } = {}) {
   if (phone) globalThis.screen = { width: 412, height: 915 };
   let frame = 0, inFrame = false, onto = null, corners = null, painted = 0;
   // (what the page has up: its print, whether the pattern is in sight, or a figure of the Surface waits for it, and what the loop has told it of the picture that stood before)
   const at = { model: null, chart: 'disc', zoom: 1, riemann: null, print: 'jets', shown: true, stopped: false, slow: false, figure: false, near: '', told: [] }, stage2 = { dataset: {} };
   const { gl, events } = createMockGl({
-    shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS, SLIDE, { FLOW_PLANE_FAST_FS }],
+    shaders: [FLUID_SHADERS, FILM, FAR, BALL, CHARTS, SLIDE, { FLOW_PLANE_FAST_FS }, more],
     own: () => ({
       SRGB8_ALPHA8: 0x8c43, RG8: 0x822b, TEXTURE_2D_ARRAY: 0x8c1a, FRAMEBUFFER_UNSUPPORTED: 0x8cdd, MAX: 0x8008, FUNC_ADD: 0x8006, SRC_ALPHA: 0x0302, MAX_DRAW_BUFFERS: 0x8824, MAX_COLOR_ATTACHMENTS: 0x8cdf, MAX_TEXTURE_SIZE: 0x0d33, FRAMEBUFFER_BINDING: 0x8ca6, VERTEX_ARRAY_BINDING: 0x85b5,
       getParameter: (name) => (name === 0x8ca6 ? onto : name === 0x85b5 ? corners : name === 0x0d33 ? 16384 : name === 0x8824 || name === 0x8cdf ? 8 : name === 0x9246 ? card : 0),
@@ -1006,7 +1010,7 @@ function watchPasses(gl) {
   over('bindFramebuffer', (_target, f) => { fbo = f; });
   over('framebufferTexture2D', (_target, _at, _kind, tex) => { pictures.set(fbo, tex); });
   const samplers = (p) => p.uniforms.filter((_, i) => gl.getActiveUniform(p, i).type === gl.SAMPLER_2D);
-  over('drawArrays', () => passes.push({ reads: Object.fromEntries(samplers(prog).map((name) => [name, units[told.get(prog)[name] ?? 0]])), into: pictures.get(fbo) }));
+  over('drawArrays', () => passes.push({ by: prog.tag, reads: Object.fromEntries(samplers(prog).map((name) => [name, units[told.get(prog)[name] ?? 0]])), into: pictures.get(fbo) }));
   return passes;
 }
 
@@ -1020,7 +1024,8 @@ test('at a zoom the window of finer ink keeps what the film showed in it too, wh
       await v.open(sig, chart, { tc, load: true }); await solveOut(v);
       v.frames(4, { zoom });
       await new Promise((done) => setTimeout(done, 200));                       // (a zoom has come to rest when it has stood 160 ms)
-      v.frames(90);
+      // (and the scissors are on, with which the sliders come: what the window's own ink is laid and carried by, which nobody sees under a film, is made by then)
+      at.near = 'sliders'; v.frames(90);
       passes.length = 0; v.frames(1);
       assert.equal(passes.filter(ofWindow).length, 1, `${name}: the window shows the film`);
       passes.length = 0;
@@ -1031,6 +1036,79 @@ test('at a zoom the window of finer ink keeps what the film showed in it too, wh
       v.frames(2);
       const next = passes.slice(k + 1).flatMap(({ reads }) => Object.values(reads)).find((tex) => tex === was || tex === now);
       assert.ok(now && next === now, `${name}: and that picture is the window's ink from there on`);
+    } finally { v.restore(); }
+  }
+});
+
+/** The programs of a zoom's window by what they are for: the film that is shown in it, and its own ink; and which of the latter a film is shown with as well. */
+const WINDOW = Object.fromEntries([['plane', ZOOM_PASSES, ZOOM_INK.fs, ZOOM_TURN_SHOW_FS], ['disc', HYP_ZOOM_PASSES, HYP_ZOOM_INK.fs, HYP_ZOOM_TURN_SHOW_FS], ['globe', SPHERE_ZOOM_PASSES, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS]]
+  .map(([chart, passes, ink, film]) => [chart, Object.fromEntries([...zoomPasses(passes, false).map((p) => [`its own ${p.name}`, wholeText(p.fs)]), ['its own ink', ink], ['the film in it', film]])]));
+test('a zoom\'s window that opens over a whole film is made with what shows that, one program or a picture or two in a frame; what its own ink is laid and carried by, which nobody sees then, is drawn with once a hand is at the scissors, and is there as the film goes. Where the film goes sooner so does the window, and comes again with its own ink', async () => {
+  // (until Thu 31 Dec 2026 it waited for all of it, five programs for one. his view of ∗442 on a phone: test/first-second.test.js)
+  for (const [sig, chart, tc, zoom, brings] of [['o', 'plane', 't2.r0.r1', 16, []], ['*642', 'disc', 'c2.0.0.1_t2.0.0.r1', 4, ['its own shiftInitP']], ['432', 'globe', 'c2.1.0_t2.r0.0', 4, []]]) for (const isNear of [true, false]) {
+    const v = visit({ more: WINDOW[chart] }), { at, loop } = v, name = `${sig} under ${tc} at a zoom of ${zoom}, ${isNear ? 'a hand at the scissors' : 'the film goes at once'}`;
+    const ofWindow = (rows) => [...new Set(rows.flatMap(({ first }) => first.map(({ prog }) => prog.tag)).filter((tag) => tag in WINDOW[chart]))].sort(), shows = () => v.events.drawsByTag.get('the film in it') || 0;
+    try {
+      // (solved from so far away that nobody asks for a window meanwhile, which would have its own ink)
+      await v.open(sig, chart, { tc, load: true }); at.zoom = 0.5; await solveOut(v);
+      const was = shows(), zooming = v.frames(4, { zoom });
+      await new Promise((done) => setTimeout(done, 200));                       // (a zoom has come to rest when it has stood 160 ms)
+      const opens = [...zooming, ...v.frames(90)];
+      assert.deepEqual(ofWindow(opens).filter((x) => ![...brings, 'the film in it'].includes(x)), [], `${name}: nothing else is drawn with for it`);
+      assert.ok(shows() - was > 40, `${name}: the film is shown in it (${shows() - was} times)`);
+      holds(name, opens, { window: true, still: true, links: 2 });
+      if (isNear) {
+        // (or the assignment's card is open)
+        at.near = chart === 'plane' ? 'piece' : 'sliders';
+        const near = v.frames(60), rest = Object.keys(WINDOW[chart]).filter((x) => !brings.includes(x) && x !== 'the film in it').sort();
+        assert.deepEqual(ofWindow(near), rest, `${name}: the others`);
+        holds(name, near, { window: true, still: true, links: 2 });
+      }
+      // (the film goes: the reversal is taken off, on the same piece)
+      const CARRIES = 'its own advectDyeP', own = (rows) => rows.reduce((n, { first }) => n - first.filter(({ prog }) => prog.tag === CARRIES).length, v.events.drawsByTag.get(CARRIES) || 0), [before, before2] = [own([]), shows()];
+      tcSet({ ...tcParse(sig === '*642' ? 't2.0.0.1' : 't2.0.1'), sig: tcSigOf(at.model) }); loop.ensureDomain(true, null, { force: true });
+      const goes = v.frames(3);
+      assert.equal(own(goes) > before, isNear, `${name}: the window has its own ink in those very pictures`);
+      const after = v.frames(90);
+      assert.ok(own([]) - before > 40 && shows() - before2 <= 1, `${name}: it is carried on (${own([]) - before} times)`);
+      holds(name, [...goes, ...after].slice(1), { window: true, still: true, links: 2 });
+    } finally { v.restore(); }
+  }
+  // (and where the card will not have the program that shows the film there, the window has its own ink over the film, as it had. It is filled from the piece's ink, which therefore does not rest from the picture on in which such a window is begun: found by the second
+  //  reader, Thu 31 Dec 2026)
+  for (const [sig, chart, tc, zoom] of [['o', 'plane', 't2.r0.r1', 16], ['*642', 'disc', 'c2.0.0.1_t2.0.0.r1', 4]]) for (const khr of [true, false]) {
+    const v = visit({ more: WINDOW[chart], refuses: /^the film in it$/, khr }), own = () => v.events.drawsByTag.get('its own advectDyeP') || 0, passes = watchPasses(v.gl), name = `${sig} on a card that refuses, and ${khr ? 'says' : 'does not say'} when it is through`;
+    try {
+      await v.open(sig, chart, { tc, load: true }); v.at.zoom = 0.5; await solveOut(v); v.frames(30);
+      const drawn = new Set(passes.map(({ into }) => into)), inks = new Set(passes.filter(({ by }) => by === 'ADVECT_DYE_FS' || by === 'MACCORMACK_DYE_FS').map(({ into }) => into)); passes.length = 0;
+      v.frames(4, { zoom }); await new Promise((done) => setTimeout(done, 200)); v.frames(60);
+      const from = passes.flatMap(({ by, reads: { uParent } }, i) => (by === 'its own shiftInitP' && drawn.has(uParent) ? [passes.slice(0, i).some(({ into }) => into === uParent)] : []));
+      assert.ok(from.length > 1 && from.every(Boolean), `${name}: ${from.filter((x) => !x).length} of ${from.length} times the window is filled from what nobody has drawn since`);
+      // (so far away no window of the plane is begun: the piece's ink has rested till the zoom, and is made new of what was shown)
+      if (chart === 'plane') assert.ok(passes.some(({ by, into }) => by === 'film show' && inks.has(into)), name);
+      const was = own(); v.frames(20);
+      assert.ok(v.loop.jetsTurn().ready && own() - was >= 20, `${name}: ${own() - was} times in twenty pictures`);
+    } finally { v.restore(); }
+  }
+});
+
+test('nor does a print that stands under a whole film lose its window to a slider: once the scissors are on what the window\'s own ink is made with comes there too, behind what the slider is shown with, one in a picture, and the page asks for pictures until it is there', async () => {
+  // (a window that was made for a film alone was shut by the first pull, and on a print that stands none opens again. Found by the second reader, Thu 31 Dec 2026)
+  for (const [sig, tc] of [['o2', 't2.r0'], ['*2223', 'c2.0.0.0.1_t2.0.r0.0.1']]) {
+    const v = visit({ more: WINDOW.disc }), { at, loop } = v, isOpen = () => loop.getFidelityMetrics().childActive, name = `${sig} under ${tc}`;
+    try {
+      await v.open(sig, 'disc', { tc, load: true }); at.zoom = 0.5; await solveOut(v);
+      v.frames(4, { zoom: 4 }); await new Promise((done) => setTimeout(done, 200)); v.frames(20);
+      at.stopped = true; v.frames(4);
+      assert.deepEqual([loop.isRunning(), isOpen()], [false, true], `${name}: it stands, with a window over the film`);
+      at.near = 'sliders';
+      const rows = []; while (loop.isRunning() && rows.length < 60) rows.push(...v.frames(1));
+      const each = rows.map(({ first }) => [...new Set(first.map(({ prog }) => prog.tag))]), drawn = each.flat(), its = drawn.filter((x) => /^its own/.test(x));
+      assert.ok(each.every((of) => of.length <= 1), `${name}: one in a picture, ${JSON.stringify(each)}`);
+      assert.deepEqual([...new Set(its)].sort(), ['its own advectDyeP', 'its own ink'], `${name}: all of its own ink's are made after ${rows.length} pictures`);
+      assert.ok(drawn.findLastIndex((x) => x in SLIDE) < drawn.indexOf(its[0]) && !loop.isRunning(), `${name}: ${drawn}, and it rests`);
+      const [{ id, len }] = cutsOf(at.model);
+      for (let i = 1; i <= 5; i++) { const was = loop.captureOldPicToDom(); setLen(at.model, id, (1 + 0.02 * i) * len, true); refresh(at.model); loop.ensureDomain(true, was, { force: true }); v.frames(1); assert.ok(isOpen(), `${name}: open at the pull ${i}`); }
     } finally { v.restore(); }
   }
 });

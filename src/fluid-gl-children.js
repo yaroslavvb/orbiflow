@@ -3,6 +3,7 @@
 
 import * as fluidPlan from './plan-fluid.js';
 import { hypZoomBase } from './plan-fluid-parts.js';
+import { zoomBase } from './plan-fluid-sphere.js';
 import { createSphereFluidGL } from './fluid-sphere-gl.js';
 import { createFluidCuspGL } from './fluid-cusp-gl.js';
 import { createFluidZoomGL } from './fluid-zoom-gl.js';
@@ -10,7 +11,7 @@ import { createFluidHypZoomGL } from './fluid-hyp-zoom-gl.js';
 import { createFluidSphereZoomGL } from './fluid-sphere-zoom-gl.js';
 import { createFluidBloomPass } from './fluid-bloom-gl.js';
 import { createFluidShockPass } from './fluid-shock-gl.js';
-import { firstDrawsOf } from './fluid-gl-warm.js';
+import { firstDrawsOf, isMetWith } from './fluid-gl-warm.js';
 import { theLinks } from './card-programs.js';
 
 export function installChildren(ctx) {
@@ -24,7 +25,7 @@ export function installChildren(ctx) {
   // beside the frames, a step a frame, by whoever asks: fluid-display-child.js)
   const besideFrames = {
     staggered: true, mayBegin: () => ctx.mayBegin(), mayComeAhead: (spec) => !ctx.hasParallelCompile || theLinks.mayBeAhead(spec[0], spec[1]),
-    firstDraws: (spec, made) => firstDrawsOf(ctx, [spec], { running: true })(0, made),
+    firstDraws: (spec, made) => firstDrawsOf(ctx, [spec], { running: true })(0, made), isMetBefore: (spec) => isMetWith(ctx, spec, null),
   };
   const makeWindow = (factory, dyeRes, extraOpts, dev) => attempt(() => {
     const z = factory(ctx.gl, {
@@ -34,6 +35,8 @@ export function installChildren(ctx) {
       ...(extraOpts || null),
     });
     if (z && typeof z.setTuning === 'function') z.setTuning({ velFade: ctx.velFade, dyeFade: ctx.dyeFade, curl: ctx.curlStrength, viscosity: ctx.viscosity, seep: ctx.seepRate, seepCap: ctx.seepCap, multiscale: ctx.multiscale });
+    // (one that is made while a film is all that is seen of the ink begins with what shows that, and lays none of its own: fluid-gl-film.js, readUnseen)
+    if (ctx.unseen) { z.showFilm(null, ctx.simTime, true); z.setUnseen(true); }
     ctx.setVp(0, 0);
     return z;
   });
@@ -74,10 +77,13 @@ export function installChildren(ctx) {
     return (ctx.hypZoomGL = makeWindow(createFluidHypZoomGL, dyeRes, extraOpts, ctx.devGl));
   }
 
+  /** What the ball's window is made with (src/plan-fluid.js, `sphereZoomChild`, of the GL context's class); and how many texels a side its ink has by that, whether it is there or not (fluid-display-sphere.js asks before it is made). */
+  const making = {}, sizes = {};
+  const sphereMaking = () => fluidPlan.sphereZoomChild(ctx.devGl, making, making);
+  const sphereWindowRes = () => { sizes.dyeRes = sphereMaking().childDyeRes; return zoomBase(ctx.devHead, sizes, sizes).DYE_RES; };
   function ensureSphereZoomGL() {
     if (ctx.sphereZoomGL || gone()) return ctx.sphereZoomGL;
-    // (src/plan-fluid.js, `sphereZoomChild`, of the GL context's class)
-    const { tabletHigh, childDyeRes } = fluidPlan.sphereZoomChild(ctx.devGl, {}, {});
+    const { tabletHigh, childDyeRes } = sphereMaking();
     return (ctx.sphereZoomGL = makeWindow(createFluidSphereZoomGL, childDyeRes, tabletHigh ? { simRes: 128 } : null, ctx.devHead));
   }
 
@@ -174,7 +180,7 @@ export function installChildren(ctx) {
   }
 
   Object.assign(ctx, {
-    ensureZoomGL, ensureHypZoomGL, hypWindowSizes, ensureSphereZoomGL, giveBloom, ensureBloomPass, ensureShockPass, ensureSphereGL, ensureCuspGL,
+    ensureZoomGL, ensureHypZoomGL, hypWindowSizes, ensureSphereZoomGL, sphereWindowRes, giveBloom, ensureBloomPass, ensureShockPass, ensureSphereGL, ensureCuspGL,
     invalidateZooms, dropZooms, forgetChildren,
   });
 }

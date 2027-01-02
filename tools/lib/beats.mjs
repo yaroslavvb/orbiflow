@@ -12,8 +12,10 @@ import { pictureEvery } from '../../src/vendor/motion/motion-60hz.js';
 const SIXTIETH = 1000 / 60;
 // Chrome shows a picture a refresh later when it is handed over more than this after the time of the frame that takes it
 // (measured beside a recording of the screen on Thu 3 Dec 2026, and the meter's own limit: src/skip-account.js,
-// LATE_SHARE). In WebKit a frame's time is when it began, and what comes in before the next refresh is shown at it.
+// LATE_SHARE). In WebKit a frame's time is when it began, and what comes in before the next refresh is shown at it: its own
+// source has no other limit (src/vsync.js, inTimeMs), and by recordings of his iPad's screen there is none (mini/timing.js).
 const CHROME_DEADLINE = 0.32 * SIXTIETH;
+const LEAST_COMMIT = 0.6;      // ms: what the handing over takes at the least
 
 /** The same numbers each time: a small random generator, 0 to 1. */
 export function dice(seed) {
@@ -49,11 +51,13 @@ export const losing = (clock, n) => clock.flatMap(([hz, beats, o]) => Array.from
  *   work     (rnd, i) -> ms the main thread takes for the i-th picture
  *   loose    the drawings are longer than a refresh: each frame begins when the last picture is done, on no refresh, and
  *            motion is held to the frames' own times
+ *   commit   ms from a frame's beginning until the browser has what was drawn: a number, or (rnd, i) -> ms
  *   mon      a monitor (src/vsync.js) to be told what the page tells it
  *   told     the pacer is told of each frame which refresh it is of: knowing() wants it
- * A picture is drawn right after its frame and handed over in the next one (src/ahead.js), `commit` ms after that began.
+ * A picture is drawn right after its frame and handed over in the next one (src/ahead.js), `commit` ms after that began. (Until Fri 1 Jan 2027
+ * that took .6 ms in every row: his iPad in Low Power Mode takes 2.5 to 3.5, and 5 to 9 in one picture of twenty-five, and nobody had asked the meter about those.)
  */
-export function drive(pacer, { clock, webkit = false, late = () => 0, round = 0, work = () => 0, loose = false, commit = 0.6, seed = 7, policy = 'catch', mon = null, told = false, native = false }) {
+export function drive(pacer, { clock, webkit = false, late = () => 0, round = 0, work = () => 0, loose = false, commit = LEAST_COMMIT, seed = 7, policy = 'catch', mon = null, told = false, native = false }) {
   const rnd = dice(seed), all = refreshes(clock), at = (x) => (round > 0 ? Math.round(x / round) * round : x);
   if (!told) {
     // (the page's probe of its first frames)
@@ -70,11 +74,11 @@ export function drive(pacer, { clock, webkit = false, late = () => 0, round = 0,
     // go-ahead are gone, in Chrome those before it began)
     const upTo = (i, ms) => { while (i + 1 < all.length && all[i + 1].r <= ms + 1e-6) i++; return i; };
     const asked = webkit ? upTo(k, ready) : k, seat = upTo(k, begin), next = (webkit ? asked : seat) + 1;
-    const t = at(webkit ? begin : all[k].r), handed = begin + commit, P = all[seat].P;
+    const t = at(webkit ? begin : all[k].r), handed = begin + (typeof commit === 'function' ? commit(rnd, i) : commit), P = all[seat].P;
     if (drawn) {
       // (when the picture is seen that this frame takes over: from the refresh its own frame was for, and later by the
-      // refreshes that went by while this one waited for the page)
-      drawn.seen = drawn.r + (webkit ? all[seat].r - all[asked].r : Math.max(0, Math.ceil((handed - t - CHROME_DEADLINE) / P - 1e-9)) * P);
+      // refreshes that went by while this one waited for the page, and in WebKit by those while it was handed over for longer than that takes)
+      drawn.seen = drawn.r + (webkit ? all[seat].r - all[asked].r + all[upTo(seat, handed)].r - all[upTo(seat, begin + LEAST_COMMIT)].r : Math.max(0, Math.ceil((handed - t - CHROME_DEADLINE) / P - 1e-9)) * P);
       pics.push(drawn);
       drawn = null;
     }
@@ -137,6 +141,8 @@ export const oneIn = (n, ms) => (rnd, k) => (k % n === n - 1 ? ms : 0);
 export const upTo = (ms) => (rnd) => ms * rnd();
 /** A part of the frames late by `lo` to `hi` ms, the rest within half a millisecond. */
 export const some = (part, lo, hi) => (rnd) => (rnd() < part ? lo + (hi - lo) * rnd() : 0.5 * rnd());
+/** Most of them `a` to `b` ms, and a `part` of them `lo` to `hi`. */
+const most = (a, b, part = 0, lo = 0, hi = 0) => (rnd) => (rnd() < part ? lo + (hi - lo) * rnd() : a + (b - a) * rnd());
 const laterAndLater = (by, top) => (rnd, k) => (k % Math.ceil(top / by)) * by;
 const tenIn = (n, ms) => (rnd, k) => (k % n >= n - 10 ? ms : 0);
 const longOne = (n, ms) => (rnd, i) => (i % n === n - 1 ? ms : 4);
@@ -174,6 +180,8 @@ export const CLOCKS = [
     ['WebKit', `${hz} Hz, drawings of 4 to 14 ms`, webkit(hz, { work: (rnd) => 4 + 10 * rnd() })],
     ['WebKit', `${hz} Hz, one drawing in 30 of 20 ms`, webkit(hz, { work: longOne(30, 20) })],
     ['WebKit', `${hz} Hz, one drawing in 30 of ${hz === 60 ? 35 : 30} ms`, webkit(hz, { work: longOne(30, hz === 60 ? 35 : 30) })],
+    ['WebKit', `${hz} Hz, handed over in 2.5 to 3.5 ms and one in 25 in 5 to 9 (his iPad in Low Power Mode)`, webkit(hz, { commit: most(2.5, 3.5, 0.04, 5, 9) })],
+    ['WebKit', `${hz} Hz, handed over in 5 to 7 ms`, webkit(hz, { commit: most(5, 7) })],
     ['WebKit', `${hz} Hz, 0 to 5 ms late and one refresh in 50 lost`, webkit(hz, { clock: losing(steady(hz), 50), late: upTo(5) })],
     ['WebKit', `${hz} Hz, 40 motions, the first frame of each 3 to 7 ms late`, webkit(hz, { clock: motions(hz), late: (rnd, k, i) => (i ? 0.5 * rnd() : 3 + 4 * rnd()) })],
     ['WebKit', `${hz} Hz, 40 motions, their first three 0 to 6 ms late`, webkit(hz, { clock: motions(hz), late: (rnd, k, i) => (i > 2 ? 0.5 : 6) * rnd() })],

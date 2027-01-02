@@ -76,12 +76,14 @@ function stepCube(ctx, sg, devS, stepOpts, S) {
       // (a card at a lower level puts off every second step of a ball; not under a window, which goes on in every frame and leaves the rest of the
       //  picture to the ball. And for a film no step of a long frame is put off: with the next it would be longer than a step carries)
       forceStep: S.forceStep || S.childCoveredS || (S.filmed && S.dt > plan.PAIRED_FRAME_MOST),
-      inPairs: !!stepOpts?.inPairs,
+      // (several steps to one picture; or none that is seen, while the picture is the film's: that is found by the clock, whether the ball has stepped or not, and of the flow that a solve has found by twos)
+      inPairs: !!stepOpts?.inPairs || !!ctx.filmShown?.(),
       holdClock: ctx.holdClock,
       holdRate: ctx.holdRate,
       far: ctx.farPart,
       film: S.filmed ? ctx.ballFilm : null,
       flowOnly: S.flowOnly,
+      inkRests: S.inkRests,
     });
     ctx.setVp(0, 0);
     ctx.setLastWritten(typeof sg.lastWrittenFbo === 'function' ? sg.lastWrittenFbo() : null, !!sg.isFloat);
@@ -98,7 +100,7 @@ function stepSphereWindow(ctx, sg, devS, dt, clock, cubeStepped, suppressed, S) 
   const parentVelTex = typeof sg.velTex === 'function' ? sg.velTex() : null;
   if (lastViewS && !lastViewS.synced) {
     syncPendingChild(sphereZoomGL, lastViewS, ctx.currentDomain, {
-      B: lastViewS.B, wantHalfR: lastViewS.wantHalfR, zoom: lastViewS.zoom, parentPpt: lastViewS.parentPpt,
+      B: lastViewS.B, wantHalfR: lastViewS.wantHalfR, zoom: lastViewS.zoom, parentPpt: lastViewS.parentPpt, gain: lastViewS.gain, view: ctx.lastRenderArgs,
       parentVelTex, parentDyeTex, simTime: ctx.simTime, dt,
       forceFadeOut: !!lastViewS.forceFadeOut, suppress: !!lastViewS.suppress, dyeOnly,
     }, ctx.pendingTransitions);

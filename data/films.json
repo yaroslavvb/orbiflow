@@ -57,7 +57,7 @@
     "flow": 1,
     "solver": {
       "src/fluid-shaders-sim.js": "f5c7d2871d",
-      "src/fluid-shaders-common.js": "a8f377923b",
+      "src/fluid-shaders-common.js": "6ceaef60ae",
       "src/fluid-shaders-fold.js": "521315cff9",
       "src/fluid-shaders-parts-h.js": "87db5eef3c",
       "src/fluid-shaders-flow-h.js": "ffce37e6ae",
@@ -65,20 +65,20 @@
       "src/fluid-far-gl.js": "b8d949bbdd",
       "src/fluid-far-shaders.js": "3e0977df33",
       "src/fluid-gl-far.js": "1c49ffd3a6",
-      "src/fluid-gl-step.js": "507a4cdb87",
+      "src/fluid-gl-step.js": "224de7642b",
       "src/fluid-substeps.js": "5bbf50d2cb",
       "src/fluid-quality.js": "7a9e86e845",
       "src/fluid-cusp-gl.js": "692c564fda",
       "src/fluid-cusp-shaders.js": "8597b95e62",
       "src/fluid-cusp-splats.js": "d5726b211f",
       "src/fluid-cusp-step.js": "93721e9a22",
-      "src/fluid-gl-splats.js": "9f1bb3b155",
+      "src/fluid-gl-splats.js": "17b6cf3d8a",
       "src/fluid-hold-gl.js": "02d532ed68",
       "src/fluid-hold-shaders.js": "5118eac084",
-      "src/plan-fluid-step.js": "f6df345040",
+      "src/plan-fluid-step.js": "123138149d",
       "src/fluid-turn-film.js": "c995d78077",
-      "src/fluid-turn-gl.js": "07d7c659d2",
-      "src/fluid-turn-shaders.js": "f5f8e9fb9d",
+      "src/fluid-turn-gl.js": "f8c156696d",
+      "src/fluid-turn-shaders.js": "4a0c535708",
       "src/fluid-feed.js": "73ddad683e",
       "src/fluid-domain-copies.js": "5b084c5036",
       "src/jet-packets.js": "bc57f1ba96",
@@ -801,6 +801,6 @@
         "change": 0.004
       }
     },
-    "same": "the inks of a time reversal are found in two goes, and the page of a ball's piece has its edges (claude/walk, Thu 31 Dec 2026): ten flows solved anew by the page before and by this one on one machine are as near to each other, 0 to 3 parts in a hundred where a solve comes round, as two solves of one page"
+    "same": "the eighth release (Hub #680 to #691, #698): what the fluid lays and carries beside a film, a step in every picture on a phone, and no flow. All 102 solved once by the page before and by this one on an M5, and they are the same to the byte"
   }
 }

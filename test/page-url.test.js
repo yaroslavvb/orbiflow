@@ -13,6 +13,10 @@ import { tcEachAsked, tcGens, tcRows, tcStandOn } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { baseFluidDomain, tcSigOf } from '../src/fluid-domain.js';
 import { EQUATIONS } from '../src/fields.js';
+import { createPlayRig } from './support/play-rig.js';
+import { createPageAsk } from '../src/page-ask.js';
+import { createPagePlay } from '../src/page-play.js';
+import { patternUnder } from './_pattern-hand.js';
 
 /** The first and the last equation of the Waves, as they come (src/fields.js). */
 const [FIRST, LAST] = [EQUATIONS[0], EQUATIONS.at(-1)].map(({ id, shape }) => ({ equation: id, size: 1, shape: shape.value }));
@@ -66,6 +70,26 @@ function pageAt(run) {
     for (const k of ['history', 'location']) if (was[k] === undefined) delete globalThis[k]; else globalThis[k] = was[k];
   }
 }
+
+// (each step wrote one until Fri 1 Jan 2027, 106 in three seconds, while the picture moved under Play. WebKit takes a hundred in ten seconds and refuses the rest, tried in the mini's own: the bar stayed at a pace that the slider had gone past)
+test('under the slider of Play\'s pace the address waits for the hand to rest while Play goes, and then there is one; at rest it is told at once', () => pageAt(({ url, written, go, change }) => {
+  const { ctrl } = createPlayRig('246', { deps: { address: url.address, touchAddress: url.touch } });
+  let k = 0;
+  const step = () => { change(); assert.equal(ctrl.setPath({ ...ctrl.getPath(), rate: 1 + (++k % 30) / 20 }), true); };
+  ctrl.goOn(true); go(600); written.length = 0;
+  go(3000, step); assert.equal(written.length, 0, 'three seconds of the slider');
+  go(400); assert.equal(written.length, 1); assert.equal(written[0].hash, '#' + url.fullAddress());
+  ctrl.goOn(false); go(600); written.length = 0;
+  step(); assert.equal(written.length, 1);
+}));
+
+test('and the page\'s own Play asks for it so', () => {
+  const S = patternUnder('3333', { plays: true }), asked = [], url = { address: () => asked.push('now'), touch: () => asked.push('once the hand rests') };
+  const play = createPagePlay({ page: S.page, ask: createPageAsk(S.page, { fluidHasPiece: () => false }), parts: { ...S.parts, url }, dom: { $: () => null, still: false } });
+  play.setPath({ rate: 2, dir: null }); assert.deepEqual(asked, ['now']);
+  play.goOn(true); asked.length = 0; play.setPath({ rate: 3, dir: null }); assert.deepEqual(asked, ['once the hand rests']);
+  play.stopPlay(); asked.length = 0; play.setPath({ rate: 4, dir: null }); assert.deepEqual(asked, ['now']);
+});
 
 test('a turn of the Surface writes no address until the figure rests, and then one', () => pageAt(({ page, url, says, written, told, go, change }) => {
   const from = page.layout.addrLast;

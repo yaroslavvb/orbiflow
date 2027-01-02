@@ -114,6 +114,7 @@ const sparksOf = (ctx) => createSparkSystem({
   getPerfHooks: () => ctx.perfHooks,
   getVelRead: () => ctx.carrier(),
   getDyeRead: () => ctx.dyeFbo.read,
+  isUnseen: () => ctx.unseen,
   attachFoldDye: (unit) => ctx.foldDyeFbo.attach(unit),
   attachFoldSim: (unit) => ctx.foldSimFbo.attach(unit),
   setDomainModeUniforms: ctx.setDomainModeUniforms,
@@ -187,6 +188,7 @@ function setTuning(ctx, t = null) {
 /** A clean ground, and a fluid that stands still. */
 function clear(ctx) {
   ctx.resetSplatQueues();
+  ctx.forgetOldInk();
   ctx.energy = 0;
   ctx.awakeUntilSim = ctx.simTime;
   if (ctx.currentDomain && ctx.currentDomain.kind === 'S') {
@@ -274,7 +276,7 @@ export function createFluidGL(overlayCanvas, opts = {}) {
 
     isAwake: ctx.isAwake,
     canDress: ctx.canDress,
-    slidesAwaited: ctx.slidesAwaited,
+    slidesAwaited: ctx.slidesAwaited, isWindowOwed: ctx.isWindowOwed,
     /** Has a piece that is to lie about another place to wait for the programs that carry it there? */
     carryAwaited: ctx.carryAwaited,
 
@@ -287,9 +289,9 @@ export function createFluidGL(overlayCanvas, opts = {}) {
     getGpuMetrics: () => ctx.gpuMonitor.snapshot(false),
     resetGpuMonitor() { ctx.gpuMonitor.fence.reset(); },
     getSceneTex: () => ctx.lastSceneTex,
-    // The main solver grid before camera motion, child blending and bloom.
+    // The main solver grid before camera motion, child blending and bloom. (Where a film is all that is seen of the ink, the one of its two that lies where the fluid's own does, which rests then)
     getTcDye: () => onCard() && ctx.dyeFbo?.read?.tex && ctx.currentDomain?.tc?.hold && ctx.currentDomain.kind !== 'S'
-      ? { tex: ctx.dyeFbo.read.tex, domain: ctx.currentDomain, clock: ctx.holdClock, epoch: ctx.dyeEpoch } : null,
+      ? { tex: ((ctx.isInkOld() && ctx.turnLayers()?.blown) || ctx.dyeFbo.read).tex, domain: ctx.currentDomain, clock: ctx.holdClock, epoch: ctx.dyeEpoch } : null,
     /** How often the ink was begun anew: a card that took its context away gives it back empty. */
     getInkEpoch: () => ctx.dyeEpoch,
     getGlContext: () => (onCard() && ctx.gl ? { gl: ctx.gl, emptyVao: ctx.emptyVao, onMoved } : null),

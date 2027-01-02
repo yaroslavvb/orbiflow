@@ -10,7 +10,7 @@ import { inv, mul, ORIGIN, tx } from './hyp.js';
 import { invMove, modelOf, move, reshapeFlat } from './flat.js';
 import { cloneState, wrapTw } from './tree.js';
 import { tcToldReshaped } from './fluid-domain.js';
-import { doCut, makeModel, refresh, samePants, setLen, setTw, settle, sigOf } from './model.js';
+import { beforeCut, doCut, makeModel, refresh, samePants, setLen, setTw, settle, sigOf } from './model.js';
 import { tcCutAnew, tcStandAgain, tcStanding, tcToldFrom } from './tc-kernel.js';
 
 /** How many of its two sliders stand elsewhere (an address has a Length and a Twist to the fifth decimal). */
@@ -42,23 +42,36 @@ function pillow(m, opens, at) {
   return opens;
 }
 
-function curved(m, at) {
-  const { st } = m, opens = makeModel(sigOf(m)), isCut = !samePants(st.pants, opens.st.pants), like = isCut ? cutAs(st, refresh(opens)) : { was: opens.st.cuts };
+function curved(m, at, isBefore = false) {
+  // (a cut that went a longer way round its two ends, or was made on a shape that a hand had slid, says the way to it (model.js, wentWord), and the numbers do not: it lies where that has it. So such a one is taken away by itself, off the shape before it, and what that has of cuts and sliders
+  // after it. Of the shortest loops on the surface as it opens it need be none)
+  const { st } = m, way = beforeCut(m), made = way && asMade(way, st), opens = made ? way.before : makeModel(sigOf(m)), isCut = !!made || !samePants(st.pants, opens.st.pants), like = made ?? (isCut ? cutAs(st, refresh(opens)) : { was: opens.st.cuts });
   if (!like) return null;
   const { as, over, was } = like, back = Object.entries(was).filter(([id, c]) => moved(st.cuts[id], c)), its = slidBack(m, back, at);
-  if (!isCut) return its;
+  if (!isCut) {
+    // (what the picture stood on is told by the shape that is asked for, and no more by the one with the cut in it)
+    if (isBefore) { tcToldReshaped(its); tcCutAnew(its.st, its.geo.M, its.st, its.geo.M, true); }
+    return its;
+  }
   // (the cuts of `as` have moved nothing in its picture: one motion carries it onto that of `its`, and each cut that ends a pair of pants says which. The one that stands nearest says it with the most digits)
   const lies = ({ geo }, { pants, end }, on = 0) => mul(mul(geo.M[pants], geo.hex[pants].end[end].K), tx(on));
   opens.st.view = mul(over.map(({ here, there, isOther }) => mul(lies(its, here, isOther ? st.cuts[st.pants[here.pants][here.end].c].len / 2 : 0), inv(lies(as, there)))).reduce((p, q) => (q[8] < p[8] ? q : p)), opens.st.view);
   settle(refresh(opens), at);
   if (back.length) tcToldReshaped(its);
   tcCutAnew(its.st, its.geo.M, opens.st, opens.geo.M, true);
-  return opens;
+  if (!made) return opens;
+  tcToldReshaped(opens);
+  return curved(opens, at, true);
+}
+/** What `cut`, the last cut of a shape made once more on the shape before it, has made of that: as cutAs has it. The pairs of pants are the ones of the shape, in its words. */
+function asMade({ cut }, { pants }) {
+  const as = cut(), end = (ends) => ends.findIndex((e) => e.c !== undefined);
+  return as && samePants(as.st.pants, pants) ? { as, over: pants.map((ends, pants) => ({ here: { pants, end: end(ends) }, there: { pants, end: end(ends) } })), was: as.st.cuts } : null;
 }
 /**
  * The surface as it opens, `opens`, with the cuts made that the state `st` has, seen and unseen ones: { as, over, was }, that surface, a cut that ends each pair of pants of `st` and where that is on `as` ({ here, there, isOther }, each { pants, end } by their numbers),
  * and the Length and the Twist that each cut of `st` has there. Null where it comes out otherwise.
- *   A cut goes round two ends that there are already. Often another one round the same two is as long: a surface with four cone points opens as its own mirror image. Which of the two the page has nobody has written down, but the one has the Twist of the other
+ *   A cut goes round two ends that there are already. Often another one round the same two is as long: a surface with four cone points opens as its own mirror image. Which of the two the page has the cut says (`way`, carve.js), but an old link does not, and there the one has the Twist of the other
  *   the other way. So a cut is asked for from both of its sides, by the two ends that the page was asked for first, and the way is taken that leaves the fewest sliders to be taken back.
  *   A pair of pants is told by one of its two hexagons, and from one of its three ends on: by what was cut first, and by which end was asked for first (carve.js). Told by the other one (`isOther`) it begins on each of its cuts half of the way round farther on. So it is
  *   with every fourth cut of `3333` that comes after another one was healed.
@@ -70,7 +83,7 @@ function cutAs({ pants, cuts }, opens) {
     for (const [a, b, { c }] of pants.flatMap(round).filter(([a, b, c]) => isMade(of, a) && isMade(of, b) && !isMade(of, c))) {
       const next = { ...as, st: cloneState(as.st) };
       let id;
-      try { ({ id } = doCut(next, said(of, a), said(of, b))); } catch { continue; }
+      try { ({ id } = doCut(next, said(of, a), said(of, b), cuts[c].way === -1 ? 1 : 0)); } catch { continue; }
       yield* ways(next, new Map([...of, [`${c}`, `${id}`]]));
     }
   }
@@ -84,13 +97,15 @@ function cutAs({ pants, cuts }, opens) {
     return { as, over, was, far: all.reduce((sum, id) => sum + moved(was[id], cuts[id]), 0) };
   }
   // (the cuts that a surface opens with and nobody can heal, round a handle, a mirror or a crosscap or between two corners, are named by what they go round. The number of any other cut is its place in the list, and in an address another one may have it)
-  const nameOf = ({ len, tw, vis, ...what }) => Object.entries(what).sort().join(), named = new Map(Object.entries(opens.st.cuts).map(([id, c]) => [nameOf(c), id])), kept = all.filter((id) => nameOf(cuts[id]) && named.has(nameOf(cuts[id])));
+  const named = new Map(Object.entries(opens.st.cuts).map(([id, c]) => [roundWhat(c), id])), kept = all.filter((id) => roundWhat(cuts[id]) && named.has(roundWhat(cuts[id])));
   let best = null, left = MOST_WAYS;
-  for (const way of ways(opens, new Map(kept.map((id) => [id, named.get(nameOf(cuts[id]))])))) {
+  for (const way of ways(opens, new Map(kept.map((id) => [id, named.get(roundWhat(cuts[id]))])))) {
     if (way && !(way.far >= best?.far)) best = way;
     if (best?.far === 0 || !--left) break;
   }
   return best && { ...best, as: refresh(best.as) };
 }
+/** In a word what a cut goes round that nobody can heal: a handle, a mirror, a crosscap, two corners. '' for any other. (Where its sliders stand, and how the shape is wound about it, are no part of that: carve.js) */
+export const roundWhat = ({ len, tw, vis, way, tw0, len0, from, ...what }) => Object.entries(what).sort().join();
 /** So many ways are tried: each more is one cut more, some 5 to 50 ms. */
 const MOST_WAYS = 8;

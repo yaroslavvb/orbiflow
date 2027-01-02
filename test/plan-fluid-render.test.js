@@ -91,6 +91,10 @@ proveLevers(test, {
     // (the same day, for the same: there Riemann's sphere opens none at zoom 1)
     const { euclidChartId, hasParallelCompile, zoom } = cell, old = legacy.euclidChildEnter(cell);
     return { ...old, wantChildE: old.wantChildE && (euclidChartId !== 2 || hasParallelCompile || zoom > 1.25) };
+  }, sphereChildEnter(cell) {
+    // (Thu 31 Dec 2026: a ball's window opens where its ink is the finer by 3 in 100, as the discs' does. The old lines opened it from a zoom of 1.48 on, whichever of the two was the finer)
+    const was = legacy.sphereChildEnter(cell);
+    return { ...was, wantSphereEnter: was.wantSphereEnter && cell.winGain > 1.03 };
   } },
   planFile: new URL('../src/plan-fluid-render.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid-render.mjs', import.meta.url),
@@ -127,9 +131,11 @@ test('plan-fluid-render.js: near a zoom of 1 a ball has no finer window where on
   for (const { id, viewport: { width, height }, dpr, touch } of DEVICES) for (const chart of SPHERE_CHARTS) for (const zoom of [0.6, 0.8, 1, 1.15, 1.3, 1.5]) {
     const phone = width < 600, W = width, H = phone ? width : height, dyeFaceRes = phone ? 256 : 768;
     const parentGridS = computeViewportPptGrid(domain, chart, { W, H, fitW: W, zoom, dpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, view });
-    const { wantSphereEnter } = plan.sphereChildEnter({ isPhone: phone, isTouch: touch }, { chart, zoom, parentGridS, lowTierS: false, sphereFlagOn: true, SPHERE_CHILD_PPT_THRESHOLD }, {});
+    const opensBy = (winGain) => plan.sphereChildEnter({ isPhone: phone, isTouch: touch }, { chart, zoom, parentGridS, lowTierS: false, sphereFlagOn: true, SPHERE_CHILD_PPT_THRESHOLD, winGain }, {}).wantSphereEnter, wantSphereEnter = opensBy(1.04);
     const at = `${chart} at ${zoom}, ${id}: ${parentGridS.centerPpt.toFixed(2)} px to a texel in the middle, ${parentGridS.worstPpt.toFixed(2)} at the worst`;
-    if (zoom === 1.5) assert.equal(wantSphereEnter, true, `${at}: zoomed in it opens in every chart`);
+    // (until Thu 31 Dec 2026 it opened at 1.5 whichever of the two inks was the finer: test/ball-window.test.js asks where that is)
+    assert.equal(opensBy(1.03), false, `${at}: with ink that is no finer than the ball's own it opens nowhere`);
+    if (zoom === 1.5) assert.equal(wantSphereEnter, true, `${at}: zoomed in it opens in every chart, where its ink is the finer`);
     // (the globe and the two round discs lie under the window nearly whole, and are asked at their worst place)
     else if (!['globe', 'projdisc', 'lambert'].includes(chart)) assert.equal(wantSphereEnter, false, at);
     else if (wantSphereEnter) opens[chart] = true;

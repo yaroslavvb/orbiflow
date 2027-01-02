@@ -11,7 +11,10 @@ import { evenPace, pageOn } from '../helpers/even-pace.mjs';
 //
 // Since Wed 30 Dec 2026 the stereographic map opens 1.54 times as large, Peirce's square 1.21 times, and a link tells their zoom by the size of before (src/sphere-chart.js, openingZ). So his view is as good as that map opens now, and the window
 // comes farther in. The list has it there: as near beyond the opening as his view was on that day (NEARER), and as he had it, with no window (NONE).
-const HIS = 'k=2*2&chart=stereo&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=1.522&marks=0', NEARER = HIS.replace('z=1.522', 'z=2.342'), LATE = 14, IN_TIME = 5, NONE = false;
+//
+// And since Thu 31 Dec 2026 a ball has its window only where that is the finer of its two inks: from twice on the globe and from two and a half to three and a half times on the flat maps in his laptop's window, from three and from three and a half to five on an iPad; on
+// Peirce's square, whose own ink has 512 texels to a quarter of a turn, from 1.35 on his laptop. There it lies over a half of the picture, on the others over all of it. So the views of the list stand where there is one, and two of them where there is none (NONE).
+const HIS = 'k=2*2&chart=stereo&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=1.522&marks=0', NEARER = HIS.replace('z=1.522', 'z=2.342'), FINER = HIS.replace('z=1.522', 'z=5'), LATE = 14, IN_TIME = 5, NONE = false;
 const OF = (chart, z, sig, more = '') => `k=${sig}&chart=${chart}&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=${z}&marks=0${more}`;
 
 async function evenOn(views, what) {
@@ -29,13 +32,23 @@ async function evenOn(views, what) {
 }
 
 section('The Jets of a zoomed ball go on in every picture beside its window of finer ink as they do in it, in his view of 2∗2 of Mon 28 Dec 2026 and on every chart', () => evenOn([
-  ['his view', 'laptop', HIS, LATE, 0, NONE], ['nearer in his view', 'laptop', NEARER, LATE], ['nearer in his view', 'laptop', NEARER, IN_TIME],
-  ['Peirce\'s square', 'laptop', OF('peirce', 2.2, '432'), LATE], ['Mercator\'s strip', 'laptop', OF('mercator', 1.6, '*532'), IN_TIME], ['Lee\'s triangle', 'laptop', OF('lee', 1.6, '332'), LATE],
-  ['the hemisphere', 'laptop', OF('projdisc', 1.6, '*222'), IN_TIME], ['Lambert\'s disc', 'laptop', OF('lambert', 1.6, '532'), LATE], ['the globe', 'laptop', OF('globe', 1.6, '432'), IN_TIME], ['the globe', 'laptop', OF('globe', 4, '432'), LATE],
+  ['his view', 'laptop', HIS, LATE, 0, NONE], ['nearer in his view', 'laptop', NEARER, IN_TIME, 0, NONE], ['his view as near as the window comes', 'laptop', FINER, LATE], ['his view as near as the window comes', 'laptop', FINER, IN_TIME],
+  ['Peirce\'s square', 'laptop', OF('peirce', 2.2, '432'), LATE], ['Peirce\'s square', 'laptop', OF('peirce', 2.2, '432'), IN_TIME], ['Mercator\'s strip', 'laptop', OF('mercator', 6, '*532'), IN_TIME], ['Lee\'s triangle', 'laptop', OF('lee', 6, '332'), LATE],
+  ['the hemisphere', 'laptop', OF('projdisc', 3.6, '*222'), IN_TIME], ['Lambert\'s disc', 'laptop', OF('lambert', 4.2, '532'), LATE], ['the globe', 'laptop', OF('globe', 2.3, '432'), IN_TIME], ['the globe', 'laptop', OF('globe', 4, '432'), LATE],
 ], 'with nobody\'s hand on it every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 60);
 
 section('The Jets go on in every picture beside a window of finer ink: a ball on a tablet and on a phone, with an offset in time and with a reversal, and the two planes', () => evenOn([
-  ['nearer in his view', 'ipad-chrome', NEARER, LATE], ['nearer in his view', 'pixel-10', NEARER, IN_TIME, 1], ['nearer in his view', 'pixel-9', NEARER, IN_TIME],
-  ['432 with an offset', 'laptop', OF('stereo', 2.5, '432', '&tc=t4.1.0'), LATE], ['432 with a reversal', 'laptop', OF('stereo', 2.5, '432', '&tc=t2.r0.0'), LATE],
+  ['nearer in his view', 'ipad-chrome', NEARER, LATE, 0, NONE], ['the globe', 'ipad-chrome', OF('globe', 3.4, '432'), LATE], ['nearer in his view', 'pixel-10', NEARER, IN_TIME, 1], ['nearer in his view', 'pixel-9', NEARER, IN_TIME],
+  ['432 with an offset', 'laptop', OF('stereo', 5, '432', '&tc=t4.1.0'), LATE], ['432 with a reversal', 'laptop', OF('stereo', 5, '432', '&tc=t2.r0.0'), LATE],
   ['3333, its disc', 'laptop', 'k=3333&chart=disc&print=jets&z=2&marks=0', LATE], ['2222, the plane', 'laptop', 'k=2222&chart=plane&print=jets&z=2&marks=0', LATE],
 ], 'every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 50);
+
+// The same with no window, since Thu 31 Dec 2026: on a phone's card, and on a weak one's, every second step of a ball was put off from level 1 on, at rest too. The Pixel 10 is never above that, so the ink of every ball stood still in one picture of two on his main phone, on all seven
+// maps, and went two steps in the next, beside planes that went on in each.
+const BARE = (sig, chart, more = '') => `k=${sig}&chart=${chart}&print=jets&marks=0${more}`;
+section('On a phone the Jets of a ball go on in every picture in each of its maps, on the Pixel 10 and at the Pixel 9\'s second level, as they do on the plane and on the disc', () => evenOn([
+  ['432, the globe', 'pixel-10', BARE('432', 'globe'), IN_TIME, 1, NONE], ['2∗2, stereographic', 'pixel-10', BARE('2*2', 'stereo'), IN_TIME, 1, NONE], ['∗532, Peirce\'s square', 'pixel-10', BARE('*532', 'peirce'), IN_TIME, 1, NONE],
+  ['∗532, Mercator\'s strip', 'pixel-10', BARE('*532', 'mercator'), IN_TIME, 1, NONE], ['332, Lee\'s triangle', 'pixel-10', BARE('332', 'lee'), IN_TIME, 1, NONE], ['532, Lambert\'s disc', 'pixel-10', BARE('532', 'lambert'), IN_TIME, 1, NONE],
+  ['∗222, the hemisphere', 'pixel-10', BARE('*222', 'projdisc'), IN_TIME, 1, NONE], ['432 with an offset', 'pixel-10', BARE('432', 'globe', '&tc=t4.1.0'), IN_TIME, 1, NONE], ['432, the globe', 'pixel-9', BARE('432', 'globe', '&tier=1'), IN_TIME, 1, NONE],
+  ['2222, the plane', 'pixel-10', BARE('2222', 'plane'), IN_TIME, 1, NONE], ['3333, its disc', 'pixel-10', BARE('3333', 'disc'), IN_TIME, 1, NONE],
+], 'with nobody\'s hand on it every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 40);

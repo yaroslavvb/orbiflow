@@ -53,8 +53,8 @@ const KEYS = ['g', ' ', ...`ArrowRight ArrowLeft ArrowUp ArrowDown Shift+ArrowRi
   n b k l a j 1 2 Tab Enter Home Alt+z Delete`.split(/\s+/)];
 const SURFACES = '3333 333 532 22i 7. *642 ooo 237 x 442 33f *22i 3x o'.split(' ');
 const PRINTS = `jets fields chain commas scrolls clocks weave kagome pebbles rings ripples quotient pants fluid waves draw drops
-  pinwheels`.split(/\s+/);
-const PRINTS_OF_ADDRESS = 'jets fields chain weave clocks draw commas scrolls pebbles quotient waves pants kagome'.split(' ');
+  pinwheels wheels checker triskele`.split(/\s+/);
+const PRINTS_OF_ADDRESS = 'jets fields chain weave clocks draw commas scrolls pebbles quotient waves pants kagome wheels checker triskele'.split(' ');
 const CHARTS = 'disc klein uhp band equi lambert gans soft globe stereo peirce projdisc plane riemann ring'.split(' ');
 // (each as often as it stands here)
 const DONE = `drag drag drag tap tap pinch pinch far wheel key key key press press press press press hold slide slide go print chart zoom

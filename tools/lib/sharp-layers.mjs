@@ -385,11 +385,11 @@ const HANDS = ['scroll', 'turn', 'zoom', 'place'];
 /** The charts that came once the views had their budgets (data/budgets.json): each stands at a turn of its own, for one more in the round would put every view after it in another print, whose budget nobody has. */
 const LATER = { inverted: 0, geodesic: 4, 'tube ring': 5 };
 /**
- * And the prints that did: the Waves (Wed 30 Dec 2026). In the Pattern a print's motion goes by its place among the others, and the stages of the Surface go through the prints by turns, so a line that is new in the middle of the list
+ * And the prints that did: the Waves (Wed 30 Dec 2026) and the Pinwheels and the Checkerboard (Fri 1 Jan 2027). In the Pattern a print's motion goes by its place among the others, and the stages of the Surface go through the prints by turns, so a line that is new in the middle of the list
  * would put every view after it in another motion or another print. So these stand at a turn of their own as well, and have views of their own on the Surface: each shape in one stage, the stages one after another. All of them come
  * behind the others', for a night takes the list in parts, by the places in it.
  */
-export const LATER_PRINTS = { fields: 1 };
+export const LATER_PRINTS = { fields: 1, wheels: 2, checker: 3, triskele: 4 };
 
 /**
  * The views of the net, each { name, hash, motions, act }: name is <stage>/<surface>/<chart>/<print>, or <stage>/<surface>/<print> for the Surface; a cell is a view and one of its motions.

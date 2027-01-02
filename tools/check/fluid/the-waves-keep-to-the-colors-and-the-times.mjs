@@ -16,15 +16,24 @@ const formed = (page) => page.waitForFunction(() => { const f = window.orbiflow.
 
 /**
  * The first generator that `which` holds of: how far, of 255, the picture where it carries the places is from what the law says (`kept`), and from the same places at the same moment in the colors that they have (`still`); over three moments. `inks`: the law's two inks,
- * by which a color is told apart into them and put together again with the two exchanged (field-look.js, mixed).
+ * by which a color is told apart into them and put together again with the two exchanged (field-look.js, mixed). Of a beat, which carries every place to itself, `still` is from what it showed a beat ago in the colors that it had then.
  */
 async function lawOn(page, which) {
+  if (which === 'beat') return beatOn(page);
   const box = await page.evaluate(() => { const { width, height } = document.getElementById('stage2').getBoundingClientRect(); return { width, height }; }), pts = [];
   for (let y = 24; y < box.height - 24; y += 6) for (let x = 24; x < box.width - 24; x += 6) pts.push([x, y]);
   const asked = await onTurnsRow(page, async (card, gi) => ({ card, gi, to: await carriedTo(page, pts, 40), text: await page.evaluate(() => window.orbiflow.tc().text) }), which);
   if (!asked?.to) return null;
   const { card, gi, to, text } = asked, gen = card.gens[gi], law = tcParse(text), swaps = law && law.n === 2 && tcImages(law, card.gens.length)[gi].p[0] === 1;
-  return page.evaluate(async ({ pts, to, tau, back, inks }) => {
+  return readLaw(page, { pts, to, tau: gen.time / card.m, back: !!gen.back, inks: swaps ? [tcInk(2, 0).a, tcInk(2, 1).a] : null });
+}
+/** What a beat does by itself ("Coupled"): a place shows what it showed a beat ago, in the other color. */
+async function beatOn(page) {
+  const { width, height } = await page.evaluate(() => { const b = document.getElementById('stage2').getBoundingClientRect(); return { width: b.width, height: b.height }; }), pts = [];
+  for (let y = 24; y < height - 24; y += 6) for (let x = 24; x < width - 24; x += 6) pts.push([x, y]);
+  return readLaw(page, { pts, to: pts, tau: 0.5, back: false, inks: [tcInk(2, 0).a, tcInk(2, 1).a], isBeat: true });
+}
+const readLaw = (page, asked) => page.evaluate(async ({ pts, to, tau, back, inks, isBeat }) => {
     const f = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), T = f.fields().period, frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const at = async (t) => {
       f.fields().seek(((t % T) + T) % T); await frame();
@@ -46,24 +55,24 @@ async function lawOn(page, which) {
     for (const s of [0.11, 0.43, 0.78]) {
       const now = await at(s * T), then = await at((back ? tau - s : s - tau) * T);
       pts.forEach((p, i) => {
-        const there = to[i] && now(to[i]), here = then(p), same = now(p);
+        const there = to[i] && now(to[i]), here = then(p), same = isBeat ? here : now(p);
         if (!there || !here || !same) return;
         const want = inks ? exchanged(here) : here;
         for (let e = 0; e < 3; e++) { kept += Math.abs(there[e] - want[e]); still += Math.abs(there[e] - same[e]); n++; }
       });
     }
     return { kept: kept / Math.max(1, n), still: still / Math.max(1, n), n: n / 9 };
-  }, { pts, to, tau: gen.time / card.m, back: !!gen.back, inks: swaps ? [tcInk(2, 0).a, tcInk(2, 1).a] : null });
-}
+  }, asked);
 
-section('the Waves (his ask of Wed 30 Dec 2026, "differential equations that obey the color and time symmetries"): in each equation a copy shows what the place it comes from showed, as much earlier as the law says, in its own color, and backwards where time turns round', async () => {
+section('the Waves (his ask of Wed 30 Dec 2026, "differential equations that obey the color and time symmetries"): in each equation a copy shows what the place it comes from showed, as much earlier as the law says, in its own color, and backwards where time turns round; and where a beat moves the colors on a place shows with each what it showed, in the next one', async () => {
   const err0 = errors.length, laptop = contextOf(pickDevices('laptop')[0]);
   for (const eq of EQUATION_IDS) {
     // (the Crystal's colors are told apart by which gem is up, not by how much of either ink there is: its law of colors stands in test/fields-law.test.js)
     for (const [what, hash, which] of [
       ['a sixth of a turn that costs half the period', 'k=632&tc=t2.1.0', (g) => g.time > 0 && !g.back],
       ['a mirror that turns time round', 'k=*442&tc=t2.r0.r0.r0', (g) => g.back],
-      ...(eq === 'crystal' ? [] : [['a mirror that changes the two colors', 'k=*442&tc=c2.1.1.1', () => true]]),
+      // (and a beat that moves the two colors on, by itself and over mirrors that change them too, where the one field has two sides: his word of Thu 31 Dec 2026, "also add the coupled tab")
+      ...(eq === 'crystal' ? [] : [['a mirror that changes the two colors', 'k=*442&tc=c2.1.1.1', () => true], ['a beat that changes the two colors', 'k=632&tc=g0.1_c2', 'beat'], ['a beat that does, over mirrors that do', 'k=*442&tc=g0.1_c2.1.1.1', 'beat']]),
     ]) {
       const { ctx, page } = await openBare(laptop, `${hash}&print=fields&eq=${eq}&marks=0&paused=1`), came = await formed(page), r = came ? await lawOn(page, which) : null, failed = await page.evaluate(() => window.orbiflow.fields().gl.failed);
       // (a Storm lives on, and here it stands: its film is told by the clock as long as it does)
@@ -74,7 +83,7 @@ section('the Waves (his ask of Wed 30 Dec 2026, "differential equations that obe
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));
 }, 60);
 
-section('the Waves come at a press in the long list of layers, every equation of the slider has a picture of its own, and an address brings it back', async () => {
+section('the Waves come at a press in the list of layers, every equation of the slider has a picture of its own, and an address brings it back', async () => {
   const err0 = errors.length, { ctx, page } = await openBare(contextOf(pickDevices('laptop')[0]), 'k=3333&print=chain');
   await pickPrint(page, 'fields');
   ok(await formed(page) && (await state(page)).print === 'fields', 'a press on Waves puts them on');

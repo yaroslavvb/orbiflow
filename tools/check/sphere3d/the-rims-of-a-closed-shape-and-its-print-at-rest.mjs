@@ -26,19 +26,29 @@ const seen = (page) => page.evaluate(() => {
 const rowOf = (page) => page.evaluate(() => { const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden', keys = [...document.querySelectorAll('#feats .feat')]; return { keys: keys.map((e) => e.textContent.trim()), pressed: keys.flatMap((e, i) => (e.getAttribute('aria-pressed') === 'true' ? [i] : [])), names: [...document.querySelectorAll('.fig-label')].filter(shown).map((e) => e.textContent.trim()) }; });
 const press = (page, i) => page.evaluate((i) => { document.querySelectorAll('#feats .feat')[i].click(); }, i);
 /** Is it an end that has a line on the shape: a mirror, a cross-cap, one that runs on for ever? (A point has its name alone, which is lit) */
-const isLine = (key) => /^[∗×∞]/.test(key);
+const isLine = (key) => /^[∗×∞•]/.test(key);
+/** How many px of the stage are clear, with the red of a rail near by on the one side and the shape on the other: ground that one sees between the two. */
+const between = (page) => page.evaluate(() => {
+  const S = window.orbiflow.stage, c = document.createElement('canvas'), W = (c.width = S.canvas.width), H = (c.height = S.canvas.height), g = c.getContext('2d', { willReadFrequently: true }), FAR = 7;
+  S.render(performance.now()); g.drawImage(S.canvas, 0, 0);
+  const { data: d } = g.getImageData(0, 0, W, H), kind = new Uint8Array(W * H), at = (i, by) => { for (let j = 1; j <= FAR; j++) { const k = kind[i + j * by]; if (k === 1 || k === 2) return k; } return 0; };
+  for (let i = 0; i < kind.length; i++) { const r = d[4 * i], a = d[4 * i + 3]; kind[i] = a < 60 ? 0 : a < 200 ? 3 : r > 120 && d[4 * i + 1] < 0.45 * r && d[4 * i + 2] < 0.45 * r ? 1 : 2; }
+  let n = 0; for (let y = 2 * FAR; y < H - 2 * FAR; y++) for (let x = 2 * FAR; x < W - 2 * FAR; x++) { const i = y * W + x; if (!kind[i] && [1, W, W + 1, W - 1, W + 2, 2 * W + 1, W - 2, 2 * W - 1].some((by) => at(i, by) + at(i, -by) === 3 && at(i, by) && at(i, -by))) n++; }
+  return n;
+});
 
 section('the ends of a tube, a band, a strip and a tent have their names on the shape, are lit there by their keys, and are what a tap on them means (a pass over all closed shapes, Wed 30 Dec 2026)', async () => {
   const err0 = errors.length, nameless = [], dark = [], dead = [], said = [];
   // (22∗, a tent with one rim, had all three before)
-  for (const [sig, device] of [['22*', 'laptop'], ['**', 'laptop'], ['*x', 'laptop'], ['2*i', 'laptop'], ['i*', 'pixel-10']]) {
+  for (const [sig, device] of [['22*', 'laptop'], ['**', 'laptop'], ['*x', 'laptop'], ['2*i', 'laptop'], ['*.', 'laptop'], ['i*', 'pixel-10']]) {
     const screen = pick(device)[0], { ctx, page } = await steppedAt(screen, `k=${sig}&tab=surface&dec=1&print=quotient&marks=0&theme=dark`, 'tier=0');
     try {
       await settle(page);
       const { keys, names } = await rowOf(page), rest = await seen(page), lit = [], chosen = [];
       for (const key of new Set(keys)) if (!names.includes(key)) nameless.push(`${sig}: ${key}`);
       for (let i = 0; i < keys.length; i++) { await press(page, i); await go(page, 20); lit.push((await seen(page)).yellow - rest.yellow); await press(page, i); await go(page, 12); }
-      lit.forEach((n, i) => { if (isLine(keys[i]) && n < 200) dark.push(`${sig}: ${keys[i]}, ${n} px`); });
+      // (a fifth of all the red at the least where it is a mirror: ∗• is in the Jets, whose own yellow comes and goes by a tenth of that)
+      lit.forEach((n, i) => { if (isLine(keys[i]) && n < (keys[i].startsWith('∗') ? Math.max(200, 0.2 * rest.red) : 200)) dark.push(`${sig}: ${keys[i]}, ${n} px`); });
       for (const [x, y] of rest.places) {
         if (screen.touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await go(page, 20);
         const { pressed: [i = null] } = await rowOf(page); chosen.push(i === null ? '-' : keys[i]); if (i !== null) { await press(page, i); await go(page, 12); }
@@ -69,6 +79,17 @@ section('in the Weave a mirror that a strand runs along has it beside its rail: 
   ok(bare.length === 0, 'the shape has the colors of its strands beside the red of its rails', bare.length ? bare.join('; ') : `(${said.join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | ').slice(0, 600));
 }, 12);
+
+section('in the Weave a rail touches the sheet that it stands beside: no ground is seen between the two at a corner (the second reader of claude/rims, Thu 31 Dec 2026)', async () => {
+  const err0 = errors.length, seen = [], said = [];
+  // (by day, where one sees it best. There were 271, 194, 131 and 76 px of white between them, in slivers beside the corners: test/strand-rails.test.js looks at all shapes)
+  for (const sig of ['*2222', '*223', '*442', '*632']) {
+    const { ctx, page } = await steppedAt(pick('laptop')[0], `k=${sig}&tab=surface&dec=0&print=weave&marks=0&theme=light`, 'tier=0');
+    try { await settle(page); const n = await between(page); said.push(`${sig} ${n}`); if (n > 25) seen.push(`${sig}: ${n} px`); } finally { await ctx.close(); }
+  }
+  ok(seen.length === 0, 'between a rail and its sheet there is nothing of the page', seen.length ? seen.join('; ') : `(${said.join(', ')} px)`);
+  ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | ').slice(0, 600));
+}, 8);
 
 section('at rest a long flat shape wears its print as sharp as the screen, and so it stays as it is turned (a pass over all closed shapes, Wed 30 Dec 2026)', async () => {
   const err0 = errors.length, soft = [], said = [];

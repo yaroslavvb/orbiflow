@@ -53,12 +53,14 @@ async function parts(address, device, list) {
 test('whatever print is stopped, the page asks for no frame: every one that it has, as the Pattern and on the Surface', async () => {
   // (the Waves' field forms first, some twenty steps of it to a picture, and does so while the print is stopped too: it is given the time)
   const file = builtPage(), stands = (p) => [run(`o.setPrint(${JSON.stringify(p)})`), ...rest(p === 'fields' ? 320 : 80), mark(p), run('return "as " + o.state().print'), ...rest(20), mark(`${p}, over`)];
-  await Promise.all(['', '&tab=surface'].map(async (tab) => {
-    const { lines, fell } = await playApart({ file, walk: { id: 'each print stopped', device: 'laptop', address: `#k=3333&print=chain${tab}`, theme: 'dark', steps: [...rest(40), run(STOP), ...rest(120), ...PRINTS.flatMap(stands)] } });   // (what one press can ask is made meanwhile: page-copies.js, prepareAhead)
+  // (the Checkerboard by itself, on a surface that has it)
+  const walks = [['3333', PRINTS.filter((p) => p !== 'checker')], ['*3333', ['checker']]].flatMap(([sig, prints]) => ['', '&tab=surface'].map((tab) => [sig, prints, tab]));
+  await Promise.all(walks.map(async ([sig, prints, tab]) => {
+    const { lines, fell } = await playApart({ file, walk: { id: 'each print stopped', device: 'laptop', address: `#k=${sig}&print=chain${tab}`, theme: 'dark', steps: [...rest(40), run(STOP), ...rest(120), ...prints.flatMap(stands)] } });   // (what one press can ask is made meanwhile: page-copies.js, prepareAhead)
     assert.equal(fell, undefined);
-    const parts = PRINTS.map((p) => lines.slice(lines.indexOf(`-- ${p}`), lines.indexOf(`-- ${p}, over`)));
-    PRINTS.forEach((p, i) => assert.ok(parts[i].includes(`  gives "as ${p}"`), `${p}: it is the print`));
-    assert.deepEqual(PRINTS.filter((p, i) => parts[i].some((l) => /^frame \d+ runs/.test(l))), [], `${tab ? 'on the Surface' : 'as the Pattern'}: nobody asks for a frame`);
+    const parts = prints.map((p) => lines.slice(lines.indexOf(`-- ${p}`), lines.indexOf(`-- ${p}, over`)));
+    prints.forEach((p, i) => assert.ok(parts[i].includes(`  gives "as ${p}"`), `${p}: it is the print`));
+    assert.deepEqual(prints.filter((p, i) => parts[i].some((l) => /^frame \d+ runs/.test(l))), [], `${tab ? 'on the Surface' : 'as the Pattern'}: nobody asks for a frame`);
   }));
 });
 

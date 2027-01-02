@@ -73,12 +73,14 @@ section('one account: at 59 frames a second there is one skip in that second, at
   // A page that is slow from its first frame on, as a link to a heavy view may be: fifty pictures a second on the iPad are
   // ten short of sixty, however even their beat ("It's like showing at 50-45 frames per second on my Chrome iPad": the line
   // would have said 50 and no skip). On a computer the same beat is a screen of 50 Hz, which has no more to show
+  // (a picture of 20 ms stands 2.4 refreshes, told as two or as three, so that nine to ten pictures' time is lost in a second, by where in that beat the second begins; and that goes by how many frames the page took to have everything made. Nine
+  // are 51 on the line, with fifty pictures drawn: begun one frame later, the page of 30 Dec 2026 read so in its fifth second, and in the four other places of the beat never)
   for (const [name, device, webkit, short] of [['the iPad, held back to 20 ms a picture from its first frame on', ipad, true, 10], ['a computer\'s screen of 50 Hz', laptop, false, 0]]) {
     const { ctx, page, go } = await onOwnScreen(device, HIS_JETS, { hz: 50, vendor: webkit ? 'Apple Computer, Inc.' : 'Google Inc.' }), o = { webkit, jitter: webkit ? 0.5 : 0 };
     await page.evaluate(() => window.__screen.down('c2'));
     await go({ ...o, ms: 1600 });
     const all = [await go(o), await go(o), await go(o)];
-    ok(all.every((s) => s.fps === 50 && Math.abs(s.skips - short) <= 1 && !s.errs.length), `${name}: fifty a second, and ${short ? 'ten skips in each' : 'no skip'}`, `(${all.map((s) => `${s.fps}+${s.skips}`).join(', ')}, ${all[0].pictures} pictures a second)`);
+    ok(all.every((s) => s.pictures === 50 && (s.fps === 50 || (short > 0 && s.fps === 51 && s.skips === 9)) && Math.abs(s.skips - short) <= 1 && !s.errs.length), `${name}: fifty a second, and ${short ? 'ten skips in each' : 'no skip'}`, `(${all.map((s) => `${s.fps}+${s.skips}`).join(', ')}, ${all[0].pictures} pictures a second)`);
     await ctx.close();
   }
 

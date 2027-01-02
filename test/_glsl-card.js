@@ -6,6 +6,8 @@
 //                                                      as a function (uv) -> [r, g, b, a]. What was never told is nought. They stay until they are told anew
 //   sh.run({ aStrip: [-1, 1] })                        a corner, or a pixel (gl_FragCoord): { gl_Position, every `out` by its name, the depth where the text tells it }, or null where it is thrown away
 //   sh.call('proj', [x, y, z], 0)                      a function of it alone, with the uniforms as they stand: what it returns; where it has `out` places, [that, ...those]
+//   beside(move, () => sh.call(...))                   the same with a pixel's neighbors: how each value changes to the next one across and up (dFdx, dFdy), which are nought else. move(0) puts what is told at the pixel, move(1) and move(2) at those two,
+//                                                      and the function is run there first (as in _glsl-lines.js)
 //
 // (What a card may do otherwise: its sine and its logarithm are off by a few of the last digits, and these are not. Its asinh is the logarithm of x + sqrt(x x + 1), which has no digit left where x is a large number below nothing, and so is this one:
 // two readers of a number on the band had noise there, Tue 29 Dec 2026.)
@@ -43,10 +45,20 @@ const BUILT = {
   cross: (a, b) => [f(f(a[1] * b[2]) - f(a[2] * b[1])), f(f(a[2] * b[0]) - f(a[0] * b[2])), f(f(a[0] * b[1]) - f(a[1] * b[0]))],
   determinant: (M) => (M.length === 2 ? f(f(M[0][0] * M[1][1]) - f(M[1][0] * M[0][1])) : dot(M[0], BUILT.cross(M[1], M[2]))), transpose: (M) => M[0].map((_, r) => M.map((c) => c[r])),
   lessThanEqual: (a, b) => a.map((x, i) => x <= b[i]), lessThan: (a, b) => a.map((x, i) => x < b[i]), greaterThan: (a, b) => a.map((x, i) => x > b[i]), greaterThanEqual: (a, b) => a.map((x, i) => x >= b[i]), textureSize: (s) => s?.size || [1, 1], any: (a) => a.some(Boolean), all: (a) => a.every(Boolean), not: (a) => a.map((x) => !x),
-  // (a pixel stands alone here, with none beside it to differ from)
-  fwidth: (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float'), dFdx: (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float'), dFdy: (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float'),
+  // (a pixel stands alone here, with none beside it to differ from, but in `beside`)
+  fwidth: (a) => OPS['+'](MATHS.abs(slope(a, 1)), MATHS.abs(slope(a, 2))), dFdx: (a) => slope(a, 1), dFdy: (a) => slope(a, 2),
   texture: (s, uv) => rounded(s(uv)), textureLod: (s, uv, lod) => rounded(s(uv, lod)), textureGrad: (s, uv, dx, dy) => rounded(s(uv, dx, dy)), texelFetch: (s, at, lod) => rounded(s(at, lod, true)),
 };
+/** How a value changes from a pixel to the next: of one that stands alone not at all. */
+const level = (a) => nought(Array.isArray(a) ? `vec${a.length}` : 'float');
+let slope = level;
+export function beside(move, run) {
+  try {
+    const heard = [0, 1, 2].map((n) => { const all = []; move(n); slope = (a) => { all.push(a); return level(a); }; run(); return all; }); let i = 0;
+    move(0); slope = (a, way) => { const k = i++, b = heard[way][k]; return b === undefined ? level(a) : sub(b, heard[0][k]); };
+    return run();
+  } finally { slope = level; }
+}
 const RETURNS = { lessThanEqual: 'bvec3', lessThan: 'bvec2', greaterThan: 'bvec2', greaterThanEqual: 'bvec2', textureSize: 'ivec2', dot: 'float', length: 'float', distance: 'float', determinant: 'float', any: 'bool', all: 'bool', texture: 'vec4', textureLod: 'vec4', textureGrad: 'vec4', texelFetch: 'vec4' };
 const OPS = { '+': each((a, b) => f(a + b)), '-': sub, '*': each((a, b) => f(a * b)), '/': each((a, b) => f(a / b)) };
 const INTS = { '+': each((a, b) => (a + b) | 0), '-': each((a, b) => (a - b) | 0), '*': each(Math.imul), '/': each((a, b) => (a / b) | 0), '%': each((a, b) => a % b), '&': each((a, b) => a & b), '|': each((a, b) => a | b), '^': each((a, b) => a ^ b), '<<': each((a, b) => a << b), '>>': each((a, b) => a >> b) };

@@ -312,7 +312,7 @@ test('a figure that opens under that hand goes along by what is seen of its plac
 });
 
 test('and so has the patch of Zip it up, whose place is the figure\'s; its frames are exposed along the way', () => {
-  let now = 5000, asked = [], put = [0, 0], plays = false, drawn = 0; const heard = {}, listener = (where) => ({ addEventListener(type, fn) { (heard[`${where} ${type}`] ||= []).push(fn); } }), canvas = { ...listener('canvas'), parentElement: listener('stage'), setPointerCapture() {}, releasePointerCapture() {}, style: {}, hasAttribute: () => true };
+  let now = 5000, asked = [], put = [0, 0], plays = false, drawn = 0; const heard = {}, listener = (where) => ({ addEventListener(type, fn) { (heard[`${where} ${type}`] ||= []).push(fn); } }), canvas = { ...listener('canvas'), parentElement: listener('stage'), setPointerCapture() {}, releasePointerCapture() {}, style: {}, hasAttribute: () => true, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) };
   const own = performance.now, was = swapGlobals({ requestAnimationFrame: (cb) => { asked.push({ cb }); return asked.length; }, cancelAnimationFrame: (id) => { if (asked[id - 1]) asked[id - 1].cb = null; } });
   performance.now = () => now; setFramesAhead(false);
   const pane = { canvas, surf: {}, cam: restingCamera(), M: makeCamera(), expo: {}, input: { pointers: new Map(), hist: [] }, cssW: 800, cssH: 600, openW: 800, shiftX: 0, camVersion: 0 }, R = { ...createCameraMotion(pane, { schedule() {}, invalidate() {}, settleLabels() {} }), render() { drawn++; }, reducedMotion: false };

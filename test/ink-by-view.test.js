@@ -209,11 +209,12 @@ test('on the ring of a tube the Jets are as fine as on the band, or nearly, and 
         // (as near: where the band is laid as large as the ring's outermost ink in the pane. That is a third larger there than on the waist, and one window has to hold both: so it is up to that much coarser than the band's)
         const asNear = [1, 2, 3.5, 6].map((zoom) => { const m = sig.startsWith('k=') ? decode(sig) : makeModel(parseSignature(sig)); setRingRound(waistLength(m)); const G = chartGeom('ring', width, height, 0, zoom, width, 0, down(zoom)); return Math.max(1, (G.rn * Math.min(G.Rpx, cornerFrom(G.cx, G.cy, width, height))) / chartGeom('band', width, height).S); });
         const onBand = on.open(sig, 'band'), bands = asNear.map((z) => settled(onBand, z).worstPpt), frame = on.open(sig, 'ring');
+        // (a third is what is said here: 1.3 was enough until Thu 31 Dec 2026, for the band beside it came from one zoom to the next, and was held coarser than a link has it. As links open them ff of a Length of .8 has 3.56 px on the Pixel 10 at 3.5 times, for 2.71 on the band)
         // (brought nearer by a key, about the top of the waist, as disc.js stands it; and beside it the band that shows the surface as large)
         for (const [i, zoom] of [1, 2, 3.5, 6].entries()) {
           const band = bands[i], got = settled(frame, zoom, { cx: width / 2, cy: height / 2 + down(zoom) }), is = `${sig} at ${zoom} times on ${id}: ${got.worstPpt.toFixed(2)} px to a texel, the piece's own ink has ${got.parentWorstPpt.toFixed(2)}, and as near, at ${asNear[i].toFixed(2)}, the band has ${band.toFixed(2)}`;
           if (got.childActive) open++; else shut++;
-          if (!(got.worstPpt > 0) || got.worstPpt > 1.03 * got.parentWorstPpt || got.worstPpt > Math.max(1.66, 1.3 * band)) said.push(is);
+          if (!(got.worstPpt > 0) || got.worstPpt > 1.03 * got.parentWorstPpt || got.worstPpt > Math.max(1.66, 1.34 * band)) said.push(is);
         }
       }
     } finally { on.close(); }

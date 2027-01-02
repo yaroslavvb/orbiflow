@@ -80,22 +80,22 @@ function open(piece, device = LAPTOP, { refuses = null } = {}) {
   globalThis.document = { createElement: () => canvas };
   globalThis.screen = { width: device.W, height: device.H };
   globalThis.window = { innerWidth: device.W, innerHeight: device.H, devicePixelRatio: device.dpr, matchMedia: (q) => ({ matches: /coarse/.test(q) && !!device.coarse }), addEventListener() {}, removeEventListener() {} };
-  const param = gl.getParameter; gl.getParameter = (k) => (k === gl.RENDERER ? device.name : param(k));
+  const param = gl.getParameter; gl.getParameter = (k) => (k === gl.RENDERER ? device.name : k === gl.MAX_TEXTURE_SIZE && device.most ? device.most : param(k));
   const f = createFluidGL(canvas, {});
   f.setVisible(true); f.setTuning({ ...JET_ENGINE, multiscale: false });
   const e = {
-    f, gl, card, tier: 0, clock: 0, gain: 0, films: false, dabs: 0, laid: 0, paints: false, textures,
+    f, gl, card, tier: 0, clock: 0, gain: 0, most: 1, films: false, dabs: 0, laid: 0, paints: false, textures,
     /** One dab of the hand, at the k-th place of a way over the piece. (`laid`: how many of them the steps have taken. On a phone at a lower level a ball sits out every second frame) */
     dab(k = e.dabs) {
       const { m, d, chart } = e, at = (x) => (d.kind === 'S' ? { p: [Math.sin(x), 0.3, Math.cos(x)] } : d.kind === 'E' ? { p: [x, 0.1, 1] } : { p: [x, 0.1, Math.hypot(1, x, 0.1)] }), x = 0.4 * Math.sin(0.13 * k);
       for (const p of strokeSplats(m, d, at(x), at(x + 0.02), colourOf(e.dabs), { chart, zoom: e.zoom, maxSteps: 1 })) f.queueSplat(p);
       e.dabs++; e.paints = true;
     },
-    /** A step of the running print, `dt` seconds on the jets' clock. */
+    /** A step of the running print, `dt` seconds on the jets' clock. (`most`: so much of the film comes in, and no more) */
     step(dt = 1 / 60, opts = {}) {
       e.clock += dt;
       jetPackets(e.set, e.clock, dt, undefined, e.films).forEach((p, i) => { if (!(e.films && e.back[i])) f.queueSplat({ ...p, sparks: 0 }); });
-      e.gain = f.turnStats().ready ? Math.min(1, e.gain + dt / TURN_SOLVE.ramp) : 0;
+      e.gain = f.turnStats().ready ? Math.min(e.most, e.gain + dt / TURN_SOLVE.ramp) : 0;
       return e.stand(dt, opts);
     },
     /** One that is taken for a hand while the print stands: the clock stays where it is, and no jet lays anything. */
@@ -165,7 +165,8 @@ test('a hand that draws on a stopped print is seen in every frame, and so is a t
           e.dab(); if (k) e.paints = false; const step = e.stand();
           assert.deepEqual(shownIn(e, e.frame()), upTo(e.dabs), `${name}: stopped at the step ${stop}, the dab ${k}`);
           // (every plume stands, and so does the line. It alone flowed for some hours of that day, and had curled into an S by the time it was drawn)
-          assert.equal(new Set(carriesIn(step).map((x) => x.of)).size, 1, `${name}: the line lies where it was drawn, and the fluid's own ink alone is carried`);
+          // (nor is the fluid's own carried, which nobody sees: until Thu 31 Dec 2026 it was)
+          assert.equal(carriesIn(step).length, 0, `${name}: the line lies where it was drawn, and no ink is carried`);
         }
         assert.ok(!e.frame().some((x) => x.tag === 'film layer'), `${name}: and a frame with no step before it makes no layer`);
         e.dab(); e.step();
@@ -177,9 +178,11 @@ test('a hand that draws on a stopped print is seen in every frame, and so is a t
   }
 });
 
-test('a stroke is laid on the hand\'s own picture as on the fluid\'s ink, and no jet\'s ink with it; and it is carried there in every step by the passes that carry the ink, for as long', () => {
-  for (const piece of PIECES) {
-    const e = open(piece).solve(), name = nameOf(piece);
+test('a stroke is laid on the hand\'s own picture as on the fluid\'s ink, and no jet\'s ink with it; and it is carried there in every step by the passes that carry the ink, for as long; and once all of the film is there on the hand\'s alone', () => {
+  const ink = new Map();
+  for (const piece of PIECES) for (const most of [0.5, 1]) {
+    const e = open(piece).solve(), name = `${nameOf(piece)}, ${most} of the film`, both = most < 1;
+    e.most = most;
     try {
       const own = new Set(); let waits = false, carried = 0;
       for (let k = 0; k < 12; k++) {
@@ -188,7 +191,7 @@ test('a stroke is laid on the hand\'s own picture as on the fluid\'s ink, and no
         e.frame();
         if (!carriesIn(step).length) continue;
         if (k < 6) {
-          assert.deepEqual([new Set(hands.flatMap((x) => x.lays)), new Set(all.flatMap((x) => x.lays))], [now, now], `${name}: the dab ${k} alone, and beside the jets' ink`);
+          assert.deepEqual([new Set(hands.flatMap((x) => x.lays)), new Set(all.flatMap((x) => x.lays))], [now, both ? now : new Set()], `${name}: the dab ${k} alone, and beside the jets' ink`);
           for (const { into } of hands) own.add(into);
           waits = true;
         } else assert.equal(hands.length, 0);
@@ -198,7 +201,9 @@ test('a stroke is laid on the hand\'s own picture as on the fluid\'s ink, and no
         if (step.some((x) => x.tag === 'film keep')) waits = false;
         if (!mine.length) continue;
         own.add(mine.at(-1).into); carried++;
-        assert.deepEqual(mine.map((x) => x.how), fluid.map((x) => x.how).slice(k ? 0 : -mine.length), `${name}: as the ink is`);           // (a step in two parts lays its ink in the second)
+        // (a step in two parts lays its ink in the second. Once the film is whole the hand's is carried as it was while that came in)
+        const ways = mine.map((x) => x.how); if (both) ink.set(`${piece} ${k}`, ways); else assert.equal(fluid.length, 0, `${name}: nobody sees the fluid's own`);
+        assert.deepEqual(ways, both ? fluid.map((x) => x.how).slice(k ? 0 : -mine.length) : ink.get(`${piece} ${k}`), `${name}: as the ink is`);
       }
       assert.ok(carried > 3, `${name}: ${carried} steps`);
     } finally { e.end(); }
@@ -369,6 +374,20 @@ test('under its window a ball is shown at a texel to a pixel where the card has 
       // (no film: the window's own ink)
       e.zoom = 4.625; e.films = false; for (let k = 0; k < 150; k++) { e.step(); e.frame(); }
       assert.deepEqual(seen(), { made: undefined, laid: [1280, false] }, `${name}: without a film`);
+    } finally { e.end(); }
+  }
+});
+
+test('with a reversal the window over a ball opens where it shows the film finer than the ball does: at once on his card, whose window has a finer picture of it than its ink is, and elsewhere where its own texels are the finer', () => {
+  // (until Thu 31 Dec 2026 it opened from 1.48 times on, whatever it had to show: on an iPad 432 run backwards had 5 px of the screen to a texel there, and 3 without it)
+  const M4 = { ...LAPTOP, name: 'Apple M4' }, IPAD = { W: 1376, H: 894, dpr: 2, coarse: true, name: 'Apple GPU', most: 16384 }, said = [];
+  for (const [who, device, zoom, side] of [['his laptop', LAPTOP, 1.6, 2560], ['an M4', M4, 1.6, 0], ['an M4', M4, 3, 1280], ['an iPad', IPAD, 1.6, 0], ['an iPad', IPAD, 3.4, 768]]) {
+    const e = open(['432', 't2.r0.0', 'globe', zoom], device).solve();
+    try {
+      let frame = null; for (let k = 0; k < 60; k++) { e.step(); frame = e.frame(); }
+      const told = frame.find((x) => x.told.uChildDyeRes !== undefined)?.told, face = 768, texel = told && (4 * told.uHalfR) / told.uChildDyeRes; said.push(`${who} at ${zoom}: ${told ? `${told.uChildDyeRes} texels, ${(1e3 * texel).toFixed(2)} thousandths of a radian for ${(1.65e3 / face).toFixed(2)}` : 'none'}`);
+      assert.equal(told?.uChildDyeRes || 0, side, said.join('; ')); assert.ok(e.f.turnStats().shown > 0); if (told) assert.ok(texel < 1.65 / face, said.join('; '));
+      assert.equal(e.f.stats().sphereDyeFaceRes, side && device === IPAD ? 512 : 768, said.join('; '));
     } finally { e.end(); }
   }
 });

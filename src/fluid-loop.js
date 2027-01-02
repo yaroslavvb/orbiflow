@@ -75,7 +75,8 @@ const STILL_MS = 500;
 export function createFluidLoop(deps) {
   const perf = deps.perf || defaultPerf;
   const reqFrame = deps.request || defaultRequest;
-  const isPrintPaused = deps.isPrintPaused || (() => false);
+  // (as the page falls asleep it draws on until its picture has come to rest, page-sleep.js: the print stands then as one that is stopped, and here nothing takes a step, a solve neither)
+  const isAsleep = deps.isAsleep || (() => false), isPrintPaused = () => !!deps.isPrintPaused?.() || isAsleep();
   const loop = createLoopState();
   loop.jetsLook = setJetLook('glow');
 
@@ -317,6 +318,7 @@ export function createFluidLoop(deps) {
 
   // The engine's step for this frame: every frame's, or, at half the rate, every other frame's with the time of both.
   function stepFluid(stepSec, stepOpts) {
+    if (isAsleep()) return;
     if (!stepOpts.forceStep || isPrintPaused()) {
       accumDt = 0; stepTick = 0;
       step.run(stepSec, stepOpts);
@@ -359,13 +361,15 @@ export function createFluidLoop(deps) {
     measureMotion(stepSec, prevZoom, curZoom, movingTouch);
     const { px60 } = motionOut, { motionAlpha } = envOut;
     const tier = typeof deps.getTier === 'function' ? deps.getTier() : 0;
+    // (two fingers that have only paused are not through with their zoom: the Jets' window of finer ink waits for its end)
+    const pinched = !!(frameMotion && frameMotion.pinched);
     const swipeFast = !zooming && !playing && !painting && !!(frameMotion && (frameMotion.movingTouch || frameMotion.swiping));
 
     const sliderActive = domain.sliderActive();
     solve.setDue(pace);
     // (the solve of a time reversal begins once its piece has stood a while: not at every step of a slider. A print
     // that is stopped keeps its picture, and solves when it is made anew or runs again.)
-    if (solve.ripe(!sliderActive && !isPrintPaused())) solve.begin();
+    if (!isAsleep() && solve.ripe(!sliderActive && !isPrintPaused())) solve.begin();
     // Reset before the outer cadence gate. A held draw is a measured
     // zero. A paused seed, a shot or a failed step is not a reading.
     stepFluid(stepSec, {
@@ -385,7 +389,7 @@ export function createFluidLoop(deps) {
 
     paint.syncPaintShine(readRealNow());
     const frame = buildRenderOpts(r2.width, r2.height, dpr2, pic, curZoom, m, disc, {
-      zooming, movingTouch, playing, painting, motionAlpha, tier, dyeOnly: false, overlay: clocksOver, seeding: loop.seedRemaining > 0 || solve.left() > 0, ...(shut || {}), ...slideShown(),
+      zooming, movingTouch, pinched, playing, painting, motionAlpha, tier, dyeOnly: false, overlay: clocksOver, seeding: loop.seedRemaining > 0 || solve.left() > 0, ...(shut || {}), ...slideShown(),
     });
     const rendered = fluidGL.render(torusRaster(frame, deps.getTorusCell?.()));
     if (loop.awaited && rendered !== false) arrive();
@@ -646,7 +650,7 @@ export function createFluidLoop(deps) {
     isRunning: () => (isFluidPrint() || isOverlayActive()) && deps.isShown2() && engineLive() &&
       (standsIn() ? (!loop.fluidDomain || ownGL().isProgramReady(loop.fluidDomain.kind)) : (!fluidGL.isShadersReady || fluidGL.isShadersReady())) &&
       ((!isPrintPaused() && (isJetsOn() || fluidGL.isAwake() || (isClocksOverlay() && strokeRound.stats().waiting > 0))) || loop.needsSeed || loop.seedRemaining > 0 || solve.left() > 0 || solve.isDue() || loop.brushPending ||
-       paint.isDown() || domain.isRebuilding() || (standsIn() ? !!ownGL().isForming?.() : domain.isComing() || !!fluidGL.slidesAwaited?.()) ||
+       paint.isDown() || domain.isRebuilding() || (standsIn() ? !!ownGL().isForming?.() : domain.isComing() || !!fluidGL.slidesAwaited?.() || !!fluidGL.isWindowOwed?.()) ||
        // (and until the light of a stroke is out, half a second after the hand. Until Fri 25 Dec 2026 a print that was stopped rested before that, and what it showed last had the light in it for good. The Ripples have no pencil, and the
        // ink over the Clocks gives off none)
        (isFluidPrint() && !standsIn() && paint.isShining())),

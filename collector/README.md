@@ -460,11 +460,15 @@ the calculated rate and counts at capture. When the bar was visible and had a
 paint, `ui.paintedLine` holds the last reading submitted to its canvas. These
 can differ while a paint is pending. The dashboard shows both when they differ.
 
-A hitch is one affected draw. Its first qualifying late start or measured loss
-counts once, even if the display later reports the same draw or several
-pictures were lost. Use `hitches` in compact and full responses for the episode
-total. Missing means unknown on older builds. Neither the sum nor the maximum
-of `skips` and `webkitBegunLate` reconstructs the overlap.
+A hitch is one affected draw. Its first measured loss counts once, even if the
+display later reports the same draw or several pictures were lost. Until Fri 1
+Jan 2027 a late start in WebKit was one too, also where its picture had come in
+time, and a picture was late there by Chrome's limit. So never set the hitches
+and the skips of an iPad, an iPhone or Safari from a build before that day
+beside those of a later one. `webkitBegunLate` goes by the old limit in both.
+Use `hitches` in compact and full responses for the episode total. Missing means
+unknown on older builds. Neither the sum nor the maximum of `skips` and
+`webkitBegunLate` reconstructs the overlap.
 
 `ui.hitches` is cumulative since reset. `ui.paintedHitches` is the last submitted
 number when visible. The existing `skipMeter.account` and `skipMeter.canvas`

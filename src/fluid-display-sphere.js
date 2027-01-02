@@ -1,13 +1,13 @@
 // fluid-display-sphere.js — a frame of the fluid on the sphere: its own engine's picture (fluid-sphere-gl.js), the zoom
 // window laid over it (fluid-sphere-zoom-gl.js), the shock filter, the glow and the measures.
 
-import { sphereChartGeom } from './sphere-chart.js';
+import { isSheetChart, sphereChartGeom } from './sphere-chart.js';
 import { flag } from './flags.js';
 import { SPHERE_CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import { computeSphereChildPlan } from './fluid-child-plan.js';
-import { computeViewportPptGrid, regionPpt } from './fluid-ppt.js';
+import { ballWindowGain, computeViewportPptGrid, regionPpt } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
-import { stepChildLifecycle, applyChildStep, isChildActiveNow, showTurnFilm, gridOfWhole } from './fluid-display-child.js';
+import { stepChildLifecycle, applyChildStep, isChildActiveNow, showTurnFilm } from './fluid-display-child.js';
 import { shockForceSyncNow, beginScene, sceneOf, endScene } from './fluid-display-scene.js';
 import { frameShutStep } from './fluid-display-exposure.js';
 import { I3, transpose3 } from './gl-math.js';
@@ -28,7 +28,7 @@ const sphereOut = { shockPlan: null, shockPassRef: null, shockActive: false, blo
 // (what the levers read, filled before each call. The knob and the flag of the low level are read at every call: reading
 //  either does nothing else, see src/plan-fluid-render.js)
 const sphereLowTierS = { stepRateKnob: undefined, perfGovernor: undefined, useBilinear: 0 };
-const sphereChildEnterS = { chart: 'disc', zoom: 1, parentGridS: null, lowTierS: false, sphereFlagOn: false, SPHERE_CHILD_PPT_THRESHOLD };
+const sphereChildEnterS = { chart: 'disc', zoom: 1, parentGridS: null, lowTierS: false, sphereFlagOn: false, SPHERE_CHILD_PPT_THRESHOLD, winGain: 1 };
 const sphereChildEnterOut = { enterPptS: 0, wantSphereEnter: false };
 const warmAfterFramesS = { zooming: false, shut: false, activePlayOrPaint: false, activeMovingTouch: false, renderCount: 0, hasParallelCompile: false };
 const sphereParentUnderChildS = { sphereChildOn: false, sphereZoomGL: false, sphereZoomActive: false, sphereBlendEff: 0, tierR: 0, shutFilter: 0 };
@@ -39,8 +39,32 @@ const shownWeight = (z) => (typeof z.effectiveBlendWeight === 'function' ? z.eff
 /** How far the picture went over this frame's exposure, in pixels, once the ball is painted; 0 for a frame that is not exposed. */
 const shutTravelPx = (ctx, shut) => ((shut && ctx.lastFlowTaps && Number.isFinite(ctx.lastFlowTaps.tentTravel)) ? ctx.lastFlowTaps.tentTravel : 0);
 
-// The zoom window's step in this frame. Gives whether it is shown.
-function syncSphereWindow(ctx, frame, F, parentGridS) {
+/** For so many pictures the ball has stood where a hand has put it in its pane (as many as a zoom's rest takes: fluid-zoom-core.js, RESTED). */
+const PUT = 12;
+/**
+ * The side by which the window comes and goes, for the place where the ball stands in its pane. As a hand takes the whole ball along (place-hand.js: Alt with a drag, or three fingers) that is another at every place, and now the window's ink is the finer and now the ball's own: a slow hand on an iPad, at the zoom at which the window comes,
+ * brought it and took it away four times in five seconds. So the side of before holds while the ball goes, and that of its place from when it has stood for PUT pictures.
+ */
+function gateSide({ ballGate: g }, { chart, zoom, W, H }, { cx, cy, spPlan }) {
+  const isAnother = g.chart !== chart || g.zoom !== zoom || g.W !== W || g.H !== H, goes = Math.abs(cx - g.cx) + Math.abs(cy - g.cy) > 1e-3;
+  g.stood = isAnother ? PUT : goes ? 0 : g.stood + 1;
+  if (g.stood >= PUT) g.halfR = spPlan.gateHalfR;
+  g.chart = chart; g.zoom = zoom; g.W = W; g.H = H; g.cx = cx; g.cy = cy;
+  return g.halfR;
+}
+
+/**
+ * How many times as fine the window's ink is as that of the ball's cube of `face` texels a side (ballWindowGain), with the side that the window has here at rest. (By the one that it holds while a zoom goes on it went on the way out, and came again in the next picture. Over the picture that a closed figure reads it has a rule of its own: `holds`,
+ * fluid-child-plan.js.) Where time runs backwards both show the film, the ball by its cube and the window on a picture that may have more texels than its ink: by those it is asked then.
+ */
+function gainOf(ctx, frame, F, face) {
+  if (frame.args?.wornWithin) return Infinity;
+  const film = ctx.ballFilmFine();
+  return ballWindowGain(F.Gs.chartId, { face, cell: film?.cell || 0 }, { halfR: gateSide(ctx, frame, F), dyeRes: Math.max(ctx.sphereWindowRes(), film?.side || 0) }, frame.W / frame.H);
+}
+
+// The zoom window's step in this frame. Gives whether it is shown. `parentGridS`: how fine the ball's own ink would be with no window over it.
+function syncSphereWindow(ctx, frame, F, parentGridS, winGain) {
   const { chart, zoom, shut, zooming, tierR } = frame;
   const { sg, lowTierS, spPlan } = F;
   const { activeMovingTouch, simTime } = ctx;
@@ -50,7 +74,7 @@ function syncSphereWindow(ctx, frame, F, parentGridS) {
   const existingSphereZoom = ctx.sphereZoomGL;
   const sphereWasActive = !!(existingSphereZoom && existingSphereZoom.isActive());
   const sEnter = sphereChildEnterS;
-  sEnter.chart = chart; sEnter.zoom = zoom; sEnter.parentGridS = parentGridS; sEnter.lowTierS = lowTierS; sEnter.sphereFlagOn = sphereFlagOn;
+  sEnter.chart = chart; sEnter.zoom = zoom; sEnter.parentGridS = parentGridS; sEnter.lowTierS = lowTierS; sEnter.sphereFlagOn = sphereFlagOn; sEnter.winGain = winGain;
   const { enterPptS, wantSphereEnter } = plan.sphereChildEnter(ctx.dev, sEnter, sphereChildEnterOut);
   const sStep = stepChildLifecycle(
     ctx, frame, 'lastViewS', existingSphereZoom, ctx.ensureSphereZoomGL,
@@ -71,9 +95,9 @@ function syncSphereWindow(ctx, frame, F, parentGridS) {
   )) || playShutSuppress;
   return applyChildStep(
     ctx, 'lastViewS', existingSphereZoom, sStep, ctx.currentDomain,
-    { B: spPlan.B, wantHalfR: spPlan.wantHalfR, zoom, parentPpt: parentGridS.worstPpt, ...(isFade ? null : { forceFadeOut: false }), suppress: isFade ? false : sSuppress },
+    { B: spPlan.B, wantHalfR: spPlan.wantHalfR, zoom, parentPpt: parentGridS.worstPpt, gain: winGain, ...(isFade ? null : { forceFadeOut: false }), suppress: isFade ? false : sSuppress },
     {
-      B: spPlan.B, wantHalfR: spPlan.wantHalfR, zoom, parentPpt: enterPptS,
+      B: spPlan.B, wantHalfR: spPlan.wantHalfR, zoom, parentPpt: enterPptS, gain: winGain,
       parentVelTex: typeof sg.velTex === 'function' ? sg.velTex() : null,
       parentDyeTex: typeof sg.dyeTex === 'function' ? sg.dyeTex() : null,
       simTime, dt: ctx.lastStepDt, ...(isFade ? null : { suppress: sSuppress }), dyeOnly: ctx.dyeOnly,
@@ -83,13 +107,15 @@ function syncSphereWindow(ctx, frame, F, parentGridS) {
 
 // How fine the ink stands on the screen with the zoom window over it, at the weight it is shown with.
 function measureWithWindow(ctx, chart, opts, dyeFaceRes, spPlan, sphereZoomGL, blendWeight) {
+  const film = ctx.turnLayers?.();
   return computeViewportPptGrid(ctx.currentDomain, chart, {
     ...opts, dyeFaceRes,
     sphereChild: {
       active: true,
       B: (typeof sphereZoomGL.basis === 'function' ? sphereZoomGL.basis() : null) || (ctx.lastViewS ? ctx.lastViewS.B : spPlan.B),
       halfR: sphereZoomGL.halfR(),
-      dyeRes: sphereZoomGL.dyeRes,
+      dyeRes: sphereZoomGL.shownRes(),
+      cell: film ? 2 * Math.SQRT2 * Math.max(film.page.half[0] / film.cells[0], film.page.half[1] / film.cells[1]) : 0,
       blendWeight,
     },
   });
@@ -259,11 +285,17 @@ export function renderSphericalBranch(ctx, frame) {
   F.lowTierS = plan.sphereLowTier(ctx.dev, sLow);
 
   // the zoom window
-  const spPlan = F.spPlan = computeSphereChildPlan(chart, { W, H, zoom, peircePan, view, Gs, at: args?.wornWithin ? [F.cx, F.cy] : null });
+  const isWorn = !!args?.wornWithin, at = [F.cx, F.cy];
+  const spPlan = F.spPlan = computeSphereChildPlan(chart, { W, H, zoom, peircePan, view, Gs, at, isWorn });
   const dyeFaceRes = sg.dyeFaceRes || ctx.SPHERE_DYE_FACE_RES;
-  const pptGridOptsS = { W, H, fitW, zoom, dpr: curDpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, peircePan, view };
+  const pptGridOptsS = { W, H, fitW, at: isWorn ? null : at, zoom, dpr: curDpr, dyeRes: 2 * dyeFaceRes, dyeFaceRes, peircePan, view };
   const parentGridS = computeViewportPptGrid(ctx.currentDomain, chart, pptGridOptsS);
-  const sphereChildOn = F.sphereChildOn = syncSphereWindow(ctx, frame, F, gridOfWhole({ softer: ctx.softer, inkPart: sg.inkPart || 1 }, parentGridS));
+  // (and as large as a square picture of as many pixels: fluid-gl-domain.js, sidesFor)
+  F.across = isWorn ? Math.sqrt(wPx * hPx) : wPx;
+  // (the window comes and goes by the cube that the ball would have without one, in a picture that is not made softer for a late card (plan-late.js, SOFTER). By the one that is there a tablet's window kept itself between 1.35 and 1.48 times, for the ball goes down
+  //  a level under it: one link gave now the one picture and now the other, by whose programs were ready first. The picture that a closed figure reads goes by that one still)
+  const alone = isWorn ? dyeFaceRes / (sg.inkPart || 1) : sg.inkFor(Gs, F.across / ctx.softer.size, frame.tierR), as = (dyeFaceRes * frame.wholeDpr) / (alone * curDpr);
+  const sphereChildOn = F.sphereChildOn = syncSphereWindow(ctx, frame, F, { worstPpt: as * parentGridS.worstPpt, centerPpt: as * parentGridS.centerPpt }, gainOf(ctx, frame, F, alone));
   const sWarm = warmAfterFramesS;
   sWarm.zooming = zooming; sWarm.shut = shut; sWarm.activePlayOrPaint = !!(frame.playing || frame.painting); sWarm.activeMovingTouch = activeMovingTouch; sWarm.renderCount = renderCount; sWarm.hasParallelCompile = ctx.hasParallelCompile;
   if (plan.warmAfterFrames(ctx.dev, sWarm) && typeof sg.warmStep === 'function') {
@@ -277,16 +309,15 @@ export function renderSphericalBranch(ctx, frame) {
 
   // (the film run backwards is laid over the ink before the scene is opened, on a cube as large as the ink that this picture wants)
   readLevel(ctx, frame, F, sphereBlendEff);
-  // (and as large as a square picture of as many pixels: fluid-gl-domain.js, sidesFor)
-  F.across = args?.wornWithin ? Math.sqrt(wPx * hPx) : wPx;
   if (ctx.turnWanted?.()) sg.fitInk(Gs, F.across, F.level, ctx.softer);
   // (parentGridS: how many pixels a texel of the cube fills, where it fills the most)
-  // (the ball itself shows no more of a film than its cube holds. Its window shows the film's layers as they are, and asks for a texel to a pixel of the screen: so many to a radian, in the middle of the chart)
-  const px = sphereChildOn ? Gs.originScale * frame.wholeDpr : 0;
+  // (the ball itself shows no more of a film than its cube holds. Its window shows the film's layers as they are, and asks for a texel to a pixel of the screen: so many to a radian, in the middle of what is seen, or of a sheet that goes on for ever)
+  const px = sphereChildOn ? (isWorn || isSheetChart(chart) ? Gs : spPlan).originScale * frame.wholeDpr : 0;
   F.shown = showTurnFilm(ctx, sphereZoomGL, sphereChildOn, px > 0 ? [px, px] : null, { fine: parentGridS.worstPpt * (2 * dyeFaceRes) / (Math.PI * ctx.softer.size) });
 
   // the picture
-  beginScene(ctx, frame, sphereOut, preGridS.centerPpt);
+  // (the shock filter of a stopped picture goes by the finer of the two inks, as ever)
+  beginScene(ctx, frame, sphereOut, Math.min(parentGridS.centerPpt, preGridS.centerPpt));
   F.targetFbo = sceneOf(sphereOut);
   // (at rest the window hides a part of the ball's own picture wholly, a quarter of a flat map and nearly all of a globe that is near: that part is not painted)
   F.cover = !shut && sphereChildOn && sphereZoomGL?.isActive() ? sphereZoomGL.covers({ motionAlpha: frame.mAlphaR, nTaps: frame.nTaps, activePlay: !!frame.playing, open: frame.shutOpen }) : null;

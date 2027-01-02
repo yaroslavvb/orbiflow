@@ -31,9 +31,10 @@ mouth and will go into a backward one is claimed by both. It belongs to the one 
 | `stage/pace.js` | how finely the ink is drawn, so that every picture comes in time |
 | `stage/solver.js`, `worker.js`, `make-worker.js` | films solved away from the page's own thread |
 | `app/` | the app; `app/mine.js` says what waits under "My jets"; `app/try.mjs` tries it as a visitor would |
-| `tutorial/` | the tutorial: its text (`index.src.html`), live figures, the box of balls (`bounce.js` is their law, `balls.js` how its three films begin, `particles.js` the figure), the chart; `posters.mjs` makes `posters/`, and `try.mjs` tries the page as a reader would |
+| `tutorial/` | the tutorial: its text (`index.src.html`), live figures, the box of balls (`bounce.js` is their law, `balls.js` how its three films begin, `particles.js` the figure, `table.js` the billiard table it is drawn as), the chart; `posters.mjs` makes `posters/`, and `try.mjs` tries the page as a reader would |
 | `lab/measure.mjs` | every number the tutorial quotes, kept in `lab/numbers.json`; `lab/spectral.mjs` is the grid solver it compares with |
-| `lab/grow.cpp`, `lab/film.hpp` | find the films of the tutorial's box of balls, in which red begins as a triangle and blue ends as one: the search, and the solver under it. `lab/judge.mjs` runs what they find by the page's own law, and writes `tutorial/balls.js` |
+| `lab/break.cpp` | finds the first film of the tutorial's box of balls, a billiard break beside one that runs backward |
+| `lab/grow.cpp`, `lab/film.hpp` | find the other two films of the tutorial's box of balls, in which red begins as a triangle and blue ends as one: the search, and the solver under it. `lab/judge.mjs` runs what they find by the page's own law, and writes `tutorial/balls.js` |
 | `test/` | the tests: the engine, the solver's queue, the links, the beat, the glide, the pace, the particles, what waits under "My jets", the made pictures' names and shapes, and that the tutorial's sentences say what `lab/numbers.json` says |
 | `build.mjs` | the two pages, each in one file |
 
@@ -60,6 +61,14 @@ missing or was made for another cut. Commit the sources first and build after it
 would ask for anything but its own pictures, and says when the numbers came from another engine.
 
 ## How the balls were found
+
+**The break** (`lab/break.cpp`, 1 Jan 2027). Fifteen red balls lie still until a cue ball hits them, so nobody's speed is free as it is below. What is free is where each ball of the rack
+stands, by a hundredth of its radius: that decides all that comes later. The blue half is the red one turned half round and played backward. The offsets are shaken until no red ball runs through a blue
+one. Where the two are to knock together, one offset is tuned until they would just graze, and then the knock may be as hard as one likes: that is all that momentum and energy ask of two balls
+whose pasts and futures are both bound. The film on the page: `--r 0.026 --speed 1.3 --seed 118 --hits 9 --secs 70`, the liveliest of 24 tries of 70 s on a lab machine (16 gave a film; a clock ends each, so another machine finds
+others). 90 knocks, 12 of red and blue. `judge.mjs` tries it as it does the others.
+
+**The two larger films**, whose triangles fly apart by themselves, are older:
 
 A start of hard balls after which one colour comes together by itself is very rare, and a bad thing to search by: an error in it grows, in
 the larger films, by as many as fourteen digits until the end. `lab/grow.cpp` looks for the film instead.
@@ -110,7 +119,7 @@ meet); to weigh the lists as nature would (a hard knock is hardly ever drawn); t
 and push them apart (good for ten and ten, one in four for fifteen); to rate hundreds of soft turns by how the film would give way (no better than a few at random); to
 keep a colour away from where the other one gathers (no difference).
 
-**The page's three films.** `--n 10 --r 0.045 --speed 0.36 --seed 29 --secs 5 --more 50 --each 2`, `--n 78 --r 0.0125 --speed 0.18 --home 0.45 --seed 8 --secs 200 --more 380`
+**The page's larger films**, and one of ten and ten that stood there until 1 Jan 2027. `--n 10 --r 0.045 --speed 0.36 --seed 29 --secs 5 --more 50 --each 2`, `--n 78 --r 0.0125 --speed 0.18 --home 0.45 --seed 8 --secs 200 --more 380`
 and `--n 171 --r 0.01 --speed 0.15 --seed 10 --secs 250 --more 330 --each 8`, the best of 60 tries (30 seeds at each of two speeds), of 15 and of 16, for 34 cents in all. A clock ends each try, so another machine finds other films.
 `lab/judge.mjs` runs each from its start alone, by the page's own law in whole numbers of 38 digits: every knock of the list happens, and no other, and blue
 misses its places by a billionth of a radius at most. It also picks the red ball to be nudged, the one that spoils most: in these films all of the blue balls, where the middle

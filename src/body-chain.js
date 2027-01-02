@@ -97,10 +97,12 @@ export const hasOwnMap = ({ H, pants }) => (H === 2 || H === 3) && pants.length 
 /**
  * The search meets two ways of cutting that may be this one: all the curves over the first of their sides, and all of them over the other (`mirror`). It takes the nearer, and turns that by less than half a turn. A longer way than the shortest (-2) it does not look for.
  * The surface's own cuts it has before it begins, whatever their Lengths are, and their Twists to the last digit: half a turn it takes to the left (Math.round). (An old link to 3333 at half a turn opened right, and had `wound=1` put behind it all the same)
+ * Which of the two this one is its ways say. Where no cut has any, as the second of two that cross on oof, it may be either, and the one that asks for more is counted with; but one that is its own mirror image, and has no cut on the other side, has no rival in that.
  */
 export function windsItself(st, isOwn = false) {
-  const its = Object.values(st.cuts).filter((x) => hasTwist(x) && x.tw0 !== undefined), ways = new Set(its.map((x) => x.way).filter(Boolean)), over = ways.has(-1);
-  const far = (sign) => its.reduce((sum, x) => { const d = x.tw - sign * x.tw0; return sum + farTwist(d - Math.round(d)); }, 0), own = far(1) + (over ? REFLECTED : 0), other = far(-1) + (over ? 0 : REFLECTED);
+  const its = Object.values(st.cuts).filter((x) => hasTwist(x) && x.tw0 !== undefined), ways = new Set(its.map((x) => x.way).filter(Boolean)), isOver = !ways.has(1);
+  const far = (f) => its.reduce((sum, x) => sum + farTwist(f(x) - Math.round(f(x))), 0), isAlike = !ways.has(-1) && far((x) => 2 * x.tw0) < SURE;
+  const own = far((x) => x.tw - x.tw0) + (isOver && !isAlike ? REFLECTED : 0), other = isAlike ? Infinity : far((x) => x.tw + x.tw0) + (isOver ? 0 : REFLECTED);
   const turns = (x) => { const d = x.tw - x.tw0; return Math.abs(d) < 0.5 - SURE || (isOwn && d === -0.5); }, isFound = (x) => isOwn || st.pants.length <= FEW || Math.abs(Math.log(x.len / x.len0)) <= AS_LONG;
   return ways.size < 2 && !ways.has(-2) && own < Math.min(other, RENAMED) - SURE && its.every((x) => turns(x) && isFound(x));
 }
@@ -262,8 +264,9 @@ function* search(home, model, steps, ends, homeEnds, isTold, pause) {
     for (const as of all) {
       const told = tellIn(at.st, st, withCollars(st, h0, as), ids);
       if (!told) continue;
-      for (const over of mirror && !isTold ? [false, true] : [false]) {
-        let cost = over ? REFLECTED : 0;
+      // (told, the image too, but where a cut is said to go over the other side: that one has been cut there. The link of a shape of oof that had been cut twice showed it wound the other way, for the search had been told and looked at the one alone)
+      for (const over of mirror && !(isTold && Object.values(st.cuts).some((x) => x.way < 0)) ? [false, true] : [false]) {
+        let cost = over ? (isTold ? SURE : REFLECTED) : 0;
         for (const [c, x] of Object.entries(st.cuts)) {
           const y = told.st.cuts[c];
           cost += farLength(x.len, y.len);
@@ -284,7 +287,7 @@ function* search(home, model, steps, ends, homeEnds, isTold, pause) {
   if (!best) return null;
   let { told: { st: out, root }, over, like } = best;
   out = cloneState(out);
-  for (const [c, x] of Object.entries(out.cuts)) if (hasTwist(x)) { if (over) { x.tw = -x.tw; x.way = -(x.way || 0); } x.tw += Math.round(standsAt(st.cuts[c]) - x.tw); }
+  for (const [c, x] of Object.entries(out.cuts)) if (hasTwist(x)) { if (over) { x.tw = -x.tw; x.way = isTold ? st.cuts[c].way : -(x.way || 0); } x.tw += Math.round(standsAt(st.cuts[c]) - x.tw); }
   const geo = geometry(out);
   // (the mirror image of all the curves: a front hexagon there is the image of a back one)
   if (over) root = mulAll(mirror, root, geo.hex[out.root].refl[0]);

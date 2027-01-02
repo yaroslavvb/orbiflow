@@ -58,13 +58,33 @@ section('the key "Unfold!" lies over nothing of the closed shape, nor over a sig
     for (const [when, s] of [['under a hand', held], ['after it', now]]) if (JSON.stringify(s.room) !== JSON.stringify(was.room)) under.push(`${device.id}, ${when}: ${JSON.stringify([was.room, s.room])}`);
     await ctx.close();
   };
+  // a surface that is put up with Unfold open has its own room as that shuts, and not that of the one before; and one that is smaller for the key is back at the figure as sharp as it was (the eye is farther away for that, and the shutter was open)
+  const opened = [];
+  const opens = async (device) => {
+    const { ctx, page } = await openBare({ ...contextOf(device), deviceScaleFactor: 1, colorScheme: 'dark' }, 'k=3333&print=shapes&coat=plane&tab=surface&unf=0&theme=dark');
+    for (const sig of ['2*', '*333', '3333', '532', '**']) {
+      await goTo(page, `k=${sig}&print=shapes&coat=plane&tab=surface&unf=0&theme=dark`);
+      await page.waitForFunction(() => { const u = window.orbiflow.unfold.state(); return u.open && u.drawn && !u.holding; }, null, { timeout: 15000 }).catch(() => null);
+      const far = await page.evaluate(() => {
+        const S = window.orbiflow.stage, U = window.orbiflow.unfold, c = document.getElementById('c3'), cv = new OffscreenCanvas(c.width, c.height), g = cv.getContext('2d', { willReadFrequently: true });
+        // (without the last picture of before, which goes over the first ones, and without the way from one place to another: S.dropLast)
+        const now = () => { S.dropLast(); S.render(performance.now()); g.clearRect(0, 0, c.width, c.height); g.drawImage(c, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+        const apart = (A, B) => { let of = 0, sum = 0; for (let i = 0; i < A.length; i += 4) { if (A[i + 3] < 26 && B[i + 3] < 26) continue; of++; sum += Math.max(...[0, 1, 2, 3].map((k) => Math.abs(A[i + k] - B[i + k]))); } return of ? +(sum / of).toFixed(2) : 99; };
+        U.close(); const first = now(), shut = now(); U.open(0); U.to(0.25); now(); U.to(0); return [apart(first, shut), apart(shut, now())];
+      });
+      if (far.some((x) => !(x < 0.5))) opened.push(`${device.id}, ${sig}: ${far[0]} of 255 as it shuts, ${far[1]} back at the figure`);
+    }
+    await ctx.close();
+  };
   const [laptop, ipad, ten, frame] = ['laptop', 'ipad-chrome', 'pixel-10', 'pixel-10-frame'].map((id) => pick(id)[0]);
   for (const some of [[ten, ON_SIDE, UPRIGHT], [laptop, ipad, frame]]) await Promise.all(some.map(look));
+  await Promise.all([ten, ON_SIDE].map(opens));
   ok(looked === 6 * (COVERED.length + CLEAR.length) && bad.length === 0, `${COVERED.length + CLEAR.length} surfaces on six screens, the phone both ways and in the frame, the iPad both ways, the laptop: nothing of the shape is under the key`, bad.length ? `${bad.length} of ${looked}: ${bad.slice(0, 6).join('; ')}` : `(${lower} of ${looked} stand lower for it)`);
   ok(moved.length === 0, `and ${CLEAR.join(', ')}, which it never lay over, have all of their room`, moved.join(' | '));
   ok(under.length === 0, 'a hand that turns the shape changes nothing of that', under.join(' | '));
+  ok(opened.length === 0, 'put up with Unfold open, a shape stands in its own room in the first picture after that is shut; and opened a little and back it is the same picture', opened.join(' | '));
   ok(errors.length === err0, 'no page errors under it', errors.slice(err0, err0 + 4).join(' | '));
-}, 40);
+}, 46);
 
 section('a drawing chosen on the board of drawings is seen as it is chosen: on the phone both ways and on the iPad upright the board stands under the keys, and on the laptop and the iPad on its side beside the drawing, over the picture', async () => {
   const err0 = errors.length, bad = [], share = [];

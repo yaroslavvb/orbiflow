@@ -207,7 +207,7 @@ function layBlock(ctx, how, jetCount, copyCount, hasPush) {
   gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, splatUbo);
   gl.bindBuffer(gl.UNIFORM_BUFFER, null);
   // (the ink first: it asks for the flow that has carried it until now, before this step's pushes)
-  if (!how.inkP && !how.velOnly) {
+  if (!how.inkP && !how.velOnly && !how.rests) {
     const p = ctx.batchSplatDyeP;
     runBatch(ctx, p, ctx.dyeFbo, p.u.uFoldDye, ctx.foldDyeFbo, ctx.DYE_RES, how.fuseSync, jetCount, -1, how.queue, how.dyeOnly);
   }
@@ -343,17 +343,18 @@ function batchH(ctx, queue, how, cusps) {
   layBlock(ctx, how, jetCount, copyCount, hasPush);
 }
 
-export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly = false) {
+/** (`rests`: the pushes are laid as ever, and none of the ink, which nobody sees: fluid-gl-film.js, inkRests) */
+export function applySplatBatch(ctx, queue, fuseSync, dyeOnly = false, velOnly = false, rests = false) {
   const { currentDomain, cuspGL } = ctx;
   if (!currentDomain || !queue || queue.length === 0) return;
   // (with the ink in tiles the passes are the push alone, and only what pushes is in them)
   const inkP = !velOnly && fuseSync && inkTilesOn() && typeof ctx.ensureInkP === 'function' ? ctx.ensureInkP(currentDomain.kind) : null;
   ctx.inkLaid = !!inkP;
-  const how = { inkP, fuseSync, dyeOnly, velOnly, queue }, isE = currentDomain.kind === 'E';
+  const how = { inkP, fuseSync, dyeOnly, velOnly, rests, queue }, isE = currentDomain.kind === 'E';
   const cusps = !isE && cuspGL && cuspGL.count() > 0 && Array.isArray(currentDomain.cusps) ? currentDomain.cusps : null;
   // (the ink before the push, though neither reads the other: in the second step of a frame its picture is the one that the step before
   // has just written, and is laid on in that same pass; after the push a card that draws by tiles would store it and load it again)
-  if (inkP) layInk(ctx, inkP, queue, cusps);
+  if (rests) ctx.sinceInk = 0; else if (inkP) layInk(ctx, inkP, queue, cusps);
   const lay = (way) => { if (isE) batchE(ctx, queue, way); else if (inkP) batchPushH(ctx, queue, way, cusps); else batchH(ctx, queue, way, cusps); };
   // (a block has one place for a copy: the ink that is laid elsewhere than the push has blocks of its own)
   if (!inkP && !dyeOnly && !velOnly && queue.some(isInkApart)) { lay({ ...how, dyeOnly: true }); lay({ ...how, velOnly: true }); } else lay(how);

@@ -39,7 +39,7 @@ export function createPageTact({ page, ask: { fluidy }, parts }) {
   function getTact() {
     const { kind } = page.print;
     if (!runsOn(kind)) return null;
-    // (what he drew has no rounds of a colour each, nor have the Waves, and both keep the period that they have)
+    // (what he drew has no rounds of a colour each, and keeps the period that it has)
     const tc = parts.timeColor.planNow(), beats = (takesStep(kind) && tc?.beats) || 1, every = tc?.period ?? TC_PERIOD, clock = () => (fluidy() ? parts.fluid.getJetClock() : (usesClockCopies(kind) ? parts.copies.clocksView : parts.copies.drawView).time());
     // (a scroll is full half way through its round, whichever way it goes; and what he drew has come half of its own way)
     const copyBloom = (_, value) => ({ every, at: every * ((value ? (beats * value.t) / tc.m : 0) + 0.5) });

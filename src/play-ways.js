@@ -13,8 +13,8 @@ import { namedPlaces, tellApart } from './gen-names.js';
 import { namerOf } from './play-iso.js';
 import { addCuts, addGlides, addHandles, addHoros, addMirrors, addOrbits, addSlides, plain } from './play-way-list.js';
 
-/** A way that follows no generator of its own. */
-const move = (id, title, kind, label) => ({ id, title, kind, name: plain(label, kind === 'orbit' ? 'turn' : 'slide') });
+/** A way that follows no generator of its own. isBack: the picture goes to the left by it, or against the clock (gen-chip.js). */
+const move = (id, title, kind, label, isBack = false) => { const name = plain(label, kind === 'orbit' ? 'turn' : 'slide'); if (isBack) name.icon.isBack = true; return { id, title, kind, name }; };
 /** The surface as it stands at home. */
 const atHome = (m) => { const home = { ...m, st: { ...m.st } }; recentre(home); return home; };
 /** What finds the ways of each kind (the word an id begins with); a slide's needs the handles', for it is none of theirs. */
@@ -51,25 +51,25 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
 
   function makeWays(m, kind, named) {
     const w = begin(m, named), add = (...finds) => { for (const find of finds) if (!kind || (FINDS[kind] || []).includes(find)) find(w); };
-    const round = () => w.moves.push(move('cw', 'Turn clockwise around ring', 'orbit', 'CW'), move('ccw', 'Turn counter-clockwise around ring', 'orbit', 'CCW'));
+    const round = () => w.moves.push(move('cw', 'Turn clockwise around ring', 'orbit', 'CW'), move('ccw', 'Turn counter-clockwise around ring', 'orbit', 'CCW', true));
     // (on a tube's ring the ways that keep it closed: along its waist, which is f∗'s mirror, and round)
     if (view.onTubeRing()) { add(addMirrors, addCuts); round(); }
     else if (m.kind === 'H') add(addOrbits, addHoros, addMirrors, addHandles, addSlides, addGlides, addCuts);
     else if (m.kind === 'S') {
       add(addOrbits, addMirrors);
-      if (!view.onMap()) w.moves.push(move('spin', 'Spin around view center', 'orbit', 'Spin'));
+      if (!view.onMap()) w.moves.push(move('spin', 'Spin around view center', 'orbit', 'Spin', true));
     } else if (w.isRosette) {
-      w.moves.push(move('ccw', 'Turn counter-clockwise', 'orbit', 'CCW'), move('cw', 'Turn clockwise', 'orbit', 'CW'));
+      w.moves.push(move('ccw', 'Turn counter-clockwise', 'orbit', 'CCW', true), move('cw', 'Turn clockwise', 'orbit', 'CW'));
       if (view.onBall()) add(addMirrors);
     } else if (view.inRing()) round();
     else if (w.isFrieze) {
       if (view.onBall()) add(addOrbits);
       add(addGlides, addMirrors);
-      w.moves.push(move('ccw', 'Slide left along strip', 'line', 'Left'), move('cw', 'Slide right along strip', 'line', 'Right'));
+      w.moves.push(move('ccw', 'Slide left along strip', 'line', 'Left', true), move('cw', 'Slide right along strip', 'line', 'Right'));
     } else {
       add(addOrbits, addMirrors, addHandles, addSlides, addGlides, addCuts);
-      if (view.onBall()) w.moves.push(move('spin', 'Spin around pole axis', 'orbit', 'Spin'));
-      else if (view.onInverted()) w.moves.push(move('spin', 'Spin around infinity', 'orbit', 'Spin'));
+      if (view.onBall()) w.moves.push(move('spin', 'Spin around pole axis', 'orbit', 'Spin', true));
+      else if (view.onInverted()) w.moves.push(move('spin', 'Spin around infinity', 'orbit', 'Spin', true));
     }
     const list = [...w.points, ...w.lines, ...w.moves], had = list.map((x) => x.name.label);
     tellApart(list.map((x) => x.name));
@@ -107,7 +107,9 @@ export function createPlayWays({ deps, view, weaves, getTcBase }) {
     return w;
   }
 
-  const pathWays = () => buildOrbifoldWays(deps.page.view.m).list.slice();
+  /** The arrow of Spin as one sees it now: with the clock from infinity's side, as on the inverted plane, or where a hand has turned Riemann's sphere over. (CW and CCW of a rosette have a word that says which, and mean the plane's) */
+  const asSeen = (w) => (w.id === 'spin' && view.isFromUnder() ? { ...w, name: { ...w.name, icon: { ...w.name.icon, isBack: false } } } : w);
+  const pathWays = () => buildOrbifoldWays(deps.page.view.m).list.map(asSeen);
 
   return { buildOrbifoldWays, pathWays };
 }

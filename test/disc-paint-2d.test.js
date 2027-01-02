@@ -178,3 +178,20 @@ test('in a finer part of a picture that the Surface wears the lines of a funnel 
     for (const k of [2.5, 9]) assert.deepEqual(widths(chart, k).map((w) => +(w / k).toFixed(6)), whole, `${chart}, ${k} times finer`);
   }
 });
+
+test('and the light about a chosen point is as large in it on the surface', () => {
+  // (held to so many px of the pane it was as many times smaller there as the part was finer. On ∗2222 the ring about a chosen corner went from 300 px of the laptop's screen to 80, and at two corners to none, once the flat shapes had their sharp
+  // pictures: Thu 31 Dec 2026, before it was live)
+  const m = makeModel(parseSignature('334')), sc = scene(m, 2), nearest = [0, 1, 2].map((f) => sc.cones.filter((c) => c.f === f).sort((a, b) => a.p[2] - b.p[2])[0]), BIG = 4000;
+  /** How wide the light's line is about a point, and how wide and high the mark that it goes round. */
+  const light = (chart, c, zoom, finer) => {
+    const G = chartGeom(chart, BIG, BIG, 0, zoom), { ctx, strokes, Path } = notingCanvas(), at = { G, W: BIG, H: BIG, cx: G.cx, cy: G.cy, Rpx: G.Rpx, chartScale: G.Rpx, baseS: G.S, baseR: G.Rpx, zoom, finer };
+    withPath2D(Path, () => createDiscPaint2D(null).paintPattern(ctx, { ...frameOf(chart, m, sc, { orders: m.st.orders }), ...at, conesShown: [c], selC: new Set([c.f]) }));
+    const { width, path: { rounds: [pts] } } = strokes.find(({ ink }) => /^rgba\(255,196,0/.test(ink));
+    return [width, ...[0, 1].map((i) => Math.max(...pts.map((q) => q[i])) - Math.min(...pts.map((q) => q[i])))];
+  };
+  for (const chart of ['disc', 'klein']) for (const c of nearest) for (const k of [1.5, 2]) {
+    const whole = light(chart, c, 1, 1), part = light(chart, c, k, k);
+    part.forEach((v, i) => assert.ok(Math.abs(v / k / whole[i] - 1) < 0.08, `${chart}, ${k} times finer: ${(v / k).toFixed(1)} px of the picture, for ${whole[i].toFixed(1)}`));
+  }
+});

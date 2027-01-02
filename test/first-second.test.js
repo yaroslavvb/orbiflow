@@ -11,6 +11,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { SHIPPED } from '../src/film-list.js';
+import { COARSE, wordOf } from '../tools/films.mjs';
+import { zoomPasses } from '../src/fluid-zoom-step.js';
+import { ZOOM_PASSES } from '../src/fluid-flat-zoom-shaders.js';
 
 const TOOLS = fileURLToPath(new URL('../tools/', import.meta.url)), env = { ...process.env };
 delete env.NODE_TEST_CONTEXT;                                // (the runner would take a tool for a test)
@@ -57,10 +61,11 @@ test('on a card that links in its line the page never stands for an answer, and 
 // (a reader's find, before it was live: the two programs that make the pictures of a time reversal the sooner were begun under the first pictures of a film that is known. This card stood for them four times for 0.1 to 0.14 s, its page once for 0.14 for whether it takes a depth beside a picture, the film came half a second
 //  later, and who came back had the longer of the two made anew under the pictures of every visit: the two tests of that are below. And the first picture of the film was a first draw, for the program had been drawn with ahead with a depth beside it, and that picture had none yet: Thu 31 Dec 2026)
 test('what makes the pictures of a time reversal the sooner holds none of a film that is known: a stranger has it once a picture has moved, who comes back and a card that links beside its line after a second of pictures; where the film is to be solved it comes meanwhile, as the picture stands', async () => {
-  const known = '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r1', free = ({ told }, what) => told.filter((x) => x.what === what && x.on === 'fluid-gl' && x.by.includes('freeProgram')), late = (visit) => visit.told.filter((x) => x.at > 0 && x.on === 'fluid-gl' && x.what === 'draw' && !x.isAhead && x.size > 7000).map((x) => `${x.size} signs at ${x.at.toFixed(0)}`);
+  const known = '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r1', unkept = 'k=2222&tc=t2.0.r0', free = ({ told }, what) => told.filter((x) => x.what === what && x.on === 'fluid-gl' && x.by.includes('freeProgram')), late = (visit) => visit.told.filter((x) => x.at > 0 && x.on === 'fluid-gl' && x.what === 'draw' && !x.isAhead && x.size > 7000).map((x) => `${x.size} signs at ${x.at.toFixed(0)}`);
+  assert.ok(!SHIPPED.has(wordOf(unkept + COARSE)), 'the view that is to be solved has no kept flow');
   const [[looked], [dragged], [back], [held], [mac], [solved], [ball]] = await Promise.all([
     opened('--seconds', '4', '--pass', '0.2', '--address', known), opened('--seconds', '5', '--pass', '0.2', '--address', known, '--drag', '1500'), ...[[], ['--drag', '900']].map((acts) => opened('--seconds', '5', '--pass', '0.2', '--back', '--address', known, ...acts)), opened('--seconds', '4', '--device', 'laptop', '--links', 'beside', '--address', known),
-    ...['#k=2222&print=jets&tc=t2.r0.0', '#k=432&print=jets&tc=t2.r0.0'].map((at) => opened('--seconds', '6', '--pass', '0.2', '--address', at)),
+    ...[`#${unkept.replace('&', '&print=jets&')}`, '#k=432&print=jets&tc=t2.r0.0'].map((at) => opened('--seconds', '6', '--pass', '0.2', '--address', at)),
   ]);
   for (const [name, visit] of Object.entries({ looked, dragged, back, held, mac, solved, ball })) assert.deepEqual([name, visit.errors, asked(visit).filter((x) => !x.startsWith('has it linked')), late(visit)], [name, [], [], []]);
   assert.deepEqual([asked(looked), free(looked, 'link').length, free(looked, 'draw').length], [[], 0, 0], 'a stranger who only looks');
@@ -81,6 +86,26 @@ test('nor does it stand as another print opens there: the Fluid, the Ripples, th
 // (his ask of Mon 28 Dec 2026 of a view that he had found: "slow to open … on the phone first time I boot it up (compiling kernels, and then solving for equations)". Its first picture, and the solve after it, waited for 4.3 s here,
 // 2.3 of them for programs that draw nothing until somebody turns the sphere; ∗642's for 3.9, and 1.7)
 const FOUND = '#k=*442&chart=inverted&print=jets&tc=c2.1.0.0_t2.r0.0.0&v=-2_0_0&ball=0.999999_0.0000028_-0.0013702_0.0001575&z=1.751&pan=-0.2133567_-0.0049849&at=k2';
+// (his ask of Wed 23 Dec 2026, "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches". What is seen in the window of that view is the film's, and the four programs of the window's own ink were made too, and waited for: his phone stood for them for half a second after each release that had
+//  changed them, and lost 58 pictures in four seconds here, for 13 without: Thu 31 Dec 2026)
+test('a window over his view of ∗442, whose film is known, comes with the one program that shows the film; what its own ink is laid and carried by a card that links beside its line has linked, and none has drawn with it until the assignment is about to change. A card that has kept all of it makes the window whole, before the film is there', async () => {
+  const ofWindow = ({ told }, what, to = Infinity) => told.filter((x) => x.at < to && x.on === 'fluid-gl' && x.what === what && x.by.some((name) => /(^|\.)(warmStep|warmForFilm|showFilm)$/.test(name))).length;
+  const near = '#k=2222&print=jets&tc=c2.0.0.1_t2.0.0.r0&z=9', disc = '#k=*642&print=jets&tc=c2.0.0.1_t2.0.0.r1&z=3', phone = ['--seconds', '4', '--pass', '0.2', '--address'], mac = ['--seconds', '6', '--device', 'laptop', '--links', 'beside', '--address'];
+  const twice = ['--visits', '2', '--again', '0.5'], all = (await Promise.all([[...phone, FOUND], [...phone, near], [...phone, disc, ...twice], [...mac, FOUND], [...phone, FOUND, '--press', '#print-tc@2500', ...twice]].map((at) => opened(...at)))).flat(), [his, , , , , card, again] = all;
+  // (all that a window of the plane has: what shows the film, what lays its own ink, and the passes that fill it and carry that. The one that fills it draws into two kinds of picture; by it in the disc the film's inks are brought over to the window's own frame too)
+  const whole = 2 + zoomPasses(ZOOM_PASSES, false).length;
+  assert.deepEqual(all.slice(0, 5).map((x) => [ofWindow(x, 'link'), ofWindow(x, 'draw')]), [[1, 1], [1, 1], [2, 3], [2, 3], [whole, 1]], 'on the phone, there on the plane, in the disc and in that once more, and on a Mac');
+  // (the card of "Time + Color" is opened, by which the film may go: the others come, one in a picture)
+  assert.deepEqual([[2500], [Infinity]].map(([to]) => [ofWindow(card, 'link', to), ofWindow(card, 'draw', to)]), [[1, 1], [whole, whole + 1]], 'the assignment\'s card is opened');
+  // (its next visit: the film is there 0.6 s after the first picture)
+  assert.deepEqual([ofWindow(again, 'link', 500), ofWindow(again, 'draw', 500)], [whole, whole + 1], 'who comes back after that');
+  assert.ok(lost(his.stands) <= 24, `${lost(his.stands)} pictures lost`);
+  // (whether one is linked is asked behind the passes of the picture before, which take all of the time that there is at the size of a laptop here. So is what the Surface's own context asks as it is made ready beside that picture, six seconds in: up to two pictures, as those passes happen to lie, and longer only behind
+  //  something that is being made. Held to one picture it went red on Fri 1 Jan 2027 by five hundred signs more in programs that have nothing to do with it, the exposure of two fingers on the maps' ball: 7 ms before them, 14 and 21 with them)
+  const isBeside = (w) => w.ms < 2 * PICTURE && w.by.some((name) => /(^|\.)prepareAside$/.test(name));
+  assert.deepEqual(all.map((x) => [x.errors, asked({ waits: x.waits.filter((w) => !isBeside(w)) }).filter((what) => !what.startsWith('has it linked'))]), all.map(() => [[], []]));
+});
+
 test('the first picture waits for no program that only a picture that moves is drawn with; those come once it has moved, each once, and until then it is drawn without them', async () => {
   const views = [[FOUND.replace(/&tc=[^&]*/, ''), 2000, 5], ['#k=*642&print=jets', 2500, 2]], [looks, drags] = await Promise.all([[], ['--drag', '700']].map((acts) => Promise.all(views.map(([at]) => opened('--seconds', '7', '--address', at, ...acts)))));
   for (const [i, [at, soon, many]] of views.entries()) {
@@ -159,6 +184,17 @@ test('what only a slider under the scissors draws with is drawn with on such a c
   // (as the scissors come on, behind what the figure itself is drawn with for the first time)
   const at = drawn(cut).map((x) => Math.round(x.at));
   assert.ok(at.length >= 2 && at.every((x) => x >= 3300 && x < 4800), `after the scissors, pressed at 3300: ${at}`);
+});
+
+// (a reader's find of Thu 31 Dec 2026: a phone had them all the same, a second after its first picture where somebody comes back after a release that changed one of their texts, and after his first drag where a stranger had come. Of the 16 pictures that his view of ∗442 lost at such an opening here all were for them)
+test('nor is it on a card that links in its line, a phone\'s: not at the opening for who comes back after a release, nor after a drag. There too it comes once the scissors are on, one program in a picture', async () => {
+  const phone = ['--pass', '0.2', '--back', '--address'], views = ['#k=*642&print=jets', '#k=*442&print=jets', FOUND], ofIt = ({ told }, what, from = 0, to = Infinity) => told.filter((x) => x.what === what && isCarrier(x) && x.at >= from && x.at < to);
+  const [cut, ...visits] = (await Promise.all([[...phone, '#k=2222&print=jets', '--seconds', '7', '--press', '#tab-surface@2500', '--press', '#dec@3500'], ...views.flatMap((at) => [[], ['--drag', '1500']].map((acts) => [...phone, at, '--seconds', '5', ...acts]))].map((args) => opened(...args)))).map(([visit]) => visit);
+  assert.deepEqual(visits.map((x) => [x.errors, ofIt(x, 'link').length, ofIt(x, 'draw').length]), visits.map(() => [[], 0, 0]), 'who looks, and who drags');
+  assert.deepEqual([cut.errors, ofIt(cut, 'draw', 0, 2500).length], [[], 0]);
+  const drawn = ofIt(cut, 'draw', 2500);
+  assert.ok(drawn.length >= 2 && drawn.every((x) => x.isAhead), `on the Surface with the scissors: ${drawn.map((x) => `${x.size} at ${x.at.toFixed(0)}${x.isAhead ? '' : ' in a picture'}`)}`);
+  assert.equal(new Set(drawn.map((x) => x.picture)).size, drawn.length, 'one in a picture');
 });
 
 // (the figure of a hyperbolic surface wears the flow from about a place of its own, and the piece goes there as it comes into sight: it was all made in the picture of that moment, 262 ms of this card, and the page stood for 333 where it had stood for 183 at the most)
@@ -323,6 +359,15 @@ test('who comes back finds it so too, out of the Jets and the Clocks, and on a b
     })));
   }
   assert.deepEqual(said, said.map(([way]) => [way, [], 0, true]));
+});
+
+// (Hub #680. The strands' painter is there sooner than the folding one, and had some ten pictures between the canvas's and that one's, with a few of the canvas's again after them: on Klein's disc with bands half as wide. And where the marks are shown, as a page opens, the folding one may be there before the
+//  strands' has made what it lays its cell with: for those pictures the canvas had bands of 11 px again, after some that were as they were to stay, until later on Thu 31 Dec 2026)
+test('a picture that the folding painter is to have goes over to it from the 2D canvas, which lays it as that one will, and to nobody between the two: at a visit, and at a press out of the running Jets', async () => {
+  const mac = ['--device', 'laptop', '--links', 'beside'], runs = await Promise.all([
+    ['3333&print=chain', ['--seconds', '1']], ['3333&print=chain', [...mac, '--seconds', '1']], ['433&print=chain&chart=klein', ['--seconds', '1']], ['433&print=chain&chart=klein', [...mac, '--seconds', '1']], ['433&print=pebbles', [...mac, '--seconds', '1']], ['433&print=jets&chart=klein', [...mac, '--seconds', '3.8', '--go', '#k=433&print=chain&chart=klein@1500'], 1500],
+  ].map(async ([k, more, from = -Infinity]) => { const [visit] = await opened('--address', `#k=${k}`, ...more), who = visit.painted.map((x) => x.by), last = who.lastIndexOf('2d'), wide = visit.painted.filter((x, i) => x.at >= from && i <= last && x.widest > 0).map((x) => x.widest); return [k, visit.errors, who.filter((x, i) => x !== who[i - 1]), [...new Set(wide.map((w) => (w / wide[0]).toFixed(2)))]]; }));
+  assert.deepEqual(runs, runs.map(([k]) => [k, [], ['2d', 'domain-gl'], ['1.00']]), 'and the widest line has one width in all of the canvas\'s pictures');
 });
 
 // (the page's record is each address's own, and the system's is not: what it has kept is what somebody has seen elsewhere. From the time that the Jets' opening took the page had drawn that the rest was kept too: 2345's lost 57 pictures in three seconds, and stood for 0.2 s)

@@ -94,7 +94,7 @@ export function createFluidShutter({ deps, loop, standsIn, devLoop }) {
 
   // A pinch or wheel can change the projected radius without a pan or turn.
   // Only expose the step the gesture actually made. A reset, a new address or a missed frame
-  // can put the previous picture at a different zoom. (The Ripples lay a zoom on every chart as one of the screen: waves-gl.js, setStep.)
+  // can put the previous picture at a different zoom. (The Ripples and the Waves lay a zoom on every chart as one of the screen: pixel-shutter.js, stepOf.)
   // (grew: how much larger the picture is. dZoom: that too, or, where a hand took the whole of it along, the hair that such a slide is told by)
   const madeByZoom = (pic, disc, grew, dZoom, frameMotion) => dZoom !== 0
     && (pic.kind !== 'E' || !grew || !disc?.exposesZoom || disc.exposesZoom(pic.kind))

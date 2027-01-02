@@ -15,7 +15,7 @@
 //      programs and tables are made apart, ahead of the picture that needs them (programs-ahead.js).
 
 import { linChanToSrgb, srgbChanToLin } from './gl-math.js';
-import { MARK_FILL, MARK_MAX, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markMost, markRim, markInks, markRimInk, markRefScale, markGlow, markGlowInk, CHOSEN_FROM, CHOSEN_LEAST } from './marks.js';
+import { NO_INK, MARK_FILL, MARK_MAX, mirrorInk, glideInk, glowInk, rimInk, globeLightInk, dashPen, markMost, markRim, markInks, markRimInk, markRefScale, markGlow, markGlowInk, CHOSEN_FROM, CHOSEN_LEAST } from './marks.js';
 import { createSheetLut, LUT_SPECS, isSheetChart, sheetOf, onKnot, sphereChartGeom, sphereScaleAt, unprojectSphere } from './sphere-chart.js';
 import { apply3, colorAt, parseHexRgb, rgbToLin, toColMajor3, transpose3, cross3, dot3, norm3 } from './gl-math.js';
 import { compileProgramBatch, createColorTex, setTexParams, attachTex2D, createGlBuffer, deletePrograms, limitsOf, slantExtOf, isTargetWhole } from './gl-utils.js';
@@ -1063,7 +1063,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
               }
             } else if (it.look === 'plain') {
               for (let ci = 0; ci < at.length; ci++) {
-                emitLoadedRibbonTris(zArr, loadRibbonWorld(it.base, at[ci].T), !it.open, it.bodyH, col4, it.open);
+                emitLoadedRibbonTris(zArr, loadRibbonWorld(it.base, at[ci].T), !it.open, it.bodyH, it.hasFlip && detFlip[ci] ? flipCol4 : col4, it.open);
               }
             } else {
               for (let ci = 0; ci < at.length; ci++) {
@@ -1132,12 +1132,12 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
   }
 
   /** Lays the copies of a strand that reach the face into `path`, `halfAng` wide to each side. Did any? */
-  function traceCopies(path, it, at, halfAng, face, S) {
+  function traceCopies(path, it, at, halfAng, face, S, only = null) {
     const b = it.base;
     let any = false;
     for (let ci = 0; ci < at.length; ci++) {
       const cc = it.copyCenters[ci];
-      if (!capHitsFace(cc[0], cc[1], cc[2], b.boundAng, halfAng, face)) continue;
+      if ((only && !only(ci)) || !capHitsFace(cc[0], cc[1], cc[2], b.boundAng, halfAng, face)) continue;
       const m = loadRibbonWorld(b, at[ci].T);
       if (traceLoadedRibbon(path, m, !it.open, halfAng, face, S, it.open)) any = true;
     }
@@ -1193,8 +1193,10 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
             if (hasE) { ctx.fillStyle = it.edgeCol; ctx.fill(edgeP); }
             if (hasEF) { ctx.fillStyle = it.flipEdgeCol; ctx.fill(edgeFlipP); }
           } else if (it.look === 'plain') {
-            const plainP = new Path2D();
-            if (traceCopies(plainP, it, at, it.bodyH, face, S)) { ctx.fillStyle = it.col; ctx.fill(plainP); }
+            for (const turned of it.hasFlip ? [false, true] : [null]) {
+              const plainP = new Path2D();
+              if (traceCopies(plainP, it, at, it.bodyH, face, S, turned === null ? null : (ci) => detFlip[ci] === turned)) { ctx.fillStyle = turned ? it.flipCol : it.col; ctx.fill(plainP); }
+            }
           } else {
             // Mail: load transformed ribbon ONCE per visible copy and trace BOTH border + body!
             const borderP = new Path2D(), bodyP = new Path2D();
@@ -1267,7 +1269,7 @@ export function createSphereCubemapPass(gl, emptyVao, opts = {}) {
     const marks = marksInTex && o.marks !== false && canonScene ? markPieces(o, canonScene, rRef, rRef, sized.most) : null;
     // (on a flat chart the marks at rest are in the ink that they have over a fluid: sphere-draw.js)
     const asFluid = isFluid || !!(sized && sized.flat);
-    const rimInkNow = markRimInk(dark), inkM = sized && sized.flat ? mirrorInk(dark, true) : o.mirrorInk || mirrorInk(dark, isFluid), inkG = glideInk(dark, asFluid);
+    const rimInkNow = markRimInk(dark), inkM = sized && sized.flat && o.mirrorInk !== NO_INK ? mirrorInk(dark, true) : o.mirrorInk || mirrorInk(dark, isFluid), inkG = glideInk(dark, asFluid);
     if (marks) {
       // (a dash is where the ball has it, and as wide as at rest. It is no narrower than a point of the face, and where it should
       // be, deep in a zoom or toward the ends of Mercator's strip, it is paler for it. Until Fri 25 Dec 2026 a sheet's were not, and an upright

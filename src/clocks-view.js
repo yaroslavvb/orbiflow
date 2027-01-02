@@ -485,6 +485,7 @@ export function createClocksView(deps) {
     } else {
       endIdleAnim();
     }
+    if (!still && held === null && deps.isShown?.() !== false) deps.onGoingOn?.();
     goOn();
     if (!raf) endIdleAnim();
   };

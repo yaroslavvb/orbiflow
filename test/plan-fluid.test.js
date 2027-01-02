@@ -106,9 +106,16 @@ function dyeResUpdated(args) {
     && tier <= 1 && isWideEuclidPlane(domain)
   ) {
     // (a strip as a wallpaper: on a desk at the full level since Sat 19 Dec 2026, at the level under it and on a tablet since Sun 27
-    //  Dec. And from then on, on a strong desk at the full level, the least of three grids of which no texel is wider than 1.2 px of the
+    //  Dec. And from then on, on a strong desk at the full level, the least of three grids of which no texel is wider than 1.35 px of the
     //  picture, before a zoom: a strip is two units long for each of the surface's own in it, and a unit .2 of the picture's shorter side)
-    const long = domain.frieze && !isTouch && gpuClass === 'desktop_high' && tier === 0 ? Math.max(3, 2 * (domain.tcCells ?? 1)) * 0.2 * Math.min(lastCanvasW, lastCanvasH) : 0;
+    // (and since Thu 31 Dec 2026 a wallpaper too, where 1024 texels would be over 1.65 px each: a unit of one whose own cell has more than 4 units of area is
+    //  as much smaller as makes the cell of all the same; but not under a time reversal, whose film is the picture)
+    const unit = 0.2 * Math.min(lastCanvasW, lastCanvasH), isFine = !isTouch && gpuClass === 'desktop_high' && tier === 0;
+    let long = isFine && domain.frieze ? Math.max(3, 2 * (domain.tcCells ?? 1)) * unit : 0;
+    if (isFine && !domain.frieze && !domain.tc?.turn) {
+      const [a, b] = [domain.e1, domain.e2], own = Math.abs(a[0] * b[1] - a[1] * b[0]) / (domain.tcCells ?? 1), side = Math.max(Math.hypot(...a), Math.hypot(...b)) * unit * (own > 4.01 ? Math.sqrt(4 / own) : 1);
+      if (side / 1024 > 1.65 + 1e-9) long = side;
+    }
     return Math.max([1024, 1536, 2048].find((n) => long / n <= 1.35 + 1e-9) ?? 2560, base);
   }
   if (isPowerVrD() && !dyeOnlyNow) {
@@ -297,4 +304,25 @@ test('plan-fluid.js: a strip in the plane has the flow and the ink of a wallpape
   // (on its ring it has what it had)
   assert.deepEqual([1, 2].map((n) => grids(desk, n, { ...laptop, chart: 'ring' })), [[224, 1024], [224, 1024]], 'the laptop, the ring');
   assert.deepEqual([1, 2].map((n) => grids(tablet, n, { ...ipad, chart: 'ring' })), [[224, 512], [224, 512]], 'the iPad, the ring');
+});
+
+test('plan-fluid.js: the ink of a flat piece on a strong desk, to the number: a wallpaper\'s from 1.65 px to a texel of 1,024 on and a strip\'s from 1.35, in steps of 512 good for 1.35 px, 2,560 at the most; a unit is a fifth of the picture\'s shorter side, and less where the surface\'s own cell is larger than 2222\'s', () => {
+  // (over the catalogue, its assignments and its sliders: test/flat-ink.test.js)
+  const desk = DEVICE_ROWS.find((r) => r.view.gpuClass === 'desktop_high' && !r.view.isPhone && !r.view.isTouch).view;
+  const HOW = { chart: 'plane', zoom: 1, tier: 0, dyeOnlyNow: false, DYE_RES_FLAT: 512, DYE_RES: 512, domHx: 0.96, domHy: 0.96, displayFilter: 'catmull', stepRate: 1, powerVrD: false, inkPitch: 0 };
+  const ink = (e1, e2, px, more) => plan.dyeRes(desk, { ...HOW, domain: { kind: 'E', frieze: false, e1: [e1, 0], e2: [0, e2], ...more }, lastCanvasW: 2 * px, lastCanvasH: px });
+  // (2222's own cell twice: four units long)
+  assert.deepEqual([2112, 2113, 2592, 2592.5, 3456, 3457, 4320, 4321, 9000].map((px) => ink(4, 2, px, { tcCells: 2, tc: {} })), [1024, 1536, 1536, 2048, 2048, 2560, 2560, 2560, 2560]);
+  assert.equal(ink(4, 2, 9000, { tcCells: 2, tc: { turn: {} } }), 1024, 'a time reversal: the picture is the film\'s');
+  // (cells of 16 units, three of them: twelve long, and drawn at half the size)
+  assert.deepEqual([1408, 1409, 1728, 1729].map((px) => ink(12, 4, px, { tcCells: 3, tc: {} })), [1024, 1536, 1536, 2048]);
+  assert.deepEqual([1408, 1409, 1728, 1729].map((px) => ink(4, 12, px, { tcCells: 3, tc: {} })), [1024, 1536, 1536, 2048], 'whichever of its sides is the longer');
+  // (a slanted cell of 8 units: its sides are √10 long)
+  assert.deepEqual([3778, 3779].map((px) => plan.dyeRes(desk, { ...HOW, domain: { kind: 'E', frieze: false, e1: [3, 1], e2: [1, 3] }, lastCanvasW: 2 * px, lastCanvasH: px })), [1024, 1536]);
+  // (and a cell is taken for 2222's up to 4.01)
+  assert.deepEqual([ink(4.01, 1, 2108), ink(4.02, 1, 2105), ink(4.02, 1, 2108)], [1536, 1024, 1536]);
+  // (a strip is never drawn smaller, however large its cell)
+  assert.deepEqual([2304, 2304.5].map((px) => ink(2, 3, px, { frieze: true })), [1024, 1536]);
+  assert.deepEqual([1728, 1729].map((px) => ink(4, 3, px, { frieze: true, tcCells: 2, tc: {} })), [1024, 1536]);
+  assert.equal(ink(4, 3, 9000, { frieze: true, tcCells: 2, tc: { turn: {} } }), 2560, 'a strip under a time reversal has what it had');
 });

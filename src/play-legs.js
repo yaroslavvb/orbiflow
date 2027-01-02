@@ -226,7 +226,7 @@ export function createPlayLegs({ deps, state, onBall, getTcBase }) {
     const { mark, on } = isTurn(line) ? { mark: null, on: [{ d: partOf(m, line) }] } : placesOn(m, line, G), whole = on[on.length - 1].d;
     // (once round, and nothing has come again on the way: no symmetry of the surface has a part in it. And whichever way the globe is turned, half a round brings the point that stood behind: an angle that leads to no nearer one lies along no line. Nor does one on a sheet that leads by no point.
     //  How fast a dot goes there: leastWay. The nearest may be behind: along a mirror of ∗332 a three has the next like it 110 degrees off on the one side and 250 on the other)
-    const isNamed = typeof state.path.dir === 'string', goesRound = (m.kind === 'S' && !line.pan) || line.spin;
+    const isNamed = state.chosen.byName, goesRound = (m.kind === 'S' && !line.pan) || line.spin;
     if (goesRound ? Math.min(...waysOf(on)) > (isNamed ? TURN : TURN / 2) - SAME : line.pan && !mark) return null;
     const tact = deps.getTact?.() ?? null, tc = tact?.tc ?? null, stops = [{ d: 0, p: mark?.p }, ...on];
     const values = tc ? valuesAt(m, line, tc, mark, stops) : stops.map(() => null), blooms = values.map((v) => (mark && tact?.bloomAt(mark, v)) || null);

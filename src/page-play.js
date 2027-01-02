@@ -14,7 +14,7 @@ import { WEAVE } from './page-scene.js';
 export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
   const print = page.print;
   const { hasPattern, fluidy, activeSphereChart, activeEuclidChart } = ask;
-  const { address } = parts.url;
+  const { address, touch: touchAddress } = parts.url;
   const { shown2, bookOver } = parts.layout;
   const { orderAt, playable } = parts.pick;
   const { moveStep, movePattern, movePlane, turnPattern, fenceFlat } = parts.camera;
@@ -39,7 +39,9 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
     getChartKind: () => page.view.chartKind, getSphereChart: () => activeSphereChart(), activeEuclidChart, 
     // (past 16 times the picture is told in a frame of its camera's own, hyp-deep-zoom.js: the half-plane stands upright in it, and it may stand turned on the screen)
     getUhpAngle: () => (parts.disc.deep() ? 0 : page.view.uhpAngle), getFrameTurn: () => deepTurn(parts.disc.deep()),
-    getWeave: () => parts.scene.wv, getWeaveOpts: () => WEAVE, isFluidy: fluidy, isRosette, isFrieze, isShown2: shown2, isCovered: bookOver,
+    getWeave: () => parts.scene.wv, getWeaveOpts: () => WEAVE, isFluidy: fluidy, isRosette, isFrieze, isShown2: shown2,
+    // (while the page sleeps the pattern counts as covered: Play waits, and the picture that stays comes to rest as after any stop, page-sleep.js)
+    isCovered: () => bookOver() || !!parts.meters?.getIdleSleepCtrl?.()?.isSleeping(),
     isStill: () => still, getDisc: () => parts.disc,
     getPaneState: () => ({ paneOn: parts.pane.on, paneB: parts.pane.B, setPaneB: (v) => { parts.pane.B = v; } }),
     resetGone: () => { page.view.gone = [1, 0, 0, 0, 1, 0, 0, 0, 1]; parts.camera.clocksCamAnew(); }, resetHome: () => { page.view.home = ORIGIN.slice(); },
@@ -60,7 +62,7 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
     orderAt, playable, moveStep, movePattern, movePlane, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
     getPageBase: () => parts.timeColor.tcBase(),
     ...createPageTact({ page, ask, parts }),
-    fluidMarkDirty: () => parts.fluid.markDirty(), markDirty2: () => { page.pane.dirty2 = true; }, request, address,
+    fluidMarkDirty: () => parts.fluid.markDirty(), markDirty2: () => { page.pane.dirty2 = true; }, request, address, touchAddress,
     clearGlide: () => { page.hand.glide = null; }, unslide, finishMoves, looseWeave: () => parts.scene.looseWeave(),
     onPlayDirFlip: (d) => {
       if (!d) return;

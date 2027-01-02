@@ -91,7 +91,8 @@ section('on the shape every corner of a mirror that one sees has the sign of its
   const names = async (P, sig, bad, tally) => {
     const want = featuresOf(makeModel(sig)).filter((x) => x.kind === 'corner' || x.kind === 'ideal-corner');
     if (!want.length) return;
-    const read = async (cutting) => { await P.evaluate((on) => window.orbiflow.setDecompose(on), cutting); await waitFrames(P, 3); return P.evaluate(() => {
+    // (once it stands: a shape that makes room for the key "Unfold!" goes from there to its place as the scissors come and the key goes, in 0.4 s, since Thu 31 Dec 2026, and on the phone's lower stage its lowest name is cut in the first tenth of a second)
+    const read = async (cutting) => { await P.evaluate((on) => window.orbiflow.setDecompose(on), cutting); await waitFrames(P, 3); await P.waitForFunction(() => !window.orbiflow.stage.loopState(performance.now()).dirty, null, { timeout: 8000 }).catch(() => null); return P.evaluate(() => {
       const S = window.orbiflow.stage, c = S.canvas, o = document.createElement('canvas'), g = o.getContext('2d', { willReadFrequently: true });
       S.expose({ ...S.view });
       const box = c.getBoundingClientRect(), k = c.width / box.width;
