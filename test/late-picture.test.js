@@ -125,6 +125,48 @@ test('and in WebKit, which begins a frame as soon as the page is through and giv
   });
 });
 
+test('there a picture goes by the draw before it too, where that held it, and by the beat between the two: a program linked in the one, a turn of the queue\'s own behind the other', () => {
+  // (on a monitor alone: sixty pictures, one behind which something goes on, and forty more. A turn of its own the queue takes by a timer, at any moment: loop.js, soon)
+  const after = (hz, { draw = 2, made = false, turn = 0 }) => {
+    const mon = createSyncMonitor({ targetHz: 60, late: true, maxClockHz: 120, slowScreens: false }), P = 1000 / hz, div = hz / 60;
+    const beat = (t, over) => { mon.clock(t); if (over) mon.overlap(t, ...over); mon.handed(t, 3, 0.1); };
+    let t = 1000;
+    for (let n = 0, next = P; n < 101; n++) {
+      const isIt = n === 60, long = isIt ? draw : 2, until = t + 3 + long;
+      if (isIt && made) mon.made('compiled', t + 4);
+      mon.ended(mon.frame('pattern', t, hz, div), until, () => 'some words', t, t + 3, until);
+      const held = isIt ? Math.max(0, until + turn - t - P) : 0;
+      if (div === 2) { const between = t + next + held; beat(between, held > 0 ? [0, held] : null); mon.paced(between); t = held > 0 ? between + 3.1 : between + P; next = held > 0 ? 2 * P - 3.1 : P; } else t += P + held;
+      beat(t, div === 1 && held > 0 ? [held, 0] : null);
+    }
+    const st = mon.stats(), b = formatSkipEventsBatch(st.events, st.slowFrames, '', 0, 0, () => {}, {});
+    return { n: st.skips, by: b.skipBreakdown, cause: b.skipEvents[0].cause };
+  };
+  for (const [what, hz, it, want] of [['a draw of 30 ms with a program linked in it', 60, { draw: 30, made: true }, 'shaderCompile'], ['a draw of 30 ms', 60, { draw: 30 }, 'cpuJs'], ['a turn of 22 ms', 120, { turn: 22 }, 'cpuJs']]) {
+    const got = after(hz, it);
+    assert.ok(got.n > 0 && got.by[want] === got.n, `${what}: ${got.n} skips, ${JSON.stringify(got.by)}: ${got.cause}`);
+  }
+  assert.match(after(120, { turn: 22 }).cause, /a beat [\d.]+ ms in deferred by the pacer, overlap with prior draw 0\.0 ms, queue 18\.7 ms/);
+});
+
+test('what a picture said of itself stays said: a report that comes seconds after the loss has it, however many beats were held since', () => {
+  // (where every draw takes 9 ms WebKit begins each second beat late at 120 Hz, and the loop tells of each. Nobody asks between the loss and the report where the line at the top is put away)
+  for (const asked of [true, false]) {
+    const mon = createSyncMonitor({ targetHz: 60, late: true, maxClockHz: 120, slowScreens: false }), H = 1000 / 120, said = () => mon.stats().events.map((e) => e.ownMs);
+    let t = 1000;
+    for (let n = 0; n < 300; n++) {
+      const held = n === 100 ? 30 : 0;
+      mon.clock(t); mon.handed(t, 3, 0.1); mon.ended(mon.frame('pattern', t, 120, 2), t + 12, () => '', t, t + 3, t + 12);
+      const between = t + 12.1;
+      mon.clock(between); mon.overlap(between, 3.7, 0); mon.handed(between, 3, 0.1); mon.paced(between);
+      t += 2 * H + held;
+      if (held) mon.overlap(t, 0, held);
+      if (asked && n === 101) assert.deepEqual(said(), [30], 'as it is told');
+    }
+    assert.deepEqual(said(), [30], `three seconds later${asked ? '' : ', for the first time'}`);
+  }
+});
+
 test('a loss whose picture the loop did not time keeps the bucket that it had', () => {
   const mon = createSyncMonitor({ targetHz: 60, late: false });
   let t = 1000;

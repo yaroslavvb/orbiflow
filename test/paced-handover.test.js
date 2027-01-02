@@ -215,6 +215,25 @@ test('native lag counts only prior draw and queue time inside the wait, excludin
   assert.deepEqual(times, [[100, 0, 0], [108, 11, 9, 4, 3], [124, 12, 12, 0, 0]]);
 });
 
+test('a picture of another loop than the page\'s own is timed as well, and the frame that waits for it says so: the Swirls and Draw at rest', t => {
+  const b = browser(t), times = [], ended = [];
+  let end = null;
+  const loop = createFrameLoop({
+    onHandoverEvent: (...args) => times.push(args), onClockEvent() {}, onFrameEnd: (...args) => ended.push(args), now: () => performance.now(),
+    createFrameEndClock: (fn) => ({ arm(n) { end = () => fn(n, performance.now()); }, after() {}, close() {} }), beforeFrame: () => ({ run: true }),
+  });
+  let n = 0, id = 0;
+  const swirls = ts => { b.advance(ts === 116 ? 12 : 2); loop.armFrameEnd(n++, ts); b.advance(1); id = requestFrame(swirls); };
+  id = requestFrame(swirls);
+  for (const [ts, lag] of [[100, 1], [108, 0], [116, 0], [124, 5], [132, 0]]) { b.beat(ts, lag); b.drain(); end(); }
+  // (and then the page's own loop again)
+  cancelFrame(id);
+  loop.request('drag'); b.beat(140); b.drain(); loop.armFrameEnd(n++, 140); end();
+  loop.close();
+  assert.deepEqual(ended, [[0, 104, 100, 101, 104], [1, 111, 108, 108, 111], [2, 129, 116, 116, 129], [3, 132, 124, 129, 132], [4, 135, 132, 132, 135], [5, 140, 140, 140, 140]], 'each with its frame, and from when to when it was drawn');
+  assert.deepEqual(times, [[100, 1, 1], [108, 0, 0], [116, 0, 0], [124, 5, 5, 5, 0], [132, 0, 0], [140, 0, 0]], 'the long one was at work for 5 ms of the next');
+});
+
 test('in WebKit, where a frame has the time at which it began, what held it is told from when it was due: a beat after the one before, or after the page had asked for it', t => {
   const b = browser(t), times = [], was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { value: { vendor: 'Apple Computer, Inc.', userAgent: '' }, configurable: true });

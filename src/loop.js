@@ -13,6 +13,7 @@ import {
   onPress,
   askAtOnce,
   isFrameHandoverPending,
+  lastWork,
 } from './ahead.js';
 import { createFrameEndClock as defaultCreateFrameEndClock, defaultMaxClockHz } from './vsync.js';
 import { begunLate } from './rhythm.js';
@@ -96,9 +97,11 @@ export function createFrameLoop(initialOpts = {}) {
   let expiredSlots = 0;
   // Only time work we ran. Neither waiting for a posted task nor a GPU
   // result arriving later establishes that JavaScript was busy.
-  let drawT = -1, drawStart = 0, drawEnd = 0, drainStart = 0, drainEnd = 0;
+  let drawT = -1, drawStart = 0, drawEnd = 0, drainStart = 0, drainEnd = 0, toldT = -1;      // (toldT: the frame of the picture that was told of last, whoever drew it)
   let beatT = 0, beatWas = 0, beatRested = 0;            // (the newest beat of the browser's frame clock, the one before it, and how long no loop of the page had waited for the newest when it was asked for)
   const overlap = (start, end, t, until) => Math.max(0, Math.min(end, until) - Math.max(start, t));
+  /** The frame of time `t` may have been another loop's: the Swirls and Draw at rest have their own, and Zip it up. Theirs are timed as this one's. */
+  function takeTimes(t) { const w = lastWork(); if (w.t === t && t !== drawT) { drawT = t; drawStart = w.from; drawEnd = w.to; } }
   let idleSlackTimer = 0;
   let anonSlackSeq = 0;
   let slackRuns = 0;
@@ -142,6 +145,7 @@ export function createFrameLoop(initialOpts = {}) {
         // before the new one runs. Keep the later post-commit wait separate.
         const until = t + rafLagMs;
         if (until - due >= 1.5 && rafLagMs <= lateMs) {
+          takeTimes(beatWas);
           onHandoverEvent(t, lateMs, rafLagMs,
             overlap(drawStart, drawEnd, due, until), overlap(drainStart, drainEnd, due, until));
         } else onHandoverEvent(t, lateMs, rafLagMs);
@@ -158,7 +162,7 @@ export function createFrameLoop(initialOpts = {}) {
   function ensureFrameEnd() {
     if (!frameEnd) {
       frameEnd = makeFrameEnd((serial, at) => {
-        if (onFrameEnd) onFrameEnd(serial, at, drawT, drawStart, drawEnd);
+        if (onFrameEnd) { takeTimes(toldT); onFrameEnd(serial, at, drawT, drawStart, drawEnd); }
       });
     }
     return frameEnd;
@@ -393,10 +397,10 @@ export function createFrameLoop(initialOpts = {}) {
     return true;
   }
 
-  /** A picture is told of, as the last of its drawing: arm the end-of-frame clock for frame `serial`, do what goes over with it, and flush any slack waiting for the next frame. */
-  function armFrameEnd(serial) {
+  /** A picture is told of, as the last of its drawing: arm the end-of-frame clock for frame `serial`, of time `t`, do what goes over with it, and flush any slack waiting for the next frame. */
+  function armFrameEnd(serial, t) {
     ensureFrameEnd().arm(serial);
-    toldAt = now();
+    toldAt = now(); toldT = t;
     if (!inTick) layBeside();      // (this loop's own pictures: at the end of tick)
     if (slackWaitingNextFrame && slackQueue.length > 0 && !isMultiBeatPacing()) {
       scheduleSlack();

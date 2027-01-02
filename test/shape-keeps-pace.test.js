@@ -165,6 +165,9 @@ test('every print that goes on by itself has one in each pane, and the page says
         await stops(11 + k, (i) => (i ? null : { act: 'up', x: 0.69, y: 0.58, type }));
       }
       if (missed() !== was) wrong.push(`${kind}, ${pane}${plays ? ' under Play' : ''}, ${device} at ${hz} Hz: the browser stopped, and the page says that ${missed() - was} were missed`);
+      // (and each loss of those stops says what its own picture took, whichever loop drew it: the Swirls and Draw at rest have their own. Until Fri 1 Jan 2027 theirs were laid to the script by any slow picture near them: late-picture.js)
+      const { events } = world.window.orbiflow.sync.get(), untimed = events.filter((e) => !(e.ownMs >= 0));
+      if (!events.length || untimed.length) wrong.push(`${kind}, ${pane}${plays ? ' under Play' : ''}, ${device} at ${hz} Hz: ${untimed.length} of ${events.length} losses do not say what their picture took`);
       closePage();
     }
   }

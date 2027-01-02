@@ -10,7 +10,7 @@
 // A picture that is in time costs three of these numbers, and no object. What they come to is worked out where a loss is told, and
 // whose it was in skip-log-format.js (CAUSE_RULE).
 
-const LATE = 64, MADE = 32;       // so many late frames are remembered, and so many things made for the card
+const MADE = 32;                  // so many things made for the card are remembered
 export const AROUND = 30;         // pictures, half a second: by those before a late one and after it is the card's usual line told (under a finger his phone's stands at 31 ms, and else at half of that)
 
 const lastOf = (size) => {
@@ -26,7 +26,7 @@ export const overlapWords = ({ draw, queue }) => `overlap with prior draw ${draw
 export function createLatePictures({ ring, tRaf, work, takenAt, has }) {
   const drawnAt = new Float64Array(ring), from = new Float64Array(ring), to = new Float64Array(ring);
   const lineAt = new Float64Array(ring), lineMs = new Float64Array(ring);
-  const lateAt = new Float64Array(LATE), lateDraw = new Float64Array(LATE), lateQueue = new Float64Array(LATE);
+  const lateAt = new Float64Array(ring), lateDraw = new Float64Array(ring), lateQueue = new Float64Array(ring);      // (as many held beats as pictures: where every draw takes 9 ms WebKit begins each second beat late)
   const makes = { compiled: lastOf(MADE), fboAlloc: lastOf(MADE) };
   let lates = 0;
 
@@ -40,7 +40,7 @@ export function createLatePictures({ ring, tRaf, work, takenAt, has }) {
   }
 
   /** As the frame of time `t` was due, the draw before it was at work for another `draw` ms and the page's queue for `queue`. */
-  function overlap(t, draw, queue) { const k = lates++ % LATE; lateAt[k] = t; lateDraw[k] = draw; lateQueue[k] = queue; }
+  function overlap(t, draw, queue) { const k = lates++ % ring; lateAt[k] = t; lateDraw[k] = draw; lateQueue[k] = queue; }
   function overlapOf(t) {
     const k = t > 0 ? lateAt.indexOf(t) : -1;
     return k < 0 ? null : { draw: lateDraw[k], queue: lateQueue[k] };

@@ -857,7 +857,7 @@ export function createPageMeter(deps) {
     if (syncMon.holding()) { const pace = { ...paceOpts }; syncMon.inTurn(() => timeFrame(stream, t, pace)); }
     else timeFrame(stream, t, paceOpts);
     // (the last of all: the line goes over with this picture, loop.js, withPicture)
-    if (isFirst) loop.armFrameEnd(sn);
+    if (isFirst) loop.armFrameEnd(sn, t);
   }
   function timeFrame(stream, t, pace) {
     const r = latencyMeter.frame(stream, t, pace);

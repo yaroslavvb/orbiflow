@@ -499,7 +499,7 @@ function sanitizePresentation(p) {
  * `onsetPictures`, `freezePictures`, `coveredPictures` and `missedPictures` are what no count of skips holds, and `pictureMs` is the time that
  * a picture has on that screen, 16.67 on one of 60 or 120 Hz (since 24 Dec 2026: formatUncounted in the same file).
  * `popRule` is what `pops` counts, as `skipRule` is for the skips (popRuleOf in stats-episodes.js says the two), and `causeRule`
- * how `skipBreakdown` lays the skips to their causes: 2, since 31 Dec 2026, by each late picture's own numbers, where an episode
+ * how `skipBreakdown` lays the skips to their causes: 2, since January 2027, by each late picture's own numbers, where an episode
  * without it gave the script every loss that had a slow frame near it (CAUSE_RULE in the same file).
  */
 function sanitizeSkipAccount(raw, diagRaw = {}) {
@@ -1574,7 +1574,7 @@ function normalizeSingleEpisode(raw, ctx = {}) {
   const firstInteractionMs = parseNullableMs(rawFirstInt, 86400000);
   const rawTabRet = diagRaw.tabReturnMs ?? raw.tabReturnMs;
   const tabReturnMs = parseNullableMs(rawTabRet, 86400000);
-  // (how long a press of a tab, of a key of the bar or of a surface held the page, since 31 Dec 2026: the longest click's own time, and the longest time from a press to the first picture that shows what it asked for)
+  // (how long a press of a tab, of a key of the bar or of a surface held the page, since January 2027: the longest click's own time, and the longest time from a press to the first picture that shows what it asked for)
   const pressMs = parseNullableMs(diagRaw.pressMs, 60000), pressToPictureMs = parseNullableMs(diagRaw.pressToPictureMs, 60000);
 
   // Versioned telemetry fields (E1/E2/E3 tolerant migration support; stored inside diagnostics_json

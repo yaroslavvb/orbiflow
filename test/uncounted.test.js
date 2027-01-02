@@ -231,6 +231,7 @@ test('what stood for a reason was not missed: a tab that was changed, a page out
     assert.equal(play(stop(say, before)), 0, tell);
     assert.equal(play((o) => { stands(o); stop(say, before)(o); }), 1, `one that nobody asked for, and then ${tell}`);
   }
+  assert.equal(play((o) => { o.wait(80); stands(o); }), 1, 'and where the painter has nothing to draw as the browser is back, that beat is the one that nobody asked for, and not the stop before it');
   // (its loops all rest though it goes on: that is told as it comes back, a computer that slept is not)
   assert.equal(play(({ mon, sleep }) => { mon.rest('surface', true); sleep(500 - T2); }), 29);
   assert.equal(play(({ mon, wait }) => { mon.rest('surface', true); wait(500 - T2); }), 0, 'a browser that was asked, and gave no frame in all that time');

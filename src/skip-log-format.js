@@ -804,7 +804,7 @@ const UNCOUNTED = ['onsetPictures', 'freezePictures', 'coveredPictures', 'missed
  * in it as the worst of them and one by one: a week's freezes were 5,500 pictures, and no total had them.)
  *   onsetPictures     lost among the first pictures of its motions (`onsetSkips` is how many of those came late)
  *   freezePictures    lost in its stops of more than a second
- *   coveredPictures   not drawn for a window that another one covered: nobody lost those (covered-clock.js). Until Thu 31 Dec 2026 they stood in
+ *   coveredPictures   not drawn for a window that another one covered: nobody lost those (covered-clock.js). In the builds of 2026 they stood in
  *                     `lostPictures` where the window came free again within a second, so a build of before is set beside a newer one by the two added up
  *   missedPictures    of a print that goes on by itself, those that nobody asked for: its pane stood in a sixtieth of a second, and nothing said why (vsync.js, owes)
  *   pictureMs         the time that a picture has: a sixtieth of a second, or what the screen can do (clock-rate.js)
@@ -826,7 +826,7 @@ export function formatUncounted(st, before = null) {
 }
 
 /**
- * How the skips of `skipBreakdown` are laid to their causes. 2, since Thu 31 Dec 2026: by the late picture's own numbers, where the monitor has them (late-picture.js).
+ * How the skips of `skipBreakdown` are laid to their causes. 2, since January 2027: by the late picture's own numbers, where the monitor has them (late-picture.js).
  * An episode that does not say goes by the first rule, which gave the script every loss with a slow frame near it: the two are not to be set side by side.
  *   the script's   from 8 ms of the page's own work for it on, before, in and after its draw; and where its frame came late, as WebKit's does behind a draw that is too long, from half of that time on
  *   the card's     where it was behind (isBehind) as the picture was begun, or took longer than a picture's time by its own word

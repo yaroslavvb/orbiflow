@@ -1380,14 +1380,12 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   function askPictures(e) {
     if (e.isAsked) return e;
     const byFrame = classifySyncCause(e) === 'clock';
-    let own = -1;
     for (let s = e.first; s <= e.last; s++) if (acc.lostAt(s) > 0) {
       const said = pictures.ask(s, byFrame);
-      if (said.ownMs > own) own = said.ownMs;
+      if (said.ownMs > e.ownMs) e.ownMs = said.ownMs;
       if (said.lineMs >= e.gpuQueueMs) { e.gpuQueueMs = said.lineMs; e.usualQueueMs = said.usualMs; }
       e.compiled ||= said.compiled; e.fboAlloc ||= said.fboAlloc;
     }
-    if (own >= 0) e.ownMs = own;
     e.isAsked = serial > e.last + AROUND;
     describe(e);
     return e;

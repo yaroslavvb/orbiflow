@@ -530,26 +530,35 @@ can have a timer without provenance, including zero for a missing reading.
 
 ### Whose a loss was, and what no count of skips holds
 
-Since 31 Dec 2026 an episode has `diagnostics.causeRule` 2: `skipBreakdown` goes by the
-late picture's own numbers. `cpuJs` is a loss with 8 ms and more of the page's own work
-for that picture, before, in and after its draw (the event's `jsMs`, until then that of
-the picture in which the loss was told). `gpuBackpressure` is one where the card's line
-was longer than usual there by half a picture's time. One that was handed over in time
-and shown late is `unknown`, and so is every one in the last second before an Android
+An episode with `diagnostics.causeRule` 2 (the page's builds from January 2027 on) lays its
+losses in `skipBreakdown` by the late picture's own numbers. `cpuJs` is a loss with 8 ms and
+more of the page's own work for that picture, before, in and after its draw (the event's
+`jsMs`, until then that of the picture in which the loss was told). Where the picture was late
+because its frame came late, as WebKit's does behind a draw that is too long, only what held
+that frame is the script's, from half of the time on that it came late by.
+`gpuBackpressure` is one where the card's line was longer than usual there by half a
+picture's time, or that the card itself says it was late with. One that was handed over in
+time and shown late is `unknown`, and so is every one in the last second before an Android
 phone put the page away, for it slows a page down before it says so: its `cause` begins
-`as the page was put away`. An episode without the field gave `cpuJs` every loss that
-had a slow frame within two frames of it: never set the buckets of the two side by side.
-An event whose script began late says in its `cause` what held it, `overlap with prior
-draw … ms, queue … ms`: the picture before it, and the page's own queue.
+`as the page was put away`. An episode without the field gave `cpuJs` every loss that had a
+slow frame within two frames of it: never set the buckets of the two side by side. The
+reports that span both add them up. An event whose script or frame began late says in its
+`cause` what held it, `overlap with prior draw … ms, queue … ms`: the picture before it, and
+the page's own queue.
 
 These are in `diagnostics` too, and in no count of skips. `missedPictures` are those of
 a print that goes on by itself that nobody asked for: its pane stood in a sixtieth of a
-second, and nothing said why. `coveredPictures` has, since that day, the beats of a
-covered window that came free again, which had been in `lostPictures`: compare a build of
-before with a newer one by the two added up. `pressMs` and `pressToPictureMs` are the
-longest press of a tab, of a key of the bar or of a surface in the catalog: the click's
+second, and nothing said why. In an episode that has that number `coveredPictures` has also
+the beats of a covered window that came free again, which had been in `lostPictures`: compare
+a build of before with a newer one by the two added up. `pressMs` and `pressToPictureMs` are
+the longest press of a tab, of a key of the bar or of a surface in the catalog: the click's
 own time in the page, where the browser tells it (Event Timing, from 16 ms on), and the
 time from the press to the first picture drawn after it in the pane then in front.
+
+A collector of before these fields takes such an episode and drops them (`missedPictures`
+stands in the notes all the same), and this one takes an episode without them as it did. So
+the collector goes out first, or what is stored in between has the new buckets and no word
+of their rule.
 
 ## Drag timing and hidden exits on compact reads
 
