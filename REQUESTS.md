@@ -38965,15 +38965,15 @@ His answer to the question under "Drawn flat, worn anywhere" (the entry of 00:10
 
 **The class.** A print, so every surface, chart, the Surface, Unfold and both themes, and every Length and Twist.
 
-**Built** ([`src/triskele.js`](src/triskele.js); `test/triskele.test.js`): golden eyes, blue arms that wind out of them and meet, and orange leaves between. Where a surface has mirrors, an eye on one has straight arms. The page calls it Triskele, for the Scrolls are another print; its id is `triskele`. It stands in the long list, after the Pinwheels.
+**Built** ([`src/triskele.js`](src/triskele.js); `test/triskele.test.js`): ivory eyes, blue arms that wind out of them and meet, and orange leaves between. Where a surface has mirrors, an eye on one has straight arms. The page calls it Triskele, for the Scrolls are another print; its id is `triskele`. It stands in the long list, after the Pinwheels.
 
 **Not the study's engine.** There one map of the whole surface was found by averaging. Here each eye lays its own cell: a logarithmic spiral with six arms stays one with five or seven, so nothing has to be averaged. An eye asks for its next neighbors alone, in 7 ms in the middle of the steps of a slider. What the page shows is the same pattern, not the same picture, as the study's.
 
 **On 143 of the 146 surfaces of Mini's list.** Not on `1`, `ff` and `22f`, whose cells run out for ever. In a funnel the pattern ends at the cuff.
 
-**Mended beside it.** The Pinwheels moved under a Cut on `2345` (a browser check failed on main for it): their discs made room at the cuffs for badges that are not there.
+**Mended beside it.** The Pinwheels moved under a Cut on `2345` (a browser check failed on main for it): their blades began at a frame that a Cut turns, and their discs made room at the cuffs for badges that are not there.
 
-**A second reader**, who had built none of it, found six faults in Node. All are mended. The two that counted: the picture was gone at long Lengths (`2223` from 2.3), which the first test passed over, for it asked nothing of an empty picture; and the shape that was seen first had a say in which points are eyes.
+**A second reader**, who had built none of it, found six faults in Node. All are mended. The browser check then found a seventh: the eyes were golden, and the yellow that marks a chosen point was not seen on them. The two that counted: the picture was gone at long Lengths (`2223` from 2.3), which the first test passed over, for it asked nothing of an empty picture; and the shape that was seen first had a say in which points are eyes.
 
 **How it was checked.**
 

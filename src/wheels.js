@@ -116,6 +116,24 @@ function badgesListed(model, feats) {
   return out;
 }
 
+/**
+ * Where the first blade of a badge begins: an angle in its frame, or a part of a cusp's turn. Its frame goes by how the surface is cut,
+ * and until Sat 2 Jan 2027 every badge of 2345 turned at a Cut. So it goes by the points about it, each with a say that fades with its
+ * distance and is another for each feature: a mean of their directions, taken round the n-th part of a turn that is the badge's own.
+ */
+function phaseOf(model, b) {
+  if (b.kind !== 'cone' && b.kind !== 'cusp') return 0;
+  const near = b.near || playableNearH(model, posOf(b.home), b.kind === 'cusp' ? 1.6 : 1.8), back = inv(b.home);
+  let x = 0, y = 0;
+  for (const c of near ? [...near.cones.map((c) => [c.f, c.p]), ...near.corners.map((c) => [-1 - c.k, c.p])] : []) {
+    const q = apply(back, c[1]), up = 1 / (q[1] + q[2]), d = Math.hypot(q[0], q[1]);
+    if (b.kind === 'cone' && d < 1e-5) continue;
+    const a = b.kind === 'cusp' ? (2 * Math.PI * q[0]) * up : b.order * Math.atan2(q[1], q[0]), w = (b.kind === 'cusp' ? up ** 4 : Math.exp(-4 * Math.acosh(Math.max(1, q[2])))) * (1 + 0.37 * Math.abs(c[0]));
+    x += w * Math.cos(a); y += w * Math.sin(a);
+  }
+  return x || y ? Math.atan2(y, x) / (b.kind === 'cusp' ? 2 * Math.PI : b.order) : 0;
+}
+
 /** On a surface of pairs of pants: its points, and the middles of those hexagons that have at most one. */
 function badgesOfPants(model, feats) {
   const { st, geo } = model, out = [], world = (y, F) => mul(geo.M[y], F);
@@ -217,6 +235,7 @@ function badgesOfPants(model, feats) {
     out.push(...added);
   }
   for (const b of out) b.reach = isIdeal(b) ? b.reach - 0.02 : ROOM * b.reach;
+  for (const b of out) b.phase = phaseOf(model, b);
   return out;
 }
 
@@ -245,12 +264,12 @@ const fillOf = (sides, [light, flip], reach, h) => {
   const got = curveFill(sides, light, flip);
   return got && Object.assign(got, { reach, h });
 };
-function wheel(kind, { kind: what, order, at, reach: R }) {
+function wheel(kind, { kind: what, order, at, reach: R, phase = 0 }) {
   const on = (r, a) => apply(at, polar[kind](r, a)), isStar = what === 'corner', tau = 2 * Math.PI, w = tau / order;
   const inks = isStar ? [WHEEL_INKS.none, WHEEL_INKS.none] : [WHEEL_INKS.right, WHEEL_INKS.left], light = inks.map((x) => x[0]), deep = inks.map((x) => x[1]);
   const more = kind === 'S' ? 2 : 1, fine = (order > 24 ? 2 : order > 9 ? 4 : order > 4 ? 6 : 8) * more, hub = HUB * R, lean = isStar ? 0 : -LEAN * w, h = 0.16 * R;
   // (a corner's first mirror is its axis: its deep rays lie on one sort of mirror and its light ones on the other)
-  const first = isStar ? -w / 4 : 0;
+  const first = isStar ? -w / 4 : phase;
   const turned = (r, a) => on(r, a + lean * (r / R) ** 2), sides = [], blades = [];
   for (let k = 0; k < order; k++) {
     const a = first + k * w, b = a + w / 2, c = a + w;
@@ -271,7 +290,7 @@ function wheel(kind, { kind: what, order, at, reach: R }) {
   ];
 }
 /** One turn of a cusp, or of a corner at infinity, in the frame on its horocycle of length 1 with the cusp on its right. */
-function comb({ kind: what, reach: R }) {
+function comb({ kind: what, reach: R, phase = 0 }) {
   const isStar = what === 'horn', inks = isStar ? [WHEEL_INKS.none, WHEEL_INKS.none] : [WHEEL_INKS.right, WHEEL_INKS.left], light = inks.map((x) => x[0]), deep = inks.map((x) => x[1]);
   const pt = (u, b) => { const Y = Math.exp(-b), q = u * u + Y * Y; return [u / Y, (1 - q) / (2 * Y), (1 + q) / (2 * Y)]; };
   const low = R - HORN, lean = isStar ? 0 : -0.5 * LEAN, edge = (u) => (b) => pt(u + lean * (b - R), b), side = (u, down) => { const at = edge(u); return { len: steps(20), at: (t) => at(down ? R + (low - R) * t : low + (R - low) * t) }; };
@@ -281,7 +300,7 @@ function comb({ kind: what, reach: R }) {
   const N = 16, rim = Array.from({ length: N + 1 }, (_, k) => pt(k / N - 0.5, R));
   return [
     band(-0.502, 0.502, light),
-    ...(isStar ? [band(-0.125, 0.125, deep), band(0.375, 0.5, deep), band(-0.5, -0.375, deep)] : [band(-0.25, 0.25, deep)]),
+    ...(isStar ? [band(-0.125, 0.125, deep), band(0.375, 0.5, deep), band(-0.5, -0.375, deep)] : [band(phase - 0.25, phase + 0.25, deep)]),
     Object.assign(rim, { open: true, ...RIM, color: deep[0], flipColor: deep[1], h: Math.exp(R) / N, i0: 0, prev: pt(-0.5 - 1 / N, R), next: pt(0.5 + 1 / N, R) }),
   ];
 }

@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { I3, det, dist, horoDist, mdot, mul, posOf } from '../src/hyp.js';
+import { I3, apply, det, dist, horoDist, mdot, mul, posOf } from '../src/hyp.js';
 import { doCut, featuresOf, makeModel, parseSignature, piecesOf, refresh, setLen, setTw } from '../src/model.js';
-import { scene } from '../src/pattern.js';
+import { playableNearH, scene } from '../src/pattern.js';
 import { collarTiers } from '../src/paint-2d.js';
 import { entryOf, isStrands, poorOnFrieze } from '../src/print-kinds.js';
 import { noPrintOn } from '../src/print-on.js';
@@ -133,9 +133,19 @@ test('the page knows the print: its family, its name, where it is listed', () =>
   assert.equal(printOf(modelOf('632'), null, 'wheels').length, 3);
 });
 
+/** How far off the nearest copy of each other feature is from where the first blade of a badge begins, on the rim of a disc of 1. */
+const turnOf = (m, b) => {
+  if (b.kind !== 'cone') return [];
+  const { cones } = playableNearH(m, posOf(b.home), 2.2), best = new Map();
+  for (let k = 0; k < b.order; k++) {
+    const a = b.phase + (2 * Math.PI * k) / b.order, p = apply(b.home, [Math.sinh(1) * Math.cos(a), Math.sinh(1) * Math.sin(a), Math.cosh(1)]);
+    for (const c of cones) best.set(c.f, Math.min(best.get(c.f) ?? 99, dist(p, c.p)));
+  }
+  return [...best].map(([f, d]) => [`${b.key} to f${f}`, d]);
+};
 test('a Cut moves nothing of it where all of it stands on points of the surface', () => {
   for (const sig of ['2345', '3333', '22222', '223i']) {
-    const m = modelOf(sig), look = () => Object.fromEntries(badgesOf(m).filter((b) => b.key[0] === 'f').map((b) => [b.key, b.reach])), before = look();
+    const m = modelOf(sig), look = () => Object.fromEntries(badgesOf(m).filter((b) => b.key[0] === 'f').flatMap((b) => [[b.key, b.reach], ...turnOf(m, b)])), before = look();
     const was = m.st, { ends } = piecesOf(m).find((p) => p.ends.length >= 4);
     doCut(m, ends[0], ends[2]); refresh(m);
     const after = look();

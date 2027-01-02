@@ -1,4 +1,4 @@
-// triskele.js — the print that the page calls Triskele: blue arms that wind out of golden eyes and meet by threes, and an
+// triskele.js — the print that the page calls Triskele: blue arms that wind out of ivory eyes and meet by threes, and an
 // orange leaf turning between each pair of eyes. His word of Sat 2 Jan 2027, "Build Triskele scroll", of the patterns that were
 // drawn for wallpaper and carried to other surfaces (pattern-transfer/, after Montag, Reinhardt and Richter-Gebert, arXiv 2507.07569).
 //
@@ -22,8 +22,8 @@ import { HORN, curveFill, shapeKey } from './hyp-pieces.js';
 import { badgesOf } from './wheels.js';
 import { featuresOf } from './model.js';
 
-/** The arms, the leaves and the eyes. The same by day and by night, and in a mirror image, for its arms say what it is. */
-export const TRISKELE_INKS = Object.freeze({ arm: '#3D74B8', leaf: '#DF7233', eye: '#EDB23A' });
+/** The arms, the leaves and the eyes. The same by day and by night, and in a mirror image, for its arms say what it is. (The eyes were golden first, and the yellow that marks a chosen point was not seen on them.) */
+export const TRISKELE_INKS = Object.freeze({ arm: '#3D74B8', leaf: '#DF7233', eye: '#EFE6CF' });
 
 // ---- the pattern in the plane, where eyes are 1 apart, an eye stands at 0 and the next one at (1, 0)
 
