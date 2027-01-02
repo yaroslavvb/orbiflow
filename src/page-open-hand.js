@@ -306,11 +306,13 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   function stand() { if (!print().hand && !isLed()) standAbout(); }
   /**
    * An assignment that is put on or taken off, and another print, may have another copy of the tile lie open. That one is in the middle then, and what a hand has done comes after it, as in a page that is opened so. (At the end the Pattern
-   * stays as he sees it)
+   * stays as he sees it.) Or the other side of the figure: the Swirls, the Scrolls and Draw lie open on its front alone (torus-print.js, seesBack), and by the key Unfold opens in the Quotient, on the side that he sees. Then the Pattern is stood
+   * for that one at the end as well, for it is another picture there anyway, with its drawing in the middle
    */
   function keepMiddle() {
-    if (!led || !told || led.alike === print().alike) return;
-    if (told.tile === 1 || !isLed()) { led = null; return; }
+    const isOther = !!told && !isShut(told) && print().takeSide();
+    if (!isOther && (!led || !told || led.alike === print().alike)) return;
+    if (!isOther && (told.tile === 1 || !isLed())) { led = null; return; }
     const had = home ? null : part();
     if (print().hand) homeNow();
     standAbout();

@@ -4,7 +4,7 @@
 // after doing the cut, things are symmetric." At 14:07, of oo: "I kind of like the ending position where things are symmetrical so the black line, the equator, ends up directly in the center."
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSheet as sheetOn } from './_open-hand-helpers.js';
+import { drag, openSheet as sheetOn } from './_open-hand-helpers.js';
 import { CELL, opening } from './_open-helpers.js';
 import { standing } from '../src/gl3-printed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
@@ -259,6 +259,23 @@ test('under Time + Color the copy that is open from behind ends in the middle as
     for (const next of first ? [other, ''] : [law, other]) { put(S.m, next); S.wake(); S.frames(3, S.wake); ends(next || 'without'); }
     S.page.print.kind = 'quotient'; S.print.reset('paint', 1); S.wake(); S.frames(3, S.wake); ends('in the Quotient');
     shutAway(S); assert.ok(standsAsItOpens(S.m) && viewToken(S.m) === viewToken(home), `${name}: and shut it is home`);
+  }
+});
+
+// (By the key Unfold opens in the Quotient, and of ooo, 2222 and their like, which stand with their ink toward the eye, mostly on the back. The cut went through the drawing as he took the Swirls or Draw there: three to nine pieces, and a bare middle. Found by the last reader, Sat 2 Jan 2027)
+test('the Swirls and Draw, taken while the back lies open, have the front open from there on, with its tile in the middle, at the end too and where a hand has slid it; and the print of before leaves it so', () => {
+  for (const name of ['ooo', 'oo', '222222', '3333', '2222']) for (const kind of ['clocks', 'draw']) for (const [says, at] of [['folded', { t: 0.6, tile: 0 }], ['the tile', { tile: 0.5 }], ['nearly the end', { tile: 0.95 }], ['the end', { tile: 0.5, ends: true }], ['slid', { tile: 0.5, slides: true }]]) {
+    const S = sheetOn(name, { kind: 'quotient', eye: BACK, ...at }), is = `${name}, ${kind}, ${says}`, take = (print) => { S.page.print.kind = print; S.print.reset(at.ends ? 'tiled' : 'paint', 1); S.wake(); S.frames(4, S.wake); };
+    assert.ok(S.told.shape.behind, is);
+    if (at.slides) { drag(S, [600, 400], [640, 420]); S.frames(30); }
+    if (at.ends) { S.toEnd(); S.frames(3, S.wake); }
+    const before = S.print.hand?.by;
+    take(kind);
+    if (at.ends) { assert.ok(standsAsItOpens(S.m, 0.05), `${is}: the Pattern is home, where the drawing is in the middle, or as near to that as the tile's middle is`); S.way(0, 0.5); S.frames(2, S.wake); }
+    assert.equal(S.told.shape.behind, false, is);
+    if (at.slides) assert.ok(before && S.print.hand?.by.every((v, i) => Math.abs(v - before[i]) < 1e-9), `${is}: what the hand did stays`);
+    else if (at.tile) { const [{ far }] = along(S, LAST); assert.ok(far < 1e-6, `${is}: it ends ${far.toFixed(3)} aside`); }
+    take('quotient'); assert.equal(S.told.shape.behind, false, `${is}: and back in the Quotient`);
   }
 });
 

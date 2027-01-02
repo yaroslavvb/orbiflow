@@ -394,9 +394,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /**
    * Is it the back that is to open, or that lies open? (It is asked by many, the address among them, and changes nothing.) Of a print that is one drawing at one place of a copy, for which the page has the figure stand with that toward the
-   * eye (page-draw3.js, standToInk), the front opens, wherever one looks from: the drawing stays whole, in the middle of the tile. With Unfold away the eye has it there too, for a press opens the figure in the Quotient
+   * eye (page-draw3.js, standToInk), the front opens, wherever one looks from: the drawing stays whole, in the middle of the tile. With Unfold away the eye has it there too, for a press opens the figure in the Quotient; and where such a
+   * print is taken then, with the back open, the front is the one that lies open from there on (page-open-hand.js, keepMiddle)
    */
-  const seesBack = () => (isShut() ? sideTold ?? (!(unfolds() && usesScrollLayout(page.print.kind) && !plain()) && before() < 0) : behind);
+  const isDrawing = () => unfolds() && usesScrollLayout(page.print.kind) && !plain(), seesBack = () => (isShut() ? sideTold ?? (!isDrawing() && before() < 0) : behind && !isDrawing());
   /** Is another side to open than the one that was taken last? (page-stage.js) That one is to be made then (page-print.js, makeOpening). */
   const looksRound = () => seesBack() !== behind;
   /** The side that the eye sees is the one to open from now on. → was it the other one? */
