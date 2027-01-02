@@ -5,6 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cardIsBusy, createMet, createPace, createTurns, drawFirst, forgetTurns, nameOfTexts, thePace, turnsOf } from '../src/first-draw.js';
+import { createGpuFrameMonitor, onMade } from '../src/gpu-monitor.js';
+import { onSmallPicture } from '../src/programs-ahead.js';
 import { createShaderCompileManager } from '../src/shader-compile.js';
 import { createZoomRuntime } from '../src/fluid-zoom-runtime.js';
 import { createMockGl } from './_gl-mock.js';
@@ -495,4 +497,17 @@ test('nor does a window of finer ink that is let go', () => {
   rt.dispose();
   for (let n = 0; n < 9; n++) { card.through = true; turnsOf(gl).busy(); }
   assert.deepEqual([drawn, deleted.size], [['first'], 3]);
+});
+
+test('of a first draw the page\'s meter hears that a program was made, and nothing of the few px that it draws into; of a target that a painter makes it hears as before', () => {
+  // (what held a lost picture goes by that: late-picture.js. At the first press of the Surface's tab a release's 508 losses of 959 on a phone were laid to targets, and there were none but these: Sat 2 Jan 2027)
+  const { gl } = slowCard(), told = [], heard = () => told.splice(0), mon = createGpuFrameMonitor(gl), into = { internal: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE };
+  onMade((what) => told.push(what));
+  try {
+    drawFirst(gl, null, { prog: {} }, { into }); assert.deepEqual(heard(), ['compiled']);
+    drawFirst(gl, null, { prog: {} }, { into: null }); assert.deepEqual(heard(), ['compiled'], 'into the canvas too');
+    onSmallPicture(gl, () => { gl.createFramebuffer(); }); assert.deepEqual(heard(), ['compiled'], 'and by a painter\'s own way, whatever it takes for it');
+    assert.throws(() => onSmallPicture(gl, () => { throw new Error('no such program'); })); heard();
+    gl.createFramebuffer(); assert.deepEqual(heard(), ['fboAlloc'], 'also after one that failed');
+  } finally { onMade(null); mon.dispose(); }
 });

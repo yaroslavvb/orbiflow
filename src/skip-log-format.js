@@ -828,6 +828,7 @@ export function formatUncounted(st, before = null) {
 /**
  * How the skips of `skipBreakdown` are laid to their causes. 2, since January 2027: by what held the late picture's own frames, where the monitor has that (late-picture.js).
  * An episode that does not say goes by the first rule, which gave the script every loss with a slow frame near it: the two are not to be set side by side.
+ *   a program's    where one was made in the picture, or in the draw that held it up; and a target's likewise, but where the card was behind already
  *   the script's   where the page's own work, a draw or its queue, had held the frame that came late, for half of that time or more (`isHeld`: late-picture.js, ask)
  *   the card's     else where it was behind (isBehind) as the picture was begun, or took longer than a picture's time by its own word; and in WebKit where the frame had waited for it (`hasWaited`: vsync.js, waitedForCard)
  *   nobody knows   the rest, one that was handed over in time and shown late among them: not the screen's, for that is laid to the compositor of a Mac (load-context.js, screensOwn). And whatever came late in the last second before a phone put the
@@ -917,7 +918,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     // (`opts.leftAt`: when a phone put the page away)
     const leaves = opts?.leftAt - ev.at <= LEAVING_MS;
     const bucket = isScreen ? 'displayExternal' : isCadence ? 'inputCadence' : leaves || (clockOnly && !own) ? 'unknown'
-      : compiled === true ? 'shaderCompile' : fboAlloc === true ? 'fboAlloc' : isGpu ? 'gpuBackpressure'
+      : compiled === true ? 'shaderCompile' : fboAlloc === true && !(own && isBehind(ev)) ? 'fboAlloc' : isGpu ? 'gpuBackpressure'
       : own ? (ev.isHeld ? 'cpuJs' : isBehind(ev) || ev.hasWaited ? 'gpuBackpressure' : 'unknown')
       : isWork || jsMs >= 8 || slowMatch ? 'cpuJs' : jsMs < 4 && isHeldOrLate && hasMeasuredGpu ? 'gpuBackpressure' : 'unknown';
     skipBreakdown[bucket] += weight;

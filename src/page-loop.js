@@ -11,6 +11,7 @@
 //   surface.torus   55   the donut, painted with the Pattern just drawn (torus-print.js)
 
 import { loop, request } from './loop.js';
+import { begunWith } from './ahead.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { createTorusPrint } from './torus-print.js';
 import { lastExposed } from './pane-report.js';
@@ -189,7 +190,7 @@ export function createPageLoop(deps) {
       fstate.drewSurface3 = false;
       fstate.notifiedSurface3 = false;
       fstate.hasConsumedInputSeq = false;
-      meter.noteFrameLag(performance.now() - t, t);
+      meter.noteFrameLag(begunWith(t) - t, t);
       // (is there work for this frame, and of what kind: src/frame-state.js, gate)
       gateIn.t = t; gateIn.lastFrameBlurred = last.blurred; gateIn.lastFrameReproj = last.reproj;
       frameGate(gateIn, gateAsk, fstate.gate);

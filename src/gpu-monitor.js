@@ -11,6 +11,13 @@ const HOOK_STATE_PROP = '__fnGpuMonitorHooks';
 let tellMade = null;
 /** `fn(what)` hears of each program that is linked ('compiled') and each target that is made ('fboAlloc') as it is: the page's meter keeps the times (late-picture.js). */
 export const onMade = (fn) => { tellMade = fn; };
+/** Runs a program's first draw (first-draw.js), and tells the context's monitor what that is: a program made, for the driver builds it there. The few px that it draws into are no target of the page's. */
+export function asMade(gl, draw) {
+  const state = gl[HOOK_STATE_PROP], sink = state?.sink;
+  if (!sink) return draw();
+  state.sink = { ...sink, onFboAlloc() {}, onCompile() {} };
+  try { return draw(); } finally { state.sink = sink; sink.onCompile(); }
+}
 
 /** Track GPU command-queue depth across frames using a bounded ring of WebGL2 fence syncs. (`end`: how far the page's line to its card went behind each. Who asks something of that card goes by it: card-line.js. `mayLook`: another
  * look at one costs the page nothing. In WebKit it is a question itself, for which the page stands until the process that draws has come to it: 4 ms each after the press of a tab, on the mini's M4) */

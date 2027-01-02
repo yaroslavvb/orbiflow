@@ -25,6 +25,9 @@ let press = null;                 // (told of every press and lift, before the p
 const worked = { t: -1, from: 0, to: 0 };
 /** The newest frame after which the page's loops drew: its time, and from when to when they were at it, whichever of them it was. */
 export const lastWork = () => worked;
+const begun = { t: -1, from: 0 };
+/** When the page's loops began with the frame of time `t`, whichever of them was the first: what that one does is no late start of the next. (Now, where they draw inside the browser's own frame) */
+export const begunWith = (t) => (begun.t === t ? begun.from : performance.now());
 let begins = null, ends = null, begunT = -1;    // (told as the work of a picture begins, before any loop has given the card anything of it, and as all of it is done: card-line.js)
 function begin(t) { if (begins && t !== begunT) { begunT = t; try { begins(); } catch (err) { report(err); } } }
 function beat(t) { if (clock && t !== clockT) { clockT = t; clock(t, restedMs); restedMs = 0; } }
@@ -79,6 +82,7 @@ function flush() {
   const list = queue;
   queue = [];
   tellHandover(list);
+  if (list.length) { begun.t = list[0].t; begun.from = performance.now(); }
   if (list.some((e) => e.cb)) begin(list[0].t);
   const from = performance.now();
   for (let i = 0; i < list.length; i++) {

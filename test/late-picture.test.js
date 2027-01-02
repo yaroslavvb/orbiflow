@@ -72,6 +72,8 @@ test('a loss goes by its own picture, whatever stands near it', (t) => {
     // what was made for the card: in the picture that was late, not in the one in which the page heard of it
     ['a program linked in it', { draw: 12, shown: HELD, made: 'compiled' }, 'shaderCompile'],
     ['a target made in it', { draw: 12, shown: HELD, made: 'fboAlloc' }, 'fboAlloc'],
+    ['a target made in it, and the card 41 ms behind before that, where 31 is usual', { shown: HELD, line: 41, usual: 31, made: 'fboAlloc' }, 'gpuBackpressure'],
+    ['a program linked in it, and the card as far behind', { shown: HELD, line: 41, usual: 31, made: 'compiled' }, 'shaderCompile'],
     ['a program linked three pictures later', { shown: HELD, made: 'compiled', madeAfter: 3 }, 'unknown'],
     ['a target made three pictures later', { shown: HELD, made: 'fboAlloc', madeAfter: 3 }, 'unknown'],
   ]) for (const hz of [60, 120]) {

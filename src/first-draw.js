@@ -8,7 +8,7 @@
 // picture of four pixels by four that is gone after it: a little at a time, and the next when the card is through.
 
 import { nowMs } from './browser.js';
-import { createGpuFenceTracker } from './gpu-monitor.js';
+import { asMade, createGpuFenceTracker } from './gpu-monitor.js';
 import { attachTex2D, createTex2D, layDepth, setTexParams } from './gl-utils.js';
 import { metBefore, theLinks } from './card-programs.js';
 import { theLine } from './card-line.js';
@@ -33,7 +33,8 @@ const BLANKS = [
  * left as it is: each engine on a context keeps account of its own. And whoever asks may have a picture half painted, as where a
  * sphere's chart has been opened: its target is bound again after this.
  */
-export function drawFirst(gl, vao, { prog, u = {}, types = {} }, { into, blend = null, max = false, isDeep = false }) {
+export function drawFirst(gl, vao, made, way) { asMade(gl, () => drawOnce(gl, vao, made, way)); }
+function drawOnce(gl, vao, { prog, u = {}, types = {} }, { into, blend = null, max = false, isDeep = false }) {
   const textures = [], moved = [];
   // (the page's own side of the context knows what is bound: the card is not asked)
   const bound = (what) => gl.getParameter?.(what) ?? null, onto = bound(gl.FRAMEBUFFER_BINDING), corners = bound(gl.VERTEX_ARRAY_BINDING);

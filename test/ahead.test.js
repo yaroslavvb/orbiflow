@@ -11,7 +11,7 @@ const frame = (t) => { const list = waiting; waiting = []; for (const w of list)
 //  about one run in three on a loaded machine, 11 Dec 2026.)
 const task = () => new Promise((r) => setTimeout(() => setImmediate(() => setTimeout(r, 0)), 5));
 
-const { requestFrame, requestBeat, cancelFrame, setFramesAhead, framesAhead, onHandover, onClock, restedFor, isFrameHandoverPending } = await import('../src/ahead.js');
+const { begunWith, requestFrame, requestBeat, cancelFrame, setFramesAhead, framesAhead, onHandover, onClock, restedFor, isFrameHandoverPending } = await import('../src/ahead.js');
 
 test('a frame asked for through requestFrame is drawn in a task after the browser\'s frame, with that frame\'s time', async () => {
   assert.equal(framesAhead(), true);
@@ -252,4 +252,17 @@ test('onClock is told how long no loop had waited for a frame: a rest is told fr
   await task();
   assert.ok(told[3][1] >= 55, `${told[3][1]} ms`);
   onClock(null);
+});
+
+test('the page began with a frame when its first loop did, whatever that one took: no other loop of it began late for that', async (t) => {
+  // (at the first press of the Surface's tab on a phone the Swirls' own loop stood 26 ms for its card, and the page's, which came after it, told of a machine that was busy with other things: 16 of 877 episodes of a test, Sat 2 Jan 2027)
+  let now = 5000;
+  t.mock.method(performance, 'now', () => now);
+  const late = [], asks = (ms) => requestFrame((at) => { late.push(begunWith(at) - at); now += ms; });
+  asks(26); asks(3); asks(0);
+  frame(5000); now += 4; await task();
+  assert.deepEqual(late, [4, 4, 4], 'each of them goes by the first');
+  asks(0); now = 5040; frame(5033); now += 2; await task();
+  assert.equal(late[3], 9, 'and by that of its own frame');
+  assert.equal(begunWith(6000), now, 'a frame that they are not at begins now');
 });

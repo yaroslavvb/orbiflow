@@ -97,7 +97,8 @@ section('Space pauses Play, then the print', async () => {
   const laptop = contextOf(pickDevices('laptop')[0]);
   {
     const { page, ctx } = await openBare(laptop, 'k=2345&print=chain');
-    for (const print of (await state(page)).prints) {
+    // (but for the Checkerboard: none of 2345's sides is a mirror, and the page shows none there)
+    for (const print of (await state(page)).prints.filter((p) => p !== 'checker')) {
       await page.evaluate((p) => window.orbiflow.setPrint(p), print);
       await rest(page);
       await page.click('#go2'); await go(page);
