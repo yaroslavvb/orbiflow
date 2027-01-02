@@ -10,9 +10,12 @@ const LAPTOP = pick('laptop')[0];
 // [name, address, parts of the period, generator, the text, the kinds of copy]
 const CASES = [
   ['oo, a third of a period on a handle', 'k=oo&print=jets', 3, 0, 't3.1.0.0.0', 3],
-  ['ooo, half a period on a handle', 'k=ooo&print=jets', 2, 0, 't2.1.0.0.0.0.0.0', 2],
+  // (with the pair in the middle that the handle belongs to, as ooo opened until Fri 1 Jan 2027: about its middle pair the handle carries few places to a place in sight)
+  ['ooo, half a period on a handle', 'k=ooo&print=jets&v=0_-1.5707963268_0.5554884231_1.5707963268', 2, 0, 't2.1.0.0.0.0.0.0', 2],
   ['o33, a quarter of a period on a handle', 'k=o33&print=jets', 4, 1, 't4.0.1.0', 4],
 ];
+// (and where a wall between two times is in sight from where the surface opens. On ooo one handle alone has hardly any there since Fri 1 Jan 2027, for the fluid's piece lies about the middle pair as the Pattern does; so all of its handles have half a period)
+const WALLS = [['k=oo&print=jets', 't3.1.0.0.0'], ['k=ooo&print=jets', 't2.1.1.1.1.1.1.0'], ['k=o33&print=jets', 't4.0.1.0']];
 const pct = (v, n = 1) => `${(100 * v).toFixed(n)}%`;
 
 section('his note of Sun 27 Dec 2026, 15:01, for the offsets in time ("The piece of the surface that two copies make is too large for the fluid. Maybe try to solve it. I want to be able to see what it looks like."): where the grid does not hold the copies each time has a sheet of the fluid\'s pictures: put on by the card, by the law, with no wall that is seen, zoomed in, moving and under a slider', async () => {
@@ -34,7 +37,7 @@ section('his note of Sun 27 Dec 2026, 15:01, for the offsets in time ("The piece
   // ---- over a wall between two copies of different times there is no more to be seen than within one copy
   {
     const rows = [];
-    for (const [, hash, , , text] of CASES) {
+    for (const [hash, text] of WALLS) {
       const { ctx, page } = await steppedAt(LAPTOP, `${hash}&tc=${text}`, '');
       rows.push({ hash, ...await overWalls(page) });
       await ctx.close();

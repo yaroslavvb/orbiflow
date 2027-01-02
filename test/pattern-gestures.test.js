@@ -46,6 +46,7 @@ function makeGestureRig(opts = {}) {
     kind: opts.kind || 'E',
     chart: opts.chart || 'disc',
     scaleE: 100,
+    RpxBase: () => 200,
     lockY: !!opts.lockY,
     ...(opts.sphereChart ? { sphereChart: opts.sphereChart } : null),
     toPoint: opts.toPoint || ((x, y) => {

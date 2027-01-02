@@ -2,8 +2,9 @@ import { section, ok, waitFrames, settled, open, state, rest } from '../harness.
 import { turnBy } from '../helpers/turn-by.mjs';
 
 section('his note with a screen of oooo, Sun 29 Nov 2026: "Can you make sure that the URL encoded whatever I\'m doing on the screen"', async () => {
-  const { ctx, page: A } = await open({ viewport: { width: 1440, height: 1500 } });
-  await A.fill('#custom-in', 'oooo'); await A.waitForFunction(() => window.orbiflow.state().sig === 'oooo'); await waitFrames(A, 2);
+  // (with the first pair of pants in the middle, as oooo opened until Fri 1 Jan 2027: about the middle of its tile, where it opens now, cut 7 is never far)
+  const { ctx, page: A } = await open({ viewport: { width: 1440, height: 1500 } }, 'k=oooo&v=0_-1.5707963268_0.5554884231_1.5707963268');
+  await A.waitForFunction(() => window.orbiflow.state().sig === 'oooo'); await waitFrames(A, 2);
   await A.evaluate(() => { const f = window.orbiflow; f.choose({ c: 1, s: 0 }); f.choose({ c: 1, s: 1 }); f.cut(); }); await settled(A);
   await A.evaluate(() => { const f = window.orbiflow; f.choose({ c: 2, s: 0 }); f.choose({ c: 2, s: 1 }); f.cut(); }); await settled(A);
   let sA = await state(A);

@@ -37,8 +37,9 @@ section('his ask of Sat 19 Dec 2026 ("Add the pairs of pants view from Klein\'s 
   await snap(P, 'own');
 
   await openPrints(P, true); await waitFrames(P, 6);
-  const l0 = await list(P);
-  ok(l0.ids.split(',').indexOf('pants') === l0.ids.split(',').indexOf('quotient') + 1 && l0.seen.split(',').includes('pants') && l0.ticked === 'pants' && l0.row && !l0.off && l0.icon && l0.word === 'Cut' && l0.value === '0' && l0.max === '4' && l0.stops === 5 && l0.out === '1/5' && /cut 1 of 5/.test(l0.said),
+  // (the Pinwheels, the checkers and the Triskele came between the two on Fri 1 and Sat 2 Jan 2027)
+  const l0 = await list(P), inOrder = l0.ids.split(',').filter((id) => !['wheels', 'checker', 'triskele'].includes(id));
+  ok(inOrder.indexOf('pants') === inOrder.indexOf('quotient') + 1 && l0.seen.split(',').includes('pants') && l0.ticked === 'pants' && l0.row && !l0.off && l0.icon && l0.word === 'Cut' && l0.value === '0' && l0.max === '4' && l0.stops === 5 && l0.out === '1/5' && /cut 1 of 5/.test(l0.said),
     'in the list the Pants stand after Quotient, ticked; under the list their slider, "Cut", an icon with its word for a reader of the screen, at the first of five stops',
     `(${l0.seen}; ${l0.out}; "${l0.said}")`);
 
