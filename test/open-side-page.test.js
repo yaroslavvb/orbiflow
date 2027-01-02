@@ -73,12 +73,12 @@ test('a link that has the figure part of the way open opens the side that it say
 });
 
 // (The Swirls and Draw: the page has the figure stand with their ink toward the eye, oo and ooo so that one sees their backs, and the cut went through the drawing: it lay at the tile's tips in three to ten pieces, for one in its middle)
-test('a print that is one drawing at one place of a copy is opened on the front, wherever one looks from, and lies whole on the tile; another layer, taken while it lies open, has the side that lies open; and by the key, which opens it in the Quotient, it is cut where one sees it, with nothing left to be made', async () => {
+test('a print that is one drawing at one place of a copy is opened on the front, wherever one looks from, and lies whole on the tile, also where it is taken while the back lies open; another layer has the side that lies open; and by the key, which opens it in the Quotient, it is cut where one sees it, with nothing left to be made', async () => {
   const set = (kind) => [run(`o.setPrint('${kind}')`), rest(50)];
   await all(['clocks', 'draw', 'scrolls'], async (print) => {
     const [own, chain, shut, back, still] = await walk(`k=oo&print=${print}&tab=surface`, run('o.unfold.open(0.5)'), rest(40), SAYS, set('chain'), SAYS, run('o.unfold.to(0)'), rest(60), run('o.unfold.to(0.5)'), rest(20), SAYS, set(print), SAYS, run('o.unfold.to(0)'), rest(60), run('o.unfold.to(0.5)'), rest(20), SAYS);
     assert.ok(Math.abs(own.az) > 1.6, `${print}: the page has oo stand with its ink toward the eye, which sees its back: ${own.az}`);
-    assert.deepEqual([own, chain, shut, back, still].map((s) => s.behind), [false, false, true, true, false], `oo in ${print}, then the chainmail put on, shut and opened anew, ${print} put on again, and shut and opened anew`);
+    assert.deepEqual([own, chain, shut, back, still].map((s) => s.behind), [false, false, true, false, false], `oo in ${print}, then the chainmail put on, shut and opened anew, ${print} put on again, and shut and opened anew`);
   });
   // (a rosette has no Quotient, and keeps the Swirls as it opens)
   const [cone] = await walk(`k=3.&print=clocks&tab=surface&${BACK}`, run("document.getElementById('unf-open').click()"), rest(150), run('o.unfold.pause()'), SAYS);
