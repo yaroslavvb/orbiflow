@@ -163,7 +163,7 @@ function pairRow(v, i, name, { dis, had }) {
     none: (j) => {
       const same = doubleUnder(n, v.step, j, open);
       if (same !== j) return `The same as ${same ? `${part(same)} +${same}` : 0} under Advance`;
-      return cutFor(v, [j]) ? '' : 'Not with the offsets under Time';
+      return cutFor(v, [j], i) ? '' : 'Not with the offsets under Time';
     },
   });
   return [` tc-gen-pair${odd && room === 4 ? ' tc-gen-four tc-gen-stack' : room > 3 ? ' tc-gen-many' : room === 3 ? ' tc-gen-four' : ''}`, `<span class="tc-chips" role="radiogroup" aria-label="The offset of ${esc(name)} in time and color">${chips}</span>`, v.rev[i] ? timeDirSvg(1) : ''];

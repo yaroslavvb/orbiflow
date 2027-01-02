@@ -722,7 +722,7 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
     }
   }
   // (there were too many to try. On a list with translations it is then some that fit, as near to what is on as they come: permsWith comes to its end there)
-  const some = own < k && !(whole && !cut) ? permsWith(listedWords(base, grp, set), k, n, gen, images[gen].p, images.map((v) => v.p), 5000) : null;
+  const some = set >= WITH_SLIDES && !(whole && !cut) ? permsWith(listedWords(base, grp, set), k, n, gen, images[gen].p, images.map((v) => v.p), 5000) : null;
   return some ? { ok: true, perms: some, changed: changedIn(some) } : { ok: false, sure: whole && !cut };
 }
 

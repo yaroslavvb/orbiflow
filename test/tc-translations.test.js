@@ -19,6 +19,7 @@ import { tcClear, tcEffective, tcFresh, tcGet, tcImages, tcParse, tcSet, tcText 
 import { createTcLook, pairOf, permAt } from '../src/tc-look.js';
 import { createTcEdit } from '../src/tc-edit.js';
 import { panelHtml } from '../src/tc-panel.js';
+import { TIME_PARTS, cutFor } from '../src/tc-open.js';
 
 const WALLPAPERS = ['o', '2222', '442', '333', '632', '**', '*x', 'xx', '*2222', '22*', '22x', '2*22', '*442', '4*2', '*333', '3*3', '*632'], STRIPS = ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'], FLAT = [...WALLPAPERS, ...STRIPS];
 /** A lot that is the same one in every run. */
@@ -263,9 +264,64 @@ test('n-1231-210050: with any permutation a translation is offered every one tha
     }
     // (a turn of five colors on a translation of 2222 is no shift of any generator, and was missed by the clock)
     if (sig === '2222') assert.ok(tcValidPerms(base, list, 5, k, NO_CLOCK).some((p) => p.join('') === '12340'));
+    // (and ∞∗ has its translation among its own: a mirror there swapped two of eight colors only where the clock had come so far)
+    if (sig === 'i*') { const swap = [0, 1, 7, 3, 4, 5, 6, 2]; put({ n: 8, generic: true, perms: [permId(8), [4, 5, 6, 7, 0, 1, 2, 3]] }); edit.setPerm(0, swap); assert.deepEqual([edit.draftFor(look()), permAt(look().a.perms, 0, 8)], [null, swap], tcText()); }
   }
   tcClear();
   assert.ok(seen.lists > 60 && seen.pressed > 200, JSON.stringify(seen));
+});
+
+test('n-1231-210050: under Coupled, beside offsets in time, a row offers a pair where some cut of the period will do and nowhere else, on every surface of the catalog', () => {
+  // (half a period on a translation of 4∗2 is a quarter on its turn: cut in two or in six, as the offsets that were on had it, the period has no such part, and the press came to nothing)
+  const seen = { can: 0, gray: 0, slides: 0 };
+  for (const sig of precoded()) {
+    const m0 = makeModel(sig), base = m0.kind === 'B' ? null : baseFluidDomain(m0);
+    for (const [set, { length: own }] of (base ? tcGenSets(base) : []).entries()) {
+      const list = withSlides(set), k = tcGens(base, list).length, rows = tcRows(base, list);
+      for (const rev of tcTurnings(base, list).list.slice(0, 9)) {
+        const turned = rev.some(Boolean), trows = turned ? tcRows(base, list, rev) : rows, kept = new Map(), open = (p, i) => kept.get(20 * i + p) || kept.set(20 * i + p, offsetsOpen(trows, k, p, i)).get(20 * i + p);
+        for (let i = 0; i < k; i++) for (const n of [2, 3, 4, 6, 8]) for (const j of offsetsOpen(rows, k, n, i)) for (const m of turned && !open(n, i).includes(j) ? [] : TIME_PARTS) {
+          const holds = (p) => p % m === 0 && (j * p) % n === 0 && open(p, i).includes((j * p) / n), cut = cutFor({ n, k, trows, a: { m, time: [1] } }, [j], i);
+          assert.ok(cut ? cut <= 12 && holds(cut) : ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].some(holds), `${sig}, set ${set}, turned ${rev.join('')}: row ${i}, ${j} of ${n} beside offsets in ${m} parts, cut in ${cut}`);
+          seen[cut ? 'can' : 'gray']++; if (i >= own) seen.slides++;
+        }
+      }
+    }
+  }
+  assert.ok(seen.can > 1e5 && seen.gray > 1e4 && seen.slides > 5e3, JSON.stringify(seen));
+});
+
+test('n-1231-210050: a hand that goes over the card by its own keys finds none of them dead: the key that it pressed is lit then, each row has one value, and what is on fits the group', () => {
+  const lot = lots(11), seen = { presses: 0, slides: 0 };
+  for (const sig of FLAT) {
+    const { base, look, countsOf, edit, said } = cardOf(makeModel(sig));
+    /** The keys of a tab, as the card writes them: what each does, whether it is lit, and whether it is gray. */
+    const keys = (tab) => {
+      const v = look(), { a } = v, ctx = { dis: false, ...countsOf(v, false), draft: null, shownPerms: a.generic ? a.perms : null, pinned: -1, noTime: false, whyNot: '', problem: '', plainTime: false, plainColor: false };
+      const of = (key, name) => key.match(new RegExp(`${name}="([^"]*)"`))?.[1];
+      return [...panelHtml(v, tab, ctx).html.matchAll(/<button([^>]*data-act="(?:set|dir|n|m|col|time|step|pair|perm)"[^>]*)>/g)].map(([, key]) => ({ act: of(key, 'data-act'), gen: Number(of(key, 'data-gen') ?? -1), val: of(key, 'data-val'), lit: of(key, 'aria-checked') === 'true', gray: / disabled/.test(key) || of(key, 'aria-disabled') === 'true' }));
+    };
+    const does = { set: (_, x) => edit.setSet(x), n: (_, x) => edit.setColors(x), m: (_, x) => edit.setParts(x), step: (_, x) => edit.setStep(x), dir: edit.setTurn, col: edit.setColor, time: edit.setDelay, pair: edit.setPair, perm: edit.setPerm };
+    for (let walk = 0; walk < 3; walk++) {
+      tcClear();
+      for (let i = 0; i < 24; i++) {
+        if (i === 12 && walk) edit.setGeneric(!look().a.generic);
+        const tab = ['color', 'time', 'coupled'][lot(3)], free = keys(tab).filter((x) => !x.gray && !x.lit), slides = free.filter((x) => x.gen >= look().own.k), some = slides.length && lot(2) ? slides : free;
+        if (!some.length) continue;
+        const key = some[lot(some.length)], had = said.length, was = tcText(), is = () => `${sig}, ${was || 'nothing on'}, ${tab}: ${key.act} ${key.gen} ${key.val} to ${tcText()}`;
+        does[key.act](key.gen, key.act === 'perm' ? key.val.split('.').map(Number) : Number(key.val));
+        const v = look(), now = keys(tab).find((x) => x.act === key.act && x.gen === key.gen && x.val === key.val);
+        // (another cut of the period may not have the offsets that are on: the card says so, and they stay)
+        if (key.act === 'm' && said.length > had && !now.lit) continue;
+        assert.ok(now?.lit && !edit.draftFor(v), is());
+        assert.ok(!tcText() || tcCheck(base, v.set, tcImages(tcEffective(tcGet()), v.own.k), tcEffective(tcGet()).m).ok, is());
+        for (const [which, act] of [['color', v.a.generic ? 'perm' : 'col'], ['time', 'time'], ['time', 'dir']]) { const row = keys(which).filter((x) => x.act === act && x.lit).map((x) => x.gen); assert.deepEqual(row, v.gens.map((_, g) => g), `${is()}: one value to a row under ${which}`); }
+        seen.presses++; if (key.gen >= v.own.k) seen.slides++;
+      }
+    }
+  }
+  tcClear();
+  assert.ok(seen.presses > 1300 && seen.slides > 400, JSON.stringify(seen));
 });
 
 test('n-1231-210050: a link says what it said, one value to a generator of the set, and the card changes nothing of it by opening', () => {

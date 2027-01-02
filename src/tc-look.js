@@ -37,8 +37,8 @@ const bareView = (a, step = 0) => ({
  * tc-kernel.js knows its rows (withSlides).
  */
 function withTranslations(v) {
-  const list = withSlides(v.set || 0), gens = v.k ? tcGens(v.base, list) : [], k = gens.length, own = { ...v, list: v.set };
-  if (k <= v.k) return { ...own, own };
+  const list = v.k && tcGroup(v.base).slides.length ? withSlides(v.set) : v.set, gens = v.k ? tcGens(v.base, list) : [], k = gens.length, own = { ...v, list: v.set };
+  if (k <= v.k) return { ...v, list, own };
   const all = tcListValues(v.base, v.set, tcImages(v.a, v.k), v.a.m), rev = all.map((x) => (x.r ? 1 : 0)), rows = tcRows(v.base, list);
   return {
     ...v, own, list, gens, k, rows, trows: rev.some(Boolean) ? tcRows(v.base, list, rev) : rows, rev, names: [...v.names, ...slideNames(v.names, k - v.k)],

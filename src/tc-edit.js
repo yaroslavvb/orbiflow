@@ -126,12 +126,12 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
   function setPair(gen, j) {
     const v = viewFor(gen), { n } = v, { m, generic } = v.a, said = generic ? [BOX_OFF] : [];
     if (j < 0 || j === pairOf(v, gen)) return;       // (what it has already, made here or, as it is, in the two other tabs)
-    if (!cutFor(v, [j])) { say('Not with the offsets under Time'); return; }
+    if (!cutFor(v, [j], gen)) { say('Not with the offsets under Time'); return; }
     const down = generic && boxDown(v, n), was = down ? down.col : colorsOn(v), late = pad(v.a.time, v.k).map((x) => x % m), col = offsetsFor(v.rows, was, n, gen, j);
     if (!col) return;
     if (!generic && j !== was[gen]) keptPerms = null;
     // (where every generator has such a pair already, or nothing, and none turns time round, the halves are one number and are solved once: so pairs stay pairs)
-    const paired = !v.rev.some(Boolean) && was.every((c, i) => c * m === late[i] * n), whole = paired ? cutFor(v, col) : 0, cut = whole || cutFor(v, [j]);
+    const paired = !v.rev.some(Boolean) && was.every((c, i) => c * m === late[i] * n), whole = paired ? cutFor(v, col) : 0, cut = whole || cutFor(v, [j], gen);
     const time = whole ? col.map((c) => (c * cut) / n) : offsetsFor(v.trows, late.map((x) => (x * cut) / m), cut, gen, (j * cut) / n);
     if (!time) return;
     const with1 = col.flatMap((c, i) => (i !== gen && (was[i] || late[i]) && (c !== was[i] || time[i] * m !== late[i] * cut) ? [i] : []));
