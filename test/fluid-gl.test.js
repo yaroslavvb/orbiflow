@@ -2811,7 +2811,7 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
     assert.deepEqual([rounds(), drawsByTag.get('PRESSURE_FS')], [5, 3], 'Tier 1 retains pressure cap');
     assert.deepEqual(['ADVECT_DYE_FS', 'MACCORMACK_DYE_FS'].map((tag) => drawsByTag.get(tag) || 0), [1, 0], 'and so does Tier 1');
 
-    // Idle warmup begins only the 3 hold programs, and behind them the 3 of the ink that a closed figure of the plane wears on a card of the first class (its first
+    // Idle warmup begins only the 3 hold programs, and behind them the 2 of the ink that a closed figure of the plane wears on a card of the first class (its first
     // picture began them until Thu 31 Dec 2026), deferring the
     // 5 unused flag-off fallbacks (cw-13: splatVelP, splatDyeP, clearP, seepDyeP, displayHP)
     // via KHR_parallel_shader_compile without touching LINK_STATUS.
@@ -2823,7 +2823,7 @@ test('P0-A3/A4/A5: one-time sRGB FBO probe, parallel idle lazy shader warmup, an
       begun.push(env.events.programsCompiled - was);
       was = env.events.programsCompiled;
     }
-    assert.equal(begun.join(' '), '1 1 1 1 1 1 0 0 0', 'cw-13: begins only the 3 hold programs and the 3 of the worn ink at idle, skipping the 5 flag-off fallbacks');
+    assert.equal(begun.join(' '), '1 1 1 1 1 0 0 0 0', 'cw-13: begins only the 3 hold programs and the 2 of the worn ink at idle, skipping the 5 flag-off fallbacks');
     assert.equal(linkStatusCalls, linksBeforeIdle, 'does not call LINK_STATUS while queued');
 
     // While COMPLETION_STATUS_KHR is false, subsequent idle frames never query LINK_STATUS
@@ -2867,7 +2867,7 @@ test('what lays and carries the finer ink of a closed figure is made while the p
       return seen.size;
     } finally { env.restore(); }
   };
-  assert.deepEqual(['desktop_high', 'desktop_igpu', 'tablet_high', 'mobile_mid'].map((gpuClass) => made(gpuClass, '3333')), [3, 0, 0, 0]);
+  assert.deepEqual(['desktop_high', 'desktop_igpu', 'tablet_high', 'mobile_mid'].map((gpuClass) => made(gpuClass, '3333')), [2, 0, 0, 0], 'the one that lays it and the one that carries it, and none that mends it (Hub #687)');
   assert.equal(made('desktop_high', '2222'), 0, 'a flat figure wears the ink that the Pattern has');
 });
 
