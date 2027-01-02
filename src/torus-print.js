@@ -1555,7 +1555,8 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
      * amid: false, from behind alone, where the tile that opens in front has its middle about there as the Pattern stands (within AMID, whichever of its copies, for they all look alike), and to that very place; else null
      */
     toMiddle(amid = true) {
-      const m = page.view.m, closed = shape ?? printedNow(m), openFrom = (side, same = alike(m)) => openShape(m, closed, same, poleOf(page.view.chartKind), null, side), open = closed && opensOnStage(closed.id) ? openFrom(behind) : null;
+      // (the closed shape as it is told now: the one that stands there may have been told from another pair of pants, or while the copies were still alike)
+      const m = page.view.m, closed = printedNow(m, cell), openFrom = (side, same = alike(m)) => openShape(m, closed, same, poleOf(page.view.chartKind), null, side), open = closed && opensOnStage(closed.id) ? openFrom(behind) : null;
       const front = open?.behind ? openFrom(false) : null, { inv, toOrigin, dist } = PLANES[open?.kappa ?? 1], at = amid ? ORIGIN : front && apply(openFrom(false, true).goes, ORIGIN);
       return open && at && dist(at, ORIGIN) < AMID ? mul(mul(inv(toOrigin(at)), rot(front ? -front.turn : open.turn)), inv(open.goes)) : null;
     },

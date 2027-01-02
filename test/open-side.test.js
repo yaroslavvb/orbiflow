@@ -8,6 +8,7 @@ import { openSheet as sheetOn } from './_open-hand-helpers.js';
 import { CELL, opening } from './_open-helpers.js';
 import { standing } from '../src/gl3-printed.js';
 import { PLANES, apply, mul } from '../src/three-planes.js';
+import { tcSigOf } from '../src/fluid-domain.js';
 import { rot, unitPt } from '../src/hyp.js';
 import { whole } from '../src/in-steps.js';
 import { cutsOf, makeModel, parseSignature, recentre, refreshView, setLen, settle, standsAsItOpens, viewToken } from '../src/model.js';
@@ -18,6 +19,7 @@ import { printedUnfold, turnIn } from '../src/printed-unfold.js';
 import { firstEye } from '../src/printed-shapes.js';
 import { HOME_EYE } from '../src/round-plate.js';
 import { loop } from '../src/loop.js';
+import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { opensAmid } from '../src/tree.js';
 import { axesOf, azElRollOf, fromAxes, viewOf } from '../src/turn.js';
 
@@ -242,6 +244,21 @@ test('a Pattern that is only nearer, or has another Length, is nobody\'s: from b
       return far;
     });
     assert.ok(front < 0.15 && back < front + 1e-3, `${name} ${Object.keys(more)}: ${front.toFixed(3)} from the front, ${back.toFixed(3)} from behind`);
+  }
+});
+
+// (Where the copies are not alike the one opens that the Pattern is told from. As it was stood for the back, 4 units away, it was told from another tile: under Time + Color ooo ended 4.7 aside from behind, and oo 3.5 where that was put on with the tile
+// open, until the last build before it was live)
+test('under Time + Color the copy that is open from behind ends in the middle as well, also where that is put on, changed or taken off while it lies open, and in another print', (t) => {
+  t.after(tcClear);
+  const put = (m, law) => (law ? tcSet({ ...tcParse(law), sig: tcSigOf(m) }) : tcClear());
+  for (const [name, law, other] of [['ooo', 'c2.1.0.0.0.0.0', 'c2.0.1.0.0.0.0'], ['oo', 'c2.1.0.0.0', 'c3.1.0.1.0'], ['3333', 'c3.0.1.2', 'c3.1.1.1'], ['2222', 'c2.0.1.1.0', 'c2.1.1.0.0']]) for (const first of [law, '']) {
+    tcClear();
+    const S = sheetOn(name, { kind: 'clocks', tile: 0.5, eye: BACK, ready: (m) => put(m, first) }), home = model(name), says = [], ends = (what) => { const [{ far }] = along(S, LAST); says.push(`${what} ${far.toFixed(3)}`); assert.ok(far < 1e-6 && S.told.shape.behind, `${name}: ${says}`); S.way(0, 0.5); S.frames(2, S.wake); };
+    ends(first ? 'with it' : 'without');
+    for (const next of first ? [other, ''] : [law, other]) { put(S.m, next); S.wake(); S.frames(3, S.wake); ends(next || 'without'); }
+    S.page.print.kind = 'quotient'; S.print.reset('paint', 1); S.wake(); S.frames(3, S.wake); ends('in the Quotient');
+    shutAway(S); assert.ok(standsAsItOpens(S.m) && viewToken(S.m) === viewToken(home), `${name}: and shut it is home`);
   }
 });
 
