@@ -314,7 +314,7 @@ test('the cut is in the address under the Pants alone, by its name, and read bac
 test('the page: the Pants in the list beside Quotient, their slider like the Jets\', and the layer drawn in tiles of both kinds', () => {
   const html = read('src/page.template.html'), page = pageSrc(), ui = uiSrc(), css = read('src/page.css');
   const opts = [...html.matchAll(/class="print-opt"[^>]*data-print="([a-z]+)"/g)].map((x) => x[1]);
-  assert.equal(opts[opts.indexOf('quotient') + 1], 'pants', 'the Pants stand after Quotient');
+  assert.ok(opts.indexOf('pants') > opts.indexOf('quotient'), 'the Pants stand after Quotient (with the Pinwheels and the Checkerboard between them, since Fri 1 Jan 2027)');
   assert.match(html, /data-print="pants"[^>]*>(?:(?!<\/button>)[\s\S])*class="print-name">Pants</, 'by one word');
   assert.match(html, /<div class="print-visc" id="print-cut" hidden>/, 'their slider is a line of the list, as the Jets\' are, and not there until the Pants are on');
   assert.match(html, /<input type="range" id="cut-range" min="0" max="0" step="1" value="0" list="cut-stops" aria-label="Cut into pairs of pants" title="Cut" disabled>/);
@@ -327,7 +327,7 @@ test('the page: the Pants in the list beside Quotient, their slider like the Jet
   assert.equal(createPageAsk({ print: { kind: 'pants' }, choice: { marksHis: null } }, { fluidHasPiece: () => false }).marksOn(), false, 'the Pants open without the group\'s marks');
   assert.match(read('src/disc.js'), /const k = back && t\.par \? t\.y \+ back : t\.y;/, 'a back tile takes the entry of its own kind');
   assert.match(read('src/page-scene.js'), /printOf\(m, starts, kind, kind === 'pants' \? \{ cut: print\.cut \} : null\)/);
-  assert.match(css, /\.print-menu:has\(> \.print-opt\[data-print="pants"\]\[hidden\]\) \.print-opt\[data-print="quotient"\]/, 'on a phone Quotient and Draw share their line again where the Pants are not listed');
+  assert.match(css, /\.print-menu:has\(> \.print-opt\[data-print="pants"\]\[hidden\]\) \.print-opt\[data-print="wheels"\]/, 'on a phone the Pinwheels and Draw share their line again where the Pants are not listed');
 });
 
 test('Klein\'s surface as the page opens it: 21 closed curves of the shortest length and none shorter, in four pairs of pants cut along six of them', () => {

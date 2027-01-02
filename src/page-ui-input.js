@@ -147,7 +147,8 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
     const canvas = inFront();
     if (target === canvas || (target instanceof Element && target.closest('dialog'))) return null;
     const { left, right, top, bottom } = canvas.getBoundingClientRect(), isOver = x > left && x < right && y > top && y < bottom;
-    return { canvas, at: isOver ? { clientX: x, clientY: y } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 } };
+    // (isBeside: the middle of the canvas is no place that a hand points at. The closed shape and the patch hold the place under a pinch, and their own middle is that of what is clear beside the controls: figure-hold.js)
+    return { canvas, at: { ...(isOver ? { clientX: x, clientY: y } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }), isBeside: !isOver } };
   }
   /** The event is no longer the browser's. → where it goes */
   function take(ev) {
@@ -159,19 +160,19 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
   window.addEventListener('wheel', (ev) => {
     if (!wheelIsPinch(ev) || wheelModHeld(ev, 'ctrl')) return;
     const { deltaY, deltaMode, wheelDeltaY } = ev, to = take(ev);
-    to?.canvas.dispatchEvent(new WheelEvent('wheel', { ...SAME, ctrlKey: true, deltaY, deltaMode, wheelDeltaY, ...to.at }));
+    to?.canvas.dispatchEvent(Object.assign(new WheelEvent('wheel', { ...SAME, ctrlKey: true, deltaY, deltaMode, wheelDeltaY, ...to.at }), { isBeside: to.at.isBeside }));
   }, { passive: false });
   // (Safari's word for a pinch, which every picture of the page hears. scale: how far apart the fingers are now, of how far they were; rotation: by how much they have turned)
   const tell = ({ canvas, at }, type, scale, rotation) => canvas.dispatchEvent(Object.assign(new Event(type, SAME), { scale, rotation, ...at })), GESTURE = ['gesturestart', 'gesturechange', 'gestureend'], isGlass = navigator.maxTouchPoints > 0;
   if (!isGlass) { for (const type of GESTURE) window.addEventListener(type, (ev) => { const to = take(ev); if (to) tell(to, type, ev.scale, ev.rotation); }, { passive: false }); return; }
   // ---- on glass: nobody tells beforehand, as a Mac does of its trackpad, whether two fingers are a pinch; and those that part turn a little too, which turns nothing here
-  let way = '', to = null, on = null, x0 = 0, y0 = 0, from = 1, last = 1;    // (way: '' while it is not told, then 'pinch', 'slide' or 'none'; on: what the fingers came down on; from: the scale at which it was a pinch)
+  let way = 'none', to = null, on = null, x0 = 0, y0 = 0, from = 1, last = 1;    // (way: 'none' where there are no two, '' while it is not told of two, then 'pinch', 'slide' or 'none'; on: what the fingers came down on, or null; from: the scale at which it was a pinch)
   const start = (target, x, y) => { way = ''; on = target; to = goesTo(target, x, y); x0 = x; y0 = y; };
   /** far: how many px the two stood apart when they came down. */
   const part = (scale, x, y, far) => {
     if (!way) {
       const slid = Math.hypot(x - x0, y - y0), parted = Math.abs(scale - 1);
-      if (slid > SLID_PX && slid > parted * far) { way = 'slide'; on = scrollerOf(on, Math.abs(x - x0) > Math.abs(y - y0)); fingers.letGo(); }
+      if (slid > SLID_PX && slid > parted * far) { way = 'slide'; on = on && scrollerOf(on, Math.abs(x - x0) > Math.abs(y - y0)); fingers.letGo(); }
       else if (parted < PARTED) return;
       else { way = to ? 'pinch' : 'none'; from = scale; if (to) { fingers.letGo(); tell(to, 'gesturestart', 1, 0); } }
     }
@@ -185,7 +186,12 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
   if ('ongesturestart' in window) {
     slide = () => {};                                                       // (it scrolls by itself)
     const FAR = 120, onEach = { gesturestart: (ev) => { start(ev.target, ev.clientX, ev.clientY); if (!fingers.all(isBeside)) way = 'none'; }, gesturechange: (ev) => part(ev.scale, ev.clientX, ev.clientY, FAR), gestureend: end };
-    for (const type of GESTURE) window.addEventListener(type, (ev) => { if (ev.defaultPrevented) return; ev.preventDefault(); onEach[type](ev); }, { passive: false });
+    for (const type of GESTURE) window.addEventListener(type, (ev) => {
+      if ('isBeside' in ev) return;                                         // (the page's own word to the picture, above)
+      // (a picture that has one of the two on it keeps both. They are none here from then on, also where the thing under the other one hears of them next, as that one trembles: a finger that slid the picture was taken from it so)
+      if (ev.defaultPrevented) { if (type !== 'gesturechange') end(); return; }
+      ev.preventDefault(); onEach[type](ev);
+    }, { passive: false });
     return;
   }
   // (Chrome counts two fingers that slide as a pinch, and where there may be none it scrolls nothing under them: so a card or a list goes with them here)
@@ -195,6 +201,8 @@ function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
     end(); far = 0;
     if (touches.length !== 2 || ![...touches].every(isBeside)) return;
     far = apart(touches); start(touches[0].target, ...middle(touches));
+    // (where one finger scrolls already the browser has taken it, and says so by a pointercancel. It goes on with the two, and nothing scrolls beside it: the (i) card went twice as fast as the hand)
+    if (fingers.count() < 2) on = null;
   }, HEARD);
   window.addEventListener('touchmove', ({ touches }) => { if (far && touches.length === 2) part(apart(touches) / far, ...middle(touches), far); }, HEARD);
   for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, () => { end(); far = 0; }, HEARD);

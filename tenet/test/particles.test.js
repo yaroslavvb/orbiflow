@@ -10,13 +10,13 @@ import { T } from '../stage/model.js';
 import { judge } from '../lab/judge.mjs';
 import { BALLS } from '../tutorial/balls.js';
 import { big, num, read, run, write } from '../tutorial/bounce.js';
-import { HALF, NUDGE, solveParticles, triangle } from '../tutorial/particles.js';
+import { HALF, NUDGE, ending, opening, solveParticles } from '../tutorial/particles.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} and ${b}`);
 const digits = (s) => s.trim().split(/\s+/).map(read);
 
 for (const balls of BALLS) {
-  const { n, r, home } = balls, N = 2 * n, film = solveParticles(balls), { paths, knocks, entropy, slices: S } = film, start = { x: [...triangle(n, r, home).map(big), ...digits(balls.blue)], v: digits(balls.speeds) }, all = (what, f) => test(`${N} balls: ${what}`, f);
+  const { n, r, home } = balls, N = 2 * n, film = solveParticles(balls), { paths, knocks, entropy, slices: S } = film, start = { x: opening(balls), v: digits(balls.speeds) }, all = (what, f) => test(`${N} balls: ${what}`, f);
   /** How ball i flies on the stretch k of its way. */
   const speed = (i, k) => { const [a, x, y] = paths[i][k], [b, u, v] = paths[i][k + 1]; return [(u - x) / (b - a), (v - y) / (b - a)]; };
   /** Which stretch ends at the moment t. */
@@ -58,12 +58,13 @@ for (const balls of BALLS) {
   });
 
   all('red begins as ▶ on the left, blue ends as ◀ on the right, and neither is in a triangle at its other end', () => {
-    const a = film.at(0), b = film.at(T), to = triangle(n, r, home), rows = (p, o) => { const count = {}; for (let i = o; i < o + 2 * n; i += 2) { const x = p[i].toFixed(6); count[x] = (count[x] ?? 0) + 1; } return Object.entries(count).sort((p, q) => q[1] - p[1]); };
-    for (let k = 0; k < 2 * n; k++) { near(a[k], to[k], 1e-15, 'a red ball at its start'); near(b[2 * n + k], k & 1 ? to[k] : -to[k], 1e-6 * r, 'a blue ball at its end'); }
-    const red = rows(a, 0), blue = rows(b, 2 * n), high = red.length;
-    assert.equal((high * (high + 1)) / 2, n); assert.deepEqual(red.map(([, k]) => k), Array.from({ length: high }, (_, k) => high - k)); assert.deepEqual(blue.map(([, k]) => k), red.map(([, k]) => k));
-    assert.ok(+red[0][0] < +red.at(-1)[0] && +red.at(-1)[0] < 0 && +blue.at(-1)[0] > 0 && +blue.at(-1)[0] < +blue[0][0]);
-    assert.equal(rows(a, 2 * n).length, n); assert.equal(rows(b, 0).length, n);
+    const a = film.at(0), b = film.at(T), from = opening(balls).map(num), to = ending(balls).map(num), m = balls.red ? n - 1 : n; // a break has a cue ball beside its triangle
+    for (let k = 0; k < 2 * n; k++) { near(a[k], from[k], 1e-15, 'a red ball at its start'); near(b[2 * n + k], to[k], 1e-6 * r, 'a blue ball at its end'); }
+    /** How many stand in each row, from left to right: a new one begins where there is a gap. */
+    const rows = (p, o) => { const x = Array.from({ length: m }, (_, i) => p[o + 2 * i]).sort((a, b) => a - b), count = [1]; for (let i = 1; i < m; i++) if (x[i] - x[i - 1] > r / 4) count.push(1); else count[count.length - 1]++; return count; };
+    const high = Math.round((Math.sqrt(8 * m + 1) - 1) / 2), full = Array.from({ length: high }, (_, k) => high - k);
+    assert.deepEqual(rows(a, 0), full); assert.deepEqual(rows(b, 2 * n), full.toReversed()); assert.notDeepEqual(rows(a, 2 * n), full.toReversed()); assert.notDeepEqual(rows(b, 0), full);
+    assert.ok(a[0] < 0 && a[2 * m - 2] < 0 && b[2 * n] > 0 && b[2 * n + 2 * m - 2] > 0);
   });
 
   all('the entropy of red rises and that of blue falls', () => {
@@ -88,9 +89,17 @@ for (const balls of BALLS) {
   });
 }
 
+test('the break: the red balls lie still until the cue ball comes, the blue ones come to lie still, and it is the same film turned half round, played backward and with the colours changed over', () => {
+  const balls = BALLS[0], { n, r } = balls, film = solveParticles(balls), v = digits(balls.speeds), end = run({ x: opening(balls), v, r, half: HALF, T }), cue = num(v[2 * n - 2]);
+  for (let k = 0; k < 2 * n - 2; k++) { assert.equal(v[k], 0n); near(num(end.v[2 * n + k]), 0, 1e-9, 'a blue ball that lies still'); }
+  assert.ok(cue < -1); near(num(end.v[4 * n - 2]), cue, 1e-9, 'the blue cue ball takes all with it');
+  const first = film.knocks.find(([, , , i, j]) => i < n - 1 || j < n - 1); assert.ok(first[3] === n - 1 || first[4] === n - 1, 'the first to touch the rack is its cue ball');
+  for (let s = 0; s <= 60; s++) { const p = film.at(s / 10), q = film.at(T - s / 10); p.forEach((z, k) => near(z, -q[(k + 2 * n) % (4 * n)], 1e-6 * r, `${s / 10} s`)); }
+});
+
 test('the colours meet: how often they do, counted by the law alone, is what the figure says', () => {
-  const counts = BALLS.map((balls) => { const { n, r, home } = balls, { hits } = run({ x: [...triangle(n, r, home).map(big), ...digits(balls.blue)], v: digits(balls.speeds), r, half: HALF, T }), film = solveParticles(balls); let all = 0, mixed = 0; for (const [, i, j] of hits) if (j >= 0) { all++; if ((i < n) !== (j < n)) mixed++; } assert.deepEqual([film.knocks.length, film.mixed.length], [all, mixed]); return [all, mixed]; });
-  assert.deepEqual(counts, [[52, 22], [723, 58], [2224, 32]], 'as REQUESTS.md has them');
+  const counts = BALLS.map((balls) => { const { n, r, home } = balls, { hits } = run({ x: opening(balls), v: digits(balls.speeds), r, half: HALF, T }), film = solveParticles(balls); let all = 0, mixed = 0; for (const [, i, j] of hits) if (j >= 0) { all++; if ((i < n) !== (j < n)) mixed++; } assert.deepEqual([film.knocks.length, film.mixed.length], [all, mixed]); return [all, mixed]; });
+  assert.deepEqual(counts, [[90, 12], [723, 58], [2224, 32]], 'as REQUESTS.md has them');
 });
 
 test('it is the same film in every browser, for it is worked out in whole numbers of 38 digits, as the text says; and the law knows no colours', () => {
@@ -106,7 +115,7 @@ test('a number and its digits: as they are written they are read, to the last on
 
 /** What grow.cpp writes of a film, made here from one of the page's. */
 const listed = (balls) => {
-  const { n, r, home } = balls, x = [...triangle(n, r, home).map(big), ...digits(balls.blue)], all = [...x, ...digits(balls.speeds)], start = all.map(num), rest = all.map((z, k) => num(z - big(start[k]))), hits = run({ x, v: digits(balls.speeds), r, half: HALF, T }).hits.filter(([, , j]) => j >= 0);
+  const { n, r, home } = balls, x = opening(balls), all = [...x, ...digits(balls.speeds)], start = all.map(num), rest = all.map((z, k) => num(z - big(start[k]))), hits = run({ x, v: digits(balls.speeds), r, half: HALF, T }).hits.filter(([, , j]) => j >= 0);
   return { n, r, T, home, start, rest, t: hits.map(([t]) => t), ball: hits.flatMap(([, i, j]) => [i, j]) };
 };
 test('the judge says yes to a film, and no when one speed is another in its 16th digit or its list has two knocks changed over', () => {

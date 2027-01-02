@@ -141,6 +141,8 @@ function createTrackingGL() {
     useProgram: (p) => { activeProg = p; },
     uniform1i: (loc, v) => { if (loc) uniformCalls.push({ prog: loc.prog, name: loc.name, v: [v] }); },
     uniform1iv: () => {},
+    uniform3iv: () => {},
+    uniform4iv: () => {},
     uniform1f: (loc, v) => { if (loc) uniformCalls.push({ prog: loc.prog, name: loc.name, v: [v] }); },
     uniform1fv: () => {},
     uniform2i: () => {},

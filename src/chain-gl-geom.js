@@ -974,7 +974,8 @@ const LIGHT_STEP = 4, LIGHT_ROWS = 3;
 /**
  * A stone for its copies that are drawn small (`light`: prints.js, crownPebble; chain-gl-ribbons.js, LIGHT_PX), with a tenth of the corners: every fourth of its
  * points, straight from each to the next, and the fringe; of a closed one every second, as a fan about its middle. A strip keeps three rows, for its two ends have
- * to follow the lines on which the next turns begin, whichever mesh those are laid with. Null where the middle does not see all of the rim.
+ * to follow the lines on which the next turns begin, whichever mesh those are laid with. Null where the middle does not see all of the rim, but for an outline that
+ * says `light: 'cut'` (the blades of a Pinwheel, one behind the other): that is cut by its corners, as the full mesh is.
  */
 export function buildLightFillMeshData(poly) {
   const half = poly.half | 0, strip = half >= 2 && poly.length === 2 * half, last = strip ? half - 1 : poly.length - 1, at = [], verts = [];
@@ -999,7 +1000,10 @@ export function buildLightFillMeshData(poly) {
   if (n < 3) return null;
   const way = signedArea2(ring.map((p) => p[0] / (1 + p[2])), ring.map((p) => p[1] / (1 + p[2]))) >= 0 ? 1 : -1;
   if (strip) for (let r = 0; r < LIGHT_ROWS; r++) for (let k = 0; k + 1 < m; k++) { tri(rows[r][k], rows[r][k + 1], rows[r + 1][k + 1]); tri(rows[r][k], rows[r + 1][k + 1], rows[r + 1][k]); }
-  else {
+  else if (poly.light === 'cut') {
+    const tris = cutFill(ring.map((p) => p[0] / (1 + p[2])), ring.map((p) => p[1] / (1 + p[2])));
+    for (let t = 0; t < tris.length; t += 3) tri(ring[tris[t]], ring[tris[t + 1]], ring[tris[t + 2]]);
+  } else {
     const c = hypNorm3(...[0, 1, 2].map((k) => ring.reduce((sum, p) => sum + p[k], 0)));
     for (let i = 0; i < n; i++) {
       const a = ring[i], b = ring[(i + 1) % n];

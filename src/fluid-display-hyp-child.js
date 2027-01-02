@@ -8,9 +8,9 @@ import { ownScale, windowRound } from './fluid-ring-round.js';
 import { flag } from './flags.js';
 import { mul as hypMul, rot as hypRot, ty as hypTy, inv as hypInv } from './hyp.js';
 import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
-import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, winResAtOne, WIN_PX } from './fluid-child-plan.js';
+import { computeHypChildPlan, discDetailRadius, halfPlaneOf, HYP_WIN_OPAQUE, reachInWindow, sideToKeep, winResAtOne, WIN_PX } from './fluid-child-plan.js';
 import { WIN_BAND, WIN_DISC, freshWindow } from './fluid-hyp-window.js';
-import { computeViewportPptGrid, windowGain } from './fluid-ppt.js';
+import { computeViewportPptGrid, pieceInkAt, windowGain } from './fluid-ppt.js';
 import * as plan from './plan-fluid-render.js';
 import { isMostInk } from './plan-surface.js';
 import { hypZoomDyeRes } from './plan-fluid-parts.js';
@@ -86,7 +86,7 @@ function placeUhpWindow(ctx, frame) {
     if (m > maxCoord) maxCoord = m;
   }
   const wantHalfR = Math.max(0.015, Math.min(0.92, maxCoord * (tallOrSquare ? 1.12 : 1.08)));
-  return { C, Cinv, wantHalfR, vCenter, whole: (sideOf) => sideOf(maxCoord / 0.822, maxCoord / 0.822) };       // (0.822 of a window is whole here: fluid-child-plan.js, measureReach)
+  return { C, Cinv, wantHalfR, vCenter, leaves: true };
 }
 
 /** The two halves of the window's sides, where it has two (null: a square of the disc), no longer in the disc than the reach that it is given. */
@@ -123,7 +123,7 @@ const FARTHEST = 0.92, ROOM = 0.19;
 function holdAll(plan, within, room = 0) {
   if ((plan.winMode || WIN_DISC) !== WIN_DISC || !plan.winHalf) return;
   plan.winHalf = plan.winHalf.map((half, k) => Math.min(FARTHEST, Math.max(half, within[k] / HYP_WIN_OPAQUE, within[k] + room)));
-  plan.wantHalfR = Math.max(plan.wantHalfR, ...plan.winHalf); plan.whole = null;
+  plan.wantHalfR = Math.max(plan.wantHalfR, ...plan.winHalf); plan.leaves = false;
 }
 
 /**
@@ -160,7 +160,12 @@ function askHypWindow(ctx, frame, M, hypPlan, parentGridH, lowTierH, hypWasActiv
   const sPpt = hypChildEnterPptS;
   sPpt.chart = chart; sPpt.args = frame.args; sPpt.cuspCount = cuspCount; sPpt.zoom = zoom; sPpt.wallCountH = wallCountH; sPpt.DYE_RES = DYE_RES; sPpt.tierR = tierR;
   const { isUhpH, highCuspTabletUhp, enterPptH, stayPptH, centerDetail, fineDesk } = plan.hypChildEnterPpt(frame.devNow, sPpt, hypChildEnterPptOut);
-  if (centerDetail) wantHalfR = Math.min(wantHalfR, discDetailRadius(G, wholeDpr, 1280));
+  if (centerDetail) {
+    const reach = discDetailRadius(G, wholeDpr, 1280);
+    // (where a zoom rests such a window keeps the pane that it has: as ooo opens on his laptop it goes to .71 of the disc, and cut to its middle in one picture at one and a half times it left a ring of the pane to the piece's own ink, 2.9 px of the screen to a texel for 2.0, so that the middle had 1.5 for 1.7)
+    if (reach < wantHalfR && (hypPlan.winMode || WIN_DISC) === WIN_DISC) hypPlan.leaves = true;
+    wantHalfR = Math.min(wantHalfR, reach);
+  }
   // At modest zoom on a dense screen the 1536² dye window can spend
   // more than a pixel per sample (narrow jets), or more than the page calls
   // sharp, in a chart that shows its middle large. Leave the compressed rim
@@ -239,7 +244,7 @@ export function syncHyperbolicChild(ctx, frame, M, lowTierH) {
       enterPpt: syncEnterPptH, exitPpt: syncExitPptH, isUhp: hypChildEnterPptOut.isUhpH, isBand: G.chartId === BAND_ID, aside: hypPlan.aside ?? hypPlan.C[8] > 1,
       winMode,
       winCenter: hypPlan.winCenter || null,
-      winHalf: halvesOf(hypPlan, wantHalfR), whole: hypPlan.whole || null,
+      winHalf: halvesOf(hypPlan, wantHalfR), keeps: hypPlan.leaves ? (sideOf, held) => sideToKeep(G, W, H, hypPlan, frame.wholeDpr, pieceInkAt(currentDomain, { G, M, dpr: frame.wholeDpr, dyeRes: DYE_RES, maxFoldSteps: ctx.MAX_FOLD_STEPS }), sideOf, held) : null,
       feather: hypPlan.feather || 0.085,
       unitPx: projectInto(G, [hypPlan.C[2], hypPlan.C[5], hypPlan.C[8]], middle)[2],
       wantRes: winResAtOne(G, W, H, wantHalfR, frame.wholeDpr, hypPlan.round),

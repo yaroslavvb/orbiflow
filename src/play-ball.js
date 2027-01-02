@@ -115,8 +115,10 @@ export const headingOf = ({ axis, over, pan, t }) => goes(pan ? [-t[1], t[0]] : 
  * dot of before lit after that, and an address its number: opened again, or stopped and set going, the ball went another way.)
  */
 export function numberOf(q, { dir, rate }, sheet = null) {
+  const deg = headingOf(q), now = rate < 0 ? deg + 180 : deg;
+  if (typeof dir !== 'number') return deg === null ? dir : Math.round(now) % 360;       // (it had a name, and Play goes there no more)
   // (Mercator's strip has two ways, and each number means one of them: so it keeps the number of the way that the globe had, which goes on by that when he comes back to it)
-  const deg = headingOf(q), now = rate < 0 ? deg + 180 : deg, a = (dir * Math.PI) / 180, meant = sheet ? headingOf({ ...sheet.lap(dir, Math.cos(a), Math.sin(a)), pan: true }) : dir;
+  const a = (dir * Math.PI) / 180, meant = sheet ? headingOf({ ...sheet.lap(dir, Math.cos(a), Math.sin(a)), pan: true }) : dir;
   return deg === null || (q.kin ? means(dir, now) : apart(now, meant) <= 0.75) ? dir : Math.round(now) % 360;
 }
 

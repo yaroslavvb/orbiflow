@@ -22,7 +22,7 @@ function makeOn(ctx, z, asked) {
   if (z && !z.isWhole()) {
     if (!ctx.asyncCompile) z.pollReady();
     else if (!asked || !ctx.filmComes() || !z.takesFilm() || z.isMet()) z.warmStep(1, asked);
-    else if (!z.warmForFilm()) z.warmStep(1, ctx.handNear('sliders') || ctx.handNear('piece'));
+    else if (!z.warmForFilm()) z.warmStep(1, ctx.handNear('piece') || (ctx.handNear('sliders') && !ctx.slidesAwaited()));     // (what a slider is shown with goes first: fluid-gl-compile.js, bringSlides)
     // (a picture that it made was emptied through a viewport of its own size: the piece's next pass sets the viewport again)
     ctx.setVp(0, 0);
   }

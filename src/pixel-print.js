@@ -92,8 +92,8 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   const progs = {}, blurProgs = {}, stagedBlur = {}, shutPool = [], shutTmpPool = [];
   const compilingMain = {}, compilingBlur = {};
   const wallBuf = new Float32Array(MAX_WALLS * 16), mat = new Float32Array(9), onePx = new Uint8Array(4), tapBuf = new Float32Array(4 * MOST_TAPS);
-  /** The step that the last picture was exposed along, the one before that, and when it was drawn: none, once it has been drawn sharp. */
-  let stepNow = null, stepWas = null, stepAt = 0;
+  /** The step that the last picture was exposed along, the one before that, when it was drawn, and by which word of the loop's: none, once it has been drawn sharp. */
+  let stepNow = null, stepWas = null, stepAt = 0, shutNow = null;
 
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
@@ -393,7 +393,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
   }
   /** The picture's step since the frame before told to the blur's program (stepOf, pixel-shutter.js), and where the picture stood two steps ago, where the exposure goes back so far (`tail`). */
   function tellStep(bu, { domain, view }, step, tail) {
-    const { then, was } = tail;
+    const { then, turnWas } = tail;
     gl.uniform1f(bu.uGrown, step.grown);
     gl.uniform2f(bu.uPivot, step.pivot[0], step.pivot[1]);
     if (domain.kind === 'H') {
@@ -411,7 +411,7 @@ export function createPixelPrint(overlayCanvas, opts, print) {
       rows(step.six, bu.uPrevVi0, bu.uPrevVi1);
       if (then) rows(then.six, bu.uOldVi0, bu.uOldVi1);
       if (step.turn) gl.uniform3f(bu.uBallTurn, ...turnPx(step.turn, 1, Ge.Rpx));
-      if (then && was.turn) gl.uniform3f(bu.uBallTurnWas, ...turnPx(was.turn, 1, Ge.Rpx));
+      if (turnWas) gl.uniform3f(bu.uBallTurnWas, ...turnPx(turnWas, 1, Ge.Rpx));
     } else {
       const Gs = view.sphereGeom;
       setSphereUniforms(bu, Gs);
@@ -522,10 +522,12 @@ export function createPixelPrint(overlayCanvas, opts, print) {
         // The part of the step this frame is exposed over: the whole of it, and less only under a shutter set shorter
         // than a frame or where a late frame's exposure is cut (the loop's `exposed`; `open` alone does not say it).
         const tentT = Number.isFinite(shut.exposed) ? shut.exposed : (shut.open > 1.25 ? 0.5 * shut.open : shut.open);
-        // (a hand that has stopped holds the last step's exposure for two pictures more: that is no other step. fluid-shutter.js, heldExposure)
         const step = stepOf(args, shut.before);
-        if (stepNow?.bef !== shut.before) stepWas = stepNow && t0 - stepAt <= REST_MS ? stepNow : null;
-        stepNow = step; stepAt = t0;
+        // (a hand that has stopped holds the last step's exposure for two pictures more, shorter and shorter: fluid-shutter.js, heldExposure. The picture stands in them. So they have no soft end, which would go back past that rest, nor has the step after
+        // them one. The same picture drawn again is as it was)
+        step.stood = shut === shutNow ? stepNow?.stood : stepNow?.bef === shut.before;
+        if (shut !== shutNow) stepWas = stepNow && !step.stood && !stepNow.stood && t0 - stepAt <= REST_MS ? stepNow : null;
+        stepNow = step; stepAt = t0; shutNow = shut;
         const shortTaps = globeView ? shortGlobeTaps(step.goes * tentT * drawDpr) : 0;
         // (a caller that names no shutter gets the even step)
         const tail = shortTaps ? NO_END : softTail(args, step, stepWas, tentT, shut.shutter ?? 0);

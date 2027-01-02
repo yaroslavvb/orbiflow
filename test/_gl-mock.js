@@ -214,6 +214,8 @@ export function createMockGl({
     uniform1iv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform2i: (l, x, y) => vector(l, [x, y]),
     uniform2iv: (l, v) => vector(l, kept ? Array.from(v) : v),
+    uniform3iv: (l, v) => vector(l, kept ? Array.from(v) : v),
+    uniform4iv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform1f: (l, x) => scalar(l, x),
     uniform1fv: (l, v) => vector(l, kept ? Array.from(v) : v),
     uniform2f: (l, x, y) => vector(l, [x, y]),

@@ -128,6 +128,8 @@ export function installContext(ctx) {
 
   function lost() {
     ctx.dyeEpoch++;
+    // (nor has any of it rested that could be made new: a ball has no cube left to draw that into. fluid-gl-film.js, renewInk)
+    ctx.forgetOldInk();
     ctx.lost = true;
     ctx.ready = false;
     ctx.resources2DReady = false;

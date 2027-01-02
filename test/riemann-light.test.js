@@ -73,6 +73,43 @@ test('at every level of the quality, and in every program of a ball that is flun
   assert.deepEqual([...seen].sort(), Object.keys(PAINTS).sort());
 });
 
+// (Two fingers turn the ball and make it larger at once. The further back a moment of such a picture is, the smaller the picture was and the more of the plane a pixel had in it; and in the strip that the ball's edge has just crossed it stood lower, too.
+//  Read from the sheet by the pixels of now, a ring round infinity had up to a third of its light too little as they went in, or too much as they came out, and that strip up to half too little: found on the day on which two fingers came to the sheet, Thu 31 Dec 2026)
+test('two fingers, slow and quick, in and out: round infinity and by the ball\'s edge their picture is as bright from the sheet as where every moment is folded into the piece by itself, with the pixels that it had', () => {
+  const last = (d) => ready(d.src.slice(d.src.lastIndexOf('#version'))), none = () => [0, 0, 0, 0], shown = (d, sh, H, [x, y]) => { const o = sh.run({ gl_FragCoord: [x / d.u.uInvPxScale[0], (H - y) / d.u.uInvPxScale[1], 0, 1] })?.o; return o ? lum(o.map(LIN)) : 0; };
+  const lay = (d, more) => { const u = { ...d.u }; for (const k of ['uSheetStep', 'uSpanStride']) if (u[k]) u[k] = [0, 3, 6].map((i) => u[k].slice(i, i + 3)); const sh = last(d); sh.set({ uSymM: [], uSymT: [], uSoft: 0, ...u, uNoJit: 1, uDye: dye, uLinMip: light, uChildDye: none, ...more }); return sh; };
+  /** What the last program of the sheet shows at the places, the two sheets worked out where it asks them (a texel is a place of the sheet: the map is told in parts of it). */
+  const fromTheSheet = (draws, H, places) => {
+    const of = (k) => draws.find((x) => x.src.endsWith(CHART_PROGRAMS[k][1])), [bake, span] = [of('bake'), of('span')], top = of('sum') || of('read'), at = (d) => (uv) => last(d).run({ gl_FragCoord: [uv[0] / (top.u.uSheetMap[2] * top.u.uInvPxScale[0]), uv[1] / (top.u.uSheetMap[3] * top.u.uInvPxScale[1]), 0, 1] })?.o ?? none();
+    lay(bake, {}); if (span) lay(span, { uSheet: at(bake) });
+    const sh = lay(top, { uSheet: at(bake), ...(span && { uSpan: at(span) }) }); return places.map((p) => shown(top, sh, H, p));
+  };
+  let asked = 0; const most = { inverted: 0, riemann: 0 };
+  const SLOW = [4, 0.05], OUT = [9, -0.09], QUICK = [26, 0.12];
+  for (const [sig, device, chart, steps] of [['442', 'phone', 'inverted', [SLOW, OUT, QUICK]], ['2222', 'desktop', 'inverted', [OUT]], ['632', 'tablet', 'inverted', [QUICK]], ['2222', 'phone', 'riemann', [SLOW, OUT, QUICK]], ['∗333', 'desktop', 'riemann', [SLOW]]]) {
+    const model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), e = flatEngine(device), [W, H] = e.size, P = picToDomMatrix(model, piece), cellScale = model.cellScale || 1;
+    resetFlags(); setFlags({ 'fluid.bloom': false, 'fluid.shockFilter': false });
+    try {
+      e.f.setDomain(piece, { preserve: false, burst: false, chart });
+      const view = defaultRiemannView('wallpaper', chart), G = euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom: 1, cellScale, riemannView: view }), half = Math.min(W, H) / 2;
+      // (three pictures of a step: its exposure goes by the step before it as well)
+      const draw = (px, zoomLogDelta) => { for (let i = 0; i < 3; i++) { e.draws.length = 0; e.wait(1000 / 60); e.f.render({ W, H, dpr: 2, chart, subtype: 'wallpaper', zoom: 1, cellScale, scaleE: G.scaleE, riemannView: view, picToDom: P, dark: true, jets: true, before: { kind: 'E', Vi: P.Vi, riemannView: mul3(axisTurn(0.3, 0.954, 0, -px / G.Rpx), view), zoomLogDelta, zoomOffsetX: 0.06 * W, zoomOffsetY: 0.04 * H }, open: 2, exposed: 1, taps: 8, shutter: 2, zooming: true }); } return e.draws.slice(); };
+      for (let i = 0; i < 8; i++) { e.f.step(1 / 60); draw(4, 0.05); }
+      // (round infinity, which is in the middle of the inverted plane, from a twentieth of the pane to its side; and by the ball's edge, but for the last px of it)
+      const places = Array.from({ length: 30 }, (_, i) => { const a = i * 2.4, r = chart === 'inverted' ? (0.06 + (0.9 * i) / 30) * half : (0.78 + (0.215 * i) / 30) * G.Rpx; return [G.cx + r * Math.cos(a), G.cy + r * Math.sin(a)]; });
+      for (const [px, log] of steps) {
+        const sheet = fromTheSheet(draw(px, log), H, places); setFlags({ 'fluid.riemannSheet': false }); const d = draw(px, log).find((x) => nameOf(x) === 'the one pass'); setFlags({ 'fluid.riemannSheet': true });
+        const sh = lay(d, {}), one = places.map((p) => shown(d, sh, H, p));
+        places.forEach((p, i) => {
+          if (!(one[i] > 0.02)) return; const off = Math.abs(sheet[i] / one[i] - 1); asked++; most[chart] = Math.max(most[chart], off);
+          assert.ok(off < (chart === 'inverted' ? 0.1 : 0.25), `${sig}, ${chart}, a ${device}, ${px} px and ${log} a picture, ${Math.round(Math.hypot(p[0] - G.cx, p[1] - G.cy))} px from the middle: ${sheet[i].toFixed(4)} from the sheet, and ${one[i].toFixed(4)} with every moment by itself`);
+        });
+      }
+    } finally { resetFlags(); e.restore(); }
+  }
+  assert.ok(asked > 230, `${asked} places, off by ${Object.entries(most).map(([k, v]) => `${(100 * v).toFixed(1)} % on the ${k}`)} at the most`);
+});
+
 test('a zoom that comes home leaves the ball as bright by its side towards infinity as it was: the average of the light is there under the window that stays, and wherever more than a texel falls on a pixel', () => {
   for (const [sig, device] of [['2222', 'desktop'], ['442', 'desktop'], ['2222', 'tablet']]) {
     const model = makeModel(parseSignature(sig)), piece = buildFluidDomain(model), e = flatEngine(device), [W, H] = e.size, P = picToDomMatrix(model, piece), cellScale = model.cellScale || 1, view = defaultRiemannView('wallpaper');
@@ -206,7 +243,7 @@ test('by infinity the ink\'s share is the average\'s too: a pixel whose one texe
       const went = (px, zoomLogDelta) => ({ before: { kind: 'E', Vi: P.Vi, riemannView: px ? mul3(axisTurn(0, 1, 0, px / G.Rpx), view) : view, travel: 0, ...(zoomLogDelta && { zoomLogDelta, zoomPx: 40, zoomOffsetX: 0, zoomOffsetY: 0 }) }, open: 2, exposed: 1, taps: 8, shutter: 2, zooming: !!zoomLogDelta });
       const slid = went(24); slid.before.Vi = P.Vi.map((v, i) => (i === 2 ? v + 0.02 : v)); slid.before.travel = 0.02;   // (the plane too: that is the one pass's)
       for (let i = 0; i < 8; i++) { e.f.step(1 / 60); draw(); draw(went(24)); }
-      for (const how of [went(24), went(130), went(0, 0.1), slid]) for (const d of draw(how)) {
+      for (const how of [went(24), went(130), went(0, 0.1), went(24, 0.1), slid]) for (const d of draw(how)) {
         const sheet = nameOf(d) === 'the sheet', of = (uDye) => lightOf(d, H, places, { uDye, share: sheet }), full = of(dye), none = of(() => [0, 0, 0, 0]); seen.add(nameOf(d));
         none.forEach((v, i) => assert.ok(full[i] > 0 && Math.abs(v / full[i] - 1) < 0.02, `${chart}, ${nameOf(d)}, ${places[i]}: ${v} for ${full[i]}`));
       }

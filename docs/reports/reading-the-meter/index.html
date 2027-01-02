@@ -110,7 +110,7 @@ tfoot{font-weight:650}summary{cursor:pointer;color:var(--mint);padding:8px 0}det
 <p>Of 666 recordings with late starts, <strong>557 also had skips</strong>. The other 109 contained 405 late starts that a skips-only counter would miss. The old data tells us which recordings overlap, but usually can’t tell us which individual frames do.</p>
 <div class="track" aria-hidden="true"><div style="flex:1112"></div><div style="flex:557"></div><div style="flex:109"></div></div>
 <div class="legend"><div><strong>1,112</strong>Skips only</div><div><strong>557</strong>Both signals</div><div><strong>109</strong>Late starts only</div></div>
-<p><strong>How to read it now.</strong> If one frame starts late and misses three pictures, the meter shows one hitch. A late start that recovers also counts once. The detailed report keeps the three skipped pictures and the late start separately. The frame rate still reflects the missed pictures.</p>
+<p><strong>How to read it now.</strong> If one frame starts late and misses three pictures, the meter shows one hitch. A late start that recovers is no hitch since January 1, 2027, because in WebKit its picture still reaches the screen in time. Until then it counted once, and WebKit’s pictures were called late by Chrome’s limit, so the older totals of an iPad are too high. The detailed report keeps the three skipped pictures and the late start separately. The frame rate still reflects the missed pictures.</p>
 <p class="note">An asterisk on fps means the page only has its own timing. The display may still repeat or drop frames. A click on the bar resets its totals. Each new telemetry recording also saves its own hitch count.</p>
 <h3>What the old meter recorded</h3>
 <table>

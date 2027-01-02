@@ -18,7 +18,7 @@ import { RADIAL_CHARTS, resetRadialParams, startRadialParams } from '../src/radi
 import { defaultRiemannView, euclidChartsFor, euclidSubtype, euclidZoomMax } from '../src/euclid-chart.js';
 import { cellScaleOf } from '../src/euclid-model.js';
 import { flatFit, ROSETTE_WHOLE } from '../src/euclid-rosette.js';
-import { mul, tx } from '../src/hyp.js';
+import { mul, rot } from '../src/hyp.js';
 import { pick } from '../tools/lib/devices.mjs';
 import { createMockGl } from './_gl-mock.js';
 import { glsl } from './_glsl.js';
@@ -49,6 +49,23 @@ test('a pinch that has only paused is not over, nor is a view whose pane or plac
   assert.equal(rests(() => ({ zoom: 2, W: 900, H: 700 }), (i) => (i < 24 ? 1 + 0.004 * i : 1.1)), 36, 'a turn of Riemann\'s ball, by which another square is asked for');
   assert.equal(rests(() => ({ zoom: 2, W: 900, H: 700 }), (i) => 1 + 0.002 * (i % 7)), 12, 'and one that trembles');
   assert.equal(rests(() => null, one), 0, 'a caller that says nothing of the view has the steps alone');
+});
+
+// (Play takes 442 round on Riemann's sphere, and what that asks of the window goes to and fro by a fifth each way, some two seconds long. With a rest told at every third of it the iPad's window was laid anew three times a round, once of them for a hundredth more. Found as this
+// rule was read over, Thu 31 Dec 2026)
+test('a zoom has one rest: where the picture goes on from there the window\'s side goes by its own steps, and once it lies still again it is that of a window which opens there', () => {
+  const wish = (i) => 2.4 * 1.2 ** Math.sin((2 * Math.PI * i) / 230), { sideFor } = rule(), view = { zoom: 3, W: 1376, H: 894 }; let held = 4;
+  for (let i = 0; i < 12; i++) held = sideFor(snapSpan, wish(0), held, view);
+  assert.equal(held, snapSpan(wish(0), 0), 'the rest of the zoom');
+  let alone = held; const sides = [], byItself = [];
+  for (let i = 1; i <= 1150; i++) { const side = sideFor(snapSpan, wish(i), held, view), own = snapSpan(wish(i), alone); if (side !== held) sides.push(i); if (own !== alone) byItself.push(i); held = side; alone = own; }
+  assert.deepEqual(sides, byItself, 'five rounds: laid anew where its steps say so'); assert.ok(sides.length <= 2, `${sides.length} times`);
+  const laid = []; for (let i = 0; i < 40; i++) { const side = sideFor(snapSpan, 2.4 / 1.2, held, view); if (side !== held) laid.push(i + 1); held = side; }
+  assert.equal(held, 2); assert.deepEqual(laid, [13], 'it is still again: once, in the twelfth picture after the first that stands');
+  // (and on the plane Play turns through the places at which the wish stands for a while)
+  held = 2.83; view.playing = true; for (let i = 0; i < 40; i++) held = sideFor(snapSpan, 1.9, held, view); assert.equal(held, 2.83, 'no rest while it plays');
+  view.playing = false; for (let i = 0; i < 40; i++) held = sideFor(snapSpan, 1.9, held, view); assert.equal(held, 2, 'and one once it stands');
+  Object.assign(view, { playing: true, chart: 'riemann' }); for (let i = 0; i < 40; i++) held = sideFor(snapSpan, 1.4, held, view); assert.equal(held, snapSpan(1.4, 0), 'another chart, taken while it plays, is a view of its own');
 });
 
 // (after a zoom out it may be a thirtieth too small, and its corners fell to the piece's own ink: on Riemann's sphere at the laptop's size 4.5 px to a texel there for a link's 1.1. The next step would be a fifth coarser on the plane, and on an iPad half of the window went with it)
@@ -107,21 +124,22 @@ function pieceOf(sig) {
   if (!pieces.has(sig)) { const m = makeModel(parseSignature(sig)); if (m.kind === 'H') startRadialParams(areaOfState(m.st), true); const d = buildFluidDomain(m); pieces.set(sig, { m, d, p: picToDomMatrix(m, d), jetGrid: jetVelocityGrid(d, buildJets(m, d)) }); }
   const got = pieces.get(sig); if (got.m.kind === 'H') startRadialParams(areaOfState(got.m.st), true); return got;
 }
-/** A view of the Jets in that chart, brought through these zooms, a picture each: how many px of the screen a texel of ink has at the end, how large the window's own is, and what the last pictures at one zoom had made and laid. `slides`: a hand or Play takes the picture along; `cx`: its middle stands so far across the pane. */
-function through(id, sig, chart, zooms, { slides = false, cx = 0.5 } = {}) {
+/** A view of the Jets in that chart, brought through these zooms, a picture each: how many px of the screen a texel of ink has at the end, how large the window's own is, and what the last pictures at one zoom had made and laid. steps: how often the window's side was another there. `turns`: how far Play has turned the picture by the k-th of them, a ball rolled and any other about its middle; `alone`: from which on nobody tells the window of a rest; `cx`: its middle stands so far across the pane. */
+function through(id, sig, chart, zooms, { turns = null, alone = Infinity, cx = 0.5 } = {}) {
   const { f, W, H, dpr, said, tier } = screenOf(id), { m, d, p, jetGrid } = pieceOf(sig), flat = m.kind === 'E', subtype = flat ? euclidSubtype(m) || 'wallpaper' : null, cellScale = flat ? cellScaleOf(m) : 1;
   const fit = flat ? flatFit(W, H, { whole: subtype === 'rosette' ? ROSETTE_WHOLE : 0, cellScale }) : 0, more = flat ? { subtype, cellScale, riemannView: defaultRiemannView(subtype, chart) } : {};
   f.setTuning({ multiscale: false, curl: 0 }); f.setDomain(d, { preserve: false, burst: false, chart, jetGrid });
-  let was = null, stood = 99, laid = 0, made = 0, lays = 0, fades = false, shown = 0;
+  let was = null, stood = 99, laid = 0, made = 0, lays = 0, fades = false, shown = 0, steps = 0, side = 0;
   zooms.forEach((zoom, k) => {
     stood = zoom === was ? stood + 1 : 0; was = zoom;
-    const s = slides ? (0.006 * k) / zoom : 0, pic = !s ? p : flat ? { ...p, Vi: p.Vi.map((x, i) => x + (i === 2 ? 2 * s : 0)) } : { ...p, M: mul(p.M, tx(s)) }, had = said.made, how = { tier, zooming: stood < 10, playing: slides };
-    f.step(1 / 60, how); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom: pic, dark: true, jets: true, ...how, ...more, ...(cx !== 0.5 && { cx: cx * W, cy: H / 2 }), ...(flat && { scaleE: fit * zoom }) });
+    const a = turns?.(k) ?? 0, onBall = chart === 'riemann' || chart === 'inverted', pic = !a || onBall ? p : { ...p, Vi: mul(p.Vi, rot(a)) }, had = said.made, how = { tier, zooming: stood < 10, playing: !!turns, pinched: k >= alone };
+    f.step(1 / 60, how); f.render({ W, H, dpr, chart, zoom, uhpAngle: 0, picToDom: pic, dark: true, jets: true, ...how, ...more, ...(a && onBall && { riemannView: mul([1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)], more.riemannView) }), ...(cx !== 0.5 && { cx: cx * W, cy: H / 2 }), ...(flat && { scaleE: fit * zoom }) });
     const { dyeReprojections: n, childBlend } = f.getFidelityMetrics(); if (!stood) { made = lays = 0; fades = false; } else { made += said.made - had; lays += n - laid; if (childBlend < shown) fades = true; } laid = n; shown = childBlend;
+    if (flat) { const { zoomSpan } = f.stats(); steps = !stood ? 0 : steps + (side > 0 && zoomSpan !== side ? 1 : 0); side = zoomSpan; }
   });
   const s = f.stats(), w = s.hypZoomWin, g = f.getFidelityMetrics();
   // (a ring has a hole in its middle, and in that of the inverted plane is infinity: there by the picture's worst place)
-  return { px: chart === 'ring' || chart === 'inverted' ? g.worstPpt : g.centerPpt, texel: w ? Math.max(w.half[0] / w.dyeW, w.half[1] / w.dyeH) : s.zoomActive ? s.zoomSpan : 0, made, lays, fades, dye: w ? Math.sqrt(w.dyeW * w.dyeH) : g.dyeRes };
+  return { px: chart === 'ring' || chart === 'inverted' ? g.worstPpt : g.centerPpt, texel: w ? Math.max(w.half[0] / w.dyeW, w.half[1] / w.dyeH) : s.zoomActive ? s.zoomSpan : 0, made, lays, fades, steps, dye: w ? Math.sqrt(w.dyeW * w.dyeH) : g.dyeRes };
 }
 /** A visit in which the window was there once and is gone again, for its programs are made then; and the way to a zoom, thirty pictures, and a second of rest. */
 const visit = (near) => [...Array(14).fill(near), ...Array(165).fill(1)], way = (from, z) => Array.from({ length: 30 }, (_, i) => from * (z / from) ** ((i + 1) / 30)), rest = (z) => Array(60).fill(z);
@@ -150,19 +168,44 @@ test('in every chart, on each of his screens, a zoom in and a zoom out come to r
   assert.ok(rests > 150, `${rests} rests with a window`); assert.deepEqual(coarse, []); assert.deepEqual(dear, []); assert.deepEqual(anew, [], 'the window came in anew');
 });
 
-test('where a link\'s window leaves the ends of the pane out a rest is as fine as it can be with all of the pane in it', (t) => {
+test('as Play takes a flat surface to and fro after the rest of a zoom its window is laid as large as another no oftener than by its steps alone', (t) => {
+  t.mock.method(globalThis, 'setTimeout', () => 1);
+  const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]), told = []; let swung = 0;
+  try {
+    // (four rounds of 230 pictures, a ball rolled by 40 degrees and the plane turned by 45)
+    for (const id of ['laptop', 'ipad-chrome']) for (const [sig, chart, z] of [['442', 'riemann', 3], ['442', 'inverted', 3], ['2222', 'proj', 3], ['442', 'plane', 2.4]]) {
+      const zooms = [...visit(6), ...way(1, z), ...Array(40 + 920).fill(z)], from = zooms.length - 920, turns = (k) => (k < from ? 0 : (Math.PI / 9) * (1 - Math.cos((2 * Math.PI * (k - from)) / 230))), of = (how) => through(id, sig, chart, zooms, { turns, ...how }).steps;
+      const steps = of(), alone = of({ alone: from }); swung += alone; if (steps > alone) told.push(`${sig} in ${chart} on ${id}: ${steps} times, and by its steps alone ${alone}`);
+    }
+  } finally { for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
+  assert.deepEqual(told, []); assert.ok(swung > 40, `${swung} steps in all: the wish goes to and fro`);
+});
+
+test('where a link\'s window leaves the ends of the pane out a rest is as fine as it can be with all but a twentieth of what the window had of the pane', (t) => {
   t.mock.method(globalThis, 'setTimeout', () => 1);
   const was = ['document', 'window', 'screen'].map((k) => [k, globalThis[k]]);
   // (how many times a link's the side of a texel is, how often the window was laid in the rest)
-  const beside = (sig, chart, z, cx) => { const got = through('laptop', sig, chart, [...visit(Math.min(6, 2 * z)), ...way(1, z), ...rest(z)], { cx }), link = through('laptop', sig, chart, rest(z), { cx }); return [+(got.texel / link.texel).toFixed(2), got.lays]; };
+  const beside = (sig, chart, z, cx = 0.5, id = 'laptop') => { const got = through(id, sig, chart, [...visit(Math.min(6, 2 * z)), ...way(1, z), ...rest(z)], { cx }), link = through(id, sig, chart, rest(z), { cx }); return [+(got.texel / link.texel).toFixed(2), got.lays]; };
   try {
     // (the middle of the disc stands at 0.39 of his laptop's pane while the controls are open)
-    assert.deepEqual(beside('*642', 'disc', 4.16, 0.39), [1.01, 1], 'the disc beside the controls: a zoom had it 1.26 times a link\'s');
+    assert.deepEqual(beside('*642', 'disc', 4.16, 0.39), [1, 1], 'the disc beside the controls: a zoom had it 1.26 times a link\'s');
     assert.deepEqual(beside('*642', 'disc', 8, 0.39), [1.04, 1], 'and nearer');
     assert.deepEqual(beside('*442', 'riemann', 4.09, 0.39), [1.2, 1], 'Riemann\'s sphere: 1.41 times in the zoom, and one as fine as a link\'s would leave the corners to the piece\'s own ink, soft at a stroke');
     assert.deepEqual(beside('*442', 'riemann', 3.35, 0.5), [1.19, 0], 'and here the zoom\'s has the pane only just');
     assert.deepEqual(beside('*642', 'disc', 3.35, 0.5), [1, 1], 'a disc in the middle of the pane, where a link\'s window has all of it');
     assert.deepEqual(beside('*442', 'plane', 4.09, 0.5), [1, 1], 'and the plane');
+    // (on a piece of twelve walls or more a window has the pane's middle alone, as a link opens it. The one of a zoom that comes from nearer is wider, and cut to that at the rest it left a ring of the pane, at one and a half times 18 % of it, to the piece's own ink)
+    const had = through('laptop', 'ooo', 'disc', [...Array(14).fill(3), ...Array(5).fill(1), ...way(1, 1.8), ...rest(1.8)]), link = through('laptop', 'ooo', 'disc', rest(1.8));
+    assert.deepEqual([+(had.texel / link.texel).toFixed(2), had.lays], [1.12, 0], 'ooo, on a laptop, whose window for it has the middle of the pane alone');
+    // (as fine as a link's it would leave a third of the pane to ink twice as coarse, for a middle a third finer)
+    assert.deepEqual(beside('ff', 'disc', 1.8, 0.3935, 'pixel-10'), [1.33, 1], 'a tube on the phone, whose own ink is coarse toward the ends of it: 1.46 times in the zoom');
+    // (but a twentieth of the pane is given up. With all of its ends the whole pane was an eighth coarser than a link has it, for a corner of it)
+    assert.deepEqual([2.6, 4.2, 8].map((z) => beside('*642', 'klein', z, 0.3935, 'ipad-chrome')), [[1, 1], [1.11, 1], [1.09, 1]], 'an iPad, where another grid comes with the rest');
+    // (a tablet's window goes to that grid in the eighth picture, before the rest is told: until it kept the ends there too a fifth of the pane went soft in that picture at eight times, to ink four times as coarse)
+    assert.deepEqual([[5.8, '*642'], [3.7, '3333']].map(([z, sig]) => beside(sig, 'uhp', z, 0.5, 'ipad-chrome')), [[1, 1], [1.11, 1]], 'the half-plane there');
+    assert.deepEqual([1.4, 5.8].map((z) => beside('3333', 'uhp', z)), [[1.12, 0], [1, 1]], 'and on a laptop');
+    // (a flat window is no wider for them than so that it has 1.6 times the piece's texels, for with fewer it is not shown whole: 4.2 px to a texel there for a link's 2.8)
+    assert.deepEqual(beside('*442', 'riemann', 3.2, 0.5, 'ipad-chrome'), [1.05, 1], 'Riemann\'s sphere on an iPad');
   } finally { resetRadialParams(); for (const [k, v] of was) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; }
 });
 

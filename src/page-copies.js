@@ -165,7 +165,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   // to a step: on a card that does that beside its line no picture waits for it, and a press then finds all but the first draws. (These hold the card, and are left to the hand at the list, but for those that it built
   // on an earlier visit.)
   const STILL_MS = 1000, CALM_MS = 3000, ASIDE_MS = 250;
-  // Before all of it the page that rests draws with what the prints of the short list are drawn with, under its own picture (disc.js, prepareList). Until Tue 29 Dec 2026 none of that was made ahead, and the first press of each showed the 2D
+  // Before all of it the page that rests draws with what the pane's own prints of the short list are drawn with, under its own picture (disc.js, prepareList; the Waves have a painter of their own, below). Until Tue 29 Dec 2026 none of that was made ahead, and the first press of each showed the 2D
   // canvas's picture for two to thirteen pictures (n-1229-164402). Where the system has kept what is built of the programs (isBackAtHand) nobody need wait a second for that, nor three beside a print that runs by itself.
   // (once a motion has ended the picture at rest is drawn within that: page-lod.js, untilRest)
   const SOON_MS = 200;
@@ -179,11 +179,10 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
   /** Is one near that these painters may be made for under a picture that moves? (Another view of a fluid is the fluid's own to make: page-fluid.js.) */
   const isForPress = () => goesOn() && (isNear('prints') || (isNear('views') && !fluidy())) && disc.mayComeAhead();
   /**
-   * What the Waves are drawn with, their context among it: the picture's program, and those that work their field out on the card. They are a line of the long list alone, two presses from here. So they are made once a hand has that open,
-   * behind all else, and nobody else pays for them. (At the first rest of every visit they were eight programs more, on each of its views.) Not where the browser has no room for every painter's context: there it is opened by the press. True
-   * while they are on their way.
+   * What the Waves are drawn with, their context among it: the picture's program, and those that work their field out on the card. They are made once a hand has the list open, one press from there, behind all else, and nobody else pays for
+   * them. (At the first rest of every visit they were eight programs more, on each of its views.) Not where the browser has no room for every painter's context: there it is opened by the press. True while they are on their way.
    */
-  const waves = () => parts.printMenu.isWholeListOpen() && hasRoomForAll() && !!page.view.m && !noPrintOn(page.view.m, 'fields') && fluid.prepareFields(disc.kind) === true;
+  const waves = () => parts.printMenu.isPrintMenuOpen() && hasRoomForAll() && !!page.view.m && !noPrintOn(page.view.m, 'fields') && fluid.prepareFields(disc.kind) === true;
   /** One first draw more of those that a print waits for as it is pressed. True while there may be more. */
   const drawForPress = () => isNear('prints') && disc.firstDrawForPress({ moves: !!parts.play.getPlay(), whole: parts.printMenu.isWholeListOpen() });
   const up = { kind: '', chart: '', print: '' };
@@ -225,7 +224,7 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
         () => { if (kind !== 'S') primsFor(disc.getChainGL()?.peekGL()); },
         ...(kind === 'S' ? [] : [() => !isForPress() && disc.prepareBall()]),   // (one of them at a time, and not under a picture that moves)
         theRest,                                                                // (one at a time: as long as it says that there may be more)
-        waves,                                                                  // (where the long list is open as another surface comes; and else as it opens, below)
+        waves,                                                                  // (where the list is open as another surface comes; and else as it opens, below)
       ];
     }
     // (not for each view once: a context that the browser took away has them all before it again when it is given back)
@@ -253,8 +252,8 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
       wait = isNow ? 24 : 100;                                                  // (first what the picture that is up waits for itself)
       if (!shaderCompile.getState().active) {
         more = isNow && drawForPress();                                         // (as soon as a painter is there, before the next one is begun)
-        if (!more && !due.length) more = waves();                               // (the long list was opened after its turn had gone by)
-        else if (!more && !(more = due[0]() === true)) due.shift();
+        if (!more && due.length && !(more = due[0]() === true)) due.shift();
+        if (!more && !due.length) more = waves();                               // (the list was opened after its turn had gone by; and in the turn that ends the others, for none comes after it)
         if ((isOwn = more)) wait = 24;
       }
     }
@@ -262,9 +261,9 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     if (due.length || more) aheadIn(rests && !isListed ? Math.min(wait, SOON_MS) : wait);
   }
   for (const [what, id] of [['prints', 'print-pick'], ['views', 'views-key']]) nearKey($(id), { comes() { hand[what] = true; aheadIn(0); }, leaves() { hand[what] = false; } });
-  // (and it goes from the key into the list that it has opened: what that has more than the short one is asked for then, and as the long one opens, under a finger that held the key)
+  // (and it goes from the key into the list that it has opened: what that has is asked for then, and as either form opens, under a finger that held the key)
   nearKey($('print-menu'), { comes: () => aheadIn(0) });
-  const onWholeList = () => aheadIn(0);
+  const onList = () => aheadIn(0);
   nearKey($('tab-surface'), { comes() { hand.figure = true; }, leaves() { hand.figure = false; } });
   // (from a finger's press of the scissors on it stays so: with them the sliders come)
   for (const id of ['dec', 'print-tc']) nearKey($(id), { comes() { hand.piece = true; } });
@@ -309,5 +308,5 @@ export function createPageCopies({ page, ask, parts, dom: { $, stage2 } }) {
     return (print.kind === 'draw' ? drawView : clocksView).ink() ?? undefined;
   }
 
-  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder, scrollsWorn, inkPlaces, isNear, onWholeList };
+  return { clocksView, drawView, drawUi, painting, clocksSync, mirrorsUnder, scrollsWorn, inkPlaces, isNear, onList };
 }

@@ -4,6 +4,7 @@ import { swapGlobals } from './_dom.js';
 import { createPathPop, paceText } from '../src/path-pop.js';
 import { installPathPop } from '../src/page-pops.js';
 import { installKeyboard } from '../src/page-keyboard.js';
+import { computePlayDirDeg } from '../src/play-meters.js';
 import { stepSphere } from '../src/sphere.js';
 import { bring, createPlayRig, kindsOf } from './support/play-rig.js';
 
@@ -567,5 +568,110 @@ test('the dial of a ball under a mouse, a finger and a pencil, a drag round it a
       hand('pointerdown', lit.at); hand('pointerup', lit.at); rig.run(200);
       assert.ok(Math.abs(ctrl.getPlay().axis[2]) < 1e-9 && !ctrl.getPlay().over, `${sig}: ${ctrl.getPlay().axis}`);
     } finally { g.restore(); }
+  }
+});
+
+// QUEUE.md, item 72: what the list lights is where Play goes. Which way of the surface that is, under every hand: test/play-hand-way.test.js. Here what the card shows of it, over the page's own Play.
+/** The card over a surface: the lines of its list and the dots of its dial that are lit, and a press on a line. */
+function cardOver(sig, opts) {
+  const dom = makeFakeDom(), g = swapGlobals({ document: dom.doc, window: { addEventListener() {}, removeEventListener() {}, getComputedStyle: () => ({ getPropertyValue: () => '0' }), innerWidth: 443, innerHeight: 771 }, Element: Object, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
+  const rig = createPlayRig(sig, opts), { ctrl } = rig, { pathPop } = installPathPop({ $: (id) => (id === 'go2' ? dom.key : id === 'path-pop' ? dom.pop : null), still: false, playCtrl: ctrl, fullAddress: () => `k=${sig}`, framed: false, FULL: '', onWayChosen: () => { if (!ctrl.isOn()) ctrl.toggleByHand(); } });
+  const line = (id) => dom.waysBox.children.find((b) => b.dataset.way === id), put = (el) => { const all = (e) => [e, ...(e.children ?? []).flatMap(all)]; return all(el).find((e) => e.getAttribute?.('d'))?.getAttribute('transform') ?? ''; };
+  pathPop.open();
+  return {
+    rig, ctrl, key: (key) => { dom.dial.dispatch('keydown', { key }); pathPop.sync(); }, press: (id) => { dom.waysBox.dispatch('click', { target: line(id) }); pathPop.sync(); }, arrow: (id) => put(line(id)), title: (id) => line(id).title, end: () => g.restore(),
+    lit: () => { pathPop.sync(); return dom.waysBox.children.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.way); },
+    /** Where the straight arrow points, in degrees; null: there is none. */
+    pointsAt: () => { pathPop.sync(); const el = dom.dial.children.find((x) => x.className.startsWith('path-arrow') && !x.className.includes('orbit')); if (!el || el.style.display === 'none') return null; const [x, y] = el.getAttribute('d').match(/L (\S+) (\S+)/).slice(1).map(Number); return (Math.atan2(-y, x) * 180) / Math.PI; },
+    /** The bent arrow: does it go as a clock does, and how far is it turned, in degrees as a clock goes; null: there is none. */
+    bent: () => { pathPop.sync(); const el = dom.dial.children.find((x) => x.className.includes('path-orbit')); return !el || el.style.display === 'none' ? null : { isClock: !/A 22 22 0 1 0/.test(el.getAttribute('d')), turned: +(el.getAttribute('transform')?.match(/-?[\d.]+/)?.[0] ?? 0) }; },
+    dots: () => { pathPop.sync(); return dom.dial.children.find((c) => c.className === 'path-ticks-group').children.filter((c) => c.style.display !== 'none' && c.className.split(' ').includes('on')).map((c) => (Math.atan2(-c.getAttribute('cy'), +c.getAttribute('cx')) * 180) / Math.PI); },
+  };
+}
+
+test('a way of the list is lit as long as Play goes along it: a swipe off it puts its line out and lights the dot where Play goes since, and a press on the line takes Play back', () => {
+  for (const [sig, id, back] of [['*642', 'orbit.6', (q) => q.orbit], ['3333', 'orbit.3.0', (q) => q.orbit], ['oo', 'handle.0', (q) => q.F && !q.orbit], ['532', 'orbit.5', (q) => q.axis], ['*532', 'mirror.0', (q) => q.axis]]) {
+    const c = cardOver(sig);
+    try {
+      c.press(id); c.rig.run(70); assert.deepEqual([c.lit(), c.dots()], [[id], []], `${sig}, ${id}, as it is chosen`);
+      c.rig.drag({ far: 0.1, way: 1 }); c.rig.run(120); assert.deepEqual([c.lit(), c.dots()], [[id], []], `${sig}, ${id}, after a slow drag`);
+      c.rig.flick([-0.6, 0.8]); c.rig.run(120); const at = computePlayDirDeg({ ...c.ctrl.getPlay(), kind: 'go' }, c.rig.m.kind), dots = c.dots();
+      assert.ok(!c.lit().length && dots.length === 1 && Math.abs(((dots[0] - at + 540) % 360) - 180) < 0.8, `${sig}, ${id}, after a swipe: ${c.lit()} is lit and the dot at ${dots}, and Play goes at ${at}`);
+      c.press(id); c.rig.run(200); assert.deepEqual([c.lit(), c.dots()], [[id], []], `${sig}, ${id}, pressed again`); assert.ok(back(c.ctrl.getPlay()) && c.ctrl.isOn(), `${sig}, ${id}: and Play goes along it`);
+    } finally { c.end(); }
+  }
+});
+
+test('with no way chosen the dial\'s arrow points where Play goes: on the page\'s own way, after a swipe off it and after a turn of the picture, and at rest where it will go', () => {
+  // (until Thu 31 Dec 2026 it showed the page's own way whatever a hand had done)
+  for (const [sig, chart] of [['*642'], ['3333', 'klein'], ['oo'], ['532'], ['*532'], ['442', 'plane'], ['o', 'plane'], ['ii', 'plane'], ['*642', 'uhp']]) for (const rate of [1, -1]) {
+    const c = cardOver(sig, { chart }), what = (then) => `${sig} ${chart ?? ''} at ${rate}, ${then}`;
+    const is = (then) => { const { m, ctrl } = c.rig, at = computePlayDirDeg({ ...ctrl.getPlay() ?? went, kind: 'go' }, m.kind), arrow = c.pointsAt(); assert.ok(arrow !== null && Math.abs(((arrow - at + 540) % 360) - 180) < 0.8, `${what(then)}: Play goes at ${at}, and the arrow points at ${arrow}`); assert.deepEqual([c.lit(), c.dots()], [[], []], what(then)); };
+    let went = null;
+    try {
+      if (rate !== 1) c.ctrl.setPath({ rate, dir: null }); c.ctrl.goOn(true); c.rig.run(60); is('as it sets out'); c.rig.flick([-0.6, 0.8]); c.rig.run(150); is('after a swipe');
+      went = c.ctrl.getPlay(); c.ctrl.stopPlay(); is('stopped'); c.ctrl.goOn(true); c.rig.run(20); if (sig !== 'ii') c.rig.drag({ turn: 0.8 }); c.rig.run(120); is('after a turn');
+      // (and an arrow key takes the next dot from there: against the clock, and no farther than two dots lie apart)
+      const from = c.pointsAt(), dots = c.ctrl.pathTicks(), most = Math.max(...dots.map((deg, i) => (dots[(i + 1) % dots.length] - deg + 360) % 360)); c.key('ArrowRight'); const to = c.ctrl.getPath().dir + (rate < 0 ? 180 : 0), by = (to - from + 720) % 360;
+      assert.ok(by > 0 && by < 1.6 * most, `${what('an arrow key')}: from ${from} to ${to}, of ${dots}`);
+    } finally { c.end(); }
+  }
+});
+
+test('by a link with a pace below nought Play goes the other way, and the list lights that one: Left where the strip goes to the left, and a press on Right takes it to the right', () => {
+  const goesRight = ({ m, ctrl }) => { const q = ctrl.getPlay(); return m.st.frieze ? q.t[0] > 0 : q.sense < 0; };
+  for (const [sig, chart] of [['ii', 'plane'], ['2*i', 'plane'], ['*ii', 'ring'], ['6.', 'plane'], ['*7.', 'plane']]) for (const rate of [-1, 1]) {
+    const c = cardOver(sig, { chart }), what = `${sig} ${chart} at ${rate}`;
+    try {
+      c.ctrl.setPath({ rate, dir: 'cw' }, true); assert.equal(c.ctrl.goOn(true), true); c.rig.run(30);
+      assert.deepEqual(c.lit(), [rate < 0 ? 'ccw' : 'cw'], what); assert.equal(goesRight(c.rig), rate > 0, what);
+      for (const id of ['ccw', 'cw', 'ccw']) { if (c.lit()[0] !== id) c.press(id); c.rig.run(30); assert.deepEqual(c.lit(), [id], `${what}, pressed`); assert.equal(goesRight(c.rig), id === 'cw', `${what}, ${id} pressed`); assert.equal(c.ctrl.getPath().rate, rate); }
+      assert.deepEqual(['cw', 'ccw'].map(c.arrow), ['', 'scale(-1 1)'], `${what}: and their arrows go so`);
+      // (what is on is put down by its own line)
+      c.press('ccw'); assert.equal(c.ctrl.getPath().dir, null, what);
+    } finally { c.end(); }
+  }
+});
+
+test('another chart under the card has other arrows, and so has a ball that a hand turns over: Spin goes against the clock on Riemann\'s sphere as it opens, and with it as one sees it from infinity\'s side; the key that is there already is drawn anew, with its words', () => {
+  // (its id and its word are the same in all, and until the afternoon of Thu 31 Dec 2026 the list kept the key of the chart in which it was opened first. The rig leaves the ball as it is as it goes over to the other chart, and the page does not: so it is turned here)
+  const over = ({ movePattern }) => { for (let i = 0; i < 10; i++) movePattern([0, 0, 1], [0, Math.sin(Math.PI / 10), Math.cos(Math.PI / 10)]); }, words = { riemann: ['scale(-1 1)', 'Spin around pole axis'], inverted: ['', 'Spin around infinity'] };
+  for (const [first, then] of [['riemann', 'inverted'], ['inverted', 'riemann']]) {
+    const c = cardOver('442', { chart: first }), says = () => { c.lit(); return [c.arrow('spin'), c.title('spin')]; };
+    try {
+      assert.deepEqual(says(), words[first], first); for (const chart of [then, first]) { c.rig.take(chart); over(c.rig); assert.deepEqual(says(), words[chart], `${chart}, and the card was opened in ${first}`); }
+      over(c.rig); assert.deepEqual(says(), [words[then][0], words[first][1]], `${first}, turned over`);
+    } finally { c.end(); }
+  }
+  // (and a round surface that is opened after that has a Spin of its own, though the page's disc has the ball of before yet: disc.js, euclidGeom)
+  const flat = createPlayRig('442', { chart: 'riemann' }), its = createPlayRig('532'), disc = { stop() {}, hasHand: () => false, moving: () => false, swipeInfo: () => null, euclidGeom: () => flat.paintView().euclidGeom, paintView: () => its.paintView() }; over(flat); assert.ok(flat.paintView().euclidGeom.riemannView[8] < 0);
+  const c = cardOver('532', { deps: { getDisc: () => disc } }); try { c.lit(); assert.deepEqual([c.arrow('spin'), c.title('spin')], ['scale(-1 1)', 'Spin around view center']); } finally { c.end(); }
+});
+
+test('round a named point of a ball, or of the sphere under a plane, the bent arrow goes the way that one sees the picture go, also where a hand has turned it so far that the point is behind', () => {
+  // (from behind a turn against the clock goes with it. Until Fri 1 Jan 2027 the arrow went against the clock on both sides)
+  let front = 0, behind = 0;
+  for (const [sig, chart, id] of [['532', 'globe', 'orbit.5'], ['33', 'stereo', 'orbit.3.0'], ['442', 'riemann', 'orbit.4.0'], ['*632', 'riemann', 'orbit.6']]) for (const rate of [1, -1]) for (const far of [0, 0.7, 1.9, 2.8]) {
+    const c = cardOver(sig, { chart }), { rig, ctrl } = c, what = `${sig} ${chart}, ${id} at ${rate}, turned by ${far}`;
+    try {
+      ctrl.setPath({ rate, dir: id }, true); assert.equal(ctrl.goOn(true), true); rig.run(30); for (let i = 0; i < 4 && far; i++) rig.drag({ far: far / 4, way: 1.1 }); rig.run(20);
+      const { axis } = ctrl.getPlay(), isClock = axis[2] < 0, a = c.bent(); rig.run(8); const b = c.bent(); if (Math.abs(axis[2]) < 0.1) continue; if (isClock === rate < 0) front++; else behind++;
+      assert.equal(ctrl.getPath().dir, id, what); assert.deepEqual([a?.isClock, b?.isClock], [isClock, isClock], `${what}: the axis is ${axis}`); assert.ok(Math.abs(b.turned - a.turned) > 0.5 && b.turned > a.turned === isClock, `${what}: turned by ${a.turned}, and then by ${b.turned}`);
+    } finally { c.end(); }
+  }
+  assert.ok(front >= 12 && behind >= 8, `${front} in front, ${behind} behind`);
+});
+
+test('the bent arrow of the dial goes the way that the arrow of the key goes, and is turned that way as Play goes on: Spin with the clock round infinity on the inverted plane, and against it on every ball', () => {
+  // (until the afternoon of Thu 31 Dec 2026 it went against the clock on the inverted plane too, beside a key and over a picture that go with it)
+  for (const [sig, chart, id, isClock, isOver] of [['442', 'inverted', 'spin', true], ['*632', 'inverted', 'spin', true], ['442', 'riemann', 'spin', false], ['442', 'riemann', 'spin', true, true], ['532', 'globe', 'spin', false], ['*7.', 'riemann', 'cw', true], ['*7.', 'riemann', 'ccw', false], ['ii', 'ring', 'cw', true], ['ii', 'ring', 'ccw', false]]) for (const rate of [1, -1]) {
+    const c = cardOver(sig, { chart }), what = `${sig} ${chart}${isOver ? ' turned over' : ''}, ${id} at ${rate}`, isNow = isClock === rate > 0;
+    try {
+      if (isOver) for (let i = 0; i < 10; i++) c.rig.movePattern([0, 0, 1], [0, Math.sin(0.28), Math.cos(0.28)]);
+      c.ctrl.setPath({ rate, dir: id }, true); assert.equal(c.ctrl.goOn(true), true); c.rig.run(10); const a = c.bent(); c.rig.run(8); const b = c.bent(); assert.deepEqual([a?.isClock, b?.isClock], [isNow, isNow], what);
+      // (that of a strip's ring stands still)
+      if (chart !== 'ring') assert.ok(Math.abs(b.turned - a.turned) > 0.5 && b.turned > a.turned === isNow, `${what}: turned by ${a.turned}, and then by ${b.turned}`);
+      if (rate > 0) assert.equal(c.arrow(id) === '', isClock, `${what}: the arrow of the key`);
+    } finally { c.end(); }
   }
 });

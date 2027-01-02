@@ -14,6 +14,8 @@ const ALSO = ['*642', '23i', 'fff', 'oo', 'o3x', '*442', '2222'];
 /** Assignments of Time + Color: his own (the page opens with it), two that turn time round, colours alone and times alone on a surface of each other kind. */
 const ASSIGNED = [['*642', 'c2.0.0.1_t2.0.0.1'], ['*642', 't2.r0.0.1'], ['*442', 't2.r0.r0.r0'], ['3333', 'c3.1.1.1'], ['632', 't2.1.0'], ['*532', 'c2.1.1.1'], ['22i', 't2.1.1']];
 const TAKES = ['jets', 'fields', 'scrolls', 'clocks', 'draw'];
+/** And with a beat that moves the colors on, under the card's tab Coupled, in the prints that go by beats (takesStep, src/print-kinds.js): by itself, and over mirrors that change the colors too, where each has a field on either side. */
+const COUPLED = [['632', 'g0.1_c2'], ['*442', 'g0.1_c2.1.1.1']], BEATS = ['jets', 'fields', 'clocks'];
 /** Pictures that a hand has gone far into, which are drawn in another way: past 16 times on the hyperbolic plane, a hundred times by the far point of Riemann's sphere. (A ball stands at 8, as near as the page lets anybody come: the 20 is not reached.) */
 const FAR = [['3333', '20'], ['*532', '20'], ['*442', '100', '&chart=riemann']];
 /** Whose generators are lit, line by line, and in which print: turns, mirrors and glides, handles, a cusp's horocycle, a ball's, a strip's. */
@@ -23,7 +25,8 @@ const LIT = [['*642', 'chain'], ['3333', 'clocks'], ['o3x', 'pebbles'], ['oo', '
 function shownIn(view, prints, has) {
   const at = new URLSearchParams(view.hash), print = at.get('print'), sig = at.get('k');
   if (has(sig, print)) return view;
-  if (view.name.startsWith('pattern/')) return null;
+  // (and of a print that came later, and is on some surfaces only as the Checkerboard is, none: the others have theirs already)
+  if (view.name.startsWith('pattern/') || print in LATER_PRINTS) return null;
   const n = prints.indexOf(print), next = [...prints.slice(n + 1), ...prints.slice(0, n)].find((p) => p !== 'draw' && !(p in LATER_PRINTS) && has(sig, p));
   return { ...view, name: view.name.replace(/[^/]+$/, next), hash: view.hash.replace(`print=${print}`, `print=${next}`) };
 }
@@ -36,7 +39,7 @@ function shownIn(view, prints, has) {
  *   marks    the marks shown over every chart: news under the Jets alone, for of the other three prints that come here the page shows them anyway (marksDefault, src/page-ask.js), and the view is the grid's once more
  *   ways     each line of Play's list lit under the mouse while Play runs: the glide of *642 took 60 ms a frame for weeks, and nobody had looked (Mon 28 Dec 2026)
  *   cards    each card that the page can open, over the view that it opens in
- *   tc       Time + Color on the prints that take it (TAKES: by name, where the page has a word of its own for it, takesTc in src/print-kinds.js)
+ *   tc       Time + Color on the prints that take it (TAKES and BEATS: by name, where the page has words of its own for it, takesTc and takesStep in src/print-kinds.js)
  * `lists`: the page's own (sharp-layers-lists.mjs), so that a print or a chart that comes to them is in the table the same day.
  */
 export function viewsOf(lists) {
@@ -48,7 +51,7 @@ export function viewsOf(lists) {
   for (const [sig, z, chart = ''] of FAR) for (const print of prints.filter((p) => has(sig, p))) add(`far/${sig}/${z}/${print}`, `k=${sig}${chart}&print=${print}&dec=0&z=${z}`, drawn(print));
   for (const [sig, print] of LIT) add(`ways/${sig}/${print}`, `k=${sig}&print=${print}&dec=0`, { phases: ['ways'] });
   add('cards/*642/jets', '', { phases: ['cards'] }); add('cards/3333/pebbles', 'k=3333&print=pebbles&dec=0', { phases: ['cards'] });
-  for (const [sig, tc] of ASSIGNED) for (const print of TAKES.filter((p) => lists.prints.includes(p))) add(`tc/${sig}/${tc}/${print}`, `k=${sig}&print=${print}&dec=0&tc=${tc}`, drawn(print));
+  for (const [list, takes] of [[ASSIGNED, TAKES], [COUPLED, BEATS]]) for (const [sig, tc] of list) for (const print of takes.filter((p) => lists.prints.includes(p))) add(`tc/${sig}/${tc}/${print}`, `k=${sig}&print=${print}&dec=0&tc=${tc}`, drawn(print));
   return views;
 }
 

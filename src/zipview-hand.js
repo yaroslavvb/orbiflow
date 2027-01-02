@@ -4,7 +4,7 @@
 import { requestFrame, requestBeat, cancelFrame, framesAhead } from './ahead.js';
 import { loop, pictureDue } from './loop.js';
 import { createTurner, createSpinStepper, flingVelocity, SPIN_TAU, SPIN_TURN, SPIN_CATCH, qmul, qunit } from './turn.js';
-import { stampOf, trimTrail } from './release.js';
+import { stampOf, trimTrail, TWIN_LIFT } from './release.js';
 import { wheelUnit } from './wheel-kind.js';
 import { watchModifiers, wheelIsPinch, wheelModHeld } from './wheel-route.js';
 import { asksForPlace, createPlaceHand } from './place-hand.js';
@@ -25,6 +25,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   let zHeld = false;                       // the Z key is down: a wheel zooms
   const dragPts = new Map();
   let dragMoved = 0, dragCrossed = false, dragLastDead = null, dragTrail = [], dragCaught = false;
+  let pairLeft = -Infinity;                // when the first of two fingers lifted
   let madeX = 0, madeY = 0;                // how far a drag has turned the patch since the last picture, px
   function stopSpin(idle = false) {
     const was = spin.active() || !!spinRaf || spinLastT > 0;     // (one that ran out by itself is no longer active: until Wed 23 Dec 2026 nobody was told, and the rest after it was a gap)
@@ -89,10 +90,11 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   /**
    * The patch `by` times as large (0: as it was first), by the wheel or a key. how: 'cut', a jump drawn sharp, at once. A wheel's is a motion, and the
    * stage draws it as it does a turn, a picture to a frame: a wheel may speak twice in one, and each word had a picture of its own, exposed over half of the step.
+   * at: where the wheel's cursor is, [x, y] of the window: that place of the patch stays there. (A key is at none, and zooms about its middle, and so does a wheel while a finger or a button turns it)
    */
-  function zoomPatch(by, how) {
+  function zoomPatch(by, how, at = null) {
     const { R } = stageNow(), v = R.getView();
-    R.setView({ q: v.q, zoom: by ? Math.max(0.5, Math.min(3.2, v.zoom * by)) : 1, put: by ? v.put : [0, 0] }, how);
+    R.setView({ zoom: by ? Math.max(0.5, Math.min(3.2, v.zoom * by)) : 1, put: by ? v.put : [0, 0], at }, how);
     if (how) R.render();
     watchView();
   }
@@ -197,7 +199,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     const stage = stageNow();
     if (!isOpen() || !stage) { drop(); return; }
     // (of two fingers one is left, and its speed is measured from where it is: not from where the other had come down, or a slip of a px at the lift spins the patch by 30 degrees)
-    if (dragPts.size === 1) { dragTrail = []; dragCrossed = false; dragLastDead = null; takeView(); return; }
+    if (dragPts.size === 1) { dragTrail = []; dragCrossed = false; dragLastDead = null; pairLeft = performance.now(); takeView(); return; }
     if (dragPts.size !== 0) return;
     if (dragMoved <= 5) {
       if (dragCaught && ev.type === 'pointerup') stage.R.setView({ q: turner.q });
@@ -205,7 +207,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
     }
     if (ev.type === 'pointerup') {
       stage.R.setView({ q: turner.q });
-      const fv = flingVelocity(dragTrail, stampOf(ev), { isPen: !!p.pen });
+      // (of two that let go in a flick one is down for a moment longer, and goes on as it lifts: that is the end of their pinch, and throws nothing, as on the Surface. Two pictures of it turned the patch by 60 degrees, until Thu 31 Dec 2026)
+      const fv = performance.now() - pairLeft < TWIN_LIFT ? null : flingVelocity(dragTrail, stampOf(ev), { isPen: !!p.pen });
       if (fv) startSpin(fv.vx, fv.vy, (madeX * fv.vx + madeY * fv.vy) / (fv.vx * fv.vx + fv.vy * fv.vy));
     }
   }
@@ -217,7 +220,7 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
       ev.preventDefault();
       ev.stopPropagation();
       const dy = Math.max(-1600, Math.min(1600, ev.deltaY * wheelUnit(ev)));
-      if (dy) zoomPatch(Math.exp(Math.max(-0.28, Math.min(0.28, -dy * 0.0025))));
+      if (dy) zoomPatch(Math.exp(Math.max(-0.28, Math.min(0.28, -dy * 0.0025))), undefined, dragPts.size ? null : [ev.clientX, ev.clientY]);
       return;
     }
     if (wheelIsPinch(ev) || wheelModHeld(ev, 'ctrl')) return;
@@ -237,8 +240,9 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
   // it has changed is reported as a frame, and one in which it has not as a frame with nothing to draw. (The
   // frames that are pictures, by the page's pacer: the stage draws in no other.)
   let watchId = 0, watchKey = '', watchStill = 0, watchLive = false;
-  // (to nine places: the turn read into the trackball and back is the same turn, and may be another in its last digit. And with its place in the pane: the key 0 on a patch that a hand has put aside and not turned changes that alone)
-  const viewKey = () => { try { const { q, zoom, put = [] } = stageNow().R.getView(); return [...q, zoom, ...put].map((v) => v.toFixed(9)).join(); } catch { return ''; } };
+  // (to nine places: the turn read into the trackball and back is the same turn, and may be another in its last digit. And with its place in the pane, and how far aside it stands there for a hand that holds a place of it: the key 0 on a patch that a hand has
+  // put aside and not turned changes the one alone, and two fingers that go along as they pinch the other)
+  const viewKey = () => { try { const { q, zoom, put = [], lean = [] } = stageNow().R.getView(); return [...q, zoom, ...put, ...lean].map((v) => v.toFixed(9)).join(); } catch { return ''; } };
   function watchTick(t) {
     watchId = 0;
     if (!isOpen() || !stageNow()) { watchLive = false; return; }
@@ -260,7 +264,8 @@ export function createPatchHand(els, { stageNow, isOpen, isBusy, figurePlace = {
 
   /** The hand's listeners, once the stage stands. */
   function listen() {
-    for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown']) els.canvas.addEventListener(type, watchView, { passive: true });
+    // (gesturechange: a trackpad's pinch in Safari, and two fingers that part over the bar or a card beside the patch, which the page tells it in the same words: page-ui-input.js. Until Thu 31 Dec 2026 the address did not hear of them)
+    for (const type of ['pointerdown', 'wheel', 'touchstart', 'keydown', 'gesturechange']) els.canvas.addEventListener(type, watchView, { passive: true });
     // (the bubble phase of the canvas's parent, registered after createStage's turning.js: what the hand does here is the last word)
     const turnTarget = els.canvas.parentElement || els.stageEl || els.canvas;
     turnTarget.addEventListener('pointerdown', turnDown);

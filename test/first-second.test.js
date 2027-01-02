@@ -100,8 +100,10 @@ test('a window over his view of ∗442, whose film is known, comes with the one 
   // (its next visit: the film is there 0.6 s after the first picture)
   assert.deepEqual([ofWindow(again, 'link', 500), ofWindow(again, 'draw', 500)], [whole, whole + 1], 'who comes back after that');
   assert.ok(lost(his.stands) <= 24, `${lost(his.stands)} pictures lost`);
-  // (whether one is linked is asked behind the passes of the picture before, which take all of the time that there is at the size of a laptop here)
-  assert.deepEqual(all.map((x) => [x.errors, asked(x).filter((what) => !what.startsWith('has it linked'))]), all.map(() => [[], []]));
+  // (whether one is linked is asked behind the passes of the picture before, which take all of the time that there is at the size of a laptop here. So is what the Surface's own context asks as it is made ready beside that picture, six seconds in: up to two pictures, as those passes happen to lie, and longer only behind
+  //  something that is being made. Held to one picture it went red on Fri 1 Jan 2027 by five hundred signs more in programs that have nothing to do with it, the exposure of two fingers on the maps' ball: 7 ms before them, 14 and 21 with them)
+  const isBeside = (w) => w.ms < 2 * PICTURE && w.by.some((name) => /(^|\.)prepareAside$/.test(name));
+  assert.deepEqual(all.map((x) => [x.errors, asked({ waits: x.waits.filter((w) => !isBeside(w)) }).filter((what) => !what.startsWith('has it linked'))]), all.map(() => [[], []]));
 });
 
 test('the first picture waits for no program that only a picture that moves is drawn with; those come once it has moved, each once, and until then it is drawn without them', async () => {
@@ -357,6 +359,15 @@ test('who comes back finds it so too, out of the Jets and the Clocks, and on a b
     })));
   }
   assert.deepEqual(said, said.map(([way]) => [way, [], 0, true]));
+});
+
+// (Hub #680. The strands' painter is there sooner than the folding one, and had some ten pictures between the canvas's and that one's, with a few of the canvas's again after them: on Klein's disc with bands half as wide. And where the marks are shown, as a page opens, the folding one may be there before the
+//  strands' has made what it lays its cell with: for those pictures the canvas had bands of 11 px again, after some that were as they were to stay, until later on Thu 31 Dec 2026)
+test('a picture that the folding painter is to have goes over to it from the 2D canvas, which lays it as that one will, and to nobody between the two: at a visit, and at a press out of the running Jets', async () => {
+  const mac = ['--device', 'laptop', '--links', 'beside'], runs = await Promise.all([
+    ['3333&print=chain', ['--seconds', '1']], ['3333&print=chain', [...mac, '--seconds', '1']], ['433&print=chain&chart=klein', ['--seconds', '1']], ['433&print=chain&chart=klein', [...mac, '--seconds', '1']], ['433&print=pebbles', [...mac, '--seconds', '1']], ['433&print=jets&chart=klein', [...mac, '--seconds', '3.8', '--go', '#k=433&print=chain&chart=klein@1500'], 1500],
+  ].map(async ([k, more, from = -Infinity]) => { const [visit] = await opened('--address', `#k=${k}`, ...more), who = visit.painted.map((x) => x.by), last = who.lastIndexOf('2d'), wide = visit.painted.filter((x, i) => x.at >= from && i <= last && x.widest > 0).map((x) => x.widest); return [k, visit.errors, who.filter((x, i) => x !== who[i - 1]), [...new Set(wide.map((w) => (w / wide[0]).toFixed(2)))]]; }));
+  assert.deepEqual(runs, runs.map(([k]) => [k, [], ['2d', 'domain-gl'], ['1.00']]), 'and the widest line has one width in all of the canvas\'s pictures');
 });
 
 // (the page's record is each address's own, and the system's is not: what it has kept is what somebody has seen elsewhere. From the time that the Jets' opening took the page had drawn that the rest was kept too: 2345's lost 57 pictures in three seconds, and stood for 0.2 s)

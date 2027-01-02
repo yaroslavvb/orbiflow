@@ -16,6 +16,7 @@ import { allBut } from './gen-omit.js';
 import { ask, planSphere, planSphereRest, planSphereWarm } from './plan-pattern.js';
 import { NAME_REST } from './page-lod.js';
 import { isFlow } from './print-kinds.js';
+import { NO_INK } from './marks.js';
 import { density } from './browser.js';
 
 const NOOP_GPU = () => {};
@@ -65,6 +66,8 @@ export function createPageDraw2Sphere(deps, {
       sel,
       names: feats.map((x) => (!spherePlan.named ? null : x.name)),
       dark: isDark(), motion, rest,
+      // (a mirror of a ball is dashed. Under the Checkerboard it is the border of two tiles already, which the dashes only fray)
+      ...(f.print.kind === 'checker' ? { mirrorInk: NO_INK } : null),
       fluid: base.fluidOn, marks, zoom: patZoom,
       ...(omitGen ? { omitGen } : null),
       onGeneratorDraw: (f.fluidyPrint || f.scrollLayout) && marksOn() ? onGeneratorDraw : null,

@@ -11,8 +11,10 @@ import { SPHERE_CHARTS, isSheetChart } from '../src/sphere-chart.js';
 import { SLIDE_AS_ZOOM, exposureShare, softEnd, softSizes } from '../src/exposure.js';
 import { computePerceptualGhosting } from '../src/fidelity-math.js';
 import { PRINT_EDGES } from '../src/ghost-model.js';
-import { mul, rot, tx } from '../src/hyp.js';
-import { mul3, rodrigues } from '../src/gl-math.js';
+import { halfTurn, inv, mul, rot, tx } from '../src/hyp.js';
+import { apply3, mul3, rodrigues } from '../src/gl-math.js';
+import { chartGeom, unproject } from '../src/chart.js';
+import { NO_END, softTail, stepOf } from '../src/pixel-shutter.js';
 import { ballMotion, flatMotion, hypMotion, pixelPane, takeSteps } from './_pixel-pane.js';
 
 const near = (a, b, eps, what) => assert.ok(Math.abs(a - b) <= eps, `${what}: ${a}, wanted ${b}`);
@@ -69,6 +71,13 @@ test('from the step on at which every other shutter begins it the end grows with
 // ---- every chart
 
 const D = 0.47 * 640, SLIDE = [0.8, 0.6], AXIS = [0.5, 0.8, 0.33];
+/** How far the farthest place that one sees goes in a step of this motion, px: the page's own maps asked, over the window. */
+function farthest(motion) {
+  const { W, H, G, chart } = motion, round = !['band', 'uhp', 'geodesic', 'plane', 'ring'].includes(chart) ? 0.95 * G.Rpx : Infinity; let most = 0;
+  for (let i = 0; i <= 24; i++) for (let j = 0; j <= 16; j++) { const x = (W * i) / 24, y = (H * j) / 16, q = Math.hypot(x - G.cx, y - G.cy) < round && motion.went(x, y, 1, 0); if (q) most = Math.max(most, Math.hypot(q[0] - x, q[1] - y)); }
+  return most;
+}
+
 /** A slide or a turn that takes the middle of each chart so many px a picture: the page's own lists. (The strip and a tube's ring have a waist, and a picture goes along that.) */
 const everyChart = (px, { W = 900, H = 640 } = {}) => {
   const all = [], size = { W, H }, slide = SLIDE.map((v) => v * px), turn = AXIS.map((v) => (v * px) / D);
@@ -78,7 +87,11 @@ const everyChart = (px, { W = 900, H = 640 } = {}) => {
   for (const chart of EUCLID_CHARTS) {
     if (chart === 'ring') { all.push([`${chart} of a frieze, a slide`, flatMotion(chart, { slide: [px / 100, 0] }, size)]); continue; }
     if (chart === 'plane' || chart === 'proj') all.push([`${chart}, a slide`, flatMotion(chart, { slide: slide.map((v) => v / 100) }, size)]);
-    else all.push([`${chart}, the ball turned`, flatMotion(chart, { ball: turn.map((v) => v / (chart === 'inverted' ? 128 : 1)) }, size)]);
+    else {
+      all.push([`${chart}, the ball turned`, flatMotion(chart, { ball: turn.map((v) => v / (chart === 'inverted' ? 128 : 1)) }, size)]);
+      // (straight up: until Thu 31 Dec 2026 the shader asked one of the two rows of the plane's step whether the plane went, and that one says nothing of such a slide. All stood sharp)
+      all.push([`${chart}, the plane slid up`, flatMotion(chart, { slide: [0, (1e-4 * px) / farthest(flatMotion(chart, { slide: [0, 1e-4] }, size))] }, size)]);
+    }
     all.push([`${chart}, the plane turned`, flatMotion(chart, { turn: px / 700, about: [0.7, -0.4] }, size)]);
   }
   for (const chart of SPHERE_CHARTS) {
@@ -117,14 +130,25 @@ test('where the edges of a chart go many times as far as its middle, the end is 
   });
 });
 
+test('it begins and is whole by what one sees: a picture that is zoomed into by its rim has it at the pace at which the whole one has it', () => {
+  // (the chart's middle is out of such a window, and goes up to five times as far as anything in it: by that a slow hand had twice its smear)
+  const { from, full } = softSizes(640), zooms = [];
+  for (const chart of ['disc', 'klein', 'log', 'equi', 'area', 'soft']) for (const [zoom, out] of [[1, 0], [4, 0], [4, 0.7], [8, 0.85], [15, 0.9]]) if (zoom < 9 || chart === 'disc' || chart === 'klein') zooms.push([`${chart} at ${zoom}`, (t) => hypMotion(chart, { k: 0, br: t, bi: 0 }, { zoom, aside: [out, 0] })]);
+  zooms.push(['the band at 4, turned', (t) => hypMotion('band', { k: t, br: 0, bi: 0 }, { zoom: 4 })], ['Riemann\'s sphere, the plane turned', (t) => flatMotion('riemann', { turn: t })], ['the projective disc, turned', (t) => flatMotion('proj', { turn: t })]);
+  for (const [what, of] of zooms) {
+    const unit = farthest(of(1e-3)) / 1e-3, steps = (px) => { const motion = of(px / unit); return over(motion, waves, (p) => takeSteps(p, motion, { many: 2 }).blurSteps); };
+    near(steps(0.75 * from), 1, 1e-9, `${what}: a slow one`); assert.ok(steps(1.3 * full) > 1.95, `${what}: a fast one, ${steps(1.3 * full)}`);
+  }
+});
+
 // ---- the step before
 
-/** Pictures by the px that the plane goes in each, and the ms after the one before: how many steps long the exposure of each is. `null`: a picture that stands. */
-const steps = (list, { hold = 0 } = {}) => over({ W: 1376, H: 864 }, waves, (p) => {
+/** Pictures by the px that the plane goes in each, and the ms after the one before: how many steps long the exposure of each is. `null`: a picture that stands; `hold`: so many under a hand that rests after them, and `then`: more pictures. */
+const steps = (list, { hold = 0, then = [] } = {}) => over({ W: 1376, H: 864 }, waves, (p) => {
   let x = 0, before = null; const view = { chart: 'plane', cx: 688, cy: 432, Rpx: 400, scaleE: 100 }, domain = { kind: 'E', walls: [], inv: [1, 0, 0, 1], e1: [1, 0], e2: [0, 1] }, pose = (s) => ({ kind: 'E', Vi: [1, 0, -s / 100, 0, 1, 0] }), draw = (shut) => +(p.draw({ domain, view, picToDom: pose(x), shut }).blurSteps ?? 1).toFixed(3);
-  const out = list.map((px) => { const [step, ms = 0] = [px].flat(); p.wait(ms); if (step === null) return draw(null); before = pose(x); x += step; return draw({ open: 2, exposed: 1, taps: 8, shutter: 2, before }); });
+  const go = (px) => { const [step, ms = 0] = [px].flat(); p.wait(ms); if (step === null) return draw(null); before = pose(x); x += step; return draw({ open: 2, exposed: 1, taps: 8, shutter: 2, before }); }, out = list.map(go);
   for (let i = 0; i < hold; i++) { const part = [0.85, 0.6][i]; out.push(draw({ open: 2 * part, exposed: part, taps: 8, shutter: 2, before })); }
-  return out;
+  return [...out, ...then.map(go)];
 });
 
 test('there is none after a rest or a turn-about, little after a short step or in a late picture, and a hand that stops holds what it had', () => {
@@ -133,12 +157,20 @@ test('there is none after a rest or a turn-about, little after a short step or i
   assert.deepEqual(steps([40, 40, null, 40]), [1, 2, 0, 1], 'nor one after a picture that was drawn sharp');
   assert.deepEqual(steps([40, 40, -40, -40]), [1, 2, 1, 2], 'a turn-about');
   assert.deepEqual(steps([40, -10, 40]).slice(2), [1], 'and one after a little way back');
+  assert.deepEqual(steps([100, 100, -40]), [1, 2, 1], 'nor one that goes back over a part of the way');
   assert.deepEqual(steps([10, 40, 40]), [1, 1.25, 2], 'as long as the step before was');
   assert.deepEqual(steps([40, 120, 40]), [1, 1.333, 2], 'a picture that came two beats late');
-  // (the exposure fades over two pictures: fluid-shutter.js, heldExposure. It is no other step)
-  assert.deepEqual(steps([40, 40, 40], { hold: 2 }).slice(3), [1.7, 1.2], 'a hand that stops');
+  // (the last step fades over two pictures more, in which the picture stands: fluid-shutter.js, heldExposure. With the soft end it was a smear of 1.7 steps and of 1.2, that reached back past the rest)
+  assert.deepEqual(steps([40, 40, 40], { hold: 2 }).slice(2), [2, 0.85, 0.6], 'a hand that stops');
+  assert.deepEqual(steps([40, 40, 40], { hold: 1, then: [40, 40] }).slice(3), [0.85, 1, 2], 'and one that rests for a picture and goes on');
   assert.deepEqual(steps([40, 40, 40]).length, 3);
 });
+
+test('the same picture drawn again is as it was, and the one after it too: a snapshot asks for that', () => over({ W: 900, H: 640 }, waves, (p) => {
+  const motion = flatMotion('plane', { slide: [0.44, 0] }), told = (n) => ({ domain: motion.domain, view: motion.view(n), picToDom: motion.pose(n), shut: { open: 2, exposed: 1, taps: 8, shutter: 2, before: motion.before(n) } });
+  for (const n of [1, 2, 3]) p.draw(told(n)); const has = p.light(300, 200); p.print.redraw();
+  assert.equal(p.light(300, 200), has); near(p.print.stats().blurSteps, 2, 0.02, 'drawn again'); near(p.draw(told(4)).blurSteps, 2, 0.02, 'the one after it');
+}));
 
 test('after a picture under an open shutter in which nothing went there is none either, in any chart', () => {
   for (const [what, motion] of everyChart(44)) over(motion, waves, (p) => {
@@ -150,7 +182,7 @@ test('after a picture under an open shutter in which nothing went there is none 
 });
 
 test('nor is there one along a step on another kind of surface, where one is put in the place of another in the midst of a motion', () => {
-  const kinds = [hypMotion('disc', { k: 0, br: 40 / D / 2, bi: 0 }), flatMotion('riemann', { ball: [0, 40 / D, 0] }), ballMotion('peirce', { ball: [0, 40 / D, 0] })];
+  const kinds = [hypMotion('disc', { k: 0, br: 40 / D / 2, bi: 0 }), flatMotion('riemann', { ball: [0, 40 / D, 0] }), flatMotion('plane', { slide: [0.4, 0] }), ballMotion('peirce', { ball: [0, 40 / D, 0] })];
   for (const was of kinds) for (const now of kinds) if (was !== now) over({ W: 900, H: 640 }, waves, (p) => { near(takeSteps(p, was, { many: 2 }).blurSteps, 2, 0.02, was.chart); assert.equal(takeSteps(p, now, { many: 1 }).blurSteps, 1, `${now.chart} after ${was.chart}`); near(takeSteps(p, now, { from: 2, many: 1 }).blurSteps, 2, 0.02, now.chart); });
 });
 
@@ -182,8 +214,29 @@ test('under a hand that curves the end goes back along the way that the picture 
   });
 });
 
+test('the older turn of Riemann\'s sphere is told about its axis as this step has turned that: the two together take a place where the picture took it', () => {
+  const size = { W: 900, H: 640 }, w = [[0.02, 0.3, 0.05], [0.22, 0.12, -0.04]], R0 = flatMotion('riemann', { ball: w[0] }, size).before(1).riemannView, R = [R0]; for (const v of w) R.push(mul3(rodrigues(...v), R.at(-1)));
+  const args = (n) => { const seen = flatMotion('riemann', {}, size).view(0); return { ...size, domain: { kind: 'E' }, picToDom: { Vi: [1, 0, 0, 0, 1, 0] }, view: { ...seen, euclidGeom: { ...seen.euclidGeom, near: null, riemannView: R[n] } } }; }, step = (n) => stepOf(args(n), { Vi: [1, 0, 0, 0, 1, 0], riemannView: R[n - 1] });
+  const { turnWas } = softTail(args(2), step(2), step(1), 1, 2), at = [0.3, -0.2, Math.sqrt(1 - 0.13)], told = apply3(rodrigues(...turnWas), apply3(rodrigues(...w[1]), at)), real = apply3(rodrigues(...w[1]), apply3(rodrigues(...w[0]), at));
+  for (const i of [0, 1, 2]) near(told[i], real[i], 1e-9, 'the place two steps on');
+});
+
+test('an even hand has an even smear, however it curves: in the middle, beside it and by a rim', () => {
+  // (the picture goes so that the place under the hand stays under it. The chart's own middle, by which the step before was told at first, goes to a third as far or three times as an even hand by a rim curves: the smear was now one step long and now two)
+  const W = 1376, H = 864, slide = (p, q) => { const m = p.map((v, i) => v + q[i]), l = Math.sqrt(m[2] ** 2 - m[0] ** 2 - m[1] ** 2); return mul(halfTurn(m.map((v) => v / l)), halfTurn(p)); };
+  for (const [chart, zoom, out] of [['disc', 1, 0], ['disc', 4, 0.8], ['disc', 8, 0.85], ['disc', 15, 0.9], ['klein', 8, 0.85], ['band', 1, 0], ['band', 4, 0], ['uhp', 1, 0]]) {
+    const G = chartGeom(chart, W, H, 0, zoom, W, -out * zoom * 0.47 * H, 0), at = [W / 2, chart === 'band' ? 0.8 * H : H / 2], view = { chart, geom: G }, args = (M) => ({ W, H, domain: { kind: 'H' }, picToDom: { M }, view }), got = [];
+    let M = [1, 0, 0, 0, 1, 0, 0, 0, 1], was = null;
+    for (let n = 0; n < 30; n++) {
+      const a = 0.3 + (n * Math.PI) / 15, [p, q] = [-15, 15].map((v) => unproject(G, at[0] + v * Math.cos(a), at[1] + v * Math.sin(a)).p), next = mul(M, inv(slide(p, q))), step = stepOf(args(next), { M }), { soft } = was ? softTail(args(next), step, was, 1, 2) : NO_END;
+      if (was) got.push(soft); M = next; was = step;
+    }
+    assert.ok(Math.min(...got) > 0.75, `${chart} at ${zoom}: ${got.map((v) => v.toFixed(2)).join(' ')}`);
+  }
+});
+
 test('where the step before was the faster one the end goes back at that one\'s pace, half as fast again as this step at the most, with no gap in it', () => {
-  const W = 1376, H = 864, line = (x) => (Math.abs(x - 688) < 3 ? 0.8 : 0.02);
+  const W = 1376, H = 864, line = (x) => (Math.abs(x - 688) < 0.5 ? 0.8 : 0.02);
   // (a hand that brakes: how far behind the line its light reaches, and how even that lies)
   for (const [was, now, far] of [[50, 40, 40 + 50], [80, 40, 40 + 60], [40, 40, 80]]) over({ W, H }, line, (p) => {
     const at = [0, was, 2 * was, 2 * was + now], view = { chart: 'plane', cx: 688, cy: 432, Rpx: 400, scaleE: 100 }, domain = { kind: 'E', walls: [], inv: [1, 0, 0, 1], e1: [1, 0], e2: [0, 1] }, pose = (x) => ({ kind: 'E', Vi: [1, 0, -x / 100, 0, 1, 0] });
@@ -220,6 +273,14 @@ test('a zoom has the soft end by its own law about the place under the hand; one
   const went = (x, y, u) => { const g = Math.exp(0.06 * u); return [at[0] + (x - at[0]) * g, at[1] + (y - at[1]) * g]; }, got = offItsMean(p, hypMotion('disc', { k: 0, br: 0, bi: 0 }), 0, { blurSteps: 2, shutN1: 9, shutN2: 10 }, waves, went);
   assert.ok(got.seen > 5 && got.goes > 14 && got.most < 0.01, `${(100 * got.most).toFixed(1)} % of white off the mean, of ${got.seen} places`);
 }));
+
+test('a zoom about a place aside is told as one about the chart\'s middle, with the slide beside it that brings the place back: it stands at every moment of the exposure, and not at the ends of the steps alone', () => {
+  const size = { W: 900, H: 640 }, hand = [640, 180], grown = 0.12, back = 1 - Math.exp(grown), slide = [(back * (hand[0] - 450)) / 100, (-back * (hand[1] - 320)) / 100], motion = flatMotion('plane', { slide }, size);
+  over(size, waves, (p) => {
+    const said = takeSteps(p, motion, { zoom: () => ({ zoomLogDelta: grown, zoomPx: 60, zoomOffsetX: 0, zoomOffsetY: 0 }) }), went = (x, y, u) => { const f = Math.exp(grown * u); return [hand[0] + f * (x - hand[0]), hand[1] + f * (y - hand[1])]; }, got = offItsMean(p, motion, 0, said, waves, went);
+    near(said.blurSteps, 2, 0.02, 'it has the soft end'); near(p.light(...hand), waves(...hand), 2e-3, 'the place under the hand stands'); assert.ok(got.seen > 5 && got.goes > 30 && got.most < 0.02, `${(100 * got.most).toFixed(1)} % of white off the mean, of ${got.seen} places`);
+  });
+});
 
 test('two fingers that slide zoom a little too, in and out by turns, and a hand that takes the whole picture along is told as a zoom by a hair: both keep their soft end', () => over({ W: 900, H: 640 }, waves, (p) => {
   const trembling = takeSteps(p, flatMotion('plane', { slide: [0.4, 0.1] }), { many: 6, zoom: (n) => ({ zoomLogDelta: n % 2 ? 1.5e-3 : -1.2e-3, zoomPx: 0.9, zoomOffsetX: 20 * n, zoomOffsetY: -90 }) });

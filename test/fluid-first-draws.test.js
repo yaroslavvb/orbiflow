@@ -1010,7 +1010,7 @@ function watchPasses(gl) {
   over('bindFramebuffer', (_target, f) => { fbo = f; });
   over('framebufferTexture2D', (_target, _at, _kind, tex) => { pictures.set(fbo, tex); });
   const samplers = (p) => p.uniforms.filter((_, i) => gl.getActiveUniform(p, i).type === gl.SAMPLER_2D);
-  over('drawArrays', () => passes.push({ reads: Object.fromEntries(samplers(prog).map((name) => [name, units[told.get(prog)[name] ?? 0]])), into: pictures.get(fbo) }));
+  over('drawArrays', () => passes.push({ by: prog.tag, reads: Object.fromEntries(samplers(prog).map((name) => [name, units[told.get(prog)[name] ?? 0]])), into: pictures.get(fbo) }));
   return passes;
 }
 
@@ -1074,14 +1074,43 @@ test('a zoom\'s window that opens over a whole film is made with what shows that
       holds(name, [...goes, ...after].slice(1), { window: true, still: true, links: 2 });
     } finally { v.restore(); }
   }
-  // (and where the card will not have the program that shows the film there, the window has its own ink over the film, as it had)
-  const v = visit({ more: WINDOW.plane, refuses: /^the film in it$/ }), own = () => v.events.drawsByTag.get('its own advectDyeP') || 0;
-  try {
-    await v.open('o', 'plane', { tc: 't2.r0.r1', load: true }); v.at.zoom = 0.5; await solveOut(v);
-    v.frames(4, { zoom: 16 }); await new Promise((done) => setTimeout(done, 200)); v.frames(60);
-    const was = own(); v.frames(20);
-    assert.ok(v.loop.jetsTurn().ready && own() - was >= 20, `a card that refuses: ${own() - was} times in twenty pictures`);
-  } finally { v.restore(); }
+  // (and where the card will not have the program that shows the film there, the window has its own ink over the film, as it had. It is filled from the piece's ink, which therefore does not rest from the picture on in which such a window is begun: found by the second
+  //  reader, Thu 31 Dec 2026)
+  for (const [sig, chart, tc, zoom] of [['o', 'plane', 't2.r0.r1', 16], ['*642', 'disc', 'c2.0.0.1_t2.0.0.r1', 4]]) for (const khr of [true, false]) {
+    const v = visit({ more: WINDOW[chart], refuses: /^the film in it$/, khr }), own = () => v.events.drawsByTag.get('its own advectDyeP') || 0, passes = watchPasses(v.gl), name = `${sig} on a card that refuses, and ${khr ? 'says' : 'does not say'} when it is through`;
+    try {
+      await v.open(sig, chart, { tc, load: true }); v.at.zoom = 0.5; await solveOut(v); v.frames(30);
+      const drawn = new Set(passes.map(({ into }) => into)), inks = new Set(passes.filter(({ by }) => by === 'ADVECT_DYE_FS' || by === 'MACCORMACK_DYE_FS').map(({ into }) => into)); passes.length = 0;
+      v.frames(4, { zoom }); await new Promise((done) => setTimeout(done, 200)); v.frames(60);
+      const from = passes.flatMap(({ by, reads: { uParent } }, i) => (by === 'its own shiftInitP' && drawn.has(uParent) ? [passes.slice(0, i).some(({ into }) => into === uParent)] : []));
+      assert.ok(from.length > 1 && from.every(Boolean), `${name}: ${from.filter((x) => !x).length} of ${from.length} times the window is filled from what nobody has drawn since`);
+      // (so far away no window of the plane is begun: the piece's ink has rested till the zoom, and is made new of what was shown)
+      if (chart === 'plane') assert.ok(passes.some(({ by, into }) => by === 'film show' && inks.has(into)), name);
+      const was = own(); v.frames(20);
+      assert.ok(v.loop.jetsTurn().ready && own() - was >= 20, `${name}: ${own() - was} times in twenty pictures`);
+    } finally { v.restore(); }
+  }
+});
+
+test('nor does a print that stands under a whole film lose its window to a slider: once the scissors are on what the window\'s own ink is made with comes there too, behind what the slider is shown with, one in a picture, and the page asks for pictures until it is there', async () => {
+  // (a window that was made for a film alone was shut by the first pull, and on a print that stands none opens again. Found by the second reader, Thu 31 Dec 2026)
+  for (const [sig, tc] of [['o2', 't2.r0'], ['*2223', 'c2.0.0.0.1_t2.0.r0.0.1']]) {
+    const v = visit({ more: WINDOW.disc }), { at, loop } = v, isOpen = () => loop.getFidelityMetrics().childActive, name = `${sig} under ${tc}`;
+    try {
+      await v.open(sig, 'disc', { tc, load: true }); at.zoom = 0.5; await solveOut(v);
+      v.frames(4, { zoom: 4 }); await new Promise((done) => setTimeout(done, 200)); v.frames(20);
+      at.stopped = true; v.frames(4);
+      assert.deepEqual([loop.isRunning(), isOpen()], [false, true], `${name}: it stands, with a window over the film`);
+      at.near = 'sliders';
+      const rows = []; while (loop.isRunning() && rows.length < 60) rows.push(...v.frames(1));
+      const each = rows.map(({ first }) => [...new Set(first.map(({ prog }) => prog.tag))]), drawn = each.flat(), its = drawn.filter((x) => /^its own/.test(x));
+      assert.ok(each.every((of) => of.length <= 1), `${name}: one in a picture, ${JSON.stringify(each)}`);
+      assert.deepEqual([...new Set(its)].sort(), ['its own advectDyeP', 'its own ink', 'its own macCormackDyeP'], `${name}: all of its own ink's are made after ${rows.length} pictures`);
+      assert.ok(drawn.findLastIndex((x) => x in SLIDE) < drawn.indexOf(its[0]) && !loop.isRunning(), `${name}: ${drawn}, and it rests`);
+      const [{ id, len }] = cutsOf(at.model);
+      for (let i = 1; i <= 5; i++) { const was = loop.captureOldPicToDom(); setLen(at.model, id, (1 + 0.02 * i) * len, true); refresh(at.model); loop.ensureDomain(true, was, { force: true }); v.frames(1); assert.ok(isOpen(), `${name}: open at the pull ${i}`); }
+    } finally { v.restore(); }
+  }
 });
 
 test('a context that is lost and comes back has its reversal solved again', async () => {

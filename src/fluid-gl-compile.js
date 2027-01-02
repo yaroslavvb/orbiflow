@@ -427,12 +427,18 @@ export function installPrograms(ctx) {
     return p;
   }
 
+  const isUnderScissors = () => !gone() && ctx.currentDomain?.kind === 'H' && ctx.handNear('sliders');
   /** Whether one of those that show a slider at every picture (fluid-slide-gl.js) is still to come, once the scissors are on: then the sliders are there to be pulled. */
-  const slidesAwaited = () => !gone() && ctx.currentDomain?.kind === 'H' && ctx.handNear('sliders') && SLIDE.some(lacks);
-  /** A step of making them, before all else that is made at idle, and on any card. False: none is to be made. */
+  const slidesAwaited = () => isUnderScissors() && SLIDE.some(lacks);
+  /**
+   * And the zoom's window that is open over a film, and was made for that alone (fluid-display-child.js, makeOn): is what its own ink is laid and carried by still to come? The slider takes the film, and the window with it where that is not there; and none opens again on a print that stands. (On the tests' phone the middle of ∗2223, zoomed three times and stopped a
+   * second after a release's first visit, had the piece's coarse ink from the first pull on, for as long as it stood: found by the second reader, Thu 31 Dec 2026)
+   */
+  const isWindowOwed = () => isUnderScissors() && !!ctx.hypZoomGL?.isActive() && ctx.hypZoomGL.isOwing();
+  /** A step of making them, before all else that is made at idle, and on any card: first what the slider is shown with. False: none is to be made. */
   function bringSlides() {
-    if (!slidesAwaited()) return false;
-    waitedProgram(SLIDE.find(lacks));
+    if (slidesAwaited()) waitedProgram(SLIDE.find(lacks));
+    else if (isWindowOwed()) { ctx.hypZoomGL.warmStep(1, true); ctx.setVp(0, 0); } else return false;
     return true;
   }
 
@@ -842,7 +848,7 @@ export function installPrograms(ctx) {
     /** One by which the pictures of a piece go over to the shape that a slider gives it (fluid-slide-gl.js), or null while it is being made. */
     slideProgram: (name) => waitedProgram('slide.' + name, 1),
     /** (Whether one is still to come the loop asks too: a print that sleeps draws no picture, and none would ever be made there before the slider is pulled.) */
-    slidesAwaited, bringSlides, carryAwaited, bringCarry,
+    slidesAwaited, isWindowOwed, bringSlides, carryAwaited, bringCarry,
     /** Those of the far part on a ball, and of the film where it opens with a time reversal, for the ball's own first batch (fluid-sphere-gl.js): each with its first draws, and what takes it. */
     ballPrograms(d, flowW, inkW) {
       const keys = [...(ctx.farOn ? named('far', farOnBall(flowW)) : []), ...(turnFor(d) ? named('turn', turnOnBall(flowW, inkW)) : [])].filter(lacks);

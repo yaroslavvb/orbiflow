@@ -8,6 +8,7 @@
 //   node tools/fields-sweep.mjs                              every surface of the catalog, each with none and three laws: some 2,600 fields, fifteen minutes on an M4
 //   node tools/fields-sweep.mjs --part 0/6 --seconds 100     one part of six, as far as it comes in that time (so that several can go side by side)
 //   node tools/fields-sweep.mjs --only '*642,oo' --equations pool,crystal --laws 1 --all     these, and a line for each
+//   node tools/fields-sweep.mjs --beats --laws 4             under laws with a beat that moves every color on ("Coupled"): by that alone, and with offsets, colors and a time that turns round beside it (--laws 7: and six colors that go on by two)
 //   node tools/fields-sweep.mjs --sizes 0.5,2 --laws 0       in other sizes of its waves: the Pool rose without end on thirty surfaces at the largest, where it had been looked at in the size it opens with
 //   node tools/fields-sweep.mjs --ends --laws 0              each surface with each of its Lengths at the two ends of its slider: the Pool rose on four of them, where a long one brings two mirrors together
 //
@@ -23,7 +24,7 @@ import { loadPlaywright, resolveChromeBin } from './lib/playwright.mjs';
 import { precoded } from './jets-list.mjs';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), opt = { part: [0, 1], seconds: 1e6, only: null, equations: null, laws: 3, sizes: [1], ends: false, all: false }, argv = process.argv.slice(2);
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), opt = { part: [0, 1], seconds: 1e6, only: null, equations: null, laws: 3, sizes: [1], ends: false, beats: false, all: false }, argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--part') opt.part = (argv[++i] || '0/1').split('/').map(Number);
@@ -33,8 +34,9 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--laws') opt.laws = Math.max(0, Number(argv[++i]) || 0);
   else if (a === '--sizes') opt.sizes = (argv[++i] || '1').split(',').map(Number).filter((x) => x > 0);
   else if (a === '--ends') opt.ends = true;
+  else if (a === '--beats') opt.beats = true;
   else if (a === '--all') opt.all = true;
-  else { console.error(`unknown argument ${a}\nusage: node tools/fields-sweep.mjs [--part I/N] [--seconds S] [--only SURFACES] [--equations IDS] [--laws N] [--sizes LIST] [--ends] [--all]`); process.exit(2); }
+  else { console.error(`unknown argument ${a}\nusage: node tools/fields-sweep.mjs [--part I/N] [--seconds S] [--only SURFACES] [--equations IDS] [--laws N] [--sizes LIST] [--ends] [--beats] [--all]`); process.exit(2); }
 }
 
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html' };
@@ -55,15 +57,17 @@ const card = await page.evaluate(async () => {
   const field = fg.createField(gl), surface = (sig, cut = null) => { const m = mo.makeModel(mo.parseSignature(sig)); if (cut) mo.setLen(m, ...cut); return { m, base: fd.baseFluidDomain(m) }; };
   let sets = 0;
   function planOf(m, base, law) { st.tcClear(); if (!law) return null; st.tcSet({ ...st.tcParse(law), sig: fd.tcSigOf(m) }); try { return fd.tcPlanOn(m, base)?.tc ?? null; } catch { return null; } }
-  /** Up to `most` laws that the surface takes: colors with offsets, a time that turns round, offsets of a half, colors alone, offsets of a third, three colors. */
-  window.lawsOf = (sig, most) => {
-    const { m, base } = surface(sig), laws = [];
+  /**
+   * Up to `most` laws that the surface takes: colors with offsets, a time that turns round, offsets of a half, colors alone, offsets of a third, three colors. `beats`: such as have a beat that moves the colors on, by one or by two of four, first alone.
+   */
+  window.lawsOf = (sig, most, beats) => {
+    const { m, base } = surface(sig), laws = beats ? ['g0.1_c2', 'g0.1_c3'].slice(0, most) : [];
     if (!base) return null;
-    const k = tk.tcGens(base).length;
+    const k = tk.tcGens(base).length, HALVES = ['0', '1'], heads = beats ? [['g0.1', 'c2', HALVES], ['g0.1_c2', 't2', ['0', 'r0']], ['g0.2', 'c4', ['0', '1', '2', '3']], ['g0.1_c2', 't2', HALVES], ['g0.2', 'c6', ['0', '1', '2', '3', '4', '5']]] : [['', 'c2_t2', HALVES], ['', 't2', ['0', 'r0']], ['', 't2', HALVES], ['', 'c2', HALVES], ['', 't3', ['0', '1', '2']], ['', 'c3', ['0', '1', '2']]];
     if (!k || k > 9) return laws;
-    for (const [head, vals] of [['c2_t2', ['0', '1']], ['t2', ['0', 'r0']], ['t2', ['0', '1']], ['c2', ['0', '1']], ['t3', ['0', '1', '2']], ['c3', ['0', '1', '2']]]) {
-      for (let x = Math.min(729, vals.length ** k) - 1; x > 0 && laws.length < most; x--) {
-        const v = Array.from({ length: k }, (_, i) => vals[Math.floor(x / vals.length ** i) % vals.length]).join('.'), law = head.split('_').map((h) => `${h}.${v}`).join('_');
+    for (const [first, head, vals] of heads) {
+      for (let x = Math.min(1024, vals.length ** k) - 1; x > 0 && laws.length < most; x--) {
+        const v = Array.from({ length: k }, (_, i) => vals[Math.floor(x / vals.length ** i) % vals.length]).join('.'), law = [first, ...head.split('_').map((h) => `${h}.${v}`)].filter(Boolean).join('_');
         if (planOf(m, base, law)) { laws.push(law); break; }
       }
     }
@@ -121,7 +125,9 @@ function oddOf(eq, r) {
   if (r.bad || r.err || r.forming) return r.err ? `the card says ${r.err}` : r.bad ? `${r.bad} are no numbers` : 'it does not come to stand';
   if (!(r.size > 1e-3) || r.top > (eq === 'pool' ? 30 : eq === 'quantum' ? 12 : 2.5)) return 'its size';
   if (!(r.rises < 1.5)) return `it rises, ${r.rises.toFixed(1)} times in eight tenths of the steps that it formed in`;
-  if (r.bend > (eq === 'quantum' ? 12 : 6)) return 'it is bent at the walls';      // (the Quantum's rings go up a horn to its tip, finer than a texel in the end)
+  // (the Quantum's rings go up a horn to its tip, finer than a texel in the end. And where a beat moves the colors on the Spirals' rings are long, so that two trains of them that meet at a wall, as they do between two cusps, bend there more than
+  // anything within: up to 7.6 on the finest grids, and nothing of the wall is to be seen)
+  if (r.bend > (eq === 'quantum' ? 12 : eq === 'spirals' && opt.beats ? 9 : 6)) return 'it is bent at the walls';
   if (r.at > 24 && r.strong < 0.2) return 'it is nothing along a mirror that changes the colors, turns time round or costs half a period';
   // (for the waves that are as strong everywhere, which a mirror could make of one phase all along it. The Pool's and the Quantum's are not, and in a small piece the whole of such a wave may be of one phase)
   return ['crystal', 'spirals', 'storm'].includes(eq) && r.at > 24 && r.locked > 0.9 && r.whole < 0.75 ? 'it is of one phase along such a mirror' : '';
@@ -129,9 +135,9 @@ function oddOf(eq, r) {
 let runs = 0, odd = 0, left = 0;
 for (const sig of sigs) {
   if (Date.now() > until) { left++; continue; }
-  const laws = await page.evaluate(([s, n]) => window.lawsOf(s, n), [sig, opt.laws]), cuts = laws && opt.ends ? await page.evaluate((s) => window.endsOf(s), sig) : [null];
+  const laws = await page.evaluate((a) => window.lawsOf(...a), [sig, opt.laws, opt.beats]), cuts = laws && opt.ends ? await page.evaluate((s) => window.endsOf(s), sig) : [null];
   if (!laws) continue;
-  for (const law of ['', ...laws]) for (const cut of cuts) for (const size of opt.sizes) for (const eq of equations) {
+  for (const law of [...(opt.beats ? [] : ['']), ...laws]) for (const cut of cuts) for (const size of opt.sizes) for (const eq of equations) {
     const r = await page.evaluate((a) => window.look(...a), [sig, eq, law, size, cut]).catch((e) => ({ failed: e.message.slice(0, 200) })), what = r.failed ?? oddOf(eq, r);
     runs++;
     if (what) odd++;

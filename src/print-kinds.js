@@ -34,6 +34,14 @@ const FAMILY = {
   // 2026: "Add the pairs of pants view from Klein's surface, and also add extra control (similar to how jets have a
   // control) to let me choose between different pairs of pants")
   pants: 'strands',
+  // (wheels.js: a badge at every special point, whose blades swirl where the plane only turns and stand straight where mirrors meet. His typed word of Fri 1 Jan 2027, "Build Pinwheels", of the pattern study the same day.
+  // The page calls them Pinwheels. The word `pinwheels` of an address is the planks', which left the list on 6 Dec 2026 at his word, and stays theirs)
+  wheels: 'strands',
+  // (checkerboard.js: the surface's own tile whole, light, and its mirror images dark, where it has mirrors for all its sides. His typed word of Fri 1 Jan 2027, "Yes, add the checkerboard layer")
+  checker: 'strands',
+  // (triskele.js: arms that wind out of eyes and meet by threes, leaves between them. His typed word of Sat 2 Jan 2027, "Build Triskele scroll", of the patterns drawn for wallpaper and carried to other surfaces.
+  // The page calls it Triskele, for the Scrolls are another print)
+  triskele: 'strands',
   fluid: 'flow',
   jets: 'flow',
   // (fields.js: the waves of a differential equation, one of a few to choose from, that keep to the colors and the times of the symmetries. His typed ask of Wed 30 Dec 2026: "implement another layer … with some
@@ -87,16 +95,21 @@ const THINS = { ripples: true };
 export const thinsOut = (kind) => !!THINS[kind];
 /** The prints that an assignment of "Time + Color" is live for (the Scrolls stand still, and take its colours alone). */
 export const takesTc = (kind) => kind === 'jets' || kind === 'fields' || usesScrollLayout(kind);
-/** … and those in which time by itself can move the colours on, the card's tab "Coupled": they go by rounds, and each round has a colour. (The Scrolls stand still, and what he drew has no rounds) */
-const COUPLED = { jets: true, clocks: true };
+/**
+ * … and those in which time by itself can move the colours on, the card's tab "Coupled": they go by rounds, and each round has a colour. (The Scrolls stand still, and what he drew has no rounds. The Waves have it since Thu 31 Dec 2026,
+ * his typed word: "also add the coupled tab")
+ */
+const COUPLED = { jets: true, clocks: true, fields: true };
 export const takesStep = (kind) => !!COUPLED[kind];
 
 /**
  * What a print has in the copies of a surface's tile that is not in the tile. The Pebbles have inks for them: four on the plain torus, by row and column, and another one where two of them that touch over a mirror
- * would have the same. A weave has the same bands in other colours, where a turn of the pattern carries those of one way onto those of another (weave-copies.js; and on the closed shape one colour to a strand, weave-strands.js).
+ * would have the same. The Pinwheels and the Checkerboard have one for each hand. A weave has the same bands in other colours, where a turn of the pattern carries those of one way onto those of another (weave-copies.js; and on the closed shape one colour to a strand, weave-strands.js).
  */
-const COPIES = { pebbles: 'inks', kagome: 'bands', weave: 'bands' };
+const COPIES = { pebbles: 'inks', wheels: 'hands', checker: 'hands', kagome: 'bands', weave: 'bands' };
 export const inksCopies = (kind) => COPIES[kind] === 'inks';
+/** Has a mirror image of the tile other inks than the tile itself? */
+export const inksHands = (kind) => inksCopies(kind) || COPIES[kind] === 'hands';
 export const turnsBands = (kind) => COPIES[kind] === 'bands';
 
 /**
@@ -111,7 +124,13 @@ export const jetsLike = (kind) => kind === 'jets' || kind in IN_THE_SEAT;
 export const enginePrint = (kind) => (kind in IN_THE_SEAT ? 'jets' : kind);
 /** The style of the figures: the print's own, and the commas' under any other. */
 export const figureStyle = (kind) => (figured(kind) ? kind : 'commas');
+/** The prints that lay whole pieces side by side and leave no ground between them. In a chart of the whole flat plane the card works them out by a law (flat-law.js). */
+const FILLS = { quotient: true, pants: true, checker: true };
+export const fillsPlane = (kind) => !!FILLS[kind];
 /** The entry of the list that a print is ticked under. */
 export const entryOf = (kind) => (kind === 'kagome' ? 'weave' : kind === 'commas' ? 'drops' : kind);
 /** A frieze opens in none of these, though he may choose one: "freeze groups … only have one nice visualization … should default to the working one" (his note of Fri 4 Dec 2026, 09:13). */
-export const poorOnFrieze = (kind) => isStrands(kind) || isWoven(kind);
+export const poorOnFrieze = (kind) => (isStrands(kind) && !ON_POINTS[kind]) || isWoven(kind);
+/** The prints that stand on the special points alone, a figure to each or a cell of the Triskele's, and so show a strip, a rosette and a plane alike. */
+const ON_POINTS = { wheels: true, triskele: true };
+export const standsOnPoints = (kind) => !!ON_POINTS[kind];
