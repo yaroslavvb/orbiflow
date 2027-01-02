@@ -19,10 +19,11 @@ const lastOf = (size) => {
   return { push(t) { at[n++ % size] = t; }, within: (from, to) => at.some((t) => t >= from && t <= to) };
 };
 
+const msOf = (held) => (held ? held.draw + held.queue : 0);
 export const overlapWords = ({ draw, queue }) => `overlap with prior draw ${draw.toFixed(1)} ms, queue ${queue.toFixed(1)} ms`;
 
-/** Of the last `ring` pictures, whose frames' times and whole times are `tRaf` and `work` (the monitor's own rings); `has(s)`: is picture `s` still one of them? */
-export function createLatePictures({ ring, tRaf, work, has }) {
+/** Of the last `ring` pictures: `tRaf`, `work` and `takenAt`, the monitor's own rings, have the time of each one's frame, how long it took in all, and the time of the frame that took it over (0: none yet); `has(s)`: is picture `s` still one of them? */
+export function createLatePictures({ ring, tRaf, work, takenAt, has }) {
   const drawnAt = new Float64Array(ring), from = new Float64Array(ring), to = new Float64Array(ring);
   const lineAt = new Float64Array(ring), lineMs = new Float64Array(ring);
   const lateAt = new Float64Array(LATE), lateDraw = new Float64Array(LATE), lateQueue = new Float64Array(LATE);
@@ -44,6 +45,11 @@ export function createLatePictures({ ring, tRaf, work, has }) {
     const k = t > 0 ? lateAt.indexOf(t) : -1;
     return k < 0 ? null : { draw: lateDraw[k], queue: lateQueue[k] };
   }
+  /** What held the frame of picture `s`: that frame itself, or the beat between it and the picture before (at 120 Hz in WebKit a beat begins as soon as the page is through, and the picture's own is then on time). */
+  function heldBy(s) {
+    const own = overlapOf(tRaf[s % ring]), between = has(s - 1) ? overlapOf(takenAt[(s - 1) % ring]) : null;
+    return msOf(between) > msOf(own) ? between : own;
+  }
 
   /** As the picture in slot `i` was begun, the oldest that the card was not through with had been in its line for `ms`. (Each painter says so of its own: the longest.) */
   function line(i, ms) { if (lineAt[i] !== tRaf[i] || ms > lineMs[i]) { lineAt[i] = tRaf[i]; lineMs[i] = ms; } }
@@ -58,21 +64,23 @@ export function createLatePictures({ ring, tRaf, work, has }) {
   function made(what, at) { makes[what].push(at); }
 
   /**
-   * What picture `s` says of itself, which the browser took over in the frame of time `handT`:
-   *   ownMs     the page's own work: what of the draw before it and of the queue ran on past its frame's time, its draw, and what of the
-   *             queue held the frame that took it over. NaN where the loop did not time its draw
+   * What picture `s` says of itself:
+   *   ownMs     the page's own work: what of the draw before it and of the queue ran on past the time at which its frame was due, its draw, and what of the
+   *             queue held the frame that took it over. NaN where the loop did not time its draw. `byFrame`: it was late by its frame alone, and what it drew
+   *             then has not held that up
    *   lineMs    the card's line, the longest as it and the next two were begun; usualMs   the middle one of the pictures around it
-   *   compiled, fboAlloc   whether a program was linked in it, or a target made
+   *   compiled, fboAlloc   whether a program was linked in it, or a target made; or in the draw before it, where that held it
    */
-  function ask(s, handT) {
-    const i = s % ring, times = splitOf(i), before = overlapOf(tRaf[i]), after = overlapOf(handT), until = tRaf[i] + work[i];
+  function ask(s, byFrame) {
+    const i = s % ring, times = splitOf(i), before = byFrame ? heldBy(s) : overlapOf(tRaf[i]);
+    const from = before?.draw > 0 && has(s - 1) ? tRaf[(s - 1) % ring] : tRaf[i], until = byFrame ? tRaf[i] : tRaf[i] + work[i];
     const longest = Math.max(lineOf(s), lineOf(s + 1), lineOf(s + 2));
     return {
-      ownMs: times ? (before ? before.draw + before.queue : 0) + times.draw + (after ? after.queue : 0) : NaN,
+      ownMs: times ? msOf(before) + (byFrame ? 0 : times.draw) + (overlapOf(takenAt[i])?.queue ?? 0) : NaN,
       lineMs: longest, usualMs: longest > 0 ? usualLine(s) : 0,
-      compiled: makes.compiled.within(tRaf[i], until), fboAlloc: makes.fboAlloc.within(tRaf[i], until),
+      compiled: makes.compiled.within(from, until), fboAlloc: makes.fboAlloc.within(from, until),
     };
   }
 
-  return { drew, splitOf, overlap, overlapOf, line, made, ask };
+  return { drew, splitOf, overlap, overlapOf, heldBy, line, made, ask };
 }

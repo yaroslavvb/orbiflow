@@ -6,7 +6,8 @@
 //
 // The class: every loss of which the page knows its picture's own times. Swept here: the page's own work before, in and after the
 // draw; the card's line beside what is usual there; a program or a target made in the picture, or in the one in which the loss was
-// told; the browser's word and the handover as the witness; screens of 60 and 120 Hz; and whole episodes of the page.
+// told; the browser's word, the handover and the frame clock as the witness; Chrome, which gives a frame its refresh's time, and WebKit,
+// which gives it the time at which it began; screens of 60 and 120 Hz; and whole episodes of the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyncMonitor } from '../src/vsync.js';
@@ -83,11 +84,45 @@ test('so it goes where the handover is the count, as on his laptop', () => {
     ['the queue held the frame that takes it over', { next: { lag: 9.5, over: [0, 9] } }, 'cpuJs'],
     ['its own draw ran on', { draw: 24, next: { lag: 7.8, over: [7.7, 0] } }, 'cpuJs'],
     ['nothing of the page\'s own did', { next: { lag: 9.5, over: [0.1, 0], draw: 9 } }, 'unknown'],
+    // (held for longer than a picture has, a frame is told of as one that only waited. What held it is known all the same: until Fri 1 Jan 2027 it was the script's up to 14 ms of the queue, and from 18 on nobody's)
+    ['the queue held that frame for 30 ms', { next: { lag: 30.5, over: [0, 30] } }, 'cpuJs'],
+    ['something else held it for 30 ms, and it was long to draw', { next: { lag: 30.5, over: [0, 0], draw: 12 } }, 'unknown'],
     // (the browser's clock came 33 ms late, with nothing of the page's in its way. What is drawn in that beat has not held it)
     ['its clock came late and the card was behind', { wait: 2 * T, line: 48, usual: 14 }, 'gpuBackpressure'],
     ['its clock came late and the card was as ever', { wait: 2 * T, line: 14, usual: 14 }, 'unknown'],
     ['its clock came late, and it was long to draw', { wait: 2 * T, draw: 12 }, 'unknown'],
   ]) for (const hz of [60, 120]) assert.equal(lost(it, { trust: false, hz }).bucket, want, `${what}, ${hz} Hz`);
+});
+
+/**
+ * WebKit's way of a picture (test/webkit-way.test.js has it from its source), as beats of the page (page-on-beats.js): a frame is asked for at a refresh, or as soon as the picture before has come, and its time is when it began. The `i`th picture's
+ * draw takes `own` ms and the page's queue behind it `queue`, in a beat without a picture where there is one; something else has the page for `other` ms as that frame is due; the card takes `card` ms.
+ */
+function inWebKit(hz, load) {
+  const P = 1000 / hz, every = hz / 60, beats = [];
+  let was = 0, free = 0, came = 0, drawn = -Infinity, waits = 0;
+  for (let k = 0, i = 0; i < 300;) {
+    const draws = k - drawn >= every, { own = 2, queue = 0, other = 0, card = 5 } = draws ? load(i++) : {}, t = Math.max(k * P, came, free) + other + 0.1;
+    beats.push({ ms: t - was, late: 3, lag: 0.1, ...(draws ? { own, script: 3 + own, queue, card } : { draw: false }) });
+    was = t; came = free = t + 3;
+    if (draws) { drawn = k; free += own; waits = queue; }
+    if (every === 1 || !draws) { free += waits; waits = 0; }
+    k = Math.max(k + 1, Math.floor(came / P));
+  }
+  return beats;
+}
+
+test('and in WebKit, which begins a frame as soon as the page is through and gives it that time', async (t) => {
+  const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0.0.0 Version/11.1.1 Safari/605.1.15', now = (it) => (i) => (i > 60 && i % 20 === 7 ? it : {});
+  // (a loss of his iPad was the script's by main's rule where its draw was over the budget. By the first form of this one it was nobody's at 60 Hz, for the frame behind such a draw has the loss, and that one has 2 ms of its own)
+  for (const [what, load, want, least] of [
+    ['a draw of 30 ms now and then', now({ own: 30 }), 'cpuJs', 10], ['one of 45 ms, and the card is through with it late for that', now({ own: 45 }), 'cpuJs', 20], ['every draw takes 20 ms', () => ({ own: 20 }), 'cpuJs', 100],
+    ['the page\'s queue for 30 ms now and then', now({ queue: 30 }), 'cpuJs', 10], ['something else for 30 ms', now({ other: 30 }), 'unknown', 10], ['one picture in twenty takes the card 45 ms', now({ card: 45 }), 'gpuBackpressure', 10],
+  ]) for (const hz of [60, 120]) await t.test(`${what}, ${hz} Hz`, (tt) => {
+    const ep = pageOnBeats(tt, { userAgent: IPAD, vendor: 'Apple Computer, Inc.', hz, div: hz / 60 }).play(inWebKit(hz, load)).sent('idle'), { [want]: its, ...rest } = ep.skipBreakdown;
+    assert.ok(ep.skips >= least, `${ep.skips} skips`);
+    assert.ok(its >= 0.95 * ep.skips, `${its} of ${ep.skips}, and ${JSON.stringify(rest)}: ${ep.skipEvents[0].cause}`);
+  });
 });
 
 test('a loss whose picture the loop did not time keeps the bucket that it had', () => {

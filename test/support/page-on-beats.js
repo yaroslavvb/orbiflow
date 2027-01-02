@@ -3,7 +3,7 @@
 // that says what else there is to it:
 //   { ms, rested, waited, late, script, card, stream, draw, still, rest }
 //     rested   for so long no loop of the page had waited for a frame (ahead.js);   waited   the page was called so long after
-//     the beat, busy with something else;   late   the handover, ms after the beat
+//     the beat, busy with something else;   late   the handover, ms after the beat;   lag   and how long of that the page had not yet been called (all of it, where it is not said)
 //     script   what the picture's script took;   card   and the graphics card after it (none: its painter has no fences to ask)
 //     own   how much of that was the page's own draw, by its loop;   queue   and its queue after the picture (loop.later);   line   how long the oldest picture had waited for the card as this one was begun
 //     stream   'pattern' or 'surface';   draw: false   a beat with no picture in it
@@ -74,7 +74,7 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
     pacer, now: () => now,
     requestFrame(fn) { draw = fn; return 1; }, cancelFrame() {},
     onHandover(fn) { handover = fn; }, onClock(fn) { clock = fn; onClock(fn); },
-    beforeFrame: () => ({ run: true, keepGoing: true, pace }),
+    beforeFrame: () => ({ run: drawn.draw !== false, keepGoing: true, pace }),
     createFrameEndClock: (ended) => ({ arm(n) { end = () => ended(n, now); }, after(fn) { fn(); }, close() {} }),
   });
   const ink = { setTransform() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, measureText: (s) => ({ width: 6 * s.length }), clearRect() {}, fillText() {} };
@@ -112,10 +112,10 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
         const b = whole(beat), at = now + b.ms;
         now = at + b.waited; clock(at, b.rested);
         for (const frame of frames.splice(0)) frame(at);
-        now = at + b.late; handover(at, b.late, b.late);
+        now = at + b.late; handover(at, b.late, b.lag ?? b.late);
         if (b.still) meter.syncMon.idle(at, b.still === true ? '' : b.still);
         else if (b.draw) { drawn = b; stream = b.stream; draw(at); now = Math.max(now, at + b.script); end(); if (b.queue) loop.later('on-beats', () => { now += b.queue; }); }
-        else meter.syncMon.paced(at);
+        else { meter.syncMon.paced(at); drawn = b; draw(at); }      // (the loop has such a beat for its queue)
         now = at;
         if (b.rest) meter.endStreak(b.stream);
       }

@@ -95,7 +95,7 @@ const newEntry = (s, at) => ({
   id: 0, at, anchor: s, first: s, last: s, kinds: [], refreshes: 0, cause: '', note: '', whys: [],
   handedMs: 0, shownMs: 0, clockMs: 0, beatMs: 0, workMs: 0, budgetMs: 0, gpuMs: 0, gpuQueueMs: 0, handMs: -1,
   shown: false, open: false, n: 0, lost: 0, own: 0, under: null, nth: 0, clockTiming: null,
-  over: null, ownMs: -1, usualQueueMs: 0, compiled: false, fboAlloc: false, isAsked: false,
+  over: null, ownMs: -1, usualQueueMs: 0, compiled: false, fboAlloc: false, isCards: null, isAsked: false,
   _fromClock: false, _isRun: false, _isSmall: false, _inTime: 0, _clockCounted: 0, _gpuShown: 0,
   _primaryCause: null, _countedN: 0, _countedRefreshes: 0,
 });
@@ -131,6 +131,7 @@ function absorbInfo(e, info) {
     }
   }
   if (info.gpuMs > e.gpuMs) e.gpuMs = info.gpuMs;
+  if (typeof info.isCards === 'boolean') e.isCards = e.isCards === true || info.isCards;
   if (info.gpuQueueMs > e.gpuQueueMs) e.gpuQueueMs = info.gpuQueueMs;
   if (info.handMs >= 0 && e.handMs < 0) e.handMs = info.handMs;
   if (info.why && !e.whys.includes(info.why)) e.whys.push(info.why);
@@ -152,7 +153,7 @@ function describe(e) {
   const parts = [];
   if (e.shown && e.shownMs > 0) parts.push(`${Math.round(e.shownMs)} ms late`);
   if (e.handedMs > 0) parts.push(`handed over ${e.handedMs.toFixed(1)} ms after the frame's time${e.over ? `, ${overlapWords(e.over)}` : ''}`);
-  else if (e._fromClock && e.clockMs > 0) parts.push(`the frame clock came ${e.clockMs.toFixed(1)} ms after the ${e.clockTiming?.drawGapMs > e.clockMs ? 'last idle beat' : 'frame before'}, where ${e.beatMs.toFixed(1)} is the beat${beatDescription(e.clockTiming)}`);
+  else if (e._fromClock && e.clockMs > 0) parts.push(`the frame clock came ${e.clockMs.toFixed(1)} ms after the ${e.clockTiming?.drawGapMs > e.clockMs ? 'last idle beat' : 'frame before'}, where ${e.beatMs.toFixed(1)} is the beat${beatDescription(e.clockTiming)}${e.clockTiming?.over ? `, ${overlapWords(e.clockTiming.over)}` : ''}`);
   else if (e.shown && !e.kinds.includes('late') && !e.kinds.includes('work')) parts.push(e.handMs >= 0 ? `the page handed it over in time, ${e.handMs.toFixed(1)} ms after the frame's time` : 'the page was in time');
   if (e.drawTimes) {
     const { before, draw, after } = e.drawTimes;
@@ -188,6 +189,7 @@ const told = (e) => {
   if (e.gpuMs > 0) o.gpuMs = e.gpuMs;
   if (e.gpuQueueMs > 0) { o.gpuQueueMs = e.gpuQueueMs; o.usualQueueMs = e.usualQueueMs; }
   if (e.ownMs >= 0) o.ownMs = e.ownMs;
+  if (e.isCards === false) o.isCards = false;
   if (e.compiled) o.compiled = true;
   if (e.fboAlloc) o.fboAlloc = true;
   return o;
@@ -245,8 +247,8 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const acc = createSkipAccount({ ring }), wait = new Float64Array(ring), place = new Float64Array(ring), card = createCardPace();
   let small = [], newest = null, nth = 0, lostAt = -Infinity, onlyScreen = 0, waited = -1, unasked = false, goneT = 0;
   let handT = 0, beatA = 0, beatB = 0, beatFor = 0, beatWas = 0, beatRest = 0, stillBeat = 0, pacedBeat = 0;      // (the refresh that the newest beat is for, and the one before it was for; and how long no loop of the page had waited for it)
-  // (of each picture, what else the account was told of it: the last beat before it at which nothing had moved, and the one that handed it over, and how late)
-  const stillAt = new Float64Array(ring), handAt = new Float64Array(ring), handOver = new Float64Array(ring);
+  // (of each picture, what else the account was told of it: the last beat before it at which nothing had moved, and the one that handed it over, and how late; and the first beat after it, which took it over)
+  const stillAt = new Float64Array(ring), handAt = new Float64Array(ring), handOver = new Float64Array(ring), takenAt = new Float64Array(ring);
   // (the refresh that the frame of time `t` is for. The account goes by it, and the clock's rate: a frame that WebKit began
   // late and that the next one follows in its time has lost nothing, and the two are no sign of a faster clock. `late`: the
   // kind of browser, rhythm.js; a test says which. The account's goes by the screen's own refresh once that is known; the
@@ -305,7 +307,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   }
 
   const has = (s) => s >= 0 && s <= serial && s > serial - ring;
-  const pictures = createLatePictures({ ring, tRaf, work, has });
+  const pictures = createLatePictures({ ring, tRaf, work, takenAt, has });
   const timesComing = () => serial - lastShown <= TRUST_REACH || serial - streakFrom <= TRUST_REACH;
   const trusted = () => trust && timesComing();
   const reaches = (e, s) => s >= e.anchor - MERGE_FRAMES && s <= e.anchor + MERGE_FRAMES;
@@ -757,7 +759,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     tRaf[i] = t; tPres[i] = 0; work[i] = 0; beat[i] = T; linked[i] = follows ? 1 : 0; judged[i] = 0; heavy[i] = 0; handMs[i] = -1;
     onsetSeen[i] = 0; begunLateSeen[i] = 0; hitchSeen[i] = 0; atWork[i] = 0;
     due[i] = follows ? still + Math.max(floorMs, Math.min(d * T, t - seen)) : 0;
-    stillAt[i] = stillBeat > lastT ? stillBeat : 0; handOver[i] = 0;
+    stillAt[i] = stillBeat > lastT ? stillBeat : 0; handOver[i] = takenAt[i] = 0;
     notes.delete(serial - ring);
     hz = displayHz > 0 ? displayHz : 60; div = d;
     wait[i] = 0;
@@ -797,6 +799,8 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
             timing.betweenMs = b - lastT;
             timing.callback = b === pacedBeat ? 'paced' : b === stillBeat ? 'still' : 'undrawn';
           } else if (beatA === t) timing.callback = 'none';
+          const over = pictures.heldBy(serial);
+          if (over) timing.over = over;
         }
         if (clockGap >= clockLimit) slip('late', serial, Math.max(1, Math.round(clockGap / Math.max(T, floorMs)) - (floorMs > d * T ? 1 : d)), info);
         lose('late', serial, lostMs, info);
@@ -939,6 +943,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     const ms = counts ? acc.handed(serial, refT, since, byBeginning ? limit : undefined) : 0;      // (Chrome's limit is the account's own)
     if (counts && since > handOver[i]) { handAt[i] = t; handOver[i] = since; }
     if (first) handT = t;
+    if (!takenAt[i]) takenAt[i] = t;
     if (byBeginning && near && pos[i] > GRACE_FRAMES) {
       const begunLateMs = t - refT, telling = LATE_SHARE * effDrawBeat + coarseTimerMs;      // (from the same lateness on as ever, so that builds can be set side by side)
       if (begunLateMs > 0.25 && since > telling) recordWebkitBegunLate(serial, t, begunLateMs, lateMs, telling);
@@ -1374,12 +1379,15 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   /** What the late pictures of an entry say of themselves (late-picture.js), of each number the most. Asked again until those around them are drawn too. */
   function askPictures(e) {
     if (e.isAsked) return e;
+    const byFrame = classifySyncCause(e) === 'clock';
+    let own = -1;
     for (let s = e.first; s <= e.last; s++) if (acc.lostAt(s) > 0) {
-      const said = pictures.ask(s, handOver[s % ring] > 0 ? handAt[s % ring] : 0);
-      e.ownMs = Math.max(e.ownMs, said.ownMs >= 0 ? said.ownMs : -1);
+      const said = pictures.ask(s, byFrame);
+      if (said.ownMs > own) own = said.ownMs;
       if (said.lineMs >= e.gpuQueueMs) { e.gpuQueueMs = said.lineMs; e.usualQueueMs = said.usualMs; }
       e.compiled ||= said.compiled; e.fboAlloc ||= said.fboAlloc;
     }
+    if (own >= 0) e.ownMs = own;
     e.isAsked = serial > e.last + AROUND;
     describe(e);
     return e;

@@ -215,6 +215,28 @@ test('native lag counts only prior draw and queue time inside the wait, excludin
   assert.deepEqual(times, [[100, 0, 0], [108, 11, 9, 4, 3], [124, 12, 12, 0, 0]]);
 });
 
+test('in WebKit, where a frame has the time at which it began, what held it is told from when it was due: a beat after the one before, or after the page had asked for it', t => {
+  const b = browser(t), times = [], was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { vendor: 'Apple Computer, Inc.', userAgent: '' }, configurable: true });
+  t.after(() => was ? Object.defineProperty(globalThis, 'navigator', was) : delete globalThis.navigator);
+  const loop = createFrameLoop({
+    onHandoverEvent: (...args) => times.push(args.map(ms => +ms.toFixed(1))), onClockEvent() {}, pacer: { div: () => 1, hz: () => 60 },
+    beforeFrame(ts) {
+      if (ts === 200) { b.advance(30); loop.later('probe', () => { b.advance(5); }); }
+      return { run: true, keepGoing: ts < 240 };
+    },
+  });
+  loop.request('drag');
+  for (const ts of [183.3, 200]) { b.beat(ts); b.drain(); }
+  b.beat(236); b.drain();                      // (it was due at 216.7, and the page was through with the draw at 230 and with its queue at 235)
+  b.beat(252); b.drain();                      // (and this one 16 ms after it)
+  loop.later('probe', () => { b.advance(20); }); b.drain();
+  b.advance(400);                              // (nothing waits for a frame meanwhile)
+  loop.request('drag'); b.beat(690); b.drain();
+  loop.close();
+  assert.deepEqual(times, [[183.3, 0, 0], [200, 0, 0], [236, 0, 0, 13.3, 5], [252, 0, 0], [690, 0, 0]]);
+});
+
 test('cancellation, stopping, and stale posted tasks leave no extra ticks or handovers', t => {
   const b = browser(t), ticks = [], beats = [];
   onClock(ts => beats.push(ts));

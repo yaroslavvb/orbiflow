@@ -828,7 +828,7 @@ export function formatUncounted(st, before = null) {
 /**
  * How the skips of `skipBreakdown` are laid to their causes. 2, since Thu 31 Dec 2026: by the late picture's own numbers, where the monitor has them (late-picture.js).
  * An episode that does not say goes by the first rule, which gave the script every loss with a slow frame near it: the two are not to be set side by side.
- *   the script's   from 8 ms of the page's own work for it on, before, in and after its draw
+ *   the script's   from 8 ms of the page's own work for it on, before, in and after its draw; and where its frame came late, as WebKit's does behind a draw that is too long, from half of that time on
  *   the card's     where it was behind (isBehind) as the picture was begun, or took longer than a picture's time by its own word
  *   nobody knows   the rest, one that was handed over in time and shown late among them: not the screen's, for that is laid to the compositor of a Mac (load-context.js, screensOwn). And whatever came late in the last second before a phone put the
  *                  page away: Android slows a page down for half a second and more before it says so, and what takes 2 ms on his took 25 and 68 there
@@ -837,6 +837,9 @@ export const CAUSE_RULE = 2;
 const OWN_MS = 8, LEAVING_MS = 1000;
 /** The card's line was longer than usual by half a picture's time. Usual is one picture at the least, for a card may take all of a picture's time and be in time with each; and two at the most, for one that is always further behind is late with each. */
 const isBehind = ({ gpuMs, gpuQueueMs, usualQueueMs = 2 * SIXTIETH }) => gpuMs > SIXTIETH || gpuQueueMs >= Math.min(2, Math.max(1, usualQueueMs / SIXTIETH)) * SIXTIETH + SIXTIETH / 2;
+
+/** Its frame came late, and the page's own work had held it for half of that time at the least. */
+const hasHeld = ({ ownMs, clockMs, clockTiming }) => ownMs > 0 && 2 * ownMs >= clockMs - clockTiming?.beatMs;
 
 export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStartMs, episodeStartPerfMs, addSlowNote, opts = {}) {
   const causes = {}, skipBreakdown = makeEmptyBreakdown(), skipEvents = [];
@@ -886,7 +889,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
 
     const kindsArr = Array.isArray(ev.kinds) ? ev.kinds : null;
     const isScreen = causeKey === 'screen' || (!!kindsArr?.includes('screen') && causeKey !== 'work-overrun' && causeKey !== 'handover' && causeKey !== 'clock' && causeKey !== 'gpu' && causeKey !== 'drag-cadence');
-    const isGpu = causeKey === 'gpu' || !!kindsArr?.includes('gpu');
+    const isGpu = (causeKey === 'gpu' || !!kindsArr?.includes('gpu')) && ev.isCards !== false;      // (false: its picture had only been begun so late, the card itself says: card-pace.js)
     const isWork = causeKey === 'work-overrun' || !!kindsArr?.includes('work') || !!kindsArr?.includes('work-overrun');
     // Clock gaps are known at the beginning of the new draw. Its eventual work,
     // a nearby slow draw or a recent GPU timer cannot explain the gap by itself.
@@ -914,11 +917,11 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
       if (rafLag > schedLagMaxMs) schedLagMaxMs = rafLag;
       if (Number.isFinite(ev.at)) schedEventTimes.push(ev.at);
     }
-    // (`opts.leftAt`: when a phone put the page away. And a clock that came late was not held by what is drawn in its beat)
+    // (`opts.leftAt`: when a phone put the page away)
     const leaves = opts?.leftAt - ev.at <= LEAVING_MS;
-    const bucket = isScreen ? 'displayExternal' : isCadence ? 'inputCadence' : leaves ? 'unknown' : clockOnly ? (own && isBehind(ev) ? 'gpuBackpressure' : 'unknown')
+    const bucket = isScreen ? 'displayExternal' : isCadence ? 'inputCadence' : leaves || (clockOnly && !own) ? 'unknown'
       : compiled === true ? 'shaderCompile' : fboAlloc === true ? 'fboAlloc' : isGpu ? 'gpuBackpressure'
-      : own ? (ev.ownMs >= OWN_MS ? 'cpuJs' : isBehind(ev) ? 'gpuBackpressure' : 'unknown')
+      : own ? (ev.ownMs >= OWN_MS || (clockOnly && hasHeld(ev)) ? 'cpuJs' : isBehind(ev) ? 'gpuBackpressure' : 'unknown')
       : isWork || jsMs >= 8 || slowMatch ? 'cpuJs' : jsMs < 4 && isHeldOrLate && hasMeasuredGpu ? 'gpuBackpressure' : 'unknown';
     skipBreakdown[bucket] += weight;
 

@@ -15,6 +15,7 @@ import {
   isFrameHandoverPending,
 } from './ahead.js';
 import { createFrameEndClock as defaultCreateFrameEndClock, defaultMaxClockHz } from './vsync.js';
+import { begunLate } from './rhythm.js';
 import { perf as defaultPerf, readRealNow } from './perf.js';
 import { defineFlag, flag } from './flags.js';
 
@@ -96,6 +97,7 @@ export function createFrameLoop(initialOpts = {}) {
   // Only time work we ran. Neither waiting for a posted task nor a GPU
   // result arriving later establishes that JavaScript was busy.
   let drawT = -1, drawStart = 0, drawEnd = 0, drainStart = 0, drainEnd = 0;
+  let beatT = 0, beatWas = 0, beatRested = 0;            // (the newest beat of the browser's frame clock, the one before it, and how long no loop of the page had waited for the newest when it was asked for)
   const overlap = (start, end, t, until) => Math.max(0, Math.min(end, until) - Math.max(start, t));
   let idleSlackTimer = 0;
   let anonSlackSeq = 0;
@@ -128,22 +130,26 @@ export function createFrameLoop(initialOpts = {}) {
   function bindAheadHooks() {
     if (hooksBound) return;
     hooksBound = true;
+    const isTimeOfBeginning = begunLate();
     if (typeof hookHandover === 'function' && onHandoverEvent) {
       hookHandover((t, lateMs, rafLagMs) => {
         lastHandoverT = t;
         lastHandoverMs = lateMs;
         if (!onHandoverEvent) return;
-        if (rafLagMs >= 1.5 && rafLagMs <= lateMs) {
-          // End at native entry even when the old callback is rescued
-          // before the new one runs. Keep the later post-commit wait separate.
-          const until = t + rafLagMs;
+        // (since when the frame had been due. In Chrome that is its own time, however late it begins. In WebKit its time is when it began, rhythm.js, and it was due a beat after the one before it, or after the page had asked for it again)
+        const due = isTimeOfBeginning && t === beatT && beatWas > 0 ? Math.min(t, beatWas + beatRested + 1000 / (pacer?.hz?.() || 60)) : t;
+        // End at native entry even when the old callback is rescued
+        // before the new one runs. Keep the later post-commit wait separate.
+        const until = t + rafLagMs;
+        if (until - due >= 1.5 && rafLagMs <= lateMs) {
           onHandoverEvent(t, lateMs, rafLagMs,
-            overlap(drawStart, drawEnd, t, until), overlap(drainStart, drainEnd, t, until));
+            overlap(drawStart, drawEnd, due, until), overlap(drainStart, drainEnd, due, until));
         } else onHandoverEvent(t, lateMs, rafLagMs);
       });
     }
     if (typeof hookClock === 'function' && onClockEvent) {
       hookClock((t, restedMs) => {
+        beatWas = beatT; beatT = t; beatRested = restedMs;
         if (onClockEvent) onClockEvent(t, restedMs);
       });
     }
