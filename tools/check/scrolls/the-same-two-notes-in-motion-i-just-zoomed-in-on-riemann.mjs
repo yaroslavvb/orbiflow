@@ -86,7 +86,7 @@ section('the same two notes, in motion ("I just zoomed in on Riemann sphere"; "z
   }
 
   // -- a stroke: what it makes on the card, how many moments, and the page's own count of ghosts. (The hand rests before it
-  // lifts: the stepped clock tells a flick's pace wrongly, and the glide after one goes at up to 170 px a frame)
+  // lifts, so that what is counted is the stroke's own, and no glide's)
   // (`moved`: the frames that the meter looked at for a ghost. Its own count of moving frames begins at 3 px a frame, and behind
   // a finger at 3 the picture goes 2.4 to 2.98 since Wed 16 Dec 2026: one frame of that stroke was counted, and all 17 are looked at)
   {

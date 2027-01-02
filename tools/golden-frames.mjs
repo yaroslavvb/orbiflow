@@ -51,7 +51,7 @@
 //   --keep-frames 3,40   the same, of these frames
 //   --no-stills          with --against: no stills of the cells that differ
 //   --without time,card  leave some of what this tool owns besides the stepped clock to the machine, to show what
-//                        each is for: time (an event's time and the document's timeline), card (the card's answers),
+//                        each is for: time (the document's timeline), card (the card's answers),
 //                        workers (their answers are waited for), frame (the browser's own frame after each of the
 //                        clock's). --raw: all four, the page as tools/lib/frames.mjs alone leaves it. Two such
 //                        records of one build differ (tools/lib/golden.mjs, goldenOwn)
