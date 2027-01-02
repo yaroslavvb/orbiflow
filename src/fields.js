@@ -331,7 +331,7 @@ export function pictureOf(set, dark) {
   const strong = look === 4 ? (extra[0] / equationOf('pool').shape.value) ** 0.6 : 1;
   const list = Array.from({ length: 16 }, (_, tile) => tile).filter((tile) => (used >> tile) & 1).map((tile) => [tile, tile % families % own, Math.floor(tile / families) % backs]);
   return {
-    uLook: look, uWave: wave, uPiece: size, uExtra: look === 4 ? [extra[0], POOL[dark ? 'dark' : 'light'].much * strong] : [extra?.[0] ?? 0, extra?.[1] ?? 0], uGoldless: of > 3 ? 1 : 0, uEven: evenTone(set, dark), uMean: look === 1 ? [0, 1, 2].map((e) => meanOf(inksSeen(set).map(({ a }) => a[e]))) : look === 4 ? [(3.2 * Math.sqrt(0.5 * list.length)) / strong, 0, 0] : [0, 0, 0],
+    uLook: look, uWave: wave, uPiece: size, uExtra: look === 4 ? [extra[0], POOL[dark ? 'dark' : 'light'].much * strong] : [extra?.[0] ?? 0, extra?.[1] ?? 0], uGoldless: of > 3 ? 1 : 0, uEven: evenTone(set, dark), uMean: look === 1 ? [0, 1, 2].map((e) => meanOf(inksSeen(set).map(({ a }) => a[e]))) : look === 4 ? [(3.2 * Math.sqrt(0.5 * list.length)) / strong, set.begin?.rests === false ? 0 : 1, 0] : [0, 0, 0],
     uInks: K, uWays: seen, uUsed: used, uMany: list.length, uFields: list, uFamilies: [families, beats, step, own],
     uBeats: eight((b) => [Math.cos((TAU * b) / beats), -Math.sin((TAU * b) / beats), (b * step) % K]), uTone: eight((i) => toneOf(look, dark, inks[i % inks.length])),
   };

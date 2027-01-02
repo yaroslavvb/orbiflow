@@ -175,6 +175,15 @@ test('the mean that the card has of the water is that of the whole grid, whateve
   }
 });
 
+test('the picture reads how far the Pool\'s waves are let out from where the last pass wrote it, after every slider', () => {
+  // (the pass has two pictures, of one grid: the means of the light, and that. With the first in the place of the second a cusp is as dark as the light there happens to be)
+  const { gl, field, give } = card(), drew = {}, held = new Map(), at = {}, draw = gl.drawArrays, use = gl.useProgram; let name = '', fbo = null, unit = 0;
+  gl.useProgram = (p) => { name = p.name; use(p); }; gl.bindFramebuffer = (_, f) => { fbo = f; }; gl.createFramebuffer = () => ({}); gl.framebufferTexture2D = (_, to, __, tex) => { if (!held.has(fbo)) held.set(fbo, []); held.get(fbo)[to - gl.COLOR_ATTACHMENT0] = tex; }; gl.drawArrays = () => { drew[name] = held.get(fbo); draw(); };
+  gl.activeTexture = (u) => { unit = u - gl.TEXTURE0; }; gl.bindTexture = (_, tex) => { at[unit] = tex; };
+  const told = {}; gl.uniform1i = (where, v) => { if (typeof where === 'string') told[where] = v; };
+  let set = null; for (const shape of [0.45, 0.3, 0.7]) { set = setOf('pool', { shape }, set); give(set); field.take(set); field.step({ whole: true }); field.bind({ uSpread: 'uSpread', uRest: 'uRest' }, 1); assert.ok(drew.spread.length === 2 && drew.spread[0] !== drew.spread[1]); assert.equal(at[told.uSpread], drew.spread[0]); assert.equal(at[told.uRest], drew.spread[1]); }
+});
+
 test('under a slider the Quantum goes on from the states that are there: its picture is never the spots that it began from', () => {
   // (a hand on the size of the waves, a step after another before any of them is through: how much of the piece is dark, by the first state and by what the card is handed)
   const { gl, field, give } = card(), shown = [];

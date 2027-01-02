@@ -204,7 +204,7 @@ export function createField(gl) {
     bind(u, unit = 0) {
       const { w, h, grid: { x0, y0, dx } } = T, { piece: { N, lat }, kind } = set;
       gl.uniform1i(u.uField, bindTex2D(gl, T.soft.tex[0], unit)); gl.uniform1i(u.uSlope, bindTex2D(gl, T.soft.tex[1], unit + 1));
-      gl.uniform1i(u.uKinds, bindTex2D(gl, T.kinds, unit + 2)); gl.uniform1i(u.uTimes, bindTex2D(gl, T.times, unit + 3)); gl.uniform1i(u.uSpread, bindTex2D(gl, (T.power ?? T.soft).tex[0], unit + 4));
+      gl.uniform1i(u.uKinds, bindTex2D(gl, T.kinds, unit + 2)); gl.uniform1i(u.uTimes, bindTex2D(gl, T.times, unit + 3)); gl.uniform1i(u.uSpread, bindTex2D(gl, (T.power ?? T.soft).tex[0], unit + 4)); gl.uniform1i(u.uRest, bindTex2D(gl, (T.power ?? T.soft).tex[1], unit + 5));
       gl.uniform4f(u.uGrid, x0, y0, dx, kind === 'H' ? -1 : kind === 'S' ? 1 : 0); gl.uniform2f(u.uCells, w, h); gl.uniform1f(u.uAcross, set.shows); gl.uniform1i(u.uKindCount, N);
       if (u.uRound) gl.uniform2i(u.uRound, lat ? lat.pa.length : 0, lat && !lat.frieze ? lat.pb.length : 0);
       gl.activeTexture(gl.TEXTURE0);

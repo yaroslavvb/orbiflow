@@ -115,19 +115,23 @@ void main() {
 }`;
 /**
  * SPREAD: how far the light of all the nets together is spread, at home and over four moments of a round: the square of what they add, what they gather and what they take away; the last level of its smaller copies has the means (field-look.js, strengthOf).
- * uLit: which tiles there are, a bit for each, and after how many beats a color is back.
+ * uLit: which tiles there are, a bit for each, and after how many beats a color is back. And for every texel how far the waves are let out there (field-start.js, stirOf), which the picture reads softly: down a cusp they are gone well before their light is.
  */
-const SPREAD_FS = `${GLSL_HEAD}uniform highp sampler2D uMap, uState, uOther;
+const SPREAD_FS = `${GLSL_HEAD}uniform highp sampler2D uMap, uState, uOther, uPins;
 uniform ivec3 uTiles;
 uniform ivec2 uLit;
 uniform vec2 uExtra;
 layout(location = 0) out vec4 o;
-layout(location = 1) out vec4 oSquares;
+layout(location = 1) out vec4 oRest;
 ${NET_GLSL}
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
-  o = vec4(0.0); oSquares = o;
-  if (t.x >= uTiles.x || t.y >= textureSize(uMap, 0).y || texelFetch(uMap, t, 0).w < 0.5) return;
+  float is = t.x < uTiles.x && t.y < textureSize(uMap, 0).y ? texelFetch(uMap, t, 0).w : -1.0;
+  // (a cusp and a funnel go on beyond the grid, and no wave does)
+  float left = is < 0.0 ? 0.0 : 1.0 - texelFetch(uPins, t, 0).w;
+  left *= left; oRest = vec4(1.0 - left * left);
+  o = vec4(0.0);
+  if (is < 0.5) return;
   for (int m = 0; m < 4; m++) {
     vec2 k = 0.70710678 * vec2(m == 0 || m == 3 ? 1.0 : -1.0, m < 2 ? 1.0 : -1.0), two = vec2(0.0);
     for (int c = 0; c < 16; c++) {
@@ -262,9 +266,12 @@ vec4 shown(vec2 z, int kind, float upp, float cov, float soft, float light) {
   vec4 k = texelFetch(uKinds, ivec2(5, kind), 0), at, part;
   k.xy = by(uPhase, k.xy);
   softly(p, at, part);
-  vec3 col = uLook == 0 ? ringsAt(at, part, k, upp, texel) : uLook == 1 ? gemsAt(at, part, k, upp, texel) : uLook == 2 ? stormAt(at, part, k, texel) : uLook == 3 ? statesAt(at, part, k) : netsAt(at, part, kind, k);
+  // (many: how much of the piece a pixel has. rest: how far the Pool's waves are let out at z, if they are anywhere. That is one tone, and a pixel that lies in it whole, by the chart's own measure, has that: else there is a pale band at the rim of a funnel)
+  float many = upp / uPiece, rest = 0.0;
+  if (uLook == 4 && uMean.y > 0.5) { rest = textureLod(uRest, (p + 0.5) / vec2(textureSize(uRest, 0)), 0.0).x; many *= mix(1.0, min(1.0, 1.0 + uGrid.w * dot(z, z)), rest); }
+  vec3 col = uLook == 0 ? ringsAt(at, part, k, upp, texel) : uLook == 1 ? gemsAt(at, part, k, upp, texel) : uLook == 2 ? stormAt(at, part, k, texel) : uLook == 3 ? statesAt(at, part, k) : netsAt(at, part, kind, k, rest);
   // (where many copies fall on a pixel they are one tone, whatever each has there: without it the far ones were noise by a rim and toward a point at infinity)
-  col = mix(col, uEven, smoothstep(0.18, 0.6, upp / uPiece));
+  col = mix(col, uEven, smoothstep(0.18, 0.6, many));
   return vec4(clamp(col, 0.0, 1.0) * mix(1.0, light, uDark > 0.5 ? 1.0 : 0.6) * cov * soft + (uDark > 0.5 ? 0.0 : 1.0) * vec3(0.953, 0.980, 0.973) * cov * (1.0 - soft), cov);
 }
 `;

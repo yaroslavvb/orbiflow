@@ -14,7 +14,7 @@
 //   2   Storm: gold where it is up and blue where it is down, a dark vein between, a pearl at every core; under a law of colors the crests of each
 //   3   States: the Quantum's, a wheel of five hues that goes round once a period, or so many inks
 //   4   Nets: the light that the Pool's water gathers on its floor, one net for each color, each a tint of the light in one water (POOL). Its lines are broad and low, and a pixel has the mean of the light over itself. How strong the light is goes by
-//       how far the water of that surface spreads it, under that law and at that Depth (NET_GLSL), so that there is as much of a picture on every surface. Still water has the tone of it all
+//       how far the water of that surface spreads it, under that law and at that Depth (NET_GLSL), so that there is as much of a picture on every surface. Still water has the tone of it all, and where the waves are let out, as down a cusp, it has that of the open water about it
 //
 // Where a wave is finer than the pixels the Rings and the Gems go over into their mean, and all of them where the copies are (uEven), so that a rim, a cusp and the point at infinity are one even tone.
 
@@ -54,7 +54,7 @@ float addsOf(float u) { return u > 0.0 ? u * u / (u + 1.0) : u; }
 
 export const FIELD_LOOK_GLSL = `
 uniform float uGoldless;                 // (1: silver)
-uniform vec3 uEven, uMean;               // (the picture in the mean, over all of a period and all of the inks; the Gems' inks in the mean, and of the Pool how soon a net has its tint, x; and how large the piece is, in the surface's measure)
+uniform vec3 uEven, uMean;               // (the picture in the mean, over all of a period and all of the inks; the Gems' inks in the mean, and of the Pool how soon a net has its tint, x, and whether its waves are let out anywhere, y; and how large the piece is, in the surface's measure)
 uniform float uPiece;
 uniform vec2 uExtra;                     // (the Pool: how deep its floor lies, and how strong its light is to be. The Quantum: how much there is of its second state; and 0 for the wheel, 1 for inks by the phase, 2 for a field of each ink)
 const float TAU = 6.28318530718, PI = 3.14159265359;
@@ -227,9 +227,10 @@ float gathered(vec2 lens) {
   return (0.5 + 0.5 * SUN * SUN) * over * log((sqrt(a * a + 1.0) + a) * (sqrt(b * b + 1.0) - b));
 }
 uniform highp sampler2D uSpread;         // (the Pool: of its last level the squares of all that its nets add, what they add in the mean and what they take away, over the piece and a round, and how much of the picture the piece is)
+uniform sampler2D uRest;                 // (and how far its waves are let out, texel by texel, as down a cusp: field-shaders.js, SPREAD)
 // (how strong its light is, x, and how much stronger the shade. The strength goes by how far the light is spread from its mean: in place of one for all, by
 // which there was a picture in the middle of the catalog, next to nothing where three nets of one water lie a third of a round apart and make up for one another, as on a hemisphere, and little where a beat has one net of many up. And light and shade
-// come to nothing in the mean, a little less for what the curve below makes of them: so still water has the tone of the whole picture, and a cusp, a rim and the far copies lie in it without an edge)
+// come to nothing in the mean, a little less for what the curve below makes of them: so still water has the tone of the whole picture, and a rim and the far copies lie in it without an edge)
 vec2 strengthOf() { vec4 s = textureLod(uSpread, vec2(0.5), 16.0); s /= max(1e-6, s.w); float far = sqrt(max(1e-6, s.x - (s.y - s.z) * (s.y - s.z))); return vec2(uExtra.y / far, (s.y + 0.1 * far) / max(1e-4, s.z)); }
 // (what a net adds: so much of its tint, h, nearly all of it in the lines, for between them a tint and the water are mud; and its light)
 vec4 netOf(vec2 lens, vec3 tint, vec2 strength) { float u = gathered(lens) - 1.0, z = strength.x * addsOf(u) * (u > 0.0 ? 1.0 : strength.y), q = uMean.x * max(0.0, z), h = q * q * min(0.2, 0.06 * q); return vec4(h * tint.xy, h, z); }
@@ -240,13 +241,14 @@ vec3 pooled(vec4 sum) {
   vec3 lab = mix(uDark > 0.5 ? ${vec3(POOL.dark.deep)} : ${vec3(POOL.light.deep)}, uDark > 0.5 ? ${vec3(POOL.dark.pale)} : ${vec3(POOL.light.pale)}, l);
   return fromLight(fromLab(vec3(lab.x, (${OWN} * lab.yz + left * sum.xy) / (left * (${OWN} + sum.z)) * (1.0 - 0.65 * d * d))));
 }
-vec3 netsAt(vec4 at, vec4 part, int kind, vec4 k) {
+vec3 netsAt(vec4 at, vec4 part, int kind, vec4 k, float rest) {
+  // (rest: where the waves are let out the water is as dark as it is between the lines about it, and that is about as far under still water as the light is spread. With the tone of still water the tip of each cusp was a pale coin with a dark ring about it)
   // (in the inks' own order, so that a net goes on over a wall that changes them, and a pixel beside one is told how quickly it changes. One water after another, and of two sides each has nets of its own, and which is which goes over at every wall
   // that turns the surface over. own: how many fields one water has of one side; over: where the other side's begin, and the first one's after them)
   int own = uFamilies.w, all = uFamilies.x * uWays, over = isOver(k) ? uFamilies.x : 0;
   bool isBack = turnsBack(k);
-  vec4 sum = vec4(0.0);
   vec2 strength = strengthOf();
+  vec4 sum = vec4(0.0, 0.0, 0.0, -rest * uExtra.y);
   if (uFamilies.y < 2) {
     // (without a beat each ink has a field of its own, and they go one by one: with the lists that a family needs, below, the picture took a third longer. from: which color each ink is here)
     int from = int(texelFetch(uKinds, ivec2(6, kind), 0).r);
