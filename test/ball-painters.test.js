@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { shader } from './_glsl-card.js';
+import { evenTaps } from './_pixel-pane.js';
 import { big, num, placeBig, stepsBig, spotBig, offBy, standing, angleFor } from './_ball-truth.js';
 import { ballOf, packNear, poseAt, placeAt, screenAt, onTheBall, turnPx, fromAnchor } from '../src/ball-near.js';
 import { eLog } from '../src/vendor/motion/motion-60hz.js';
@@ -119,7 +120,7 @@ const SHUTTERS = {
     const sh = shader(BLUR_E);
     return (v, { turn = null, log = 0, about = [0, 0], X = null }, n) => {
       const N = ballOf(v), taps = Math.min(16, n), way = X && planeWay(X, 1, N.w0); let at = [];
-      sh.set({ ...told(v).u, uShutTex: (uv) => { at.push(uv); return grey; }, uOpen: 1, uTaps: taps, uGrown: log, uPivot: about, uBallTurn: turn ? turnPx(turn, 1, v.Rpx) : [0, 0, 0], uPrevVi0: way ? [1 + way[0], -way[1], way[2], 0] : [1, 0, 0, 0], uPrevVi1: way ? [way[1], 1 + way[0], way[3], 0] : [0, 1, 0, 0] });
+      sh.set({ ...told(v).u, uShutTex: (uv) => { at.push(uv); return grey; }, ...evenTaps(taps, log), uGrown: log, uPivot: about, uBallTurn: turn ? turnPx(turn, 1, v.Rpx) : [0, 0, 0], uPrevVi0: way ? [1 + way[0], -way[1], way[2], 0] : [1, 0, 0, 0], uPrevVi1: way ? [way[1], 1 + way[0], way[3], 0] : [0, 1, 0, 0] });
       return (p) => { at = []; sh.run(p.at); return at.slice(1).map((uv, j) => ({ x: uv[0] * v.W, y: (1 - uv[1]) * v.H, t: (j + 0.5) / taps })); };
     };
   })(),

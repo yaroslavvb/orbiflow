@@ -14,6 +14,7 @@ import { world } from './world.mjs';
 import { SCRIPT, log } from './log.mjs';
 import { openPage } from './window.mjs';
 import { WebGL2RenderingContext } from './card.mjs';
+import { CanvasRenderingContext2D } from './canvas2d.mjs';
 import { placeOf, withoutName } from './play.mjs';
 import { ACTS, emptyHand } from './hand.mjs';
 import { RANK, putTask, runFrames, runIdle, runTasks, runTimers, settle } from './clock.mjs';
@@ -119,6 +120,10 @@ for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawEl
 // (what is handed over, and a picture laid into another, take it as long as a small draw)
 for (const name of ['texSubImage2D', 'texSubImage3D', 'blitFramebuffer']) hear(name, () => { give(card.passMs); });
 
+// (the widest line that the pane's own 2D canvas is given in a picture: by it a test tells one picture of a print's bands from another)
+const stroke = CanvasRenderingContext2D.prototype.stroke;
+CanvasRenderingContext2D.prototype.stroke = function (...args) { if (card && this.canvas.id === 'c2') card.widest = Math.max(card.widest, this.lineWidth * Math.hypot(this.matrix_[0], this.matrix_[1])); return stroke.apply(this, args); };
+
 const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
 
 /**
@@ -129,13 +134,13 @@ const beatAfter = (t) => OPENED + Math.ceil((t - OPENED) / BEAT - 1e-6) * BEAT;
  *        told         each program that was linked, and each first draw with one: { what, at (ms after the first picture), ms, waited (a first draw's, for a hand), size, picture, on, texts, into, isAhead, by }
  *        waits        each time that the page stood for an answer: { at, ms, asked, picture, by }
  *        stands       each time that a picture came later than the next beat after the one before it: { at, ms, picture }
- *        painted      who has the pane at each picture: { at, by (plan-pane.js, the path of its row), isOnCard }
+ *        painted      who has the pane at each picture: { at, by (plan-pane.js, the path of its row), isOnCard, widest (the widest line that its 2D canvas was given for it, device px; 0: none) }
  *        address      where the page has come to
  *        episodes     what it wrote of the visit for the telemetry, where it hears when its pictures were seen (`seenAfter`): { reason, frames, skips, slowNotes }
  *        errors, left }
  */
 export async function openOnCard(html, { device = 'pixel-10', address = '', theme = 'dark', links = 'line', linkMs = 6, drawMs = 6, seconds = 3, acts = [], before = null, most = 1200, each = null, beside = null, seenAfter = 0, person = false, passMs = 0.02, fenceMs = 0 } = {}) {
-  card = { links, linkMs, drawMs, passMs, fenceMs, until: 0, beside: Array(4).fill(0), known: before?.known ?? new Set(), told: [], waits: [], picture: -1, first: '' };
+  card = { links, linkMs, drawMs, passMs, fenceMs, until: 0, beside: Array(4).fill(0), known: before?.known ?? new Set(), told: [], waits: [], picture: -1, first: '', widest: 0 };
   const place = placeOf({ device, address, theme, person }), shown = [], marks = [], painted = [], errors = new Set(), due = [...acts].sort((a, b) => a.after - b.after), { stackTraceLimit } = Error;
   Error.stackTraceLimit = 40;
   Object.assign(log, { lines: [], looked: [], where: null });
@@ -160,7 +165,8 @@ export async function openOnCard(html, { device = 'pixel-10', address = '', them
       shown.push({ asked, until: Math.max(card.until, asked) });
       for (const mark of marks) mark.until ||= card.until;
       const pane = world.window.orbiflow?.disc;
-      if (pane) painted.push({ at: asked, by: pane.renderPath(), isOnCard: pane.chainGL() });
+      if (pane) painted.push({ at: asked, by: pane.renderPath(), isOnCard: pane.chainGL(), widest: card.widest });
+      card.widest = 0;
       each?.(world.window.orbiflow, { asked, until: shown.at(-1).until, picture: card.picture });
       // (the Clocks are laid on a 2D canvas on a flat surface and on a ball, and on the hyperbolic plane until their painter is there: that is their first picture)
       if (!Number.isFinite(firstAt) && (card.first || world.window.orbiflow?.clocks().drawn > 0)) { firstAt = asked; card.picture = 0; }

@@ -29,6 +29,8 @@ function allRound(copies) {
   return Math.min(...far);
 }
 const farther = (list, way) => (list || []).reduce((far, x) => Math.max(far, way(x)), 0);
+/** How far a feature's bands go from its place: as they say, and else by their own points. (The Voronoi's of 2222 say nothing, and until Thu 31 Dec 2026 its first pictures had a black hole in the middle of the inverted plane, 70 px wide, and a dark rim on the projective disc.) */
+const reachOf = (got) => (!got ? 0 : got.reach || farther(got.strands ? got.flat() : got, (q) => Math.hypot(q[0], q[1])));
 
 /** How far apart these lines stand on the whole, whichever way each runs: by all of them together they crowd round infinity, where each family alone would still be told apart. */
 export const apartOf = (lines) => (lines.length > 1 ? (2 * farther(lines, lineOff)) / lines.length : Infinity);
@@ -39,7 +41,7 @@ export function listEnd({ o, G, sc, byF }) {
   const [k, S, most] = G.chartId === PROJ_ID ? [G.Rpx / G.projR, G.projR, PROJ_MAX_R] : [(2 * G.Rpx) / G.stereoR, G.stereoR, Infinity], { commas, collar } = o;
   let end = Infinity;
   const ends = (f, reach, small = reach) => { const at = reach > 0 ? collarPlaces(sc, byF, f) : []; if (at.length) end = Math.min(end, Math.min(allRound(at), most, S * Math.sqrt(Math.max(0, (k * small) / LEAST_PX - 1))) - reach); };
-  (collar || []).forEach((got, f) => ends(f, (got && got.reach) || 0, got && got.strands ? Math.min(...got.map((s) => farther(s, (q) => Math.hypot(q[0], q[1])) || Infinity)) : undefined));
+  (collar || []).forEach((got, f) => ends(f, reachOf(got), got && got.strands ? Math.min(...got.map((s) => farther(s, (q) => Math.hypot(q[0], q[1])) || Infinity)) : undefined));
   ((commas && commas.polys) || []).forEach((polys, f) => ends(f, polys ? 0.83 * ((commas.size && commas.size[f]) || 0) : 0));
   return end < Infinity ? end : 0;
 }
@@ -76,16 +78,16 @@ export const coverFar = (ctx, G, R, css) => layFar(ctx, G, css, [[0.85, 0.25], [
 /** (each line runs on to infinity, and of those that come by a place so many times as far out the list has the ones that pass the middle no farther than R: the angle whose sine that is, of a quarter turn. The light is for the rest) */
 export const underFar = (ctx, G, R, css) => layFar(ctx, G, css, [1.02, 1.08, 1.17, 1.3, 1.5, 1.8, 2.3, 3.2, 5, 9].map((far) => [R * far, 1 - (2 / Math.PI) * Math.asin(1 / (1.05 * far))]));
 
-/** The plane round its middle on a projective disc so large that it is flat there: with the print alone, and only the copies that come into it. */
-export function smallOf({ o, sc }, { cellScale = 1 }, at = null) {
+/** The plane round its middle on a projective disc so large that it is flat there: with the print alone, and only the copies that come into it. Its bands are as wide by the plane as those of the picture that it is made for, however large that is drawn. */
+export function smallOf({ o, sc }, { cellScale = 1, zoom = 1 }, at = null) {
   const k = UNIT_PX * cellScale, projR = 60 / cellScale, near = (0.75 * SIDE) / k, mid = SIDE / 2;
   const G = { chart: 'proj', chartId: PROJ_ID, subtype: 'wallpaper', W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: k * projR, RpxBase: k * projR, zoom: 1, cellScale, projR, originScale: k, scaleE: k };
-  const reach = farther(o.collar, (got) => (got && got.reach) || 0), comes = (c) => Math.hypot(c.p[0], c.p[1]) < near + reach;
+  const reach = farther(o.collar, reachOf), comes = (c) => Math.hypot(c.p[0], c.p[1]) < near + reach;
   const here = (list) => (at ? list.map((c) => (c.p ? { ...c, p: [c.p[0] - at[0], c.p[1] - at[1], 1], ...(c.T && { T: c.T.map((v, i) => (i === 2 ? v - at[0] : i === 5 ? v - at[1] : v)) }) } : c)) : list);
   return {
     G, side: SIDE,
     o: {
-      ...o, isBrief: false, W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: G.Rpx, zoom: 1, euclidGeom: G, marksOff: true, names: null, byF: null, markStats: null, commaStats: null, conesShown: null, linesShown: null, segsShown: [], glidesShown: [],
+      ...o, isBrief: false, W: SIDE, H: SIDE, cx: mid, cy: mid, Rpx: G.Rpx, scaleE: o.scaleE / (o.zoom || zoom), zoom: 1, dpr: 1, euclidGeom: G, marksOff: true, names: null, byF: null, markStats: null, commaStats: null, conesShown: null, linesShown: null, segsShown: [], glidesShown: [],
       scene: { ...sc, cones: here(sc.cones || []).filter(comes), ...(sc.rims && { rims: here(sc.rims).filter((r) => !r.p || comes(r)) }) }, weave: o.weave && o.weave.map((g) => ({ ...g, on: false, lines: g.lines.filter((l) => lineOff(l) < near) })),
     },
   };

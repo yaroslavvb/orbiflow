@@ -38,11 +38,12 @@ test('a print has one family of the five', () => {
 
 test('the prints a surface has: the Pants where it has pairs of pants, and on a rosette the figures, Draw, and what moves where the fluid has a piece', () => {
   const missing = (sig) => PRINTS.filter((kind) => noPrintOn(on(sig), kind));
-  assert.deepEqual(missing('3333'), []);
-  assert.deepEqual(missing('333'), ['pants'], 'a wallpaper group');
-  assert.deepEqual(missing('532'), ['pants'], 'a round one');
-  assert.deepEqual(missing('22i'), ['pants'], 'a frieze');
-  const still = ['chain', 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'pants'];
+  assert.deepEqual(missing('3333'), ['checker'], 'whose tile has sides that are no mirrors');
+  assert.deepEqual(missing('*3333'), [], 'and one that has all');
+  assert.deepEqual(missing('333'), ['pants', 'checker'], 'a wallpaper group');
+  assert.deepEqual(missing('532'), ['pants', 'checker'], 'a round one');
+  assert.deepEqual(missing('22i'), ['pants', 'checker'], 'a frieze');
+  const still = ['chain', 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'pants', 'checker'];
   assert.ok(rosetteFlows(on('7.')) && !rosetteFlows(on('(13).')) && !rosetteFlows(on('*7.')) && !rosetteFlows(on('333')));
   assert.deepEqual(missing('7.'), still, 'a rosette of seven');
   assert.deepEqual(missing('(13).'), [...still, 'fluid', 'jets', 'fields', 'waves', 'clocks'], 'and of thirteen, which the fluid has no piece of');
@@ -51,5 +52,5 @@ test('the prints a surface has: the Pants where it has pairs of pants, and on a 
 test('the print a surface opens in, and where the Pebbles can stand in for it', () => {
   assert.deepEqual(['3333', '333', '532', '22i', '7.', '(13).'].map((sig) => defaultPrintOf(on(sig))), ['chain', 'chain', 'chain', 'scrolls', 'jets', 'scrolls']);
   assert.deepEqual(['3333', '333', '532', '22i', '7.'].map((sig) => canUseFnPrint(on(sig))), [true, true, true, false, false]);
-  assert.deepEqual(PRINTS.filter(poorOnFrieze), ['chain', 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'pants']);
+  assert.deepEqual(PRINTS.filter(poorOnFrieze), ['chain', 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'pants', 'checker']);
 });

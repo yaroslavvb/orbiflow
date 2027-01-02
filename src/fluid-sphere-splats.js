@@ -18,7 +18,7 @@ const wallsKept = new WeakMap();
  * of p0: there the fold brings every texel (fluid-sphere-folds.js, which takes as many of the group). A wall stands half way
  * between p0 and an image.
  */
-function wallsOf(domain) {
+export function wallsOf(domain) {
   let walls = wallsKept.get(domain);
   if (walls) return walls;
   walls = [];
@@ -34,6 +34,13 @@ function wallsOf(domain) {
   wallsKept.set(domain, walls);
   return walls;
 }
+
+/**
+ * How far the spot of a packet reaches, of that radius and no less than `least`: the shaders cut its weight at arg 14, or 1 with an edge (and a little over). The way on which a narrow nozzle's ink is laid reaches no farther than the spot of the full size (`kind`: inkKind).
+ */
+export const spotReach = (radius, kind, least) => Math.max(radius * Math.max(1, -kind), least) * (kind > 0 ? 1 : Math.sqrt(14)) * 1.002 + 1e-4;
+/** Whether a spot at q that reaches so far lies all beside the piece. */
+export const liesBeside = (walls, q, reach) => walls.some((n) => n[0] * q[0] + n[1] * q[1] + n[2] * q[2] < -reach);
 
 /** `ball`: what the engine's parts share (fluid-sphere-gl.js). Gives lay(splats, …), and by itself lay.strokes(splats, …). */
 export function createSphereSplats(gl, ball, { targets, folds, programs }) {
@@ -89,15 +96,13 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
       nListed += cnt;
       const start = nCopies;
       const push = pkt.radius || ball.domain.splatRadius || 0.14;
-      const radius = isVel ? push : (pkt.dyeRadius || push), kind = isVel ? 0 : inkKind(pkt), hard = kind > 0;
-      // (the shaders cut a spot's weight at arg 14, or 1 with an edge; and a little over. The way on which a narrow nozzle's ink is laid reaches no farther than the spot of the full size)
-      const reach = Math.max(radius * Math.max(1, -kind), least) * (hard ? 1 : Math.sqrt(14)) * 1.002 + 1e-4;
+      const radius = isVel ? push : (pkt.dyeRadius || push), kind = isVel ? 0 : inkKind(pkt), reach = spotReach(radius, kind, least);
       // Advection dt already scales jet motion by velPace; scale only pointer strokes inversely
       // so finger velocity stays locked to screen pointer speed without squaring jet pace.
       const vScale = isVel && pkt.isBrush ? 1 / Math.max(1e-3, velPace) : 1;
       for (let j = 0; j < cnt; j++) {
         const cp = copies[j], q = (!isVel && cp.ink) || cp.p;
-        if (walls.some((n) => n[0] * q[0] + n[1] * q[1] + n[2] * q[2] < -reach)) continue;
+        if (liesBeside(walls, q, reach)) continue;
         const o3 = nCopies * 3;
         splatQBuf[o3] = q[0];
         splatQBuf[o3 + 1] = q[1];
@@ -122,14 +127,14 @@ export function createSphereSplats(gl, ball, { targets, folds, programs }) {
   }
 
   const isOne = (pkt) => !!pkt && pkt.kind === 'S' && copiesOf(pkt).length > 0;
-  /** The splats of a step: the ink, in passes of dyeMrtW faces, which the flow carries for `inkFor` seconds from one lay to the next, then the pushes, in passes of simMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. `beside`: how far beside the piece the ink is read then. */
-  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false, inkFor = 0, beside = 2) {
+  /** The splats of a step: the ink, in passes of dyeMrtW faces, which the flow carries for `inkFor` seconds from one lay to the next, then the pushes, in passes of simMrtW. `flowOnly`: the ink stands still, and only a pencil lays any. `beside`: how far beside the piece the ink is read then. `inkRests`: nobody lays any. */
+  function lay(splats, simMrtW, dyeMrtW, velPace, flowOnly = false, inkFor = 0, beside = 2, inkRests = false) {
     const velPkts = [];
     const dyePkts = [];
     for (let i = 0; i < splats.length; i++) {
       const pkt = splats[i];
       if (!isOne(pkt)) continue;
-      if (!flowOnly || pkt.isBrush) dyePkts.push(pkt);
+      if (!inkRests && (!flowOnly || pkt.isBrush)) dyePkts.push(pkt);
       if (!pkt.inkOnly) velPkts.push(pkt);
     }
     // (the ink first: it asks for the flow that has carried it until now, before this step's pushes)

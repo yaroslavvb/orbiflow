@@ -33,6 +33,7 @@ import { genExp4 } from '../src/chain-gl-geom.js';
 import { bandPoint, det, inv, mul, tx } from '../src/hyp.js';
 import { I3, lightIn, lightOut } from '../src/gl-math.js';
 import { shader } from './_glsl-card.js';
+import { evenTaps } from './_pixel-pane.js';
 import { byTiles, hexagonTold, tileAt, tileTold } from './_slid.js';
 
 tcSetRetryMs(0);
@@ -372,7 +373,7 @@ test('the Ripples: a ring of water stands as far from its pebble as it does on t
     for (const [r, on] of [[1.02 * G.Rpx, false], [0.96 * holeRadius(G), false], [0.98 * G.Rpx, true], [1.04 * holeRadius(G), true]]) assert.equal(!!drawn(water, G.cx + 0.6 * r, G.cy - 0.8 * r), on, `${what}: ${r.toFixed(0)} px out`);
     // (and through the shutter, in a picture that says of every place where it is)
     const by = 0.13 * G.len, step = tx(by), light = (at) => at.map((v, i) => lightIn(v / [G.W, G.H][i]));
-    shut.set({ ...u, uPrevFromNow: cols(step), uShutTex: ([a, b]) => [a, 1 - b, 0.5, 1], uOpen: 1, uTaps: 2, uTurn: 0, uJitter: 0, uGrown: 0, uPivot: [0, 0] });
+    shut.set({ ...u, uPrevFromNow: cols(step), uShutTex: ([a, b]) => [a, 1 - b, 0.5, 1], ...evenTaps(2), uGrown: 0, uPivot: [0, 0] });
     for (const [x, y, p] of pxOn(G, toss, 4, 1.4)) {
       // (the moments stand on the straight way between the place and where the step took it, as on every chart of the plane)
       const was = mulv(step, p), places = [0.25, 0.75].map((t) => { const [a, b] = p.map((v, i) => v + t * (was[i] - v)); return project(G, [a, b, Math.hypot(1, a, b)]); });

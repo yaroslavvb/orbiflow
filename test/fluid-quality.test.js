@@ -39,7 +39,9 @@ test('iPad Jets 16795–6: a fully composited coarse patch stays visible to the 
     ...opts, sphereChild: { B, halfR: 2 ** (-1 / 3), dyeRes, active: true, blendWeight },
   });
   const grid = measure(1);
-  assert.equal(grid.worstPpt.toFixed(2), '1.62', 'existing render budget is independent');
+  // (until Thu 31 Dec 2026 it was 1.62 in px of the screen, of the finer of the two inks, whichever is seen)
+  assert.equal(grid.worstPpt.toFixed(2), '3.43', 'the same 2.11, in px of the screen');
+  assert.equal(measure(0).worstPpt.toFixed(2), '1.62', 'and without the patch the ball\'s own ink, as the card counts it');
   assert.equal(grid.dyeFootprintCssPx.toFixed(2), '2.11', 'whole 768 texture spans 1.587 stereographic units');
   assert.ok(measure(0).dyeFootprintCssPx < measure(0.5).dyeFootprintCssPx);
   assert.ok(measure(0.5).dyeFootprintCssPx < grid.dyeFootprintCssPx);
@@ -238,8 +240,11 @@ test('euclid-3views adaptive grid upgrades and child plan helpers', () => {
   const pCenter = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 6, peircePan: [0, 0] });
   const pCornerA = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 6, peircePan: [0.9, 0.9] });
   const pCornerB = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 6, peircePan: [1.8, 0.0] });
-  assert.ok(Math.abs(pCenter.wantHalfR - pCornerA.wantHalfR) < 1e-12 && Math.abs(pCenter.wantHalfR - pCornerB.wantHalfR) < 1e-12,
-    `Peirce wantHalfR stays pan-invariant across branch corners (${pCenter.wantHalfR}, ${pCornerA.wantHalfR}, ${pCornerB.wantHalfR})`);
+  // (by which a window comes and goes: so no slide brings one. Its side was that at every place until Thu 31 Dec 2026, up to four times what a corner asks for: test/ball-window.test.js)
+  assert.ok(Math.abs(pCenter.gateHalfR - pCornerA.gateHalfR) < 1e-12 && Math.abs(pCenter.gateHalfR - pCornerB.gateHalfR) < 1e-12,
+    `Peirce gateHalfR stays pan-invariant across branch corners (${pCenter.gateHalfR}, ${pCornerA.gateHalfR}, ${pCornerB.gateHalfR})`);
+  for (const at of [pCenter, pCornerA, pCornerB]) assert.ok(at.wantHalfR <= at.gateHalfR + 1e-12, `and no place asks for more (${at.wantHalfR})`);
+  assert.ok(Math.abs(pCornerB.wantHalfR - 0.5 * pCornerB.gateHalfR) < 1e-9 && pCornerA.wantHalfR < 0.8 * pCenter.wantHalfR, `by a corner, where the sheet is large, a window is small, and stays at half of the most (${pCornerB.wantHalfR})`);
   const pZ4m = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 4, peircePan: [0, 0] });
   const pZ8m = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 8, peircePan: [0, 0] });
   assert.ok(pZ4m.wantHalfR > pCenter.wantHalfR && pCenter.wantHalfR > pZ8m.wantHalfR, 'Peirce wantHalfR shrinks monotonically once below 0.92 cap on tall phones');
@@ -329,8 +334,9 @@ test('computeSphereChildPlan handles projdisc (chartId 3) and lambert (chartId 4
     assert.ok(Math.abs(z4.originScale - 0.5 * z4.Gs.Rpx) < 1e-9, `${name} originScale is 0.5 * Rpx`);
     assert.ok(z2.wantHalfR > z4.wantHalfR && z4.wantHalfR > z8.wantHalfR, `${name} wantHalfR shrinks monotonically with zoom`);
     if (chartId === 4) {
-      const uMax4 = Math.min(0.95, (0.52 * 800) / z4.Gs.Rpx);
-      assert.ok(Math.abs(z4.wantHalfR - uMax4 / Math.sqrt(1 - uMax4 * uMax4)) < 1e-9, 'lambert child halfR converts disc radius via u/sqrt(1-u^2)');
+      // (and it is whole as far as the picture goes, 84 parts in a hundred of the way to its side. Until Thu 31 Dec 2026 it went 4 past the picture, and faded within it)
+      const uMax4 = Math.min(0.95, (0.5 * 800) / z4.Gs.Rpx);
+      assert.ok(Math.abs(z4.wantHalfR - uMax4 / Math.sqrt(1 - uMax4 * uMax4) / 0.84) < 1e-9, 'lambert child halfR converts disc radius via u/sqrt(1-u^2)');
     }
   }
   if (SPHERE_CHARTS.includes('projdisc') && SPHERE_CHARTS.includes('lambert')) {

@@ -86,6 +86,8 @@ vec4 steepen(sampler2D t, vec2 u, vec2 cell, vec4 grid, vec4 c, out float by) {
 }
 `;
 
+/** The fluid's own ink there, or a window's, read as `at` says: once all of the film is there nobody carries it on (fluid-gl-film.js, readUnseen), and nobody asks for it. */
+export const ownInkGLSL = (at) => `uGain < 1.0 ? ${at} : vec4(0.0)`;
 /**
  * A zoom window's picture where time runs backwards: at each of its pixels the film's two inks, read from their layers at the places `blown` and `caught`, and mixed as the piece's picture has them (meet). Its own ink, `own`, is shown for as much as the film
  * is still to come in. (Until Mon 28 Dec 2026 that was the ink that is blown there: another ink than the piece shows about the window, softer or finer than that, with the engine's own spots at its mouths.)
@@ -104,7 +106,7 @@ vec4 filmInk(sampler2D t, vec2 u) {
   vec2 a = 0.25 * (x + y), b = 0.25 * (x - y);
   return mix(c, 0.25 * (textureLod(t, u + a, 0.0) + textureLod(t, u - a, 0.0) + textureLod(t, u + b, 0.0) + textureLod(t, u - b, 0.0)), many);
 }
-vec4 withFilm(vec4 own, vec2 blown, vec2 caught) { return mix(own, meet(filmInk(uBlown, blown), filmInk(uCaught, caught), uMuch), uGain); }
+vec4 withFilm(vec4 own, vec2 blown, vec2 caught) { vec4 film = meet(filmInk(uBlown, blown), filmInk(uCaught, caught), uMuch); return uGain < 1.0 ? mix(own, film, uGain) : film; }
 `;
 
 /**

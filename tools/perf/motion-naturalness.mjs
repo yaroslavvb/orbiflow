@@ -188,7 +188,7 @@ export const VIEWS = Object.freeze([
   { id: 'voronoi16-442', hash: 'k=442&print=chain&marks=0&rate=16&play=1', about: 'Play at 16x, Voronoi on the 442 plane' },
   { id: 'clocks16-442', hash: 'k=442&print=clocks&marks=0&rate=16&play=1', about: 'Play at 16x, Clocks on the 442 plane' },
   { id: 'ripples16-442', hash: 'k=442&print=waves&marks=0&rate=16&play=1', about: 'Play at 16x, Ripples on the 442 plane' },
-  // (the Waves, `fields`, since Wed 30 Dec 2026: nobody has read them yet, and their weight in src/ghost-model.js, PRINT_EDGES, is an estimate)
+  // (the Waves, `fields`, since Wed 30 Dec 2026: their weight in src/ghost-model.js, PRINT_EDGES, is what these four read)
   { id: 'waves16-532', hash: 'k=532&print=fields&marks=0&rate=16&play=1', about: 'Play at 16x, Waves on the 532 globe' },
   { id: 'waves16-peirce', hash: 'k=532&chart=peirce&print=fields&marks=0&rate=16&play=1', about: 'Play at 16x, Waves on 532 in the Peirce chart' },
   { id: 'waves16-237', hash: 'k=237&print=fields&marks=0&rate=16&play=1', about: 'Play at 16x, Waves on the 237 disc' },

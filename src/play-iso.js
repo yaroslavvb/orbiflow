@@ -2,6 +2,7 @@
 // stands on a domain of its own (fluid-domain.js), and P = picToDomMatrix(m, base) carries the picture there.
 //
 //   getTcBase(m)          that domain and its group, { base, grp }; both null where the surface has none
+//   getLitBase(m)         the same for what is lit, also where the surface has more symmetries than the fluid has room for
 //   toPicIso(m, P, M)     an isometry of the domain as the picture shows it
 //   toDomIso(m, P, M)     and back
 //   seenIso(m, P, M)      what an isometry of the domain is in the picture: its type, its axis or centre, its length (tc-group.js, describeIso)
@@ -10,7 +11,7 @@
 
 import { inv, tidyFar, mul } from './hyp.js';
 import { encode } from './model.js';
-import { baseFluidDomain, domainShapeKey, shapeOfKey } from './fluid-domain.js';
+import { baseFluidDomain, domainShapeKey, scrollLayoutDomain, shapeOfKey } from './fluid-domain.js';
 import { tcGenSets, tcGroup } from './tc-kernel.js';
 import { describeIso, invIso, mul3 } from './tc-group.js';
 import { createGenNamer } from './gen-names.js';
@@ -66,5 +67,18 @@ export function createPlayIso(pageBase = () => null) {
     return tcMemo;
   }
 
-  return { getTcBase };
+  let litMemo = { key: '', base: null, grp: null };
+  /**
+   * A rosette of more than twelve turns and mirrors has no piece for the fluid, and none for Time + Color. What is lit of it is told on the one that the Scrolls have (fluid-domain.js, scrollLayoutDomain). Its list and Play's line there are what they are without a group. (Until Thu 31 Dec 2026 ∗7•, 13• and
+   * all of more lit nothing)
+   */
+  function getLitBase(m, customBase = null) {
+    const its = getTcBase(m, customBase);
+    if (its.base || !m?.st?.rosette) return its;
+    const key = encode(m);
+    if (litMemo.key !== key) { const base = scrollLayoutDomain(m); litMemo = { key, base, grp: base && tcGroup(base) }; }
+    return litMemo;
+  }
+
+  return { getTcBase, getLitBase };
 }

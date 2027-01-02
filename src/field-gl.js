@@ -2,8 +2,9 @@
 // within a second or two, on a clock of their own and beside the picture; from then on most equations stand still in the frame that turns with their waves, and their film costs no step at all. One that lives on takes its
 // steps as long as the print runs. The Quantum's states are found by the processor, a little between two pictures (field-quantum.js), and are only told to the card.
 
-import { FIELD_INKS, READ_FS } from './field-shaders.js';
+import { READ_FS } from './field-shaders.js';
 import { STEPS_FS } from './field-equations.js';
+import { KIND_ROW, kindRows } from './field-piece.js';
 import { QUAD_VS, bindTex2D, createTex2D, isTargetWhole, safeDel, setTexParams } from './gl-utils.js';
 import { clamp } from './gl-math.js';
 import { wavesSteps } from './plan-waves.js';
@@ -28,9 +29,9 @@ function stateKind(gl) {
   return kinds.get(gl);
 }
 
-/** The programs that fields are worked out with, by name (pixel-print.js, `wants`): the steps draw into the state's kind of picture, and what is read off it into two of half the digits, but for these. */
+/** The programs that fields are worked out with, by name (pixel-print.js, `wants`): the steps draw into the state's kind of picture, and so do two that go on from one another; what is read off it goes into two of half the digits. */
 const PROGRAMS = { ...STEPS_FS, ...READ_FS };
-const into = (name) => (name in STEPS_FS || name === 'move' || name === 'crest' ? stateKind : name === 'power' ? softKind : (gl) => [softKind(gl), softKind(gl)]);
+const into = (name) => (name in STEPS_FS || name === 'move' || name === 'crest' ? stateKind : (gl) => [softKind(gl), softKind(gl)]);
 /** Which of them each way of working needs, and how many passes a step of it has. */
 const NEEDS = { plain: ['plain', 'soft', 'move'], crystal: ['ahead', 'grow', 'wall', 'soft', 'move'], pool: ['swell', 'wall', 'power', 'crest', 'bend', 'move'], states: [] };
 const PASSES_OF = { plain: 1, crystal: 4, pool: 2 };
@@ -70,12 +71,12 @@ export function createField(gl) {
     tell?.(u);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  // (what a pass reads stands on units of its own: the grid 0, the state 1, the kinds 2, the pins 3, what the state goes by 4, and how strong the water's waves are 5)
+  // (what a pass reads stands on units of its own: the grid 0, the state 1, the kinds 2, the pins 3, what the state goes by 4, and how strong the water's waves are and how much of them stands 5 and 6)
   function tellOnce(u) {
     const { x0, y0, dx } = T.grid;
     gl.uniform4f(u.uGrid, x0, y0, dx, set.kind === 'H' ? -1 : set.kind === 'S' ? 1 : 0);
-    gl.uniform1i(u.uMap, 0); gl.uniform1i(u.uState, 1); gl.uniform1i(u.uKinds, 2); gl.uniform1i(u.uPins, 3); gl.uniform1i(u.uOther, 4); gl.uniform1i(u.uPower, 5);
-    gl.uniform3i(u.uTiles, T.w, set.tiles, set.ways); gl.uniform1i(u.uBacks, set.ways / set.sides); gl.uniform4fv(u.uNum, set.num); gl.uniform1f(u.uDt, set.dt); gl.uniform1f(u.uWaves, 1 / set.wave);
+    gl.uniform1i(u.uMap, 0); gl.uniform1i(u.uState, 1); gl.uniform1i(u.uKinds, 2); gl.uniform1i(u.uPins, 3); gl.uniform1i(u.uOther, 4); gl.uniform1i(u.uPower, 5); gl.uniform1i(u.uSquares, 6);
+    gl.uniform3i(u.uTiles, T.w, set.tiles, set.ways); gl.uniform1i(u.uBacks, set.ways / set.sides); gl.uniform1i(u.uWaters, set.waters ?? 1); gl.uniform4fv(u.uNum, set.num); gl.uniform1f(u.uDt, set.dt); gl.uniform1f(u.uWaves, 1 / set.wave);
   }
   /** A run of passes: nothing of the page's own drawing in its way, and the tables on their units. */
   function begin() {
@@ -87,16 +88,12 @@ export function createField(gl) {
   const put = (tex, w, h, data) => { bindTex2D(gl, tex, 0); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, data); };
 
   /** The law: what each kind of copy costs, and which a kind becomes over a wall. */
-  function tellLaw({ piece: { N, n, mul, kinds: list, lat } }) {
-    const rows = new Float32Array(12 * N), times = new Float32Array(N * (N + 2));
-    list.forEach(({ t, r, p, f }, v) => {
-      rows.set([Math.cos(2 * Math.PI * t), -Math.sin(2 * Math.PI * t), r + 2 * f, n > 1 ? p[0] / n : 0], 12 * v);
-      for (let i = 0; i < FIELD_INKS; i++) rows[12 * v + 4 + i] = n > 1 ? p[i] ?? i : i;
-    });
+  function tellLaw(piece) {
+    const { N, mul, lat } = piece, times = new Float32Array(N * (N + 2));
     for (let v = 0; v < N; v++) for (let w = 0; w < N; w++) times[N * v + w] = mul[v * N + w];
     if (lat) { lat.pa.forEach((v, i) => { times[N * N + i] = v; }); lat.pb.forEach((v, i) => { times[N * (N + 1) + i] = v; }); }
     if (T.kinds) { safeDel(gl, 'deleteTexture', T.kinds); safeDel(gl, 'deleteTexture', T.times); }
-    T.kinds = table(rows, 3, N); T.times = table(times, N, N + 2, gl.R32F, gl.RED);
+    T.kinds = table(kindRows(piece), KIND_ROW, N); T.times = table(times, N, N + 2, gl.R32F, gl.RED);
   }
 
   /** A new grid. What stood on the last one is laid over at the same places of the chart, where the set goes on from it; else the fields begin (field-start.js), by the set's own word or by one made here, where it was made to go on and there is nothing to go on from. */
@@ -104,7 +101,7 @@ export function createField(gl) {
     const { grid, tiles, ways, by } = next, first = goesOn || next.begin?.start !== null ? next.begin : next.make(grid, true), { w, h } = grid, was = T, W = w * tiles * ways, S = w * next.shows, isWater = by === 'pool', pins = first?.pins;
     T = {
       w, h, grid, state: by === 'states' ? null : pair(W, h, state, 1, gl.NEAREST), other: by === 'crystal' ? pair(W, h, state, 1, gl.NEAREST) : null, soft: target(S, h, soft, 2, gl.LINEAR),
-      power: isWater ? target(w, h, soft, 1, gl.LINEAR_MIPMAP_NEAREST) : null, crest: isWater ? pair(S, h, state, 1, gl.NEAREST) : null,
+      power: isWater ? target(w, h, soft, 2, gl.LINEAR_MIPMAP_NEAREST) : null, crest: isWater ? pair(S, h, state, 1, gl.NEAREST) : null,
       map: table(grid.map, w, h), pins: table(pins ?? new Float32Array(4), pins ? W : 1, pins ? h : 1), kinds: was?.kinds ?? null, times: was?.times ?? null,
     };
     if (goesOn && was) {
@@ -115,22 +112,22 @@ export function createField(gl) {
   }
 
   function take(next) {
-    const isOther = stamp !== next.stamp;
-    if (!isOther && piece === next.piece) { set = next; born = next.born; return; }
+    const isOther = stamp !== next.stamp, its = next.its ?? next.piece;
+    if (!isOther && piece === its) { set = next; born = next.born; return; }
     // (a slider moved before the equation that was pressed last had its programs made a set that goes on from one the card never saw: the Crystal grew out of the Pool's water, or the picture stood for good)
     const goesOn = !!T && born === next.born, isSame = goesOn && next.starts === starts && T.w === next.grid.w && T.h === next.grid.h, from = states && goesOn ? { at: states.at, grid: T.grid } : null;
     set = next;
     if (!isSame) tellGrid(next, goesOn);
     // (the same piece under the same law, with other names for its walls and its copies: after a cut)
-    else if (piece !== next.piece) { put(T.map, T.w, T.h, next.grid.map); T.grid = next.grid; }
-    if (piece !== next.piece) tellLaw(next);
+    else if (piece !== its) { put(T.map, T.w, T.h, next.grid.map); T.grid = next.grid; }
+    if (piece !== its) tellLaw(its);
     if (isOther || !isSame) {
       states = next.states?.(next.grid, from) ?? null; owed = 0;
       left = states ? 1 : goesOn ? Math.max(Math.min(left, next.forms), next.heals) : next.forms;
       if (!goesOn) { since = 0; pace = null; if (next.by === 'crystal') { begin(); wallPass('state'); } }
       isSoft = false;
     }
-    stamp = next.stamp; starts = next.starts; born = next.born; piece = next.piece; of = next.equation;
+    stamp = next.stamp; starts = next.starts; born = next.born; piece = its; of = next.equation;
     end();
   }
 
@@ -158,7 +155,7 @@ export function createField(gl) {
     bindTex2D(gl, T.state.read.tex[0], 1);
     if (set.by === 'pool') {
       pass('power', T.power);
-      bindTex2D(gl, T.power.tex[0], 5); gl.generateMipmap(gl.TEXTURE_2D);
+      T.power.tex.forEach((tex, i) => { bindTex2D(gl, tex, 5 + i); gl.generateMipmap(gl.TEXTURE_2D); });
       pass('crest', T.crest.write); T.crest.swap();
       // (how it bends beside a wall is told by what lies over that, and by the second slope a hair is much: there it is what it is at home, to the last)
       for (let i = 0; i < FILLS; i++) { bindTex2D(gl, T.crest.read.tex[0], 1); pass('wall', T.crest.write, (u) => { gl.uniform3i(u.uTiles, T.w, set.tiles, set.sides); gl.uniform1i(u.uBacks, 1); gl.uniform4fv(u.uNum, set.num.map((v, k) => (k === 7 ? -0.8 : v))); }); T.crest.swap(); }

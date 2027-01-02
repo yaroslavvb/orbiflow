@@ -886,7 +886,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     times: { collars: 0, scene: 0, paint: 0, cones: 0, build: 0, builds: 0, weave: 0, bands: 0, gl3: {} },
   };
   // the hand, and what the parts say of it
-  const H = { moving: false, holding: false, hasHand: false, autonomous: false, fading: false, coasting: false, blur: false, play: null, step: null, playStep: null, carry: false, seq: 0 };
+  const H = { moving: false, holding: false, hasHand: false, pinched: false, autonomous: false, fading: false, coasting: false, blur: false, play: null, step: null, playStep: null, carry: false, seq: 0 };
   const cost = { scene: 2, draw: 3, fluid: 4, surface: 2, push: 1 };
   const self = {
     W, H, cost, cfg, api: null,
@@ -975,7 +975,7 @@ function makeStage(run, { model, figure, motion, psu, tree, vnowOf, line, hush, 
     });
     const disc = part('disc', {
       kind: m.kind, cellScale: 1, scaleE: 100,
-      rect: () => viewport, Rpx: () => 300, zoomStep: (motion) => motion, exposesZoom: () => true, moving: () => H.moving, holding: () => H.holding, hasHand: () => H.hasHand,
+      rect: () => viewport, Rpx: () => 300, zoomStep: (motion) => motion, exposesZoom: () => true, moving: () => H.moving, holding: () => H.holding, hasHand: () => H.hasHand, pinched: () => H.pinched,
       isAutonomous: () => H.autonomous, fading: () => H.fading, canCarryNames: () => H.carry, chainGL: () => !!cfg.gl && !H.glLost,
       renderPath: () => (cfg.gl ? 'domain-gl' : '2d'), blurInfo: () => ({ blurActive: H.blur }),
       lodInfo: () => ({ blurPasses: H.blur ? 1 : 0, drsScale: 1, patScale: 1 }),

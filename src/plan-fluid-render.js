@@ -75,7 +75,7 @@ export function sphereLowTier(dev, s) {
 /**
  * Whether the sphere gets a fine window (renderSphericalBranch), and the sharpness figure the window is told: on
  * Peirce near 1x the worst point is capped by the centre, so the chart's corners do not open it. `parentGridS` is the
- * parent's grid (computeViewportPptGrid); SPHERE_CHILD_PPT_THRESHOLD is fluid-quality.js's.
+ * parent's grid (computeViewportPptGrid), as fine as it would be with no window over it; SPHERE_CHILD_PPT_THRESHOLD is fluid-quality.js's.
  *
  * `zoom` is how many times nearer than its opening a map is, and no measure of px. Three maps open larger since Wed 30 Dec 2026 (sphere-chart.js,
  * openingZ), so a link of before to the stereographic one between 1.35 and 2.1 has its window no more: seen on a phone alone, where the
@@ -83,11 +83,12 @@ export function sphereLowTier(dev, s) {
  * which asks a phone's card for twice the pixels at rest and a desk's for two thirds more.
  */
 export function sphereChildEnter(dev, s, out) {
-  const { chart, zoom, parentGridS, lowTierS, sphereFlagOn, SPHERE_CHILD_PPT_THRESHOLD } = s;
+  const { chart, zoom, parentGridS, lowTierS, sphereFlagOn, SPHERE_CHILD_PPT_THRESHOLD, winGain } = s;
   const enterPptS = ((chart === 'peirce' || chart === 'lee' || chart === 'mercator' || chart === 'stereo') && zoom < 1.35)
     ? Math.min(parentGridS.worstPpt, parentGridS.centerPpt * 1.35)
     : parentGridS.worstPpt;
-  const wantSphereEnter = !lowTierS && sphereFlagOn && (zoom >= 1.48 || enterPptS > Math.max(SPHERE_CHILD_PPT_THRESHOLD, 1.85));
+  // (and only where its ink is finer than the ball's own: winGain times as fine in the mean. Until Thu 31 Dec 2026 a zoom of 1.48 opened it whatever the two were: on an iPad every ball in the Jets went softer there, 5.0 px of the screen to a texel for 2.8 on the globe of 432)
+  const wantSphereEnter = !lowTierS && sphereFlagOn && winGain > 1.03 && (zoom >= 1.48 || enterPptS > Math.max(SPHERE_CHILD_PPT_THRESHOLD, 1.85));
   out.enterPptS = enterPptS;
   out.wantSphereEnter = wantSphereEnter;
   return out;
@@ -446,7 +447,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-gl-render.js:766-769',
     dev: 'none',
     when: 'frame',
-    reads: ['chart', 'zoom', 'parentGridS', 'parentGridS.worstPpt', 'parentGridS.centerPpt', 'lowTierS', 'sphereFlagOn', 'SPHERE_CHILD_PPT_THRESHOLD'],
+    reads: ['chart', 'zoom', 'parentGridS', 'parentGridS.worstPpt', 'parentGridS.centerPpt', 'lowTierS', 'sphereFlagOn', 'SPHERE_CHILD_PPT_THRESHOLD', 'winGain'],
     edges: {
       chart: ['peirce', 'globe'],
       zoom: [1.34, 1.35, 1.36, 1.47, 1.48, 1.49],
@@ -454,6 +455,7 @@ export const LEVERS = Object.freeze({
       lowTierS: [false, true],
       sphereFlagOn: [false, true],
       SPHERE_CHILD_PPT_THRESHOLD: [1.6, 1.9],
+      winGain: [1, 1.03, 1.04],
     },
     odd: 'SPHERE_CHILD_PPT_THRESHOLD is 1.60 (fluid-quality.js), so Math.max(it, 1.85) is always 1.85: the constant decides nothing here. The line after this run (BASE 772) hands stepChildLifecycle wantSphereEnter || (sphereFlagOn && !lowTierS && sphereWasActive): left in the engine, see the report',
   },

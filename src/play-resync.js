@@ -146,6 +146,7 @@ export function createPlayResync({ deps, state, view, weaves, cusps, meters, lin
     else if (why === 'hand' && !kept && q.F && nearCusp(dNow) && cosApart(q, line) < 0.978) to = line;
     if (!to) return false;
     if (kept) countKept(q, kept); else q.anew = (q.anew || 0) + 1;
+    if (why === 'hand') q.said = undefined;                                   // (the page has its address as soon as the picture rests, and the bend is not over by then: play-controller.js, stepSlide)
     startBlend(q, to, dNow);
     return true;
   }

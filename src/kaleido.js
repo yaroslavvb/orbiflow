@@ -101,6 +101,26 @@ function flatBase(key, d) {
   }
 }
 
+/**
+ * … and the surface's own tile there, for the Checkerboard (checkerboard.js), where the tile has mirrors for its sides: the same words. Of a strip it is as long
+ * as the strip is high, and of ∗∗ as one turn of its mirrors, and the sides across are no mirrors. null on every other surface.
+ * It is the light one: round it the corners come in their own order, counterclockwise, on the ball too and on the hyperbolic plane.
+ */
+function flatTile(key, d) {
+  const site = (f, i = 0) => { const s = d.pointSites.filter((x) => x.f === f)[i]; return [s.x, s.y]; }, whole = (...poly) => ({ poly, mirrors: poly.map(() => true), sign: '' });
+  switch (key) {
+    case '*632': case '*442': return whole(site(0), site(1), site(2, 1));
+    case '*333': { const c = site(2); return whole(site(0), site(1), [c[0] - d.v1[0], c[1] - d.v1[1]]); }
+    case '*2222': return whole(site(0), site(1), site(2), site(3));
+    case '**': { const w = d.v1[0] / 2; return { poly: [[-w, 0], [w, 0], [w, 1], [-w, 1]], mirrors: [true, false, true, false], sign: '' }; }
+    case '*22i': return { poly: [site(0), site(1), [site(1)[0], 1], [0, 1]], mirrors: [true, true, false, true], sign: '' };
+    default: return null;
+  }
+}
+const FLAT_TILES = new Set(['*632', '*442', '*333', '*2222', '**', '*22i']), ROUND_TILES = new Set(['*532', '*432', '*332', '*22n', '*nn', '*']);
+/** Has this flat or round surface a tile with mirrors for all its sides, that the Checkerboard can show? */
+export const hasWholeTile = (model) => (model.kind === 'S' ? ROUND_TILES.has(model.st.spec?.family) : model.kind === 'E' && !!model.euclid && !model.st.rosette && FLAT_TILES.has(model.st.key));
+
 /** Every piece of the group within reach: the first piece mirrored in its sides, each image once. accept(middle): go on from here? */
 function flatPieces(base, accept) {
   const key = (c) => Math.round(c[0] * 1e5) + ':' + Math.round(c[1] * 1e5);
@@ -122,11 +142,13 @@ function flatPieces(base, accept) {
 /**
  * What a flat model needs to be laid: its key, the model at its opening shape (in whose coordinates the group acts),
  * the map A from there to the shape it stands in (the surface's own stretch: the lattice's), the anchor feature with
- * its copies at the opening shape, and the way from the model's plane into the anchor's own coordinates.
+ * its copies at the opening shape, and the way from the model's plane into the anchor's own coordinates. whole: with the
+ * surface's own tile for the piece (flatTile).
  */
-function flatSpec(model) {
+function flatSpec(model, whole = false) {
   const st = model.st;
   if (!model.euclid) {
+    if (whole) return null;
     // the pillow: cone points at the whole-number points of the plane as it opens; any shape of it is that, stretched
     const mo = pillowOf(st), s = st.tw * mo.L, f = st.pair[0];
     return {
@@ -136,7 +158,7 @@ function flatSpec(model) {
   }
   if (st.rosette) return null;
   const key = st.key, cur = modelOfEuclid(st), frieze = FRIEZES.has(key);
-  const d = frieze ? cur : modelOfEuclid(defaultEuclid(key)), base = flatBase(key, d);
+  const d = frieze ? cur : modelOfEuclid(defaultEuclid(key)), base = whole ? flatTile(key, d) : flatBase(key, d);
   if (!base) return null;
   // (the stretch: the lattice of the shape it stands in over the lattice it opens on; a frieze has no slider)
   let A = [1, 0, 0, 1];
@@ -177,11 +199,11 @@ const flatLine = (a, b, bold, color) => Object.assign([[a[0], a[1], 1], [(a[0] +
   ? CUT_LINE
   : { open: true, look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color, flipColor: color });
 
-function flatLayer(model, palette) {
-  const spec = flatSpec(model);
+function flatLayer(model, palette, whole = false) {
+  const spec = flatSpec(model, whole);
   if (!spec) return null;
   const { A, home } = spec, toShape = (p) => [A[0] * p[0] + A[1] * p[1], A[2] * p[0] + A[3] * p[1]];
-  const pants = hasPantsFlat(model);
+  const pants = !whole && hasPantsFlat(model);
   // the anchor's own pieces: those whose middle is nearer its home than any other copy of it (or in its band)
   const mine = (c) => {
     if (spec.band) return spec.band(c);
@@ -201,7 +223,7 @@ function flatLayer(model, palette) {
     let poly = shape.map(spec.local);
     if (area2(poly) < 0) poly = poly.slice().reverse();
     fills.push(flatFill(poly, spec.flipped ? other : tone, spec.flipped ? tone : other));
-    for (let k = 0; k < shape.length; k++) {
+    for (let k = 0; !whole && k < shape.length; k++) {
       const a = shape[k], b = shape[(k + 1) % shape.length];
       if (!newStretch(drawn, a, b, 1e5)) continue;
       const cut = pants && flatPantsAt(model, mid2(a, b)).off < 1e-7;
@@ -225,15 +247,15 @@ function flatLayer(model, palette) {
 }
 
 /**
- * The mirrors of the group whose piece `poly` is, every side a mirror of it, as families of parallel lines: { n: a unit
+ * The mirrors of the group whose piece `poly` is, as many of its sides as are mirrors of it, as families of parallel lines: { n: a unit
  * normal, c0: where along it one of the lines stands, d: how far from one to the next }. A mirror's image in a mirror is a
  * mirror, so the three sides give them all; and two next to each other make a slide of twice the way between them, so
  * they stand at equal steps.
  */
-function mirrorLines(poly) {
+function mirrorLines(poly, isMirror) {
   const P0 = poly[0], reach = 4 * poly.reduce((m, p) => Math.max(m, Math.hypot(p[0] - P0[0], p[1] - P0[1])), 0);
   const lineOf = (nx, ny, c) => { const s = ny > TOL || (Math.abs(ny) <= TOL && nx > 0) ? 1 : -1; return { nx: s * nx, ny: s * ny, c: s * c }; };
-  const sides = poly.map((a, i) => { const b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (a[1] - b[1]) / L, ny = (b[0] - a[0]) / L; return lineOf(nx, ny, nx * a[0] + ny * a[1]); });
+  const sides = poly.map((a, i) => { const b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (a[1] - b[1]) / L, ny = (b[0] - a[0]) / L; return lineOf(nx, ny, nx * a[0] + ny * a[1]); }).filter((_, i) => isMirror[i]);
   const key = (l) => [l.nx, l.ny, l.c].map((v) => Math.round(v * 1e5)).join(':'), seen = new Set(sides.map(key)), all = sides.slice();
   for (let i = 0; i < all.length && all.length < 400; i++) for (const s of sides) {
     const l = all[i], k = 2 * (l.nx * s.nx + l.ny * s.ny), m = lineOf(l.nx - k * s.nx, l.ny - k * s.ny, l.c - k * s.c), id = key(m);
@@ -253,20 +275,20 @@ function mirrorLines(poly) {
 /**
  * The layer on a flat surface with a lattice as a law (flat-law.js): the mirrors of the bigger group, a piece and its image
  * in one of them light and deep; and where a cut parts the surface in two, the cut's lines, a hue to each side. The same
- * picture as flatLayer's pieces, carried along by the same stretch. null on a frieze, and where there is no layer.
+ * picture as flatLayer's pieces, carried along by the same stretch. whole: of the surface's own tile, with no lines. null on a frieze, and where there is no layer.
  */
-export function kaleidoLaw(model, palette) {
-  const spec = flatSpec(model);
-  if (!spec || spec.base.mirrors.some((on) => !on)) return null;
+export function kaleidoLaw(model, palette, whole = false) {
+  const spec = flatSpec(model, whole);
+  if (!spec || (!whole && spec.base.mirrors.some((on) => !on))) return null;
   const { A } = spec, det = A[0] * A[3] - A[1] * A[2], at = centre2(spec.base.poly);
   let odd = 0;
-  const fams = mirrorLines(spec.base.poly).map(({ n, c0, d }) => {
+  const fams = mirrorLines(spec.base.poly, spec.base.mirrors).map(({ n, c0, d }) => {
     odd += Math.floor((n[0] * at[0] + n[1] * at[1] - c0) / d);
     // (n . p = c with p the place at the opening shape and A p where it stands now)
-    return { k: [(n[0] * A[3] - n[1] * A[2]) / det / d, (n[1] * A[0] - n[0] * A[1]) / det / d], c: -c0 / d, flips: 'tone', line: 'thin' };
+    return { k: [(n[0] * A[3] - n[1] * A[2]) / det / d, (n[1] * A[0] - n[0] * A[1]) / det / d], c: -c0 / d, flips: 'tone', line: whole ? null : 'thin' };
   });
   if (odd % 2) fams[0].c += 1;                               // (the first piece is a light one: flatPieces, odd: 0)
-  const cut = hasPantsFlat(model) ? flatCutLines(model) : null;
+  const cut = !whole && hasPantsFlat(model) ? flatCutLines(model) : null;
   if (cut) fams.push({ ...cut, flips: 'hue', line: 'cut' });
   const hues = cut ? [palette[0], palette[1 % palette.length]] : [palette[0]];
   return {
@@ -321,6 +343,19 @@ function roundBase(spec, sc) {
   return { tri: [[0, 0, 1], at(phi), at(phi + Math.PI / m)], sign: `∗22${m >= 10 ? `(${m})` : m}` };
 }
 
+/**
+ * … and the surface's own tile, for the Checkerboard: { tri }. Two corners (∗nn) are a slice from pole to pole, and one mirror (∗) a half of the ball: those are laid in
+ * triangles that end at the equator, which is no change of colour for them (`halves`).
+ */
+function roundTile(spec, sc) {
+  const fam = spec.family, at = (a) => [Math.cos(a), Math.sin(a), 0], P = (order) => sc.cones.filter((c) => c.order === order).map((c) => c.p);
+  if (fam === '*532' || fam === '*432') return { tri: roundBase(spec, sc).tri };
+  if (fam === '*332') { const { tri: [two, , R] } = roundBase(spec, sc), R2 = P(3).filter((p) => ang3(p, two) < ang3(R, two) + 1e-6 && ang3(p, R) > 1e-6).reduce((best, p) => (!best || ang3(p, R) < ang3(best, R) ? p : best), null); return { tri: [two, R, R2] }; }
+  if (fam === '*') return { tri: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], halves: true };
+  const { tri: [, a] } = roundBase({ ...spec, family: '*nn' }, sc), phi = Math.atan2(a[1], a[0]);
+  return { tri: [[0, 0, 1], at(phi), at(phi + Math.PI / spec.n)], halves: fam === '*nn' };
+}
+
 /** Every triangle of the group: the first mirrored in its sides until nothing new comes. */
 function roundPieces(tri) {
   const key = (t) => { const c = norm3(add3(add3(t[0], t[1]), t[2])); return c.map((v) => Math.round(v * 1e5)).join(':'); };
@@ -344,8 +379,8 @@ function arc3(a, b) {
   return out;
 }
 
-function roundLayer(model, palette) {
-  const st = model.st, sc = sceneSphere({ ...st, view: I3 }), base = roundBase(st.spec, sc), feats = Math.max(1, (sc.cones.concat(sc.rims)).reduce((m, c) => Math.max(m, c.f + 1), 0));
+function roundLayer(model, palette, whole = false) {
+  const st = model.st, sc = sceneSphere({ ...st, view: I3 }), base = whole ? roundTile(st.spec, sc) : roundBase(st.spec, sc), feats = Math.max(1, (sc.cones.concat(sc.rims)).reduce((m, c) => Math.max(m, c.f + 1), 0));
   const all = roundPieces(base.tri), [light, deep] = palette[0];
   // the anchor: the first feature that is a point, and its copy the triangles' middles are nearest; a surface with a
   // line alone (∗, ×): that line, and the half of the sphere on its own side
@@ -362,17 +397,23 @@ function roundLayer(model, palette) {
   for (const t of all) {
     if (!mine(norm3(add3(add3(t.tri[0], t.tri[1]), t.tri[2])))) continue;
     count++;
-    const tone = t.odd ? deep : light, other = t.odd ? light : deep, loc = t.tri.map((p) => tApply(s0.T, p));
+    // (a slice from pole to pole is one tile on both sides of the equator, and the half of a ball is one all over)
+    const odd = !base.halves ? t.odd : fPoint < 0 ? 1 : t.odd ^ (t.tri[0][2] + t.tri[1][2] + t.tri[2][2] < 0);
+    const tone = odd ? deep : light, other = odd ? light : deep, loc = t.tri.map((p) => tApply(s0.T, p));
     // (counter-clockwise seen from outside, in the anchor's own frame)
     const ccw = dot3(cross3(loc[0], loc[1]), loc[2]) > 0 ? loc : [loc[0], loc[2], loc[1]];
     fills.push(Object.assign([...arc3(ccw[0], ccw[1]), ...arc3(ccw[1], ccw[2]), ...arc3(ccw[2], ccw[0])], { open: false, look: 'fill', color: flipped ? other : tone, flipColor: flipped ? tone : other }));
     for (let k = 0; k < 3; k++) {
+      // (of whole tiles no line is drawn, but for where two triangles of one tile meet: there one of their own colour, or a hair of the ground shows)
+      if (whole && !(base.halves && (k === 1) === (fPoint >= 0))) continue;
       const a = t.tri[k], b = t.tri[(k + 1) % 3], [u, v] = a[0] + 2 * a[1] + 3 * a[2] < b[0] + 2 * b[1] + 3 * b[2] ? [a, b] : [b, a];
       const id = [...u, ...v].map((z) => Math.round(z * 1e5)).join(':');
       if (drawn.has(id)) continue;
       drawn.add(id);
       const la = tApply(s0.T, a), lb = tApply(s0.T, b);
-      lines.push(Object.assign([...arc3(la, lb), lb], { open: true, look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: deep, flipColor: deep }));
+      lines.push(Object.assign([...arc3(la, lb), lb], whole
+        ? { open: true, look: 'plain', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: flipped ? other : tone, flipColor: flipped ? tone : other }
+        : { open: true, look: 'edge', rib: SUB_EDGE_RIB, wmax: SUB_EDGE_WMAX, color: deep, flipColor: deep }));
     }
   }
   const strands = [...fills, ...lines];
@@ -401,6 +442,14 @@ function built(model, palette) {
   return model._kaleido.out;
 }
 const PALETTE0 = [['#4A89B8', '#1F5580'], ['#44A08C', '#1D6B5B']];
+
+/** The Checkerboard's strands on a flat or a round model (checkerboard.js), an entry for each feature: its own tile whole, and no lines. null where it has none. */
+export function wholeTilesOf(model, [light, dark]) {
+  if (!hasWholeTile(model)) return null;
+  const st = model.st, key = [model.kind, st.key, st.len, st.tw || 0].join(':');
+  if (model._tiles?.key !== key) model._tiles = { key, out: (model.kind === 'S' ? roundLayer : flatLayer)(model, [[light, dark]], true) };
+  return model._tiles.out;
+}
 
 /** The layer's strands on a flat or a round model, an entry for each feature; null where there is none to lay. */
 export function kaleidoOf(model, palette = PALETTE0) {

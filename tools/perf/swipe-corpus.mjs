@@ -352,7 +352,7 @@ async function run() {
     }
     await deskCtx.close();
 
-    // 2. Mobile (390x844, touch): fast touch flick hotspots + surrogate engagement
+    // 2. Mobile (390x844, touch): fast touch flick hotspots, a step in every picture
     const mobCtx = await browser.newContext({
       viewport: { width: 390, height: 844 },
       hasTouch: true,
@@ -396,9 +396,10 @@ async function run() {
       if (STRICT_ZERO_POP_SIGS.has(normSig)) {
         assert.equal(flushed.fid?.pops || 0, 0, `Pop detected during mobile swipe on ${combo.sig}`);
       }
+      // (a phone puts off steps of a swipe at level 2 alone since Thu 31 Dec 2026: plan-fluid-step.js, motionGatesNext)
       const sawSurrogate = swipes.some((s) => s.surrogate === true);
-      if (combo.print === 'jets' && combo.chart !== 'globe' && combo.chart !== 'peirce') {
-        assert.ok(sawSurrogate, `Expected fluid.swipeSurrogate active on mobile fast swipe for ${combo.sig}|${combo.chart}`);
+      if (combo.print === 'jets' && combo.chart !== 'globe' && combo.chart !== 'peirce' && (flushed.ep?.tierMax ?? 0) < 2) {
+        assert.ok(!sawSurrogate, `Expected a step in every picture of a mobile fast swipe for ${combo.sig}|${combo.chart}`);
       }
       report.mobileSwipes.push({
         combo: `${combo.sig}|${combo.print}|${combo.chart}`,
@@ -423,7 +424,7 @@ async function run() {
     const totalSkips = report.desktopSwipes.reduce((a, x) => a + x.skips, 0) + report.mobileSwipes.reduce((a, x) => a + x.skips, 0);
     console.log(
       `PASS swipe-corpus: Play=${report.play.length} orbifolds (max goLine=${maxPlayMs.toFixed(2)} ms < 5 ms), ` +
-      `desktopSwipes=${report.desktopSwipes.length}, mobileSwipes=${report.mobileSwipes.length} (surrogate active), ` +
+      `desktopSwipes=${report.desktopSwipes.length}, mobileSwipes=${report.mobileSwipes.length}, ` +
       `totalPops=${totalPops} (abrupt/tier=0), totalSkips=${totalSkips}, errors=0`
     );
   } finally {

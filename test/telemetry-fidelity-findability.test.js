@@ -63,7 +63,7 @@ for (const end of ['switch', 'wake', 'periodic', 'manual']) {
       }
       assert.deepEqual(sent.map(ep => [ep.sig, ep.frames, ep.skips, ep.diagnostics.webkitBegunLate]),
         [['*532', 7, 0, 1]]); // Eight clock ticks enclose seven intervals.
-      assert.equal(sent[0].diagnostics.hitches, 1);
+      assert.equal(sent[0].diagnostics.hitches, 0, 'its picture was there in time');
       const following = logger.flush('marker').diagnostics;
       assert.equal(following.webkitBegunLate, 0);
       assert.equal(following.hitches, 0);

@@ -6,9 +6,21 @@ import { CHILD_PPT_THRESHOLD } from './fluid-quality.js';
 import * as plan from './plan-fluid-render.js';
 import { stepChildLifecycle, applyChildStep, gridOfWhole } from './fluid-display-child.js';
 import { PLANE_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
+import { sideOfView } from './fluid-zoom-core.js';
 
-// (where the window should stand, in the piece's own measure: its middle and its side. Written again at each frame)
-const windowAt = { camX: 0, camY: 0, wantSpan: 0 };
+// (where the window should stand, in the piece's own measure: its middle and its side; and the way from the plane to the piece where that side leaves the ends of the pane out, as on a ball and a disc, or null. Written again at each frame)
+const windowAt = { camX: 0, camY: 0, wantSpan: 0, leaves: null };
+
+/** How wide such a window about its middle would have to be to have all of the pane in the part of it that is whole (0.85: fluid-shaders-display-e.js, applyChildDyeE), but for where the piece's own ink is as fine as the screen: fluid-zoom-core.js, createSide. */
+function spanOfPane(ctx, { W, H, wholeDpr, Ge }, eMax, { camX, camY, leaves: Vi }) {
+  const texel = eMax / Math.max(64, ctx.DYE_RES / ctx.inkPart);
+  return sideOfView((s, t) => {
+    const at = unprojectEuclid(Ge, s * W, t * H);
+    if (!at?.p || texel * euclidScaleAt(Ge, at.p) * wholeDpr <= 1.15) return 0;
+    const [x, y] = at.p;
+    return (2 * Math.max(Math.abs(Vi[0] * x + Vi[1] * y + Vi[2] - camX), Math.abs(Vi[3] * x + Vi[4] * y + Vi[5] - camY))) / 0.85;
+  });
+}
 
 // On Riemann's sphere: about the places of the picture where the parent's grid is stretched past a pixel, or, where it
 // is stretched nowhere, about the picture's middle.
@@ -57,11 +69,12 @@ function placeRiemannWindow(ctx, frame, Vi, eMax, at) {
   at.wantSpan = Math.max(0.25, Math.min(eMax * 0.92, (0.75 * Math.hypot(W, H)) / Math.max(1e-4, cScale)));
 }
 
-/** Where the window should stand for this frame: { camX, camY, wantSpan } (`eMax`: the longer side of the piece). */
+/** Where the window should stand for this frame: { camX, camY, wantSpan, leaves } (`eMax`: the longer side of the piece). */
 export function placeFlatWindow(ctx, frame, Vi, eMax) {
   const { W, H, scaleE, Ge, euclidChartId } = frame, currentDomain = ctx.currentDomain, at = windowAt;
   at.camX = Vi[2];
   at.camY = Vi[5];
+  at.leaves = null;
   if (euclidChartId === RING_ID) {
     // A turn still spans the whole strip when magnified. Keep one full
     // dye period and the full strip height in the child, fixed to the ink.
@@ -70,6 +83,7 @@ export function placeFlatWindow(ctx, frame, Vi, eMax) {
     at.wantSpan = 1.25 * eMax;
   } else if (euclidChartId === RIEMANN_ID && Ge) {
     placeRiemannWindow(ctx, frame, Vi, eMax, at);
+    at.leaves = Vi;
   } else {
     const rotT = currentDomain.rosette ? 1 : Math.min(1, Math.max(0, (Math.abs(Vi[1]) - 0.02) / 0.12));
     const spanCoef = 1.12 * Math.max(W, H) * (1 - rotT) + 1.06 * Math.hypot(W, H) * rotT;
@@ -77,9 +91,11 @@ export function placeFlatWindow(ctx, frame, Vi, eMax) {
     //  wornWithin, torus-print.js. What flows in over its side is the piece's own ink, coarse and with a history of its own, and the next copies of the nozzles are to lie in it: with 0.41 of the plane beside what is read 22∞ had a line across a stream)
     const square = (1.12 * (1 - rotT) + 1.06 * Math.SQRT2 * rotT) * Math.max(W, H);
     const rawWantSpan = (ctx.isLaid ? Math.max(1.06 * spanCoef, ctx.wornWithin[0] * square) : spanCoef) / Math.max(1e-4, scaleE);
-    at.wantSpan = euclidChartId === PLANE_ID
+    const isPlain = euclidChartId === PLANE_ID;
+    at.wantSpan = isPlain
       ? (currentDomain.rosette ? Math.min(eMax * 0.91, rawWantSpan) : rawWantSpan)
       : Math.max(0.25, Math.min(eMax * 0.92, (0.75 * Math.hypot(W, H)) / Math.max(1e-4, Ge ? Ge.originScale : scaleE)));
+    if (!isPlain && Ge) at.leaves = Vi;
   }
   return at;
 }
@@ -94,7 +110,7 @@ const euclidChildEnterOut = { canChildE: false, canStayChildE: false, wantChildE
 /** The window's step in this frame, put at `at` where the picture asks for it (`never`: it does not, whatever the zoom). Gives whether it is shown. */
 export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE, never = false) {
   const { W, H, zoom, Ge, euclidChartId, zooming, shut } = frame;
-  const { camX, camY, wantSpan } = at;
+  const { camX, camY, wantSpan } = at, needSpan = at.leaves && (() => spanOfPane(ctx, frame, eMax, at));
   const { currentDomain, activeMovingTouch, simTime } = ctx;
   const activePlayOrPaintE = !!(frame.playing || frame.painting);
   const ringR0 = (euclidChartId === RING_ID && Ge) ? (Ge.ringMid * Math.exp(-(currentDomain.stripHalf || 1.5) / Math.max(1e-4, Ge.ringKappa))) : 0;
@@ -139,8 +155,8 @@ export function syncFlatWindow(ctx, frame, lowTierE, at, eMax, parentGridE, neve
     const eSuppress = !isFadeE && euclidChartId === RIEMANN_ID && !activePlayOrPaintE && shut && frame.stepBeforePx >= 120;
     zoomChildOn = applyChildStep(
       ctx, 'lastViewE', existingZoomGL, eStep, currentDomain,
-      { camX, camY, wantSpan, zoom, forceFadeOut: false, ...(isFadeE ? null : { suppress: eSuppress }) },
-      { camX, camY, wantSpan, zoom, parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES, inkPart: ctx.inkPart, simTime, dt: ctx.lastStepDt, ...(isFadeE ? null : { suppress: eSuppress }) },
+      { camX, camY, wantSpan, needSpan, zoom, forceFadeOut: false, ...(isFadeE ? null : { suppress: eSuppress }) },
+      { camX, camY, wantSpan, needSpan, zoom, parentVelTex: ctx.carrier(), parentDyeTex: ctx.dyeFbo.read, parentDyeRes: ctx.DYE_RES, inkPart: ctx.inkPart, simTime, dt: ctx.lastStepDt, ...(isFadeE ? null : { suppress: eSuppress }) },
     );
   }
 

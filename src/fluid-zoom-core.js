@@ -1,6 +1,7 @@
 // fluid-zoom-core.js — What the zoom windows of the three geometries (fluid-zoom-gl.js, fluid-hyp-zoom-gl.js and
 // fluid-sphere-zoom-gl.js) keep alike beside their passes: the state of a window and its answers, when it opens, stays and
-// fades (evaluateSyncGate), how its picture comes in, the steps its size goes by, and how a queue of splats is packed for it.
+// fades (evaluateSyncGate), how its picture comes in, the steps its size goes by, as a zoom goes on and once it has come to rest
+// (createSide), and how a queue of splats is packed for it.
 // Its programs and targets are fluid-zoom-runtime.js's, its shaders fluid-zoom-shaders.js's, and its step fluid-zoom-step.js's.
 
 import { packInkWas } from './stream-ink.js';
@@ -49,7 +50,7 @@ export function smoothCurlScale(blendAlpha, detailTimer = null) {
 export function advanceBlend(state, dt, tau, targetThreshold) {
   if (!(dt > 0)) return;
   state.stateAge = Math.min(10, state.stateAge + dt);
-  const k = 1 - Math.exp(-dt / tau);
+  const k = state.atOnce ? 1 : 1 - Math.exp(-dt / tau);
   state.blendAlpha = Math.max(0, Math.min(1, state.blendAlpha + (state.targetBlend - state.blendAlpha) * k));
   if (state.targetBlend > targetThreshold) {
     state.detailTimer = Math.min(DETAIL_TAU_S, state.detailTimer + dt);
@@ -60,7 +61,7 @@ export function advanceBlend(state, dt, tau, targetThreshold) {
 
 /** Exponential blend ramp + detail-timer update during active syncWindow frame. */
 export function advanceEnterRamp(state, dt, tau) {
-  const k = dt > 0 ? 1 - Math.exp(-dt / tau) : 0;
+  const k = state.atOnce ? 1 : dt > 0 ? 1 - Math.exp(-dt / tau) : 0;
   state.blendAlpha = state.blendAlpha + (1 - state.blendAlpha) * k;
   state.detailTimer = Math.min(DETAIL_TAU_S, state.detailTimer + dt);
 }
@@ -201,11 +202,73 @@ export function snapHalfSpan(wantHalfR, prevHalfR = 0, octSteps = 6, upperHyst =
   return Math.max(SNAP_MIN_HALF, Math.min(SNAP_MAX_HALF, Math.pow(2, step / octSteps)));
 }
 
+/** For so many pictures a view has stood once it has come to rest: two more than the page takes a zoom to go on for (160 ms: fluid-loop.js, noteZoom), for then the piece's own ink may go to another grid, and that is a pass of its own. */
+const RESTED = 12;
+/** And what it asks of the window has gone no farther than this meanwhile (a logarithm): on Riemann's sphere, and where a picture turns, the wish is another at every place. */
+const STILL = 0.03;
+/** But a zoom has one rest. For another at the same zoom the wish has to stand, but for so much, and nothing play: the picture was slid, and lies still again (comesToRest). */
+const STANDS = 1e-4;
+/** For less than so many times as fine a window is not laid anew, nor for so little more of the view. */
+const WORTH = 1.06, ENOUGH = 1.01;
+/** Nine places from one end of the view to the other, but for a thirtieth of it at each. (To the very ends a window over a disc beside the controls gained a third less by all this) */
+const ACROSS = Array.from({ length: 9 }, (_, i) => 0.03 + (0.94 * i) / 8);
+/** How wide a window has to be to have all of the view in it, but for so many of those 81 places: `sideAt(s, t)` tells it of the place that lies so far across the view and so far down, in parts of it (0 where a window is of no use). */
+export const sideOfView = (sideAt, but = 0) => ACROSS.flatMap((s) => ACROSS.map((t) => sideAt(s, t))).sort((a, b) => b - a)[but];
+
 /**
- * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides),
- * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled).
+ * The side of a window, or of its texel, in a picture: `sideFor(snap, want, held, view, need)`, in the place of the window's own steps, `snap(want, held)`.
+ *
+ * Those hold a side while a zoom goes on, until the wish has gone far past the next step, so that a gentle one has nothing laid anew. Where the zoom came to rest nothing took that back: ∗642's disc, brought to 3.6 times on his laptop, stood at 2.3 px of the screen to a texel of
+ * ink, and the same address opened has 1.26. "Blurry" and "soft" are the words that he says most often of a picture that he has brought nearer (his ask of Sat 26 Dec 2026, "go through requests and keep improving the main orbiflow app"). So once the view has stood for RESTED
+ * pictures, whether the picture slides, plays or stands, the side is chosen once more: that of a window that opens now, for what a hand has come to is to be as fine as what its link opens; and where the window is the finer already it keeps its side, but for so much as
+ * the view reaches beyond it (after a zoom out it may be a thirtieth too small, and its corners fall to the piece's own ink). It is laid anew for that out of its own ink, as at any other step, on the grid that it has: nothing is seen of it but that what flows in from there on is finer.
+ *
+ *   snap(want, held)   the window's own steps: the side for a wish, `held` the one that it has now, 0 where it has none (it opens, or was shut, or lies on another chart)
+ *   view               the frame that asks: its zoom, its pane (W, H), its chart, whether two fingers have hold of it (`pinched`: a pinch that has only paused is not over), and whether it plays. None: no rest is told, and the side goes by the steps alone.
+ *   need()             the side by which the window has all of the view in it, sharp to its ends (sideOfView): asked at a rest alone. Mostly it is the wish or a little less, for a wish has something to spare, and a side that is no smaller holds the view still. Where it is more, the wish leaves the ends
+ *                      of the view out: over a disc that stands aside, beside the open controls say, a link's window has the middle four fifths of the pane, on Riemann's sphere less, and on a laptop over a piece of many walls no more than the middle of the disc. The wider window of
+ *                      a zoom had most of the rest too, and one as fine as a link's gave that up, sharp until then, to ink three times as coarse, in one picture. So at a rest it is laid no finer than so that it has them, but in the hyperbolic
+ *                      plane for a twentieth of the pane (fluid-child-plan.js, sideToKeep)
+ *
+ * A window that is kept as it is for a while, under a fast motion say, does not ask in those pictures, or asks with a view that is `pinched`, or the one picture in which its side is another would pass it by. `st.isRest` says of the side given last whether a rest made it another.
+ * (All three windows have their state from createZoomState, and with it this: the ball's takes it as `sideFor(snapSphereSpan, wantHalfR, sameDomain ? curHalfR : 0, view)`, with its `need` where its plan leaves some of the view out, and is handed the view with all else that it is told, by
+ * applyChildStep of fluid-display-child.js.)
  */
-export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff }) {
+function createSide(st) {
+  let zoom = 0, W = 0, H = 0, chart, wish = 0, stood = 0, hasRested = false;
+  const isSame = (view) => !view.pinched && view.zoom === zoom && view.W === W && view.H === H && view.chart === chart;
+  /**
+   * Has the view of this picture stood for as long as makes a rest? In one picture of each, and of a zoom in one, however the picture goes on from there: under Play the wish goes to and fro on Riemann's sphere, by a fifth each way, and slowly. With a rest at every third of
+   * it the iPad's window over 442 was laid anew three times in each round of Play: as fine as that place asks, a hundredth wider, and as wide again as the round needs. So from there on its own steps hold it, as before, until the picture lies still.
+   */
+  function comesToRest(view, want) {
+    const same = isSame(view), goesOn = hasRested && view.playing;
+    if (same && !goesOn && Math.abs(Math.log(want / wish)) < (hasRested ? STANDS : STILL)) {
+      if (++stood !== RESTED) return false;
+      hasRested = true;
+      return true;
+    }
+    ({ zoom, W, H, chart } = view); wish = want; stood = 0; hasRested &&= same;
+    return false;
+  }
+  function atRest(side, fine, want, need) {
+    const most = Math.max(fine, need), least = Math.min(want, need);
+    return side > WORTH * most ? most : least > ENOUGH * side ? least : side;
+  }
+  function sideFor(snap, want, held, view = null, need = null) {
+    const side = snap(want, held), rests = view && comesToRest(view, want) ? atRest(side, snap(want, 0), want, need ? need() : want) : side;
+    st.isRest = rests !== side;
+    return rests;
+  }
+  // (rests: does the view stand in this picture, and has stood for as long as makes a rest? Asked before the side, by what is chosen before it)
+  return { sideFor, rests: (view) => !!view && (hasRested || stood >= RESTED - 1) && isSame(view) };
+}
+
+/**
+ * A window's state, what the three windows answer alike (methods: the window adds its own; `onInvalidate`: what it forgets besides), its side in a picture, and whether the view has come to rest (sideFor, rests: createSide),
+ * and whether the window has a picture (stands: its programs are made, it is open, and it has been filled); and pollReady, the runtime's own but where a film alone is seen. `film`: what shows a film of its two inks here (createZoomFilm).
+ */
+export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff, film }) {
   const st = {
     valid: false,
     active: false,
@@ -215,6 +278,7 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
     stateAge: minDwellS,
     dyeReprojections: 0,
     needsStepAfterShift: false,
+    isRest: false,
     curViscosity: 0.5,
     curBaseVelFade: 0.985,
     curBaseCurl: 28.0,
@@ -223,17 +287,29 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
     multiscale: true,
     domainKey: null,
     pendingTransition: null,
+    // While a film is all that is seen of the ink (fluid-gl-film.js, readUnseen) the window is placed, comes in and counts its steps, and its own ink rests: that is not laid, carried nor moved along, and is old from there on. The window has moved since its last frame: what that showed lies elsewhere.
+    unseen: false, isOld: false, isMoved: false,
+    // In this very frame all of a film has come at once: the whole picture is another, so its window is there at once too, and does not come in by and by.
+    atOnce: false,
   };
 
-  const stands = () => rt.isReady() && st.active && st.valid;
+  /** Whether it can be shown: all is there that it is made of, or while a film is all that is seen in it what shows that. */
+  const isReady = () => rt.isReady() || (st.unseen && rt.stands());
+  const pollReady = () => isReady() || rt.pollReady(), stands = () => isReady() && st.active && st.valid;
 
   function methods(onInvalidate) {
     return {
       simRes,
       dyeRes,
-      isReady: rt.isReady,
-      pollReady: rt.pollReady,
+      isReady, pollReady,
+      /** Whether its own ink can be laid and carried too. */
+      isWhole: rt.isReady, isMet: rt.isMet,
+      /** Or is what that takes still to come? (The card has not refused it.) */
+      isOwing: () => !rt.isReady() && !rt.splatFailed(),
       warmStep: rt.warmStep,
+      /** Whether a film can be shown here: the card has not refused its program. And a step towards what one is shown with alone, that one's first; false: all of it is there. */
+      takesFilm: () => film.isMade() || film.isAwaited(),
+      warmForFilm() { if (!film.isAwaited()) return rt.warmForFilm(); film.warm(); return true; },
       setTuning(t = null) {
         if (t == null) {
           st.curViscosity = 0.5;
@@ -254,6 +330,9 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
       matchesDomain: domain => st.domainKey === domain.key,
       isActive: () => stands() && (st.blendAlpha >= activeCutoff || st.targetBlend > 0.001),
       needsStep: () => st.needsStepAfterShift,
+      /** (Until the card has made the program by which the film is shown here the window's own ink is what is seen. And where what that is made with has not come yet the window is shut as a film goes, and opens again with it.) */
+      setUnseen(is, atOnce = false) { st.unseen = !!is && film.isMade(); st.atOnce = atOnce && st.unseen; if (st.active && !isReady()) this.invalidate(); },
+      isUnseen: () => st.unseen,
       blendWeight: () => (stands() ? st.blendAlpha : 0),
       detailWeight: () => (stands() ? detailWeightNow(st.detailTimer) : 0),
       dyeTex: () => { const d = rt.getFbos().dye; return d ? d.read : null; },
@@ -267,11 +346,11 @@ export function createZoomState(rt, { simRes, dyeRes, minDwellS, activeCutoff })
       invalidate() {
         st.valid = false; st.active = false; st.blendAlpha = 0; st.targetBlend = 0;
         st.detailTimer = 0; st.stateAge = minDwellS; st.needsStepAfterShift = false;
-        st.domainKey = null; st.pendingTransition = null;
+        st.domainKey = null; st.pendingTransition = null; st.unseen = st.isOld = false;
         rt.setLastFbo(null);
         onInvalidate();
       },
     };
   }
-  return { st, stands, methods };
+  return { st, stands, pollReady, ...createSide(st), methods };
 }

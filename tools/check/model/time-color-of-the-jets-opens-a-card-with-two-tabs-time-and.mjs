@@ -48,7 +48,7 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   await openPrints(D, true); await waitFrames(D, 3);
   const a = await look(D);
   // (∗632 has no pairs of pants, so no line for the Pants)
-  ok(a.open && a.rows.length === menuIdsOn(false).length && a.line.seen && a.line.y >= a.rows.at(-1).b - 0.5 && a.line.b <= a.menu.b + 0.5 && !a.scrolls
+  ok(a.open && a.rows.length === menuIdsOn(false, true).length && a.line.seen && a.line.y >= a.rows.at(-1).b - 0.5 && a.line.b <= a.menu.b + 0.5 && !a.scrolls
       && a.key.seen && a.name === 'Time + Color' && Math.abs(a.key.y - a.pick.y) < 0.6 && a.pick.r <= a.views.x + 0.5 && a.views.r <= a.key.x + 0.5 && a.key.x - a.views.r < 12 && a.key.r <= a.info.x + 0.5 && a.info.x - a.key.r < 12,
     'on a desk (1280 by 800) a key named Time + Color stands in the bar under the Jets, between the views\' key and the ⓘ; the whole list has all the prints of ∗632 and the Viscosity line under them, and does not scroll',
     `("${a.name}"; the list's key from ${R(a.pick.x)} px, the views' from ${R(a.views.x)}, this one from ${R(a.key.x)} to ${R(a.key.r)}, the ⓘ from ${R(a.info.x)}; the last print to ${R(a.rows.at(-1).b)}, the Viscosity line from ${R(a.line.y)} to ${R(a.line.b)}, the list to ${R(a.menu.b)})`);

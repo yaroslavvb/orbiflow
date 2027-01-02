@@ -308,6 +308,76 @@ test('what has to come has a turn of its own where the pictures leave no time ov
   }
 });
 
+// His laptop, Fri 1 Jan 2027, from 01:28 on: a panel of 120 Hz, ∗632, mostly in the Jets and more often than not with nobody touching it, and some 1,270 pictures each kept back for one refresh in eleven minutes, at the times at which the line at the top is painted. It was painted in the beat
+// between two pictures, and that is a frame of the browser's own with nothing new in it but the line.
+test('what one sees change while pictures move goes over with a picture, and never in the beat between two', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const BEAT = 1000 / 120, h = makeHarness(0), did = [], drawn = new Set();
+  const pacer = attachFastStepUpPacer(createMotionPacer({ rate: '60hz', now: h.now }), { maxClockHz: 120 });
+  let at = 0;
+  const lp = createFrameLoop({ ...h.opts, pacer, beforeFrame: (when) => { const s = pacer.step(when); if (s.draw) drawn.add(when); return { run: s.draw, pace: s, keepGoing: true }; } });
+  const beats = (n) => { for (let i = 0; i < n; i++) { at += BEAT; h.advance(BEAT); t.mock.timers.tick(BEAT); h.stepFrame(at); h.flushFrameEnd(); } };
+  const line = (name) => () => { did.push([name, at]); };
+  try {
+    lp.withPicture('rests', line('rests')); h.flushFrameEnd(); t.mock.timers.tick(1); h.flushFrameEnd();
+    assert.deepEqual(did.map(([name]) => name), ['rests'], 'at rest it is done at once, as with later()');
+    lp.request('play'); beats(120);
+    assert.equal(pacer.div(), 2);
+    // asked for after a picture as well as after the beat without one
+    for (let i = 0; i < 12; i++) {
+      did.length = 0; lp.withPicture('line', line('old')); lp.withPicture('line', line('line')); beats(2);
+      assert.equal(did.length, 1, 'once, by the newest word'); assert.equal(did[0][0], 'line');
+      assert.ok(drawn.has(did[0][1]), 'in the frame of a picture'); beats(1 + (i % 3));
+    }
+    did.length = 0; lp.later('small', line('small')); beats(2);
+    assert.equal(drawn.has(did[0][1]), false, 'small work that nobody sees has the beat without a picture, as ever');
+    // one that is taken back; one whose motion ends before the next picture; one of a loop that is closed
+    did.length = 0; lp.withPicture('gone', line('gone')); assert.equal(lp.cancelLater('gone'), true); assert.equal(lp.cancelLater('gone'), false); beats(4); assert.equal(did.length, 0);
+    lp.withPicture('last', line('last')); lp.setPaused(true);
+    t.mock.timers.tick(240); h.flushFrameEnd(); assert.equal(did.length, 0);
+    t.mock.timers.tick(20); assert.deepEqual(did.map(([name]) => name), ['last'], 'it does not wait for ever for a picture that does not come');
+    lp.setPaused(false); lp.request('play'); beats(40); did.length = 0; lp.withPicture('closed', line('closed')); lp.close(); t.mock.timers.tick(1000); assert.equal(did.length, 0);
+  } finally {
+    lp.close();
+  }
+});
+
+// What a fresh reader found the same night. With the Swirls at rest the line was still painted in the beat between, 6 times of 17, in Draw as often, in Zip it up 9 times of 15 under a hand: each of these has a loop of its own, and to this one nothing moved. And where the page is so slow that the next beat is at
+// the door as a picture's task ends, or draws inside the browser's frame, the turn after the picture is the beat between.
+test('and that is the picture\'s own task, whichever loop draws it and however long it takes', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const BEAT = 1000 / 120, h = makeHarness(0), did = [];
+  let at = 0, isPicture = false, goesOn = false;
+  const pace = { hz: 120, div: 2 }, pacer = { div: () => pace.div, hz: () => pace.hz };
+  const lp = createFrameLoop({ ...h.opts, pacer, beforeFrame: () => ({ run: isPicture, pace, keepGoing: goesOn }) });
+  const line = (name = 'line') => () => { did.push([name, isPicture]); }, pass = (ms) => { at += ms; h.advance(ms); t.mock.timers.tick(ms); };
+  // a beat of this loop. The end of the picture's task is heard of only when the next beat has begun
+  const beat = (picture) => { pass(BEAT); isPicture = picture; h.stepFrame(at); };
+  // a picture of another loop, and the beat after it: this one waits for no frame
+  const other = (ask) => { isPicture = true; lp.armFrameEnd(1); isPicture = false; h.flushFrameEnd(); ask?.(); pass(2 * BEAT); };
+  try {
+    goesOn = true; lp.request('play'); beat(true);
+    for (let i = 0; i < 6; i++) {
+      beat(false); if (i % 2) lp.withPicture('line', line());
+      h.flushFrameEnd(); if (!(i % 2)) lp.withPicture('line', line());
+      assert.equal(did.length, i, 'not in the beat between'); beat(true); assert.deepEqual(did.at(-1), ['line', true]); assert.equal(did.length, i + 1, 'before the browser can take the picture without it');
+    }
+    // one that was asked for at 60 Hz, when its turn was whatever time is left, as the clock goes up; and the other way about
+    did.length = 0; beat(false); pace.div = 1; lp.withPicture('line', line('at 60')); pace.div = 2; lp.withPicture('line', line('at 120')); h.flushFrameEnd(); beat(false); h.flushFrameEnd();
+    assert.equal(did.length, 0); beat(true); assert.deepEqual(did, [['at 120', true]]);
+    did.length = 0; beat(false); lp.withPicture('line', line('at 120')); pace.div = 1; lp.withPicture('line', line('at 60')); h.flushFrameEnd(); beat(true); h.flushFrameEnd(); t.mock.timers.tick(1); h.flushFrameEnd();
+    assert.deepEqual(did.map(([name]) => name), ['at 60'], 'once, by the newest word');
+    // another loop's pictures
+    pace.div = 2; goesOn = false; beat(false); pass(200); h.flushFrameEnd(); assert.equal(lp.isActive(), false); did.length = 0;
+    other(); for (let i = 1; i < 8; i++) { other(() => lp.withPicture('line', line())); assert.deepEqual(did.slice(i - 1), [], 'it waits for the next of them'); isPicture = true; lp.armFrameEnd(2); isPicture = false; h.flushFrameEnd(); assert.deepEqual(did.at(-1), ['line', true]); pass(2 * BEAT); }
+    // the last of them has been, and then nothing moves any more
+    other(() => lp.withPicture('line', line('last'))); pass(2 * BEAT); assert.notEqual(did.at(-1)[0], 'last'); pass(250); assert.deepEqual(did.at(-1), ['last', false]);
+    lp.withPicture('line', line('rests')); h.flushFrameEnd(); assert.deepEqual(did.at(-1), ['rests', false], 'at once');
+  } finally {
+    lp.close();
+  }
+});
+
 // Found while the fixes of 23 Dec 2026 stood together: the telemetry's report is asked for by a timer, and waited for a beat without a picture.
 // On 120 Hz there is none while pictures come late, and a minute of such a motion was one report, made as the page was put away.
 test('what a timer calls for comes within a second or so even where every beat draws a picture, and once', (t) => {
@@ -1015,22 +1085,25 @@ test('the meter shows skips during Play when every callback draws on a 120 Hz sc
   try {
     meter.paintLatency(true);
     loop.request('play');
+    let painted = 0, paintedAt = 0;
     for (let i = 1; i <= 40; i++) {
       h.stepFrame(1000 + i * 25);
       h.advance(2);
       h.flushFrameEnd();
-      if (i % 10 === 0) {
-        const count = meter.syncMon.skips(), late = meter.syncMon.hitches();
+      const count = meter.syncMon.skips(), late = meter.syncMon.hitches();
+      assert.equal(notifications, count, 'the collector remains current');
+      if (paints.length > painted) { painted = paints.length; paintedAt = i; }
+      assert.ok(i - paintedAt <= 10, `${25 * (i - paintedAt)} ms old: the line is never more than a quarter of a second behind`);
+      if (paintedAt === i && i > 6) {
         assert.ok(count > 0 && late > count, count + ' pictures are missing, by ' + late + ' draws that each came half a picture late');
         // (one account: what the rate has less than 60, this first second of Play has in skips. Until Sat 12 Dec 2026 it
         // was 40 from the first frames on, with 8 skips counted in a second where 20 pictures were missing. The count beside
         // the rate is of hitches since Sat 19 Dec 2026, the draws that came late or left a picture out, each once: his ask of
         // 16:23 that day, "the skips and late should probably be unified")
         assert.match(paints.at(-1), new RegExp('^' + (60 - count) + ' fps[*] · ' + late + ' hitch(es)? · '));
-        assert.equal(notifications, count, 'the collector remains current');
       }
     }
-    assert.ok(paints.length <= 6, 'coalesce skips instead of redrawing on every late frame');
+    assert.ok(painted >= 5 && paints.length <= 6, 'coalesce skips instead of redrawing on every late frame');
     assert.equal(otherWork, 0, 'no heavy work moved to the busy draw beat');
     // Sat 12 Dec, 17:45. In the last twelve seconds of this Play there
     // was one miss. It must appear on the next handover even if the line

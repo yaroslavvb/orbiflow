@@ -18,6 +18,8 @@ Explore surfaces using Conway's Orbifold notation.
 - **Tutorial:** [How to run time backwards in a symmetric animation](https://yaroslavvb.github.io/orbiflow/reports/time-reversal/) works through the time reversal of Time + Color at the level of the equations (the law, how the solver picks the reversals and the offsets, the Clocks, and the Jets' film, solve and seam), with nine live figures and the scripts that check it against the code (Mon 21 Dec 2026).
 - **Tutorial and app:** [Jets that run both ways in time](https://yaroslavvb.github.io/orbiflow/tenet/) says what "backward" means for a fluid, how to model it, and which seven choices a Tenet-style animation has, live, and in [its app](https://yaroslavvb.github.io/orbiflow/tenet/play/) you mix all but the first. Coloured jets, some forward in time and some backward, share one fluid: no two can be in one place, so they push each other aside and catch each other's ink. The sources are in [`tenet/`](tenet/README.md) (Tue 22 Dec 2026).
 - **[Motion Blur Lab](https://yaroslavvb.github.io/orbiflow/motion-blur-lab/)** shows live Jets under two kinds of motion blur at once, sliding or spinning, at 60 and 120 frames a second. Change the blur, look for ghosts, and see what a model of the eye expects. The sources are in [`blur-lab/`](blur-lab/README.md) (Wed 23 Dec 2026).
+- **[Pattern Lab](https://yaroslavvb.github.io/orbiflow/pattern-lab/)** compares eight simple patterns by whether they show which hand a surface has, live on every surface of Orbiflow Mini, with what Conway and others drew. The sources are in [`pattern-lab/`](pattern-lab/README.md) (Fri 1 Jan 2027).
+- **[Drawn flat, worn anywhere](https://yaroslavvb.github.io/orbiflow/pattern-transfer/)** has ten patterns drawn once for wallpaper and carried live to 120 surfaces by the averaging of arXiv 2507.07569, and a pen of your own. The sources are in [`pattern-transfer/`](pattern-transfer/README.md).
 - **Telemetry:** https://fn-telemetry.mathornament.workers.dev/
 - **Reports:** [Why you find the problems before the checks do](https://yaroslavvb.github.io/orbiflow/reports/why-you-find-problems-first/) (a meta-analysis, Fri 11 Dec 2026); [Why 60 Hz ghosts, and what a natural blur is](https://yaroslavvb.github.io/orbiflow/reports/ghosting-at-60hz/) (an investigation of the ghosting, Sat 12 Dec 2026); [What to make faster, and what to take out](https://yaroslavvb.github.io/orbiflow/reports/faster-and-leaner/) (an audit of the code for speed and for what can go, Sat 12 to Sun 13 Dec 2026)
 
@@ -71,6 +73,8 @@ orbiflow/
 ├── collector/                # The telemetry collector (Cloudflare Worker + D1) the page reports to
 ├── tenet/                    # Jets that run both ways in time: engine, stage, app, tutorial and tests of its own
 ├── blur-lab/                 # Motion Blur Lab: shutters side by side on live Jets, with tests of its own
+├── pattern-lab/              # Pattern Lab: patterns that show handedness, on Mini's surfaces, with tests of its own
+├── pattern-transfer/         # Drawn flat, worn anywhere: wallpaper patterns carried to any surface, with tests of its own
 ├── test/                     # Node built-in unit tests (node --test)
 └── docs/                     # Canonical built output served by GitHub Pages
     ├── index.html
@@ -79,6 +83,8 @@ orbiflow/
     ├── historical-surfaces/  # Illustrated timeline with links to Orbiflow models
     ├── tenet/                # The tutorial and the app of tenet/ (node tenet/build.mjs)
     ├── motion-blur-lab/      # The page of blur-lab/ (node blur-lab/build.mjs)
+    ├── pattern-lab/          # The page of pattern-lab/ (node pattern-lab/build.mjs), with its stills
+    ├── pattern-transfer/     # The page of pattern-transfer/ (node pattern-transfer/build.mjs), with its stills
     ├── making-of/            # The making of Orbiflow and its replay files (generated in gyroscope, never by hand)
     └── .nojekyll
 ```

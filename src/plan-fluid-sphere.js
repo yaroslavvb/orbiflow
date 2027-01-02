@@ -122,33 +122,43 @@ export function simFaceRes(dev, s) {
 }
 
 /**
- * Whether this step of the fluid is one of those left out under motion or at a lower level (every second one is,
- * with its time and its splats carried to the next), and what the rest of the step reads of that: the motion as the
- * step counts it, the level rounded, and whether a strong card at the full level keeps every step. `dev` is the
- * step's view: the engine's, under the step's own class where it names one. `surrogateOn` is the flag
- * fluid.motionSurrogate as the engine read it; the others are the step's options as it was handed them, and
- * `playOrPaint` the engine's word for Play or a brush. Fills and returns `out`.
+ * What the step reads of the motion and the level: the motion as the step counts it, the level rounded, whether a strong
+ * card at the full level keeps the whole of every step, whether this step is one of the thinner ones, under motion or at a
+ * lower level (`surrogateActive`: stepIters), and whether every second one is put off, its time and its splats carried to
+ * the next (`putsOff`). `dev` is the step's view: the engine's, under the step's own class where it names one.
+ * `surrogateOn` is the flag fluid.motionSurrogate as the engine read it; the others are the step's options as it was
+ * handed them, `playOrPaint` the engine's word for Play or a brush, and `inPairs` that nobody sees them one by one: several go
+ * to one picture (a time reversal's solve, a stopped print that is grown: fluid-step.js), or the picture is a film's, which
+ * goes by the clock (fluid-gl-sphere-step.js). Fills and returns `out`.
+ *
+ * putsOff is not of BASE. There every thinner step was put off by turns, so on a phone and on a weak card all of them from
+ * level 1 on, at rest too. But level 1 is the best that the Pixel 10's card is ever given (classifyGpu): on that phone the ink of
+ * every ball stood still in one picture of two and went two steps in the next, for as long as anybody looked (counted on Thu
+ * 31 Dec 2026; "Maybe the quality should drop gradually", his note of Fri 11 Dec, 17:57). A thin step in each picture asks its
+ * card for no more than the one with the spots of two pictures in it did, and in the mean for what a wallpaper asks at rest. A
+ * card that is late with it gives up its picture's size first (plan-late.js), and then these steps, at level 2. Where nobody
+ * sees them by twos they stay so.
  */
 export function stepCadence(dev, s, out) {
   const { gpuClass } = dev;
-  const { surrogateOn, playOrPaint, motionAlpha, tier, zooming, swipeFast } = s;
+  const { surrogateOn, playOrPaint, motionAlpha, tier, zooming, swipeFast, inPairs } = s;
       const mAlpha = surrogateOn && !playOrPaint && Number.isFinite(motionAlpha) ? Math.max(0, Math.min(1, motionAlpha)) : 0;
       const tierNow = Number.isFinite(tier) ? Math.max(0, Math.round(tier)) : 0;
       const isZooming = !!zooming;
       const isSwipeFast = !isZooming && !playOrPaint && !!swipeFast;
       const strong = gpuClass === 'desktop_high' || gpuClass === 'tablet_high';
       const disableTier0Surrogate = strong && tierNow === 0;
-      // (A globe that stands or goes slowly takes every step of its flow at tier 1 too on a tablet and a strong desktop,
-      // as the plane does: the flow stood still in every second frame from the one that the quality fell in, and that
-      // is seen, as its smaller ink is not. His note of Fri 11 Dec 2026, 17:57: "Maybe the quality should drop gradually".)
       const surrogateActive = surrogateOn && !isZooming && !playOrPaint && (
         (!disableTier0Surrogate && (mAlpha > 0.28 || (isSwipeFast && mAlpha > 0.15)))
         || tierNow >= (strong ? 2 : 1)
       );
+      // (a tablet at level 1 is one that was late, with a picture of three million pixels and more: it puts them off under a fast hand, as it did)
+      const putsOff = surrogateActive && (strong || tierNow >= 2 || inPairs);
   out.mAlpha = mAlpha;
   out.tierNow = tierNow;
   out.disableTier0Surrogate = disableTier0Surrogate;
   out.surrogateActive = surrogateActive;
+  out.putsOff = putsOff;
   return out;
 }
 
@@ -370,7 +380,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-sphere-gl.js:1276-1277,1279-1289',
     dev: 'devNow',
     when: 'frame',
-    reads: ['surrogateOn', 'playOrPaint', 'motionAlpha', 'tier', 'zooming', 'swipeFast'],
+    reads: ['surrogateOn', 'playOrPaint', 'motionAlpha', 'tier', 'zooming', 'swipeFast', 'inPairs'],
     edges: {
       surrogateOn: [false, true],
       playOrPaint: [false, true],
@@ -378,6 +388,7 @@ export const LEVERS = Object.freeze({
       tier: [NaN, -1, 0, 0.5, 1, 1.5, 2, 3],
       zooming: [false, true],
       swipeFast: [false, true],
+      inPairs: [false, true],
     },
     odd: 'a step\'s class is the step\'s option, else the engine\'s (BASE\'s line 1278: the view the engine hands, withClass of its own by that option), while simFaceRes and dyeFaceRes read the engine\'s alone: two sources for one fact (the inventory, F1281)',
   },

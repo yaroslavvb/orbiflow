@@ -74,12 +74,13 @@ export function readTheirTarget(draws) {
 }
 
 /**
- * The flat engine on that card, on the screen of a phone, a tablet or a desktop (`gpuClass`: with another card than such a one has).
+ * The flat engine on that card, on the screen of a phone, a tablet or a desktop (`gpuClass`: with another card than such a one has; `name`: what the card says it is, by which the engine knows its class; one with pictures of 16,384 texels a side then, as his have).
  * The time is the test's own, and `wait` moves it: the engine takes a tenth of a second without a frame for rest, and a busy
  * machine's pause between two frames here read as one (Sun 13 Dec 2026, at a load of 134).
  */
-export function flatEngine(device, getKnob, gpuClass = { phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_high' }[device]) {
-  const { gl, draws } = recordingGL();
+export function flatEngine(device, getKnob, gpuClass = { phone: 'mobile_mid', tablet: 'tablet_high', desktop: 'desktop_high' }[device], name = null) {
+  const { gl, draws } = recordingGL(), param = gl.getParameter;
+  if (name) gl.getParameter = (k) => (k === gl.RENDERER ? name : k === gl.MAX_TEXTURE_SIZE ? 16384 : param(k));
   let clock = 1000;
   Object.defineProperty(performance, 'now', { value: () => clock, configurable: true, writable: true });
   const size = { phone: [443, 771], tablet: [1024, 1366], desktop: [1440, 900] }[device], touch = device !== 'desktop';

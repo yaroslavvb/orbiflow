@@ -128,9 +128,10 @@ export function createSkipAccount({ ring = 512 } = {}) {
    * one before it stands for that. At 120 Hz that frame lies between two pictures; at 60 Hz it is the next picture's own.
    * (Chrome tells a page that was held up for long in this way too: the frame that waited keeps the time it was asked at,
    * so what was lost ends `lateMs` after that time, and the second it is taken from is the one after it.)
+   * `limit`: how late it may come and be in time, where the browser has another than Chrome's share of a picture's time (vsync.js, inTimeMs).
    */
-  function handed(s, t, lateMs) {
-    const over = lateMs - LATE_SHARE * place - coarse;
+  function handed(s, t, lateMs, limit = LATE_SHARE * place + coarse) {
+    const over = lateMs - limit;
     if (s !== last || !(over > 0) || stillT > at[s % ring]) return 0;
     const i = s % ring, x = Math.ceil(over / T - EPS) * T;
     till[i] = Math.max(till[i], t + lateMs);

@@ -25,10 +25,11 @@ const S = {
   stepOpts: null, isPlaying: false, isPainting: false, playOrPaint: false, surrogateOn: true, mAlpha: 0, tierNow: 0, forceStep: false,
   dyeOnly: false,
   flowOnly: false,                                       // (the solve of a time reversal, while it finds the flow: the ink stands still, fluid-turn-solve.js)
+  inkRests: false,                                       // (a film is all that is seen of the ink, and nothing is fed from the piece's own: that is neither laid nor carried, fluid-gl-film.js, inkRests)
   surrogateSkipped: false,                               // (told back: the whole grid sat this step out)
   dt: 0, gpuHot: false, lastShut: null, dyeRes: 0,
   // ---- a flat or a hyperbolic piece: the step's view of the device, and the gates of motion
-  devNow: null, isZooming: false, fluidSwipeSurrogate: true, fastTouchDragActive: false, disableTier0Surrogate: false, swipeSurrogateActive: false,
+  devNow: null, isZooming: false, fluidSwipeSurrogate: true, fastTouchDragActive: false, disableTier0Surrogate: false, swipeSurrogateActive: false, putsOff: false,
   // ... the whole grid's pressure turns and advection, and the window's
   pressureItersKnob: undefined, PRESSURE_ITERS: 0, kdIters2D: undefined, kdAdv2D: undefined, currentDomain: null, lastRenderChart: undefined,
   lastCanvasW: 0, lastCanvasH: 0, cuspCount: 0, SIM_RES: 0, DYE_RES: 0, activeZoomChild: false, wallCount2D: 0, BASE_SIM_RES: 0,
@@ -55,7 +56,7 @@ function bindFuseFold(gl, u, foldKey, foldFbo, unit, fuse) {
 
 // ---- how this step is taken
 
-/** How the picture moves, and whether the whole grid may step at half the pace (swipeSurrogateActive). */
+/** How the picture moves, and whether the whole grid sits out every second step for it (putsOff). */
 function readMotion(ctx, stepOpts) {
   const { currentDomain } = ctx;
   // (the step's view of the device: its GL context's, under the class the call names where it names one)
@@ -72,8 +73,8 @@ function readMotion(ctx, stepOpts) {
   S.fastTouchDragActive = ctx.fastTouchDragActive;
   plan.motionGatesNext(S.devNow, S, S);
   ctx.fastTouchDragActive = S.fastTouchDragActive;
-  ctx.lastSwipeSurrogateActive = S.swipeSurrogateActive;
-  if (S.swipeSurrogateActive) ctx.swipeSurrogateFrames++;
+  ctx.lastSwipeSurrogateActive = S.putsOff;
+  if (S.putsOff) ctx.swipeSurrogateFrames++;
 }
 
 /** The step that the whole grid sits out: its time is kept for the next, and the window of finer ink steps alone. */
@@ -206,13 +207,13 @@ function laySplats(ctx) {
   }
   try {
     if (S.batchSplat) {
-      applySplatBatch(ctx, splatQueue, S.fuse, dyeOnly, velOnly);
+      applySplatBatch(ctx, splatQueue, S.fuse, dyeOnly, velOnly, S.inkRests);
     } else {
-      for (let i = 0; i < splatQueue.length; i++) applySplatPacket(ctx, splatQueue[i], dyeOnly, velOnly);
+      for (let i = 0; i < splatQueue.length; i++) applySplatPacket(ctx, splatQueue[i], dyeOnly, velOnly || S.inkRests);
     }
     if (!S.batchSplat || !S.fuse) {
       if (!dyeOnly) runSyncVel(ctx);
-      if (!velOnly) runSyncDye(ctx);
+      if (!velOnly && !S.inkRests) runSyncDye(ctx);
     }
     if (S.cuspsOn) {
       if (S.batchSplat && typeof cuspGL.applySplatBatch === 'function') {
@@ -344,7 +345,7 @@ function runDyeAdvectPass(ctx, prog, dyeReadTex, dyeHatTex, foldUnit, fuse, dt, 
 }
 
 /** The ink, and what a hand has drawn that the film does not have yet; but not where the print stands (fluid-gl-film.js, turnStands). */
-function advectDye(ctx) { carryDye(ctx); ctx.sinceInk += S.dt2D; if (!ctx.turnStands?.()) onStrokes(ctx, false, () => carryDye(ctx)); }
+function advectDye(ctx) { if (!S.inkRests) carryDye(ctx); ctx.sinceInk += S.dt2D; if (!ctx.turnStands?.()) onStrokes(ctx, false, () => carryDye(ctx)); }
 /** The ink carried along by the flow, or the wind, once (semilag) or there and back with the error taken out (maccormack), and seeping. */
 function carryDye(ctx) {
   const { gl, dyeFbo, dyeTmpFbo, DYE_RES } = ctx, { dt2D, dyeOnly, fuse } = S;
@@ -411,7 +412,7 @@ function stepTwoDFrame(ctx, dt, stepOpts) {
   S.stepOpts = stepOpts;
   S.mode = ctx.modeOfDomain(ctx.currentDomain);
   readMotion(ctx, stepOpts);
-  if (S.swipeSurrogateActive && !S.forceStep && (ctx.surrogate2DTick++ & 1) === 1) {
+  if (S.putsOff && !S.forceStep && (ctx.surrogate2DTick++ & 1) === 1) {
     sitOut(ctx, dt, stepOpts);
   } else {
     readFrame(ctx, dt, stepOpts);
@@ -508,6 +509,8 @@ export function stepFluidFrame(ctx, dtSec = 1 / 60, stepOpts = null) {
   const dt = Math.max(1 / 240, Math.min(1 / 20, Number.isFinite(dtSec) ? dtSec : 1 / 60));
   ctx.updateLongFrames(dt, stepOpts);
   beginFrame(ctx, stepOpts);
+  ctx.readUnseen();
+  S.inkRests = ctx.inkRests();
   ctx.lastStepDt = dt;
 
   const isSphere = ctx.currentDomain.kind === 'S';

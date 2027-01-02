@@ -14,7 +14,7 @@ import { WEAVE } from './page-scene.js';
 export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
   const print = page.print;
   const { hasPattern, fluidy, activeSphereChart, activeEuclidChart } = ask;
-  const { address } = parts.url;
+  const { address, touch: touchAddress } = parts.url;
   const { shown2, bookOver } = parts.layout;
   const { orderAt, playable } = parts.pick;
   const { moveStep, movePattern, movePlane, turnPattern, fenceFlat } = parts.camera;
@@ -62,7 +62,7 @@ export function createPagePlay({ page, ask, parts, dom: { $, still } }) {
     orderAt, playable, moveStep, movePattern, movePlane, turnPattern, fenceFlat, settleAll, panePush, refreshPreview,
     getPageBase: () => parts.timeColor.tcBase(),
     ...createPageTact({ page, ask, parts }),
-    fluidMarkDirty: () => parts.fluid.markDirty(), markDirty2: () => { page.pane.dirty2 = true; }, request, address,
+    fluidMarkDirty: () => parts.fluid.markDirty(), markDirty2: () => { page.pane.dirty2 = true; }, request, address, touchAddress,
     clearGlide: () => { page.hand.glide = null; }, unslide, finishMoves, looseWeave: () => parts.scene.looseWeave(),
     onPlayDirFlip: (d) => {
       if (!d) return;

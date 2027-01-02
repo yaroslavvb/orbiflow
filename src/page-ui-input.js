@@ -24,7 +24,9 @@ export function installPageInputListeners({ page, ask, parts, dom }) {
   ownPlaces();
   handsOnPane(all);
   handsOnWindow(all);
-  pinchesBesidePicture(all);
+  const fingers = fingersDown();
+  pinchesOnMagnifiedPage(fingers);
+  pinchesBesidePicture(all, fingers);
   arrowsOnPane(all);
   cursorsOverPictures(all);
   cursorUnderAlt();
@@ -91,33 +93,128 @@ function handsOnWindow({ page, parts: { meters: { governor } }, dom: { activeAll
   }, { capture: true, passive: true });
 }
 
+/** The fingers that are down on the glass: count(), how many, all(is), are they all so, by what they came down on, and letGo(): what each came down on hears that it is gone, as a browser tells it when it takes two fingers for its own. (Else a key that opens its card when it is held long would open it under a pinch.) */
+function fingersDown() {
+  const held = new Map();
+  let isLetting = false;
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) window.addEventListener(type, (ev) => {
+    if (isLetting || ev.pointerType !== 'touch') return;
+    if (type === 'pointerdown') held.set(ev.pointerId, ev); else held.delete(ev.pointerId);
+  }, { capture: true, passive: true });
+  return {
+    count: () => held.size, all: (is) => [...held.values()].every(is), isLetting: () => isLetting,
+    letGo() {
+      isLetting = true;
+      for (const { target, pointerId, isPrimary, clientX, clientY } of [...held.values()]) target.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch', pointerId, isPrimary, clientX, clientY }));
+      isLetting = false;
+    },
+  };
+}
+
 /**
- * A pinch on a trackpad is the picture's in front, wherever the pointer is: over the bar, the frame meter, a list, a card, the board of the drawings. Until Wed 30 Dec 2026 the browser had it there and magnified the whole page: the bar ran out of
- * the window, and nothing over the picture, which takes every pinch for itself, brought it back. The picture zooms about the pointer where that lies over it, else about its own middle. Over the book and the (i) card, which lie over all of the page,
- * a pinch does nothing. (Chrome tells of it as a wheel with Control, Safari on a Mac by gesture events. A wheel with the key Control is the browser's own zoom, as Command and + are. And two fingers on the glass of a phone or an iPad
- * magnify the page over a card, as on any page: a Mac's screen has no touch points.)
+ * A page that is magnified all the same, by a frame round it, by the browser's own menu or since an older visit, is the browser's under a pinch until it has its size again: over the pictures too, which else take every pinch for themselves, so that until
+ * Thu 31 Dec 2026 nothing over them brought it back. Meanwhile one finger and the wheel are theirs as ever (src/page.css, data-magnified). In another page's frame nobody is told that the whole is magnified.
  */
-function pinchesBesidePicture({ page, parts, dom: { $ } }) {
+function pinchesOnMagnifiedPage(fingers) {
+  const view = window.visualViewport, isLarge = () => !!view && view.scale > 1.01, tell = () => document.documentElement.toggleAttribute('data-magnified', isLarge()), leave = (ev) => ev.stopImmediatePropagation(), AHEAD = { capture: true, passive: true };
+  view?.addEventListener?.('resize', tell); window.addEventListener('pageshow', tell); tell();
+  window.addEventListener('wheel', (ev) => { if (isLarge() && wheelIsPinch(ev)) leave(ev); }, AHEAD);
+  // (a picture that keeps a finger to itself, as it does from the moment that it comes down, keeps the second one of a pinch from the browser with it)
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'touchstart', 'touchmove']) window.addEventListener(type, (ev) => { if (isLarge()) leave(ev); }, AHEAD);
+  let isIts = false;
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) window.addEventListener(type, (ev) => {
+    if (ev.pointerType !== 'touch' || fingers.isLetting()) return;
+    if (type === 'pointerdown' && fingers.count() === 2 && isLarge()) { isIts = true; fingers.letGo(); }
+    if (isIts) leave(ev);
+    if (!fingers.count()) isIts = false;
+  }, AHEAD);
+}
+
+/** Two fingers on glass are a pinch once they stand by so large a part of their way farther apart or nearer than they came down; and none once the two have gone so many px together, as a hand goes that scrolls a list. */
+const PARTED = 0.08, SLID_PX = 12;
+/**
+ * A pinch is the picture's in front, wherever the hand is: over the bar, the frame meter, a list, a card, the board of the drawings. Until Wed 30 Dec 2026 the browser had that of a trackpad there and magnified the whole page: the bar ran out of
+ * the window, and nothing over the picture, which takes every pinch for itself, brought it back. The picture zooms about the pointer where that lies over it, else about its own middle. Over the book and the (i) card, which lie over all of the page,
+ * a pinch does nothing. (Chrome tells of it as a wheel with Control, Safari on a Mac by gesture events. A wheel with the key Control is the browser's own zoom, as Command and + are.)
+ * Two fingers on the glass of a phone or an iPad go by the same rule since Thu 31 Dec 2026. Till then they magnified the page over the bar and every card, up to five times. That the browser may not is for page.css to say (touch-action), and in Safari,
+ * which asks each element by itself there, for the events of its pinch.
+ */
+function pinchesBesidePicture({ page, parts, dom: { $ } }, fingers) {
   // (at the end of Unfold the Pattern itself stands in the Surface's pane)
   const inFront = () => $(page.layout.mainTab === 'pattern' || parts.print.lent() ? 'c2' : parts.guests.zipNow() ? 'zipc' : 'c3');
-  /** `again(at)`: the same event once more, at that place of the window. */
-  function take(ev, again) {
-    // (over a picture that has it already. And a page that is magnified all the same, as by two fingers that tap a trackpad twice, is the browser's to bring back)
-    if (ev.defaultPrevented || window.visualViewport?.scale > 1.01) return;
+  /** Where a pinch goes that came down on `target` at the place (x, y) of the window: { canvas, at }, the picture in front and the place of it that this is told; null: nowhere, or the picture has it already. */
+  function goesTo(target, x, y) {
+    const canvas = inFront();
+    if (target === canvas || (target instanceof Element && target.closest('dialog'))) return null;
+    const { left, right, top, bottom } = canvas.getBoundingClientRect(), isOver = x > left && x < right && y > top && y < bottom;
+    // (isBeside: the middle of the canvas is no place that a hand points at. The closed shape and the patch hold the place under a pinch, and their own middle is that of what is clear beside the controls: figure-hold.js)
+    return { canvas, at: { ...(isOver ? { clientX: x, clientY: y } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }), isBeside: !isOver } };
+  }
+  /** The event is no longer the browser's. → where it goes */
+  function take(ev) {
+    if (ev.defaultPrevented) return null;
     ev.preventDefault();
-    const canvas = inFront(), { target } = ev;
-    if (target === canvas || (target instanceof Element && target.closest('dialog'))) return;
-    const { left, right, top, bottom } = canvas.getBoundingClientRect(), isOver = ev.clientX > left && ev.clientX < right && ev.clientY > top && ev.clientY < bottom;
-    canvas.dispatchEvent(again(isOver ? { clientX: ev.clientX, clientY: ev.clientY } : { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }));
+    return goesTo(ev.target, ev.clientX, ev.clientY);
   }
   const SAME = { bubbles: true, cancelable: true };
   window.addEventListener('wheel', (ev) => {
     if (!wheelIsPinch(ev) || wheelModHeld(ev, 'ctrl')) return;
-    const { deltaY, deltaMode, wheelDeltaY } = ev;
-    take(ev, (at) => new WheelEvent('wheel', { ...SAME, ctrlKey: true, deltaY, deltaMode, wheelDeltaY, ...at }));
+    const { deltaY, deltaMode, wheelDeltaY } = ev, to = take(ev);
+    to?.canvas.dispatchEvent(Object.assign(new WheelEvent('wheel', { ...SAME, ctrlKey: true, deltaY, deltaMode, wheelDeltaY, ...to.at }), { isBeside: to.at.isBeside }));
   }, { passive: false });
-  if (navigator.maxTouchPoints) return;
-  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) window.addEventListener(type, (ev) => take(ev, (at) => Object.assign(new Event(type, SAME), { scale: ev.scale, rotation: ev.rotation, ...at })), { passive: false });
+  // (Safari's word for a pinch, which every picture of the page hears. scale: how far apart the fingers are now, of how far they were; rotation: by how much they have turned)
+  const tell = ({ canvas, at }, type, scale, rotation) => canvas.dispatchEvent(Object.assign(new Event(type, SAME), { scale, rotation, ...at })), GESTURE = ['gesturestart', 'gesturechange', 'gestureend'], isGlass = navigator.maxTouchPoints > 0;
+  if (!isGlass) { for (const type of GESTURE) window.addEventListener(type, (ev) => { const to = take(ev); if (to) tell(to, type, ev.scale, ev.rotation); }, { passive: false }); return; }
+  // ---- on glass: nobody tells beforehand, as a Mac does of its trackpad, whether two fingers are a pinch; and those that part turn a little too, which turns nothing here
+  let way = 'none', to = null, on = null, x0 = 0, y0 = 0, from = 1, last = 1;    // (way: 'none' where there are no two, '' while it is not told of two, then 'pinch', 'slide' or 'none'; on: what the fingers came down on, or null; from: the scale at which it was a pinch)
+  const start = (target, x, y) => { way = ''; on = target; to = goesTo(target, x, y); x0 = x; y0 = y; };
+  /** far: how many px the two stood apart when they came down. */
+  const part = (scale, x, y, far) => {
+    if (!way) {
+      const slid = Math.hypot(x - x0, y - y0), parted = Math.abs(scale - 1);
+      if (slid > SLID_PX && slid > parted * far) { way = 'slide'; on = on && scrollerOf(on, Math.abs(x - x0) > Math.abs(y - y0)); fingers.letGo(); }
+      else if (parted < PARTED) return;
+      else { way = to ? 'pinch' : 'none'; from = scale; if (to) { fingers.letGo(); tell(to, 'gesturestart', 1, 0); } }
+    }
+    if (way === 'pinch') tell(to, 'gesturechange', (last = scale / from), 0);
+    if (way === 'slide') { slide(x0 - x, y0 - y); x0 = x; y0 = y; }
+  };
+  const end = () => { if (way === 'pinch') tell(to, 'gestureend', last, 0); way = 'none'; };
+  let slide = (dx, dy) => on?.scrollBy({ left: dx, top: dy, behavior: 'instant' });
+  // (none where one of them has a use of its own: on a picture, a dial, the patch, a slider. A finger that slides the picture goes on with it while another one rests on a card)
+  const isBeside = ({ target }) => target instanceof Element && getComputedStyle(target).touchAction !== 'none' && !target.matches('input[type="range"]');
+  if ('ongesturestart' in window) {
+    slide = () => {};                                                       // (it scrolls by itself)
+    const FAR = 120, onEach = { gesturestart: (ev) => { start(ev.target, ev.clientX, ev.clientY); if (!fingers.all(isBeside)) way = 'none'; }, gesturechange: (ev) => part(ev.scale, ev.clientX, ev.clientY, FAR), gestureend: end };
+    for (const type of GESTURE) window.addEventListener(type, (ev) => {
+      if ('isBeside' in ev) return;                                         // (the page's own word to the picture, above)
+      // (a picture that has one of the two on it keeps both. They are none here from then on, also where the thing under the other one hears of them next, as that one trembles: a finger that slid the picture was taken from it so)
+      if (ev.defaultPrevented) { if (type !== 'gesturechange') end(); return; }
+      ev.preventDefault(); onEach[type](ev);
+    }, { passive: false });
+    return;
+  }
+  // (Chrome counts two fingers that slide as a pinch, and where there may be none it scrolls nothing under them: so a card or a list goes with them here)
+  const middle = ([a, b]) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2], apart = ([a, b]) => Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), HEARD = { capture: true, passive: true };
+  let far = 0;
+  window.addEventListener('touchstart', ({ touches }) => {
+    end(); far = 0;
+    if (touches.length !== 2 || ![...touches].every(isBeside)) return;
+    far = apart(touches); start(touches[0].target, ...middle(touches));
+    // (where one finger scrolls already the browser has taken it, and says so by a pointercancel. It goes on with the two, and nothing scrolls beside it: the (i) card went twice as fast as the hand)
+    if (fingers.count() < 2) on = null;
+  }, HEARD);
+  window.addEventListener('touchmove', ({ touches }) => { if (far && touches.length === 2) part(apart(touches) / far, ...middle(touches), far); }, HEARD);
+  for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, () => { end(); far = 0; }, HEARD);
+}
+/** What scrolls under a finger on `el`, up and down or sideways: the nearest thing round it that holds more than it shows, or else the page; null where a card lies between that keeps it from the page. */
+function scrollerOf(el, isSideways) {
+  for (let e = el; e instanceof Element && e !== document.documentElement; e = e.parentElement) {
+    const { overflowX, overflowY, overscrollBehaviorX, overscrollBehaviorY } = getComputedStyle(e), scrolls = /auto|scroll/.test(isSideways ? overflowX : overflowY);
+    if (scrolls && (isSideways ? e.scrollWidth > e.clientWidth + 1 : e.scrollHeight > e.clientHeight + 1)) return e;
+    if (e.localName === 'dialog' || (scrolls && (isSideways ? overscrollBehaviorX : overscrollBehaviorY) !== 'auto')) return null;
+  }
+  return document.scrollingElement;
 }
 
 /** The arrows slide the pattern while its pane has the keyboard (but for Left and Right alone, which walk through the catalogue: page-keyboard.js); 0 and Home take it home. */

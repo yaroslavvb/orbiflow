@@ -21,6 +21,7 @@ import { ZOOM_MAX } from './chart-common.js';
 import { ballWords, ballFrom, sizeOf } from './ball-words.js';
 import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
 import { handOf, handToken } from './open-hand.js';
+import { isSeen } from './figure-hold.js';
 import { clamp } from './gl-math.js';
 import { JETS_NOZZLE, nozzleOf } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
@@ -98,12 +99,15 @@ export function ballOf(token) {
   return q.length === 4 && q.every(Number.isFinite) ? quatToMat3(q) : null;
 }
 
+/** How far aside a figure or a patch stands for a place of it that a hand has held (figure-hold.js), and the zoom at which nothing of that is left: said where there is as much of it as a word tells. (A pinch that ends where it began leaves a hair of it) */
+const leansBy = (lean) => (lean?.length === 3 && isSeen(lean) ? lean : []);
 /**
- * How the patch of Zip it up stands before the eye (zipview.js, view), as the address has it (`patch`): its turn by four numbers, how near it is, and behind those what two taps have taken it aside, in the measure of `put`, and the zoom at which nothing of that is left. '' where it
+ * How the patch of Zip it up stands before the eye (zipview.js, view), as the address has it (`patch`): its turn by four numbers, how near it is, and behind those how far aside it stands (leansBy), in the measure of `put`. '' where it
  * stands as it opens. (`eye` is the shape's, which stands under it and is there again once it shuts. Until Wed 30 Dec 2026 no address had the patch's own: a link to one that a hand had turned, or a reload, opened it from the front again)
  */
-export function patchToken({ q, zoom, lean = [] } = {}) {
+export function patchToken({ q, zoom, lean: leant } = {}) {
   if (!q) return '';
+  const lean = leansBy(leant);
   const opens = viewFromAzEl(), isTurned = Math.abs(q.reduce((a, x, i) => a + x * opens.q[i], 0)) < 1 - 1e-9;
   return isTurned || lean.length || Math.abs(zoom - 1) > 5e-4 ? [turnToken(quatToMat3(q)), ...[zoom, ...lean].map(r3)].join('_') : '';
 }
@@ -207,9 +211,9 @@ function figureWords({ m, stageView: e, eye0, unpainted, sv, L }, tok, home) {
   // sight, which it could not be before 3 Dec 2026: gl3.js, S.view)
   const rolled = e && Math.abs(e.roll || 0) > 5e-4;
   if (e && (rolled || Math.abs(e.az - eye0.az) > 5e-4 || Math.abs(e.el - eye0.el) > 5e-4 || Math.abs(e.zoom - eye0.zoom) > 5e-4)) words.push('eye=' + (rolled ? [e.az, e.el, e.zoom, e.roll] : [e.az, e.el, e.zoom]).map(r3).join('_'));
-  // (and where a hand has put the figure in its pane, right and down, in the measure of the pattern's own `pan`: place-hand.js, placeUnit. Behind that, where two taps have brought it nearer, what of it is theirs, and the zoom at which
-  //  nothing of that is left: gl3.js, S.view)
-  if (e && (Math.abs(e.x || 0) > 5e-4 || Math.abs(e.y || 0) > 5e-4 || e.lean)) words.push('put=' + [e.x, e.y, ...(e.lean ?? [])].map(r3).join('_'));
+  // (and where a hand has put the figure in its pane, right and down, in the measure of the pattern's own `pan`: place-hand.js, placeUnit. Behind that what of it is for a place that a hand has held as it brought it nearer: gl3.js, S.view)
+  const lean = leansBy(e?.lean);
+  if (e && (Math.abs(e.x || 0) > 5e-4 || Math.abs(e.y || 0) > 5e-4 || lean.length)) words.push('put=' + [e.x, e.y, ...lean].map(r3).join('_'));
   if (unpainted) words.push('coat=plane');
   if (sv) words.push('sv=' + sv);                                          // (another drawing of the surface is in front, by its name: surface-views.js)
   const g = layoutToken(L, tok.of);
