@@ -109,6 +109,19 @@ test('in a crowd of links that go beside the card\'s line no first draw is made 
   assert.deepEqual(visit({ key: 'met' }).look(20)[1], 1, 'what it made before takes next to nothing, crowd or not');
 });
 
+// (the first pictures after a press are the dearest there are: src/card-line.js, hush)
+test('in the first pictures of a press no first draw is made that they are drawn without, whether the card met it on an earlier visit or not, and behind them they are; what a picture waits for is made as ever', () => {
+  const visit = ({ running = true, key = '' } = {}) => {
+    const { gl, card, now } = slowCard(), at = { isHushed: true }, line = { hasBegun: () => true, isPlaying: () => true, isHushed: () => at.isHushed };
+    const turns = createTurns(gl, { now, line, card: new Set(), met: { has: (name) => name === 'met', add() {} }, pace: createPace(), links: { isCrowded: () => false } });
+    for (const one of some(card, 2, { running, key })) turns.add(one);
+    /** Whether the card is still at them, and how many were made. */
+    return (isHushed) => { at.isHushed = isHushed; card.at += 17; return [turns.busy(), card.made.length]; };
+  };
+  for (const key of ['', 'met']) { const look = visit({ key }); assert.deepEqual([look(true), look(true), look(false), look(true)], [[true, 0], [true, 0], [true, 1], [true, 1]], key); }
+  assert.deepEqual(visit({ running: false })(true), [true, 1]);
+});
+
 test('one that was not made after all is not known on the next visit', () => {
   const box = drawer(), { gl, card, now } = slowCard(), turns = createTurns(gl, { now, card: new Set(), met: createMet({ storage: () => box, browser: 'one' }) });
   const [a, b, c] = some(card, 3);

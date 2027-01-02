@@ -37,10 +37,12 @@ const said = ({ asked }) => [...new Set(asked.map((x) => `${x.picture ? `picture
 const SIZE = (canvas) => [`picture 1: the size of the canvas on ${canvas}`];
 
 test('from the press of the Surface\'s tab to the third picture after it the card is asked for one thing at the most, the size of the picture that the figure wears, and before it is given anything of the first; nothing in the press', async () => {
-  // (by what is asked: the prints of an engine have their canvas in the size of the figure\'s picture, a strand and a row of stones are laid on the pane\'s painter\'s, the Swirls of a ball on nobody\'s, and the Quotient is a rule)
+  // (by what is asked: the prints of an engine and the Swirls have their canvas in the size of the figure\'s picture, a strand and a row of stones are laid on the pane\'s painter\'s, the Swirls of a ball on nobody\'s, and the Quotient is a rule)
   const LIST = [
     ['laptop', '#k=3333&print=jets', SIZE('fluid-gl')], ['laptop', '#k=2222&print=jets', SIZE('fluid-gl')], ['laptop', '#k=432&print=jets', SIZE('fluid-gl')], ['laptop', '#k=*442&print=fields', SIZE('fields-gl')],
     ['laptop', '#k=23∞&print=weave', SIZE('chain-gl')], ['laptop', '#k=432&print=clocks', []], ['laptop', '#k=23∞&print=quotient', []],
+    // (behind the figure the Pattern's own painter was made ready for a hand, and had its canvas's size with the third picture: page-draw2.js, isCardTaken)
+    ['laptop', '#k=3333&print=clocks', SIZE('clocks')],
     ['pixel-10', '#k=2222&print=jets', SIZE('fluid-gl')], ['pixel-10', '#k=432&print=clocks', []],
     // (in WebKit the figure has the picture of a flow as bytes, and the way was gone for the first time with the second and the third that it wore: canvas-bytes.js, ahead)
     ['ipad-chrome', '#k=3333&print=jets', SIZE('fluid-gl')],
