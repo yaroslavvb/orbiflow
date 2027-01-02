@@ -186,6 +186,27 @@ test('and the card goes as anything else opens, also where no press has come dow
   const all = await walk('laptop', '#k=632&print=clocks', ids.map((id) => [hover('#sig-cost'), rest(250), SAYS, press(id), SAYS, hover(''), key('Escape'), rest(600)]));
   for (const [i, id] of ids.entries()) assert.deepEqual(all.slice(2 * i, 2 * i + 2).map((s) => [s.beside, s.card]), [[[], S632], [[id], '']], id);
 });
+test('a press that slid off the cost is over: the next Enter there is the keyboard\'s own, and goes on with the name', async () => {
+  const slid = (type) => [{ act: 'pointerdown', on: '#sig-cost', type }, ...rest(50), { act: 'pointercancel', type }, ...rest(50), { act: 'run', js: "document.activeElement.blur(); document.getElementById('sig-cost').focus()" }, ...rest(50), SAYS, key('Enter'), rest(900), SAYS];
+  for (const [device, type] of [['laptop', 'mouse'], ['ipad-chrome', 'touch'], ['ipad-chrome', 'pen']]) {
+    const [there, entered] = await walk(device, '#k=632&print=quotient', slid(type));
+    assert.deepEqual([there.card, there.at, entered.card, entered.at, entered.caret], [S632, 'sig-cost', '', 'custom-in', 3], type);
+  }
+});
+test('a finger or a Pencil that stays on the cost is a tap as well, also on Android, where the browser takes that for a long press of its own and sends no click', async () => {
+  const stays = (type) => [{ act: 'pointerdown', on: '#sig-cost', type }, ...rest(700), { act: 'pointercancel', type }, ...rest(600)];
+  for (const [device, type] of [['pixel-10', 'touch'], ['ipad-chrome', 'pen']]) {
+    const [up, shut] = await walk(device, '#k=632&print=quotient', [stays(type), SAYS, stays(type), SAYS]);
+    assert.deepEqual([up.card, up.at === 'custom-in', shut.card], [S632, false, ''], type);
+  }
+});
+test('a mouse that has left the cost and is back before the card has gone has it all the while', async () => {
+  const look = Array.from({ length: 24 }, () => [{ act: 'rest' }, SAYS]);
+  for (const ms of [150, 260, 340]) {
+    const all = await walk('laptop', '#k=632&print=quotient', [hover('#sig-cost'), rest(250), SAYS, hover(''), rest(ms), hover('#sig-cost'), look, hover(''), rest(600), SAYS]);
+    assert.equal(all.at(-1).card, ''); assert.deepEqual([...new Set(all.slice(0, -1).map((s) => s.card))], [S632], `away for ${ms} ms`);
+  }
+});
 test('the field\'s own title, which tells the cost where it has no room beside the name, tells what it is the sum of', () => {
   const title = (text) => conwayCostTitle(formatConwayCost(parseSignature(text)), costRows(parseSignature(text)));
   const all = { 632: '$2.00 (5/6 + 2/3 + 1/2 = 2)', 237: '$2.02 (1/2 + 2/3 + 6/7 = 85/42)', 3333: '$2.67 (4 × 2/3 = 8/3)', '∗642': '$2.04 (1 + 5/12 + 3/8 + 1/4 = 49/24)', '5•': '$0.80 (4/5)', o: '$2.00', 1: '$0.00', '∗∗': '$2.00 (2 × 1 = 2)' };

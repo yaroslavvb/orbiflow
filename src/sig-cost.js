@@ -3,6 +3,7 @@
 
 import { boxOf, capTo, dismissOutside, nearKey, placeBesideBar, putAt } from './float-place.js';
 import { TITLES } from './gen-names.js';
+import { holdOpens } from './page-pops.js';
 import { createPopFrame } from './pop-card.js';
 import { costParts, dollarsOf, formatConwayCost } from './signature.js';
 
@@ -76,7 +77,7 @@ function createCostCard({ $, costEl, closeOthers }) {
   const come = () => { clearTimeout(timer); hold('hand'); }, left = () => { clearTimeout(timer); timer = setTimeout(drop, GRACE, 'hand'); };
 
   nearKey(costEl, { rest: REST, comes: (isDown) => { if (!isDown) come(); }, leaves: left });
-  pop.addEventListener('pointerenter', () => clearTimeout(timer));
+  for (const el of [costEl, pop]) el.addEventListener('pointerenter', () => clearTimeout(timer));     // (back on the cost it has to rest no second time: until then the card went for a moment under the mouse)
   pop.addEventListener('pointerleave', left);
   costEl.addEventListener('focus', () => hold('keys'));
   costEl.addEventListener('blur', () => drop('keys'));
@@ -132,7 +133,9 @@ export function createSigCost({ $, field, closeOthers }) {
   // (a tap of a finger or of the Pencil, which have no other way to the card, is the card's; the field keeps the keyboard and the pad if it has them, and is come to by a tap on the rest of it. A mouse has the card by being there, and its
   //  press on the cost is one beside the name: page-sig-field.js, standsAtEnd)
   costEl.addEventListener('pointerdown', (ev) => { pressedBy = ev.pointerType; });
+  costEl.addEventListener('keydown', () => { pressedBy = ''; });     // (a press that slid off it came to no click: the next one is the keyboard's own)
   costEl.addEventListener('mousedown', (ev) => ev.preventDefault());
+  holdOpens(costEl, { byFinger: true, open: () => card.tap() });     // (a finger that stays is a tap as well: on Android no click comes of one)
   costEl.addEventListener('click', (ev) => {
     const by = pressedBy;
     pressedBy = '';
