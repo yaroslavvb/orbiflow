@@ -142,10 +142,10 @@ const LOOKS = [
       for (const { ink, late } of its) {
         let up = turnBy(phase - TAU * late);
         // (of more colors than two each has its net for as long as its own beat: by which way the water itself stands there, and how whole the nets are, the last of its numbers. Up at its crest, and down by a part of that for as long as the others have
-        // theirs; and as it is a quarter of a round before its crest, and after, for a beat each)
+        // theirs; and as it is a quarter of a round before its crest, and after, for a beat each, or a quarter of a round where that is less)
         if (beats > 2) {
-          const A = times(up, over([e[2], e[3]])), phi = Math.atan2(A[1], A[0]) / TAU, on = (at) => 1 - smooth(0, 1, beats * Math.abs(phi - at)), crest = times(up, [A[0], -A[1]]), side = phi > 0 ? 1 : -1, then = times(crest, [0, side]);
-          up = [0, 1].map((k) => mix(-0.6 / (beats - 1), 1, on(0)) * crest[k] + on(0.25 * side) * then[k]);
+          const A = times(up, over([e[2], e[3]])), phi = Math.atan2(A[1], A[0]) / TAU, on = (at, many) => 1 - smooth(0, 1, many * Math.abs(phi - at)), crest = times(up, [A[0], -A[1]]), side = phi > 0 ? 1 : -1, then = times(crest, [0, side]);
+          up = [0, 1].map((k) => mix(-0.6 / (beats - 1), 1, on(0, beats)) * crest[k] + on(0.25 * side, Math.max(beats, 4)) * then[k]);
         }
         const bend = (x, y) => deep * times(up, over([x, y]))[0], x = 1 + bend(a[0], a[1]), y = 1 + bend(a[2], a[3]), z = bend(e[0], e[1]), soft = SUN * Math.sqrt(x * x + y * y + 2 * z * z + SUN * SUN), D = Math.abs(x * y - z * z) / soft, w = 0.02 / soft;
         // (how much more light there is than on the floor of still water, or how much less; and the net's tint, in its lines)
@@ -287,6 +287,17 @@ test('about a place where the water always stands still the nets go out in no wi
   const round_ = (x, y) => [x, y], low = (x) => [0.1 + 0.001 * x, 0.05], over = (x) => [0.6 * x, 0.3 * x], runs = (x) => [Math.cos(x), Math.sin(x)];
   assert.ok(whole(round_, 20, 20) < 0.01 && whole(round_, 22, 20) < 0.1, 'about a place that the phase goes round'); assert.ok(whole(round_, 40, 20) > 0.45 && whole(round_, 40, 20) < 0.6, `${whole(round_, 40, 20)} at .4 of a wave's own measure from it`);
   assert.ok(whole(low, 20, 20) > 0.99, 'where the water is low'); assert.ok(whole(over, 22, 20) > 0.99 && whole(over, 18, 20) > 0.99, 'on either side of a line where it stands still'); assert.ok(whole(runs, 20, 20) > 0.8, 'where waves run');
+});
+
+test('all the way round the light of each net of a family comes and goes without a step, whatever number of beats it has', () => {
+  // (under three the part of the bend that is a quarter of a round off the crest was not through at the crest itself, where it turns over: the light leapt by a third there, and every line under a beat of three was cut off along hard edges. A reader's find, Sat 2 Jan 2027)
+  const sh = shader(FIELD_FS.E), N = 720;
+  for (let beats = 3; beats <= 8; beats++) for (let beat = 0; beat < beats; beat++) {
+    const at = Array.from({ length: N + 1 }, (_, i) => sh.call('upOf', beat, i / N - 0.5, beats)), leap = Math.max(...at.slice(1).map((v, i) => len(v.map((x, k) => x - at[i][k]))));
+    assert.ok(leap < 3 * beats / N, `${beats} beats, the color ${beat}: ${leap.toFixed(3)} from one place to the next`);
+    const [up, side] = sh.call('upOf', beat, beat / beats, beats), [low, over] = sh.call('upOf', beat, beat / beats + 0.5, beats);
+    assert.ok(Math.abs(up - 1) < 1e-4 && Math.abs(side) < 1e-4, 'whole at its crest'); assert.ok(Math.abs(low + 0.6 / (beats - 1)) < 1e-4 && Math.abs(over) < 1e-4, 'and a little beyond still water opposite it');
+  }
 });
 
 test('the three nets of the Pool without a coloring are three tints of sunlight: each has a hue of its own, and the light is one', () => {

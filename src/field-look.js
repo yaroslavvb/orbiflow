@@ -43,7 +43,7 @@ vec2 lensOf(vec3 bend) { float x = 1.0 + bend.x, y = 1.0 + bend.y, z = bend.z * 
 vec2 upOf(int beat, float phase, float beats) {
   if (beats < 3.0) return vec2(beat > 0 ? -1.0 : 1.0, 0.0);
   float from = fract(phase - float(beat) / beats + 0.5) - 0.5, off = abs(from);
-  vec2 away = smoothstep(0.0, 1.0, beats * vec2(off, abs(off - 0.25)));
+  vec2 away = smoothstep(0.0, 1.0, vec2(beats, max(beats, 4.0)) * vec2(off, abs(off - 0.25)));
   return vec2(1.0 - (1.0 + 0.6 / (beats - 1.0)) * away.x, from > 0.0 ? 1.0 - away.y : away.y - 1.0);
 }
 // (an angle of nothing is whatever a card makes of it: no number, on some)
