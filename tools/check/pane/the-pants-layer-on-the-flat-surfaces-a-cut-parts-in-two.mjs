@@ -1,3 +1,4 @@
+import { menuIdsOn } from '../helpers/print-menu.mjs';
 import { section, errors, ok, waitFrames, open, openBare, openPrints, rest, settled, state, snap, diff, setRange } from '../harness.mjs';
 
 // His note, typed Sat 19 Dec 2026 on the layer's first evening: "why don't I have this view showing up for *2222?
@@ -54,8 +55,8 @@ section('his note of Sat 19 Dec 2026 ("why don\'t I have this view showing up fo
 
   await openPrints(P, true); await waitFrames(P, 6);
   const l0 = await list(P);
-  ok(l0.ids.split(',').indexOf('pants') === l0.ids.split(',').indexOf('quotient') + 1 && l0.seen.split(',').includes('pants') && l0.ticked === 'pants' && l0.row && !l0.off && l0.value === '0' && l0.max === '1' && l0.out === '1/2' && /cut 1 of 2/.test(l0.said),
-    'in its list the Pants stand after Quotient, ticked, and under the list their slider is at the first of two stops', `(${l0.seen}; ${l0.out}; "${l0.said}")`);
+  ok(l0.seen === menuIdsOn(true, true).join() && l0.ticked === 'pants' && l0.row && !l0.off && l0.value === '0' && l0.max === '1' && l0.out === '1/2' && /cut 1 of 2/.test(l0.said),
+    'in its list the Pants stand at their place, before Draw, ticked, and under the list their slider is at the first of two stops', `(${l0.seen}; ${l0.out}; "${l0.said}")`);
 
   await P.focus('#cut-range'); await P.keyboard.press('ArrowRight'); await rest(P); await waitFrames(P, 8);
   const s1 = await state(P), l1 = await list(P), k1 = await look(P);
