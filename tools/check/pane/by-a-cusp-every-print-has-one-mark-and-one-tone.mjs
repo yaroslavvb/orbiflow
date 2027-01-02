@@ -33,12 +33,12 @@ section('his note of Mon 14 Dec 2026, 22:45 ("around the infinity point there ar
     ok(bad.length === 0, 'about it nothing of another tone stands in any print', bad.length ? bad.join('; ') : `(the light there beside the light farther up: ${tell.join(', ')})`);
   }
   {
-    // (what the marks add to the picture. The Clocks and the Scrolls have the mirrors in their own picture)
+    // (what the marks add to the picture, or take from it where the print is light, as the Checkerboard and the Triskele are. The Clocks and the Scrolls have the mirrors in their own picture)
     const bad = [], tell = [];
     for (const print of PRINTS) {
       const on = await look('*23∞', 1.2, `chart=log&print=${print}&marks=1`), off = await look('*23∞', 1.2, `chart=log&print=${print}&marks=0`), [near, far] = on.light.map((v, i) => v - off.light[i]); tell.push(`${print} ${(near / far).toFixed(2)}`);
       // (.80 of it with lines of 2 px, and all of it with 2.8: they stopped 40 px short of the point once)
-      if (!(far > 0.005 && near / far > 0.7)) bad.push(`${print} (${on.path}): ${(100 * near).toFixed(2)}% of white, and ${(100 * far).toFixed(2)} farther up`);
+      if (!(Math.abs(far) > 0.005 && near / far > 0.7)) bad.push(`${print} (${on.path}): ${(100 * near).toFixed(2)}% of white, and ${(100 * far).toFixed(2)} farther up`);
     }
     ok(bad.length === 0, 'in the log view, where a corner\'s mirrors are 7 px apart to the very rim, they run on to it in each: from 14 to 34 px from it they have as much light as from 40 to 80', bad.length ? bad.join('; ') : `(${tell.join(', ')})`);
   }

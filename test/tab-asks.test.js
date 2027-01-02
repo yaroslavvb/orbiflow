@@ -65,9 +65,10 @@ test('on an iPad, whose figure has the picture of a flow as bytes, no error and 
 });
 
 test('and so on the way back to the Pattern, and as another surface is chosen with the Surface in front', async () => {
-  const LIST = [['#k=3333&print=jets&tab=surface', 'pattern'], ['#k=*442&print=jets&tab=surface', 'pattern'], ['#k=3333&print=jets&tab=surface', 'go:#k=oo&print=jets&tab=surface']];
+  // (2222's picture on the Surface is 1826 by 1369 px on that laptop where 3333's is 2048 by 1536, and since 2 Jan 2027 the page asks for nothing as it takes the one after the other)
+  const LIST = [['#k=3333&print=jets&tab=surface', 'pattern', SIZE('fluid-gl')], ['#k=*442&print=jets&tab=surface', 'pattern', SIZE('fluid-gl')], ['#k=3333&print=jets&tab=surface', 'go:#k=2222&print=jets&tab=surface', []]];
   const got = await Promise.all(LIST.map(([address, act]) => asks(address, '--act', act)));
-  assert.deepEqual(got.map((visit, i) => [...LIST[i], visit.errors, said(visit)]), LIST.map((its) => [...its, [], SIZE('fluid-gl')]));
+  assert.deepEqual(got.map((visit, i) => [...LIST[i].slice(0, 2), visit.errors, said(visit)]), LIST.map(([address, act, its]) => [address, act, [], its]));
 });
 
 test('a picture that is made softer or coarser because the card is late stands for nothing; its canvas has the size as a picture begins that finds the card free', async () => {
