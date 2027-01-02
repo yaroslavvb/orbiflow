@@ -66,6 +66,16 @@ for (const [sig, bloom] of [['∗642', false], ['∗442', false], ['∗442', tru
   assert.deepEqual([picture().canvas, S.told.asked], [whole, 2]);
 });
 
+test('a card that is never seen free has the sheet for a second, and then the canvas has the size all the same; a still has it at once', (t) => {
+  const { picture, late, through, begins, W, H, told } = stand(t, '∗642'), softer = [2 * W, 2 * H].map((n) => Math.round(n * SOFTER[1].size));
+  through(); picture(); late();
+  let n = 0;
+  for (; n < 200 && picture({ softer: 1 }).canvas[0] !== softer[0]; n++) { late(); begins(); late(); }
+  assert.ok(n >= 60 && n <= 65, `after ${n} pictures of 16 ms`); assert.equal(told.asked, 1);
+  const back = picture({ isShot: true });
+  assert.deepEqual([back.canvas, back.blits], [[2 * W, 2 * H], []], 'nor is a still scaled, which is read in the turn that it is drawn in');
+});
+
 test('another pane, or the figure that wears it, has its picture on the canvas at once; and where the size is had before the step there is nothing left to ask', (t) => {
   const { picture, late, through, f, W, H, told } = stand(t, '∗642');
   through(); picture(); late();

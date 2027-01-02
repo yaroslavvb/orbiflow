@@ -82,7 +82,7 @@ export function installFrame(ctx) {
   const knobNow = (name) => (ctx.knobsGetter ? ctx.knobsGetter(name) : undefined);
 
   /** The level and the class of a frame, the filter its ink is read with, and the picture's size in the card's pixels, into `size`: nothing else goes by it yet. */
-  const size = { W: 0, H: 0, dpr: 1, wPx: 0, hPx: 0, fullW: 0, tierR: 0, activeDrs: 1, softer: SOFTER[0], devNow: null };
+  const size = { W: 0, H: 0, dpr: 1, wPx: 0, hPx: 0, fullW: 0, tierR: 0, activeDrs: 1, softer: SOFTER[0], devNow: null, isShot: false };
   function measurePicture(args) {
     const { W, H, dpr = 1 } = args;
     const tierR = Number.isFinite(args.tier) ? Math.max(0, Math.round(args.tier)) : 0;
@@ -105,7 +105,7 @@ export function installFrame(ctx) {
     const fullW = Math.max(2, Math.round(W * dprWithin(fluidPlan.maxRenderArea(devNow, S), W, H, dpr)));
     S.tier = S.tierR = tierR;
     const effDpr = dprWithin(fluidPlan.maxRenderArea(devNow, S), W, H, dpr) * activeDrs;
-    return Object.assign(size, { W, H, dpr, wPx: Math.max(2, Math.round(W * effDpr)), hPx: Math.max(2, Math.round(H * effDpr)), fullW, tierR, activeDrs, softer, devNow });
+    return Object.assign(size, { W, H, dpr, wPx: Math.max(2, Math.round(W * effDpr)), hPx: Math.max(2, Math.round(H * effDpr)), fullW, tierR, activeDrs, softer, devNow, isShot: !!args.isShot });
   }
   function sizePicture(args) {
     const { W, H, wPx, hPx, fullW, tierR, activeDrs, softer, devNow } = measurePicture(args);

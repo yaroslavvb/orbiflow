@@ -446,7 +446,7 @@ export function createFluidLoop(deps) {
       const disc = deps.getDisc ? deps.getDisc() : null;
       step.run(1 / 60, { dyeOnly: false, syncSeed: true });
       paint.syncPaintShine(readRealNow());
-      fluidGL.render(buildRenderOpts(box.width, box.height, dpr, picToDomMatrix(m, loop.fluidDomain), disc && Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: clocksOver, seeding: false }));
+      fluidGL.render(buildRenderOpts(box.width, box.height, dpr, picToDomMatrix(m, loop.fluidDomain), disc && Number.isFinite(disc.zoom) ? disc.zoom : 1, m, disc, { dyeOnly: false, overlay: clocksOver, seeding: false, isShot: true }));
       loop.fluidNeedsRender = false;
     }
     fluidGL.redraw();
