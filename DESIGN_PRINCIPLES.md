@@ -605,6 +605,8 @@ not asked of the model. (A few are new asks: a switch for the marks, 4 Dec 14:45
   picture."* 8 Dec 12:39: *"the approximation quality needs to respect the intensity."* 12:40: *"When it stops
   scrolling … the thickness jumps."* 14:13: *"when I pause, there's a pop."* The top of the half-plane picture,
   blurry or switching as it scrolls: 7 notes, 4 to 10 Dec.
+- **And the ink's own way.** As a motion began the page carried the Jets' ink by a coarser way, in the class of his note of 7 Dec,
+  14:31, until Fri 1 Jan 2027 (Hub #687). No check saw it in 24 days, for the checks of sharpness looked at pictures that stand.
 - **Sliders.** 5 Dec 22:25: *"I want to avoid the sharp changes in the image … maybe I can do a larger survey of
   all sliders and find the ones where … small shift in slider creates a large jump."* The rule was his already
   on 30 Nov, for the sliders (`tools/waves-sweep.mjs` cites it). The renderer's own switches were not put under
@@ -1217,6 +1219,9 @@ Settled by a later note, and kept here because the earlier one is still in the r
   - *The Swirls.* The band behind the front has the next color already, thin. Or both at full strength, and a band that is never empty.
   - *Draw.* What he drew keeps its colors. Should it move on with each beat too?
 
+- **Shall the Storm, the Quantum and the Spirals be calmed as the Pool is?** (Sat 2 Jan 2027.) He called the Pool *"kind of ugly. The colors are jarring to the eye"* (Fri 1 Jan, 14:00), and it is light in one water since. In two and four colors these three have the same fault, inks at full strength on near black
+  that go white where they meet, and were left as they are until he has seen the Pool: [the Storm](https://yaroslavvb.github.io/orbiflow/#k=442&print=fields&eq=storm&tc=c4.1.1), [the Quantum](https://yaroslavvb.github.io/orbiflow/#k=442&print=fields&eq=quantum&tc=c4.1.1), [the Spirals](https://yaroslavvb.github.io/orbiflow/#k=442&print=fields&eq=spirals&tc=c4.1.1).
+  And the Pool itself: two other looks are built and kept, B and C of its entry in `REQUESTS.md` (Hub #711). One word from him, and that one goes in.
 - **The Jets on a closed shape stand at its back.** A shape opens on the side that one sees since Sat 2 Jan 2027 (his note of Fri 1 Jan, 14:04), and that is its front as the page opens (*"make sure the things unfold from the front"*, 20 Dec, 20:16). So the middle of its tile, where the Jets are, is at the back,
   and `oo`, `ooo` and `∞∞` look dark from the front until their streams have come round. It was so before. Bring the Jets to the front, and the seams to the back?
 - **Shall the cut open toward the eye in the Swirls, the Scrolls and Draw as well, through the drawing?** (Sat 2 Jan 2027.) In the other prints it does, by his note of Fri 1 Jan, 14:04: *"the cut happens on the side away from the camera, which is not what I wanted"*. These three are one drawing at one place of a copy, and the page

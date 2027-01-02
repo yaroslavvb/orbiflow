@@ -39319,3 +39319,438 @@ Left out, with the reason. *Two fingers on the glass that slide together* move n
 **On the release's tree**, where the four pieces of these notes are one (Sat 2 Jan 2027). Every unit file ran once on it before its last two mends, 10,211 tests in eight parts on machines at Google's: 21 failed there. Of those 12 fail on clean main too, eight pass on the mini (they want git, or go by a Mac's own numbers), and one went by an old number of its own and was set right. After the last mends the 2,176 tests of the 191 files that reach Unfold, the Surface and the prints ran again: six failed there, two that fail on clean main too, three that want a Mac's own numbers and pass on the mini, and one that held an older rule of these very mends and was set right. Of the browser's 556 sections those that these pieces reach, 201 with 2,081 checks, ran on the mini, those of Unfold once more on the last tree: all pass but three, which fail on clean main too (`sec:5113e25584b0`, the bags of the catalog under a trackpad; `sec:5bd994540bec`, the ink's grid after a zoom; `sec:16ed49831259`, Turbulence in the long list on a phone on its side). Six checks had stood on where `ooo` and `oooo` opened until now, and say so. The gate's sample of the budgets: 238 cells, one over, the bytes of the Triskele's opening on `3333`, by the same number on clean main. Stills of every print at his five screens in both themes: nothing runs off the side. In this Mac's own WebKit every print of eight surfaces in all their charts was opened at his iPad's size, 339 pictures: none is blank and nothing was logged. The kept flows all fit. His own devices have not seen any of it.
 
 **Waiting for his look** · his laptop, in Chrome: [his own view](https://yaroslavvb.github.io/orbiflow/#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&print=quotient&marks=0&eye=0.059_0.563_1_1.012&put=-0.041_0.012&sv=double&tab=surface), and Shift or Cmd with a drag round it; the same [part of the way open](https://yaroslavvb.github.io/orbiflow/#k=oo&p=aAc.cbB&c=2_0_1_o0/2_0_2_o1/3.6_0_0&print=quotient&marks=0&tab=surface&unf=0.3); [a mug](https://yaroslavvb.github.io/orbiflow/#k=o&sv=coffee_mug&tab=surface), turned to one side and then upright; [the patch of Zip it up](https://yaroslavvb.github.io/orbiflow/#k=2223&print=quotient&tab=surface&zip=1), with the wheel too.
+
+## Thu 31 Dec 2026 and Fri 1 Jan 2027 · the rest of "I want to avoid blur and keep edges sharp" (Sat 19 Dec, 13:07) and of "mini version looks a lot sharper" (Mon 28 Dec) · The Jets keep their edges under Play, under a hand, beside a zoom's window and on the phones, and on his laptop a ball on Peirce's square has ink as fine as on the globe · Hub #687, #697
+
+> "I want to avoid blur and keep edges sharp" (19 Dec). "Some things look pixelated", under a zoom (20 Dec). "The rendering feels of low quality" (23 Dec, 19:36). "Mini version looks a lot sharper" (28 Dec, mended then for the views with a time reversal alone). "It's actually quite blurry", of `∗532` on Peirce's square (7 Dec, 14:28).
+
+**Class.** Every pass that carries ink on with the flow, sixty times a second: the picture of a flat and of a hyperbolic surface, with the strips, the rosettes, the tubes and the sheets of Time + Color; the one that a closed figure wears; a zoom's finer window on each of the three geometries; the picture up a cusp; the balls; and what a hand draws into any of them. On a laptop, a tablet and a phone, on every level, at rest and in every motion.
+
+**What was wrong.** At each step a cell's new ink is read between four old ones, and each such reading takes a little off every side. A second pass that puts it back was left out, as too dear, wherever the picture moves or the card is small. So on the laptop the sides of the streams grew two to three times as wide within two seconds of Play or a drag, and were narrow again only seconds after it.
+
+| the ink | at rest | in motion |
+| --- | --- | --- |
+| the laptop, and an iPad | mended by a second pass | blurred (an iPad's of 512 cells under quick motions alone) |
+| any device, beside the window of a zoom | blurred | blurred |
+| in the laptop's window | mended; blurred on `oo` and all of twelve walls or more | the same |
+| in an iPad's window | mended in the hyperbolic plane, blurred in the plane | blurred |
+| the Pixel 9 | mended | blurred |
+| the Pixel 10, and its balls | blurred | blurred |
+
+**Built.**
+
+- *One sharp reading for all.* The larger balls had the cure since 18 December: one cubic reading a step, held between the four cells about the place. (Mini reads its ink by the same cubic.) Every pass of the class reads by it now (`buildHeldCubicGLSL`, [`src/fluid-shaders-common.js`](src/fluid-shaders-common.js)), in every state (`parentStep`, [`src/plan-fluid-step.js`](src/plan-fluid-step.js)). One pass by it is sharper than the two were, so a step at rest has a pass fewer, and the ink goes on in one way whether the picture stands, plays or is under a hand.
+- *A window that goes along with the camera* had two faults that the blur had hidden. Its ink was sharpened a little at each reading over into its new place, sixty a second, so a soft side became steps with ripples: it is not now (`OVER_CRISP`, [`src/fluid-zoom-shaders.js`](src/fluid-zoom-shaders.js)). And the piece's ink came in over its border with a hard edge, so a stream whose nozzle passed there had a tooth to every picture: now the one gives way to the other by degrees (`OWN_AT_BORDER_GLSL`), over 16 texels, and in the ball's window, which goes by hops, over as much as a hop.
+- *A rosette's petals are one petal.* On a Pixel 10 a rosette opens with a window that has all of it, and each petal was carried there by itself. As long as its ink blurred the petals were nearly alike. Read sharp, the one whose mirror runs along the window's columns kept a dark line, a pixel wide, that the others had not. Now all are carried as that one of them which lies farthest aslant, as the piece has always carried its copies as one (`onePetal`, [`src/fluid-flat-zoom-shaders.js`](src/fluid-flat-zoom-shaders.js)). Near by the window has a part of them: there each is carried by itself, and beside the upright and the level line through the middle the ink is read as it was before.
+- *Peirce's square* stretches the ball the most of all its maps, and alone had 512 texels to a side of the ink's cube where the others have 768. On one of Apple's largest cards, which his laptop has, it has 768 too (`dyeFaceRes`, [`src/plan-fluid-sphere.js`](src/plan-fluid-sphere.js)). On every other card, and where time runs backwards, nothing changes.
+
+| by the page's own shader texts in plain Node | blurred | mended | now |
+| --- | ---: | ---: | ---: |
+| an edge after one second and two, cells | 9.7, 13.6 | 4.8, 5.4 | 4.1, 4.9 |
+| a line of three cells keeps so much of its height for a second | .31 | .59 | .58 |
+| ink in an eddy, how far from the true picture | .234 | .259 | .192 |
+| and how much of it there is after one second and two, for 1 | .95, .91 | 1.07, 1.20 | .98, 1.03 |
+| a window that moves for two seconds: a soft side, how steep for what it should be | .9 | 5.4 | 1.1 |
+| and an edge in it, cells | 7.5 | 2.5 | 4.0 |
+
+| in Chrome, the steepest hundredth of the steps from pixel to pixel, the same moment on both pages | before → now |
+| --- | --- |
+| the laptop at rest: `632`, `433`, `∗2222` | 39 → 43, 44 → 47, 40 → 41 |
+| under Play: `442`, `23∞`, `ff` on its ring; `∗642`, `3333` and `632` near by | 36 → 43, 44 → 46, 37 → 42; 41 → 45, 20 → 21, 32 → 34 |
+| under a hand, near by: `∗642`, `237` | 31 → 44, 37 → 40 |
+| the iPad under Play: `632` at 4 times, `3333` at 3.5, `432` at 5 | 17 → 24, 22 → 26, 16 → 16 |
+| the Pixel 10 under Play: `∗532`, `632`, `3333`, `∗2222`; `632` and `∗642` at 4 times, `432` at 5 | 43 → 53, 39 → 52, 49 → 54, 41 → 60; 36 → 40, 36 → 44, 19 → 22 |
+
+**The light.** The brief allowed the mean of a picture 3 parts in a hundred, and on a phone it goes up by more. So the second reader asked what the light should be: that of the same views with finer ink, where every reading loses less. By the plain reading of before `432` has 58.8 of 255 on a Pixel 10's ink, 59.6 with twice as many cells a side, 60.0 with four times and 60.2 with eight; by the new one it has 60.3 on the ink as it is, and with four times as many. Each ball, 38 flat and 56 hyperbolic surfaces at a Pixel 10's settings, beside ink twice as fine:
+
+| the Pixel 10 | at rest: before, now | under Play |
+| --- | --- | --- |
+| 27 balls | 1.6 % below it, now the same | 2.5 % below it, now the same |
+| 38 flat ones | 5.9, now 3.8 % below | 6.6, now 3.4 |
+| 56 hyperbolic ones | 14.5, now 12.0 | 16.9, now 11.7 |
+
+It is 2.4 % brighter at rest than before and 4.6 under Play, and nearer to the true picture on 118 and 120 of the 121. So nothing is added: a phone's plain reading had lost ink, as in the eddy above. (On the laptop, at rest, `∗5•` had 4 parts in a hundred too little ink and 10 too little light; why the two passes did that there, which in an eddy add ink, nobody has asked.) On the laptop, 20 surfaces: `632`, `442`, `∗442`, `22∗`, `ii`, `o` and `4•` were 2 to 4 % too dark at rest and are within .4 % now; `∗5•` was 12 % too dark and is within .1; `237` goes from 12 % to 4, `433` from 19 to 12. The balls have had the sharp reading there since 18 December: at rest they do not change, nor does their light. Near by under a hand they do, for the better: `432` at 5 times is .29 parts in a hundred of white from ink twice as fine, and was 1.75.
+
+A moving picture was asked the same way, by the mean of 72 pictures that stand, of ink four times as fine. A Pixel 10's ball under a hand (eight strokes of 8 to 50 px a picture on three maps, two or three moments of each) was 13 to 26 parts in a hundred too dark and is 3 to 9, and its distance from that mean is about half of what it was (`532` on Peirce's square at 14 px: 6.4 % of white, now 3.3). And under a slow hand that goes round for 2.7 seconds a picture keeps its light, with a zoom's window and without one: eight views at the sizes of the Pixel 9, the Pixel 10 and the iPad were 6 to 24 parts in a hundred darker than the same with ink twice as fine; six of them are 0 to 4 now, and `3333` at home on the Pixel 9 and at 3 times on the iPad 4 to 15. Each is less dark than before at every one of six moments.
+
+**What it costs.** All that a picture takes the card, ms, by turns with the page before, on machines that had other work besides:
+
+| | at rest | under Play |
+| --- | --- | --- |
+| an M4, the quickest tenth of the pictures: the laptop's page, `632`; `3333` at 3.5 times | 12.8 → 12.5; 23.9 → 20.2 | 30.7 → 31.7; 47.5 → 41.1 |
+| an iPad's page, the same two | not timed | 7.4 → 7.5; 13.9 → 14.4 |
+| a Pixel 10's page, `∗532`; `632` | 1.2 → 1.5 | 2.2 → 2.2 |
+| a small Intel chip, the quickest picture, as an integrated card: `632`; `∗532` at rest, `432` under Play; `3333` at 3.5 times | 7.1 → 5.1; 11.2 → 11.3 | 5.3 → 5.5; 9.9 → 9.7; 15.7 → 15.8 |
+| and as a Pixel 10: `∗532`; `632` | 4.1 → 4.9; 2.7 → 2.6 | 4.2 → 4.3; 4.2 → 3.8 |
+
+So it is no dearer, but for a phone's ball at rest, by a fifth to a quarter. (A rosette's petals as one, the window's ink alone on an M4, the quickest tenth of 40 rounds: at a Pixel 10's 1,024 texels a side .44 → .41, for nothing is asked beyond the rim any more, and at a laptop's 3,584 5.3 → 5.5. A wallpaper's is as it was: .49 → .50 and 6.1 → 5.8.) (The ink's pass alone, as its builder timed it on such an Intel chip: that ball .15 → .39, the laptop's 1,024 cells in motion .7 → 1.0, its window 9.9 → 8.4, and 5.3 → 8.4 on a card that is late, where the window had blurred in motion too.) Peirce's square with the finer ink: .2 to .7 more at rest on an M5 Max, and none under Play; 224 MB of the card's memory for 135, as the globe has; and a step softer for a late card, there and back, is no more to be seen than on the globe (.26 of 255 at the most, where the picture changes by 2.3 by itself). An M4 takes a third longer for it at rest (18 to 58 parts in a hundred on four balls) and no longer under Play: that is why it has it not.
+
+**Checked,** by principle.
+
+- *0, the class:* the built page in Node, 27 views in seven states on four devices: of 970 parts of pictures 748 had a plain reading in them, and 212 went another way in motion than at rest. Now all 972 go by the one reading. [`test/ink-carried.test.js`](test/ink-carried.test.js): nine tests, which all fail on the source before, and eleven faults planted one by one, each of which one of them or more tells. (Two of them are the rosettes', and fail too where each petal is carried by itself. `∗5•` stands among the views of every state there, and `∗5•` and `4•` among those of [`test/ink-by-view.test.js`](test/ink-by-view.test.js).)
+- *1, every zoom:* Peirce's square on all 27 balls at twelve zooms from 1 to 8 times: by the page's own count a third finer up to 3 times (3.5 px of the screen to a texel at the worst place as it opens, now 2.3), and as fine from 3.5 on. The window of finer ink comes there, where it came at 1.5.
+- *7:* the flow is the same: 195,167 draws that make it have the same texts and are told the same (so the kept flows stay). How the ink is carried on no longer depends on whether the picture moves.
+- *By eye:* 42 pairs of the same moment, this page beside the one before, at the sizes of the laptop, an iPad and a Pixel 10: at rest, under Play and under a hand, at home and near by, four of them after a minute and five by day, on the three geometries, on maps of the ball and on a ring; the places with the finest unevenness enlarged eight times. This page's picture is the sharper of each pair, with no teeth, no speckle and no seam where a window ends. No rosette was among them, and there the third reader found a dark line (below). (Its builder had looked at twelve views on his five screens, at six after a minute, and at the pencil's strokes.)
+- *Tests:* the whole unit suite on the lab machines, 10,137: 22 fail, 19 of them on clean `main` there too, and three that measure time, which pass on the mini alone.
+- *Browser sections:* 76 that open the Jets, a zoom, a ball or a hand, some 490 checks, on this Mac, on a lab machine or on a rented card. All pass but two, which fail on clean `main` beside it as well: "more than two fifths of the picture is lit" goes by the moment of its shot (20 to 51 % on both pages), and "the ink goes to a coarser grid as the zoom comes home" finds `∗237` on one grid all the way, on three machines.
+- *Budgets:* all 89 views of the Jets on a desktop, a tablet and a phone, 1,293 cells: none goes over by this. One is over on clean `main` too (the Surface of `23i` on its way through Copies holds 750 MB as it opens, for 711).
+
+**What the second reader found,** who had built none of it. The light (above). Peirce's square on an M4, which the brief had left open, and two remarks beside the rule that told the old one. Joined with what went out since, three files clashed, and each keeps what both sides wanted: the ball's window is laid by the new rule of its rests, and its border is joined by the rule of here.
+
+And two browser checks that failed by this change. One had looked at a near ball on Peirce's square at 2.2 times, where the window does not stand any more on a laptop: it asks at 5 times now, and at 2.2 on an M4. The other, which holds a moving picture against the mean of those that stand, had been put down as failing on both pages; but it takes the fluid from the folder that it is run in, so both of those runs had been of this page. Two of its 48 strokes went past their limits. `∞∞∞` at 150 px a picture was 8 % brighter than its still ones (7.5 was the limit), for each of those had the finer window laid anew at a place of its own, 155 times with no step of the flow between, which the page never does (where a print is stopped it holds the window instead, `stepChildLifecycle`): the check leaves that window out now, as the page does in a fast drag, and both pages give 3 to 4 %. And `532` on Peirce's square at 14 px on a phone is .150 of a still picture's distance from the mean of the still ones, where it was .115 and .13 the limit. That is true, and .16 is the limit there now, on that chart and a phone alone: a turning ball is laid into a sheet of 512 cells a side first, 3.7 px of his screen to a cell, and sharper ink has more for it to take off. So as a hand sets in, such a picture goes softer by more than it did (2.0 % of white for 1.2), while it is twice as near to what there is.
+
+**What a third reader found** (Sat 2 Jan): a dark line, a pixel wide, down one petal of `∗5•` at a Pixel 10's settings, 3 to 4 seconds after it opens and again under Play, where `main` has a trace of it. `∗3•` and `∗6•` had it too. A line that goes out along the window's columns is never mixed with the columns beside it, and one that goes aslant is at every step: the blur of before hid that, and a reading that keeps an edge showed it in that one petal. Seen gone by eye: in `∗5•` at rest, under Play and at 3 times, and in `∗3•` and `∗6•` the petals look alike. How far petals that should be alike are from each other, by the light on a petal's middle beside the light 4 px to either side of it, of 255, after 180, 240, 480 and 780 pictures on an M4:
+
+| | the page before | read sharp, each petal by itself | now |
+| --- | --- | --- | --- |
+| `∗5•` | 9, 8, 13, 3 | 55, 48, 39, 40 | 2, 1, 3, 1 |
+| `∗3•` | 12, 2, 55, 9 | 2, 17, 29, 4 | 1, 1, 4, 1 |
+| `∗6•` | 21, 12, 25, 16 | 28, 21, 23, 15 | 4, 2, 4, 3 |
+
+(In `∗4•`, which has no petal that stands otherwise than another, there is no line.) Near by, `∗5•` at 2 and at 3 times after 180, 240 and 480 pictures: 9, 23, 20 and 11, 37, 60 read sharp, now 6, 14, 4 and 4, 22, 15, where the page before has 11, 18, 4 and 9, 31, 13. To carry them as one there as well was tried twice, and left an edge through the ink where a place went over from one petal to another. Other near views are the same with this and without it, to the last pixel: `632` at 4 times, `∗2222` and `∗∗` at 3, `3333` at 3.5, `432` at 5; and the laptop's `∗5•` at home, which has no window.
+
+**Known.** In a window that moves for two seconds on end a line of three cells keeps half of its height; on the laptop it had kept three quarters. A line one cell wide that runs aslant is a row of fine beads if one enlarges it three times, as before. Where streams meet on a mirror that runs aslant, a last dark spot can stay as a dash, ten pixels long and one high: in `∗5•` at 3 times on a Pixel 10's settings, on the two petals beside the level line after 480 pictures, where the page before had none; at home it is a point. A ball that moves on a phone goes softer as the hand sets in by more than it did (above, and under "For QUEUE.md"). On a phone's ball the corners of an orange mouth have a rim a pixel wide that is paler than the ink, seen enlarged and not at its size.
+
+**Not tried.** His laptop, his iPads and phones, Safari, and a time on any of them. A rosette near by in motion: under a hand, or through a zoom from home. The light of 34 hyperbolic surfaces on a phone, and of most of the catalogue on the laptop. The ratchet and the whole browser suite are the join's.
+
+**On the release's tree**, where the calmer Pool and the five pieces of the night of 31 December are one (Sat 2 Jan 2027, Hub #715). Every unit file ran on the last tree, 10,465 tests in six parts on machines at Google's: 25 failed there. Of those 14 fail on clean main too, and the other 11 pass on the mini (they want git or a Mac, or go by a clock on a machine that had too much to do). All 556 browser sections ran, 5,380 checks, on the mini and on a card at Google's, those that the last mends reach on the last tree: two do not pass, and do not on the live page either: by a cusp the Pinwheels and the Triskele end in two black half discs (`sec:6edf66f58be5`, the fault of his note of Mon 14 Dec, 22:45), and at the foot of the band the Triskele's last copies come and go (`sec:a22a07d3e33c`). Both are being mended (Hub #716). Six checks were brought to what the page is today, five of them because three layers have come into the list since 1 January. Two readers who had built none of it took the joined page beside the live one, one by its code and its numbers in Node, one by eye: what they found is mended or stands in `QUEUE.md`, item 85. The gate's budgets: 238 cells, none over. Stills of every print at his five screens in both themes were looked at, and every print was drawn by this Mac's own WebKit, 339 pictures. The kept flows fit: 102. *Not tried:* his devices.
+
+**Waiting for his look** · the laptop: [`632` under Play](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets&play=1) and [`442` under Play](https://yaroslavvb.github.io/orbiflow/#k=442&print=jets&play=1), and a stop of each; [`∗532` on Peirce's square](https://yaroslavvb.github.io/orbiflow/#k=*532&chart=peirce&print=jets). The iPad: [`632` at 4 times under Play](https://yaroslavvb.github.io/orbiflow/#k=632&print=jets&z=4&play=1). The Pixel 10: [`∗532` under Play](https://yaroslavvb.github.io/orbiflow/#k=*532&print=jets&play=1) and [`432` at 5 times under Play](https://yaroslavvb.github.io/orbiflow/#k=432&print=jets&z=5&play=1).
+
+## Thu 31 Dec 2026 to Sat 2 Jan 2027 · found in the telemetry of 24 to 30 Dec, under his ask of Wed 23 Dec, "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most impactful problems" · The press of the Surface's tab asks the graphics card for nothing that can wait · no note of his · Hub #694
+
+**What one saw.** On his laptop the first press of the Surface's tab in a visit lost pictures in 42 of 50 such presses, some three each, and the presses after it hardly any. Of all the first pictures that were lost while he was at the page in that week it is the largest share, 178 of 811.
+
+**What it was.** A question to the card (another size for a canvas, is there an error, has this program linked) is answered when the card has come to it, behind all that it was given, and the page stands until then. The press asked for the size of the Surface's canvas. The first picture asked for the size of the flow's, behind the passes of its own step. Right after it the page made ready, for a hand on the Pattern that had just been put away, the canvases of the Swirls and of the Pattern's painter, and its meter asked twice for an error. And beside the press: a picture that is made softer *because* its card is late asked that card for the size of its smaller canvas. Under a wheel on `∗442` that stood for 64 and 53 ms, to spare the card a fifth of a picture.
+
+**The class.** Every question that the page has for the card from the press of a tab to the third picture after it, and at each step of the quality, in every print, on the laptop, the iPad and the phone. `node tools/card-asks.mjs '#k=3333&print=jets'` lists them by act and by picture, with who asked, in plain Node.
+
+**Built.**
+
+- *Quiet* (`hush`, `src/card-line.js`): from the press of a tab until three pictures have been drawn, who can wait does; and then until a fence says that the card is free, a quarter of a second at the most from the first picture on. So do first draws that these pictures do without, and what is made ready for some later hand.
+- *The Surface's canvas* has its size as the button or a finger comes down on the tab, and not in the press. (On an iPad in the press, as before: in WebKit that is no question.)
+- *The flow's canvas* has its size before the step, and before the ink goes over to lie about another place of the surface: so too on the way back, and as another surface is chosen.
+- *A softer picture, or a finer one,* is painted on a sheet of its own size while the card is behind, and laid over the canvas, for a second at the most (`src/fluid-gl-canvas.js`). The canvas has the size once the card is free.
+- *The page's meter* asks for no error any more, but where its first look at a picture comes back black (`src/canvas-probe.js`): a card that refuses a look leaves it so.
+- *An iPad* goes the way by which the picture of the Jets comes to the figure once ahead, for four pixels, as the finger comes down.
+- *The three programs of the finer ink* that a closed figure wears on a strong desk are linked while the page rests, last of all, and no longer in the press.
+
+**What a second reader found**, who had built none of it. Six parts were worse than the page before them. They are others now.
+
+- On a page at rest the quiet lasted across presses, and the time between two pictures that lay far apart was taken for a card at work. So on a phone the programs of the Scrolls of `∗642` were asked for a second too late, and they had no drawing context (`test/rooms-page.test.js`).
+- What is made ready for a hand waited until the Pattern was in sight again, and was then made in the first pictures of the way back: on a stand-in card 14 views lost two thirds more pictures there than before. Now it waits for the pictures of the press alone, and they lose as many as before.
+- The Surface's canvas had its size as soon as a mouse rested on the tab. That moved the stand to before the press, and what the stage draws ahead there went through a canvas as large as the window: with the pictures counted that were lost over the tab, `432` in the Jets lost 29 for 22 before.
+- The meter's two questions came behind the quiet, when the card had most to do: 123 and 112 ms on `3333`, where the page before had asked sooner and stood for 1 to 10. Put off until the card is free, they came in the middle of a stroke. So they went.
+- On an iPad the page looked at its own fences to learn whether the card is free. In WebKit such a look is a question itself, 4 ms each on the mini, three of them after a press. There it goes by the clock now.
+- The sheet of a softer picture had no end on a card that stays late, and a still taken at a lower level came out scaled.
+
+**How it was checked.**
+
+In Chrome on the mini's M4, the page before and this one by turns, by the page's own meter, for somebody who has been here before. The machine had other work, so look at a row and not at a number.
+
+| the first press of the tab, five loads each | first pictures lost | the press held the page, ms | to the next picture, ms | stood for the card, ms | lost in the 1.3 s after |
+|---|---|---|---|---|---|
+| `3333` in the Jets | 8.3 → **6.1** | 64 → 55 | 128 → 80 | 48 → 24 | 47 → 41 |
+| `2222` in the Jets | 8.5 → **5.2** | 26 → 14 | 72 → 56 | 37 → 13 | 40 → 39 |
+| `432` in the Swirls | 6.6 → **4.2** | 28 → 9 | 88 → 56 | 50 → 4 | 18 → 20 |
+| `oo` in the Jets | 9.2 → **7.6** | 48 → 44 | 120 → 64 | 69 → 26 | 25 → 30 |
+| `∗442` in the Jets | 8.2 → **3.4** | 21 → 8 | 104 → 32 | 95 → 14 | 30 → 29 |
+| `23∞` in the Swirls | 6.7 → **4.5** | 31 → 18 | 80 → 56 | 71 → 27 | 20 → 18 |
+| `∗∞∞` in the Jets | 11.1 → **5.6** | 28 → 14 | 128 → 56 | 112 → 43 | 43 → 48 |
+| `23∞` in the Quotient | 7.1 → **2.4** | 10 → 11 | 40 → 96 | 73 → 0 | 0 → 0 |
+| `3333` in the Swirls | 10.6 → **4.7** | 63 → 28 | 160 → 56 | 132 → 29 | 17 → 21 |
+| `23∞` in the Weave | 6.3 → **7.0** | 26 → 6 | 96 → 80 | 55 → 67 | 0 → 0 |
+| `∗442` in the Waves | 9.7 → **6.3** | 24 → 13 | 128 → 72 | 93 → 61 | 17 → 20 |
+
+Together 92 first pictures lost before and 57 now, and what is lost in the second after them is the same: there this card cannot keep up with these figures. The Weave gains nothing. The Quotient, which stands, has its first paint after the press some 30 ms later, and the figure in it: the one of before came while the figure's canvas had no size yet. In the half second after the press 2.1 refreshes go by there without a beat of the page, for 4.2 before (`23∞` and `2222`, eight loads each).
+
+In this Mac's own WebKit, at the iPad's size, by turns: `432` in the Jets lost 10.4 first pictures before and 5.3 now, `3333` 24.5 and 13.9 (eight loads each, and fewer in 15 of the 16 turns). In four more views with five loads each, `2222`, `532` and `oo` in the Jets and `23∞` in the Swirls, 47.6 and 41.1 together, which is as much as single loads differ.
+
+- *0, the class, by its list.* On the stand-in card: the press over all 102 surfaces of the page's list in the Jets. 91 ask for one size at the most, as the first picture begins. The ten that open with the scissors on, both pictures in sight, ask for the Surface's canvas too, behind the fluid's passes, as before. In eight other prints on 29 surfaces 193 of 232 views do so. The rest are the scissors' again, and the Scrolls: they stand, and there the tool has the finger come down and lift in one picture. And 77 views, twelve of them on an iPad's card and twelve on a phone's, of the press, the way back and the other acts (the scissors, the whole window, Unfold, another surface, print or chart, a level down, the page coming back), on a slow card and a quick one, on a later visit and on the first after a release: in the first 0.4 s no view loses over three refreshes of the screen more than before, and the page stands for 2.9 s in all where it had stood for 4.0.
+- *3 and 7, nothing seen is another.* Both pages led alike by a clock that is turned by hand, 12 views on the laptop, the iPad and the phone, 11 looks at each from the finger's coming down to the way back: 105 of the 132 are the same to the last level. The rest part in less than one of a thousand pixels: the top line, and on `3333` the ink, whose finer streams begin at another picture.
+- *At his nine screens* the size that the canvas has under the finger is the one that it has in front.
+- *Tests.* Each of the 32 mends was taken back in a copy of the tree, and a test fails for each (`test/tab-asks.test.js` plays the whole page). The whole unit suite, before the last two changes, on the lab machines: 10,054 tests pass, and the 20 that fail there fail on clean main too. On the last state an eighth of it, 1,209 tests, and the unit files that name what changed with the lane's own, 477 tests, pass on the mini.
+- *8, a picture's cost:* the gate's sample of the budgets, 238 cells: one is over, the bytes of the Triskele's opening on `3333`, and by the same number on clean main.
+- *In the browser,* twenty sections, fifteen of them on the state before the last change, which reaches WebKit alone, and the three that go as WebKit or ask what a press asks once more on the last: the meters and their canaries, the net's views, the first turn after 126 switches of the print or the chart, the steps of the quality, Draw in motion and at rest, the rosettes, the first uses of each painter. Two checks fail, and on clean main too: the picture that the card lays of a still drawing on `∗632`, by the same 3.88 levels, and a step in the light of the Swirls under a zoom. A third failed once in four runs, a texture tried in a picture as `3333` goes from the Quotient to the Swirls in a browser that cannot say when a program is linked; main passed it three times.
+
+**What it costs.** While its card is late a softer picture takes one pass more over the canvas, for a second at the most. On an iPad and a phone, whose canvas has fewer pixels than the screen, it is scaled twice for so long: up to 19 in a thousand pixels are more than 8 levels of 255 off at the edges of the ink, and none after. On a strong desk three programs more are linked at rest on a hyperbolic surface: on the first visit after a release the figure's own come up to 0.45 s later for it, and the other prints' a second later.
+
+**What is left.** The flow's canvas, and the Swirls', is still asked for its size as the first picture begins, behind what the card has of the pictures before: 11 to 50 ms on the mini in Chrome, with other work on it. With the scissors on the Surface's canvas is asked for in the first picture, as it was. So it is in the press where an arrow key brings the other tab, where a tap is shorter than a picture, and where the card is at a program's first draw as the finger comes down. The first press after a release gains nothing: the card builds what it has not seen at the first draw, a tenth to a quarter of a second each on the stand-in card.
+
+**Not tried.** His laptop, his iPads and phones, and Safari. The numbers are an M4's, with other work on it. The other seven eighths of the unit suite on the last state, and the whole browser suite: they are for the joined tree.
+
+**On the release's tree**, where the calmer Pool and the five pieces of the night of 31 December are one (Sat 2 Jan 2027, Hub #715). Every unit file ran on the last tree, 10,465 tests in six parts on machines at Google's: 25 failed there. Of those 14 fail on clean main too, and the other 11 pass on the mini (they want git or a Mac, or go by a clock on a machine that had too much to do). All 556 browser sections ran, 5,380 checks, on the mini and on a card at Google's, those that the last mends reach on the last tree: two do not pass, and do not on the live page either: by a cusp the Pinwheels and the Triskele end in two black half discs (`sec:6edf66f58be5`, the fault of his note of Mon 14 Dec, 22:45), and at the foot of the band the Triskele's last copies come and go (`sec:a22a07d3e33c`). Both are being mended (Hub #716). Six checks were brought to what the page is today, five of them because three layers have come into the list since 1 January. Two readers who had built none of it took the joined page beside the live one, one by its code and its numbers in Node, one by eye: what they found is mended or stands in `QUEUE.md`, item 85. The gate's budgets: 238 cells, none over. Stills of every print at his five screens in both themes were looked at, and every print was drawn by this Mac's own WebKit, 339 pictures. The kept flows fit: 102. *Not tried:* his devices.
+
+**Waiting for his look** · the laptop, in Chrome: the first press of the Surface's tab in a visit, in the Jets on [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=jets), [`oo`](https://yaroslavvb.github.io/orbiflow/#k=oo&print=jets) and [`2222`](https://yaroslavvb.github.io/orbiflow/#k=2222&print=jets), and in the Swirls on [`23∞`](https://yaroslavvb.github.io/orbiflow/#k=23∞&print=clocks); and a fast wheel over [`∗442`](https://yaroslavvb.github.io/orbiflow/#k=*442&print=jets).
+
+## Thu 31 Dec 2026 to Sat 2 Jan 2027 · from his ask of Wed 23 Dec, "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches" · `QUEUE.md`, items 24 and 44 · The page's own meter tells what he lost, and what held it · Hub #693
+
+> Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches, fix the most impactful problems
+
+**What was seen.** Nothing on the screen. These are the numbers that say what to mend next, and in five places they said the wrong thing.
+
+**Class.** Every loss that the page counts, by each of its witnesses, in Chrome and in WebKit, on screens of 60 and 120 Hz, whichever loop drew the picture. Every second in which nobody can see the page. Every print that goes on by itself, in each pane. Every report of the telemetry. Every press of a tab, of a key of the bar and of a surface.
+
+**What was wrong.**
+
+1. A lost picture was called the script's wherever a slow frame stood within two frames of it: 304 of the 466 that his Pixel 10 lost from 28 to 30 December. The ms of script told with it were those of a picture three or four later. And 73 of the 91 that began late did not say what had held them. Of the 626 that his iPad lost in those days 416 were nobody's.
+2. On his laptop the slow seconds of a window under another one were called lost when it came free again. On his phone the picture drawn last before he left was judged when he came back.
+3. A print that goes on at half its pace was told by nothing. The Swirls on the Surface had 30 pictures a second for four days, and the top line said 60 and no skips.
+4. After every report the telemetry made all forty reports of its history small again and wrote them, at any moment of a frame.
+5. Nothing told of a press that held the page for less than 50 ms.
+
+**Built.**
+
+1. Each of the last pictures keeps its own times (`src/late-picture.js`), and of each frame that came late the page knows how late it was and what of its own was still at work as it was due. A loss goes by the picture's two frames, the one that it was drawn in and the one that took it over, and of the two by the one that came later. It is the script's where the page's own work, a draw or its queue, held that frame for half of the time or more. A draw that was over as the next frame was due has held nothing up, however long it was. Else it is the card's where the card was further behind than is usual there by half a picture's time, and on an iPad where the frame had waited for it. Else nobody knows, and it says so. What came late in the last second before an Android phone puts the page away is nobody's too: the phone slows a page down before it tells it. The episode names the rule, `causeRule: 2`. A late start says what held it, the picture before or the page's queue.
+2. A window that came free again was covered where the browser alone was slow and nobody was there: three slow beats on end and more, with the page and the card idle, no focus, and no hand on the page for a minute (`src/covered-clock.js`). A page that stops itself is called late for it or is long at its picture, and what it loses stays counted. The last picture before he leaves is not judged.
+3. Where a pane has nothing to draw while its print goes on, the pictures left out are counted: `missedPictures`, in no count of skips (`owes`, `src/vsync.js`).
+4. Each report is made small once. The history is written a minute apart, right after a picture, and at once as he leaves.
+5. An episode has the longest click's own time, and the longest time from a press to the first picture that shows what it asked for.
+
+| | before | now |
+| --- | ---: | ---: |
+| his phone's losses called the script's: of 466; of the 391 kept one by one, by what their words say held them | 304 | 66 |
+| made losses at 60 and 120 Hz, laid to the right cause | 33 of 68 | 68 |
+| fourteen loads in the model of WebKit's way, laid to the right cause | 5 | 14 |
+| a card that takes 20 ms with each picture, beside 2 to 12 ms of script, in that model: losses laid to the card | 35 of 4,364 | 4,364 |
+| something else that holds one frame in thirty, where each draw takes 9 or 12 ms: losses laid to nobody | 250 of 810 | 787 |
+| played late starts that say what held them | 0 of 12 | 12 |
+| three reports of his laptop's covered window: skips | 37, 41, 36 | 0, 0, 0 |
+| nine reports of his phone, the last picture before he left: pictures lost | 71.5 | 0 |
+| a page that is stuck, for 80 to 130 ms at a time: pictures lost | 30 | 30 |
+| three to eight stops of 80 to 120 ms on end, without the focus: pictures lost | 272 | 272 |
+| four slow frames in the whole page without the focus, 17 to 500 ms after his wheel: pictures lost | 22.5 | 22.5 |
+| that fault of the Swirls put back, four seconds in Chrome: pictures drawn, and told as left out | 120, none told | 120, 120 |
+| a visit of 75 s, phone and laptop: timers of the telemetry with over 10,000 lines of script | 15 and 14 | 0 and 0 |
+| ten writings of forty reports: reports made small | 400 | 49 |
+
+**What a second reader found**, who had built none of it. All of it is mended, each with a test that fails on the source before.
+
+- *In WebKit it was worse than before.* A frame there begins as soon as the page is through, and has that time. So the picture behind a draw of 30 ms has the loss, and that one has 2 ms of its own: on an iPad at 60 Hz, as in Low Power Mode, such a loss was nobody's, where the page of before said the script. The loop tells there too now what held a frame, from when it was due. And a frame that had waited for the card was nobody's as well, on the page of before too, though the page told its governor of each that it was the card's.
+- *The longer the page's queue held a frame, the less was known:* up to 14 ms it was the script's, from 18 on nobody's. And a fence in WebKit laid a picture to the card that had only been begun late.
+- *The Swirls and Draw at rest went by the old rule still*, in an episode that names the new one, for they have loops of their own, and the page timed its own loop's pictures alone.
+- *A loss could forget what had held it* where its report came seconds later.
+- *A window that he wheels without the focus is in sight.* Three stops of 110 ms under the wheel were let go of as a covered window's: 17 pictures, which are counted again.
+
+**What a third reader found**, after that. All of it is mended, each with a test that fails on the source before.
+
+- *One frame after his wheel the window was given up again.* A hand counted in its own beat alone. It counts for a minute now, as the daily tracker has it, and so does the opening of the page. The state is a common one: in Spacesheep's frame a page has no focus until it is pressed, and a wheel gives it none (asked of Chrome 158 and 161).
+- *A page that was stuck in sight without the focus was told as covered*, three stops on end and more. Chrome gives the frame that waited its refresh's time and calls the page late for it: 76 to 107 ms after stops of 90 on end. What the page was at is one number now, from the beat's time to the end of its picture, where only the draw had been asked.
+- *A long draw had the blame for what something else had held:* from 8 ms on every loss was the script's, beside words that said "overlap with prior draw 0.0 ms, queue 0.0 ms". In the same way a slow card's losses had the script's name on an iPad: 563 of 567 beside 8.5 ms of script, which loses nothing with a quick card. The 8 ms are gone, and with them two rules for special cases.
+- *And one that it had not seen:* in Chrome at 60 Hz a draw of 34, 36, 50, 52 or 100 ms was nobody's, where the page of before said the script. The loop asks for its next frame as the draw is over, and Chrome gives that one the time of the last refresh before: 33 ms after the frame, and called 2 to 7 ms late. A frame is due a beat after the one before it now, whatever time the browser gives it.
+
+**What a reader of the joined tree found**, who played 877 visits on the live page and on this one, whole, in Node, on his laptop's, his phone's and the iPad's settings. All three are mended, each with a test that fails on the source before.
+
+- A program's first draw makes a target of 4 px for itself, and the meter took that for one that the page had made. The quiet press (Hub #694) puts such draws off to some 250 ms after it, past the pictures that are forgiven, and so at the press of the Surface's tab 508 of the phone's 959 losses were laid to targets, and 6 to the card, which has 309 of them on the live page. A first draw is a program made (`asMade`, `src/gpu-monitor.js`).
+- A target that was made while the card was behind already is no cause of its own: the loss is the card's.
+- "Its script began so late" was measured at the page's own loop. On the phone the Swirls' loop comes before that one, and stood 26 ms for its card, so 16 of the 877 episodes were called the machine's, which was at nothing else. It goes by the first of the page's loops now, whichever that is (`begunWith`, `src/ahead.js`).
+
+**How it was checked.**
+
+- *0, the class:* the six prints that go on by themselves, on both panes, on `3333`, `∗532` and `o`, at rest, under a hand, held, let go and thrown, on the laptop at 60 and 120 Hz, the iPad and the phone: in 142 of 144 visits every sixtieth from the print's first picture on has one, and none is told as missed. In the other two, a flow on the iPad's Surface, one picture is left out, and told. And 736 more states (stopped, asleep, the lists and cards, the whole screen, Play under a wheel, Unfold, Zip it up, the scissors, another chart, print, size and surface): ten leave one picture out, all on the iPad's Surface, and each is told.
+- *What nobody sees:* by his week's store (23 to 30 December) the rule lets go of 110 of 114 covered stretches, 2,996 of 3,065 pictures. In 65 of them the page then heard that it was hidden: nobody saw those. In the 45 others no hand had been on the page for over a minute and nothing of its own was late. The four that stay counted are a page that was stuck: it had been called 51 to 103 ms late. That he did not look at the 45 is not proven. The same beats came three times in 4.8 hours with the focus, and these in 6.8 hours without, so some four of them may have been in sight, and the page cannot tell watching from leaving.
+- *1, no picture changes:* the page of before and this one under the same hand in Node, 169 walks of 169 the same, 2.5 million lines. After the third reader's mends fourteen walks once more, 187 thousand lines: the same but for the note of the line at the top, which says of a late clock in Chrome too what had held it.
+- *7 and 8, costs:* over ten views a picture runs as many lines of script as before: in what counts from 1 fewer to 7 more, of 18 to 540 thousand in all.
+- *10, the meters:* the governor goes by losses and not by these causes. It hears less of a window that nobody sees, and that is right. And a picture of the Swirls or of Draw at rest that only waited, and whose own draw was short, is no longer taken for the page's script there, as in every other print. The top line shows fewer hitches for such a window, and else nothing new.
+- In a real Chrome the page's times of six presses are a tool's own within 0.1 ms. In another site's frame there, with no focus, six stops of 100 ms on end cost this page 44 pictures, and main's beside it 43. Planted faults, one at a time: 63 of 63 are seen by the tests, 33 of them in the lines of the third reader's mends.
+- *Before those mends:* the whole unit suite, 10,189 tests on the lab machines: the 20 that fail there fail on clean main there too, for want of git, of a Mac or of a quiet machine, and their files pass here. Eighteen browser sections that read the meters, on the mini: 204 of 204 checks, and 17 that are not judged on that machine.
+- *After them:* 138 unit files that import what changed or wire the page, 1,629 tests in 90 of them: none fails. The whole suite was not run again for this piece alone. The same eighteen sections on a borrowed machine with a card: seventeen pass, two of them at the second asking. In the eighteenth, the sync mark, two checks fail, and on clean main there too, with nineteen more: that machine's card was late by its own timer, and those two do not know a loss of that kind.
+- The collector: main's and this one, each handed the pinned episodes of both pages, 30 of 30 kept. From the old page both store the same, to the value. Its own tests, 152 of 152.
+
+**To know as you read the numbers.** Causes of before and now are not to be set side by side: one `causeRule` alone. Set `lostPictures` and `coveredPictures` added up beside an older build. The daily tracker is as it was, and its numbers move by themselves from that day on: far fewer losses called the script's, more that nobody knows, fewer on days with a covered window. In a window without the focus that no hand has been on for a minute, three slow beats on end are told as covered even if somebody looks, where neither the page nor its card had held them: a stop of the browser's own, or of the Mac's.
+
+**The collector goes out first.** An older one takes the new episodes and drops `causeRule`, `missedPictures`, `pressMs` and `pressToPictureMs`. What it stores then has the new buckets and no word of their rule.
+
+**Not tried.** His devices. Safari and the iPad themselves: the rule there stands on WebKit's source and on beats played in Node. How far his phone's card is behind as a rule, which the store does not have. Whether a picture that the page's own event handler held up is the script's: its time is in the words of the loss, and the bucket says that nobody knows.
+
+**On the release's tree**, where the calmer Pool and the five pieces of the night of 31 December are one (Sat 2 Jan 2027, Hub #715). Every unit file ran on the last tree, 10,465 tests in six parts on machines at Google's: 25 failed there. Of those 14 fail on clean main too, and the other 11 pass on the mini (they want git or a Mac, or go by a clock on a machine that had too much to do). All 556 browser sections ran, 5,380 checks, on the mini and on a card at Google's, those that the last mends reach on the last tree: two do not pass, and do not on the live page either: by a cusp the Pinwheels and the Triskele end in two black half discs (`sec:6edf66f58be5`, the fault of his note of Mon 14 Dec, 22:45), and at the foot of the band the Triskele's last copies come and go (`sec:a22a07d3e33c`). Both are being mended (Hub #716). Six checks were brought to what the page is today, five of them because three layers have come into the list since 1 January. Two readers who had built none of it took the joined page beside the live one, one by its code and its numbers in Node, one by eye: what they found is mended or stands in `QUEUE.md`, item 85. The gate's budgets: 238 cells, none over. Stills of every print at his five screens in both themes were looked at, and every print was drawn by this Mac's own WebKit, 339 pictures. The kept flows fit: 102. *Not tried:* his devices.
+
+**Waiting for his look** · nothing to look at. The line at the top looks as it did: [`23∞` in the Swirls on the Surface](https://yaroslavvb.github.io/orbiflow/#k=23i&print=clocks&tab=surface), on the iPad or the phone.
+
+## Thu 31 Dec 2026 and Fri 1 Jan 2027, from his ask of Sat 26 Dec, *"go through requests and keep improving the main orbiflow app"* · `QUEUE.md`, item 1 · The browser's checks tell the truth on his laptop's chip too · no note of his · Hub #696
+
+**What was wrong.** Main passes its own browser checks on the mini since 28 Dec. On his laptop, an M5 Max, it never had. Fifteen sections failed there in every run or nearly, and some ten more now and then. So each release spent an hour on asking them again, and nobody had looked whether one of them was a fault that he sees. It is the machine that he uses most.
+
+**The class:** every browser section that fails on that chip and passes elsewhere. Of each it was asked: is the check wrong there, is the page wrong, or can it not be judged there?
+
+**What it was, mostly.** A check turns the page's clock by hand, and that card goes through its pictures five times as fast. What does not go by that clock does not go faster with it: the time that an event tells, a program in the making, the card.
+
+| sections | why they failed | what was done |
+| --- | --- | --- |
+| 8d92f329b96a, 2da9883de745 | an event told the machine's time on a page whose clock stood: a hand of 6 px a picture was a flick, and the picture still glided as it was compared | an event tells the page's time, at the clock itself (`tools/lib/frames.mjs`), for all 145 sections that stand on it |
+| 8cce0cc1a767, c1597e70bf5d, 145c49531950, af812589a908, 0fd2359e7574 | the film of a time reversal was held to the memory of a smaller card. On his it is finer on purpose | such a card has bounds of its own, and every other keeps its old ones |
+| fcbc142f5d24, b6821a51ecbc | four seconds of a stopped flow were over before the hand had its programs | one second, then the programs, then the seconds that are counted |
+| 72def5ca501b, aafa8b4643bb, 5bd994540bec | they asked for the order in which one card comes to it | they ask for what is to be so, whichever comes first |
+| e201e5ffd904, aa023375497e | the first picture was the canvas painter's, which stands in until the programs are there | the first picture is taken once the programs have painted one |
+| fef93a0510de | in a pinch the last 8 px at the pane's sides are exposed from beyond the picture, where there is none | they are no witness any more, and the strip is held to 4 % and not to 9 |
+| 9ce8dfb93d9d, 4f4042b4aef5 | beside other runs that machine begins a blank page's frames late | "n/a" with the reason, unless the page's own work or the card's time is over |
+| 4a944490a051, a8887fa18e5e, e3eab64bdb7e, 5113e25584b0, 0bec93e1cc76 | they went by luck: where the clock stood, a glint and a place beside a funnel, the bar of the programs, a busy page | what they went by is held still, and a stroke of the pencil begins where all of it is on the fluid |
+
+**Two faults of the page, both mended.**
+
+- *A heavy drawing kept its strokes one by one*, where it was laid while the program for its tiles was being made: on `∗632` in the projective chart up to 41 of 255 off in a place of 8 px, till something about it changed. The count by which a picture at rest is laid anew went up with the first step of the making, and not with the last (`src/draw-tile-gl.js`).
+- *A quick swipe in the catalog did nothing on a page that was busy meanwhile, or was two.* It was timed by when the page came to hear of it. A finger's, a mouse's and two fingers' go by the events' own times now (`src/famous.js`), and so do the pull that puts the catalog and the info sheet away (`src/sheet-pull.js`) and the sweep across the page's head (`src/page-catalog.js`).
+
+**What a second reader found.** He had built none of it (session f10c7dcd). He joined main to it, put the faults back, and looked at what every hand does on the stepped clock.
+
+- *The builder had made one check blind.* Whether a picture tries a texture (aafa8b4643bb) was no longer asked before the turn has drawn, for the Surface's stage may ask there. But a painter tries a texture just before its own first draw: that fault passed, seven checks of seven. Only the stage's questions are let pass now, and the fault is seen in six places.
+- *One mend had not held.* On a busy mini e201e5ffd904 failed once more, by the canvas painter's picture. The page says that its programs are made a moment before one is painted by them. Both checks wait for that picture now.
+- *Films of 310 to 315 MB, where the page has 138 to 149* (`QUEUE.md`, item 74: once in two runs, each time another view). Solved at a stroke before any frame has asked how fine it is to be, a film is as fine as its class may have it: 4 of 8 that were solved in the first turn, and none of 8 after a first picture. In the page's own frames the first one asks, and the film goes back to its size. The checks wait for a first picture now.
+- *Ten sections fail on main since 1 Jan, on every machine*, for the Checkerboard and the Triskele: they go over every print of the page on `ff`, `f×`, `f∗`, `22f`, `of` and `3333`, which have not all of them. They ask the page's own rule now (`tools/check/helpers/prints-on.mjs`), and nine of the ten pass. (What that hid is told below.)
+- *The tenth, the band (a22a07d3e33c), has found a fault of the new print,* which is main's and is left: at the foot of the band the Triskele's last small copies come and go under a finger, and there is black between them. On `3333` at his laptop's size one place of 8 px changes by 4.7 % of white, where 4 may be, and by 7 in the first picture of a slide; the Chain and the Weave by half a percent. For `QUEUE.md`, item 83.
+- *Three hands of the catalog still went by the page's clock:* two fingers across a bag, the pull down, and the sweep across the head. The second mend above has them now.
+- *Two more that wavered on a busy machine* (`QUEUE.md`, item 72) are mended as their line asks: a flick under Play goes by the hand's own time (87bd874b8772), and the light under a pointer is waited for until another generator is lit than before (17fdc319b0c4; what that hid is told below).
+- *The nozzle's check (4a944490a051) goes by luck still, a little.* Every run reads the same seconds now, but not the same flow: that goes by how many pictures the page had drawn before the solve. In the phone's window .08 % of the places swing, or .29 to .33, where some .38 may be; and in later rounds up to .41. It passes, and the nozzle does swing: left, for `QUEUE.md`, item 79.
+- The clock and the measure of a pinch have a unit test each now (`test/stepped-clock.test.js`), which holds on every machine.
+
+**What a third reader found in that,** on Sat 2 Jan 2027, and what became of it. Neither he nor who mended it had built any of this.
+
+- *The second reader's own mends had made two more checks blind.* The ten sections on the strip, the ring and the band take the prints that they look at from the page's rule. One that the rule left out by mistake was asked for by nobody: with the Scrolls, the Pebbles and the Weave refused on a tube the strip's and the ring's sections passed, with 15 pictures where there are 18, and so did the 26 unit files that are nearest to it. The rule is held by itself now (`test/print-kinds.test.js`): the four tubes lack the Pants, the Checkerboard and the Triskele and nothing else, `of` and `3333` the Checkerboard alone, and of the page's whole list no surface but a rosette lacks a fourth.
+- *And the light under a pointer* (17fdc319b0c4) was waited for, and what it did meanwhile was not told. A light that goes out between two rows is a failure again. On main, too, a row that lights nothing passed for as long as the light of the row before stood there, and that is his note itself, "it does nothing". Now, where no other light comes, the row is pointed at once more from outside the list, and has to light the same by itself.
+- *The pencil's stroke (a8887fa18e5e) still went by the machine,* by two things. In one visit of twelve it had too few sparks. That was the place, and not the second at which it began: on `23f` the brightest patch lies beside the funnel at some 4.5 s of the Jets' clock, and the end of a stroke from there is off the piece that the fluid runs on, where no spark comes up at any second. So the patch is looked for from .3 to .5 of the width, and not up to .6. Of the places there, one every 8 px, 200 on `23f` and 268 on `23∞` were too near to the funnel or the cusp for a stroke or one of its copies, of 2,295 each. Of the 1,530 that are left none is. And on a slow card, a T4 at Google's, one run of four failed by a stroke that threw no sparks at all. The page goes down to its lowest level of quality there by itself, and at that one the pencil throws none, on purpose: with that level set 6 strokes of 6 have none, however bright the ink. The section holds the level now, and passes there 4 times of 4.
+
+**How it was checked.** By principle: 0, the class, by the list. 10, a check is an instrument, so each was seen to fail with its fault put back, on the mini or a lab machine:
+
+| put back | the section says |
+| --- | --- |
+| an event tells the machine's time, or a pinch's sides are a witness again | both fail in `test/stepped-clock.test.js` |
+| the page of 28 Dec, where a slider's shape came late | 8d92f329b96a: 10.6 levels as the cut is joined, .6 may be |
+| Alt goes a fiftieth short | 2da9883de745: .9 to 3.2 levels, .33 may be |
+| films twice as large | 8cce0cc1a767, 145c49531950, af812589a908: 213 to 291 MB for 140 and 180; with the card's name of an M5 Max 424 to 1,081 for 245 to 610 |
+| the page of 26 Dec, whose flow nothing held | fcbc142f5d24, b6821a51ecbc: "NOT held" on every one |
+| a figure with a layout of its own for each pass | 72def5ca501b: new ways on `3333` and `2222` |
+| a painter that tries a texture before its first draw; the stage's questions behind the picture | aafa8b4643bb: in six first uses; in nine, and none where the stage asks before it |
+| the page of 27 Dec, noon | 5bd994540bec: 8 to 13 % darker at a stroke, 2.5 may be |
+| a cut that stays lit after it was let go of | e201e5ffd904: 6.37 % of the pane |
+| a pattern that turns under a hand that goes round | aa023375497e: 30 % of the pixels, and four more checks |
+| a strip that wanders in a pinch; bands a quarter wider from 1.5 times on | the strip: 4 to 12.5 %, 4 may be; half-plane, band and plane: 14.3, 16.3 and 6.0 %, 6, 8 and 5 may be |
+| the tail of a swipe taken for a second one | 5113e25584b0: three checks |
+| the ball's turn told to one digit | e3eab64bdb7e: 5 to 14 in a hundred, 1 may be |
+| the card lays another moment | 0bec93e1cc76: 6.6 to 20 of 255, 2.5 may be |
+| copies that come without sparks | a8887fa18e5e: two checks; only the hand's own were born, 20 of 360 on `××` |
+| the stroke begun on the brightest patch up to .6 of the width, as it was | 4 strokes of 28 on `23f` have too few sparks, .33 to .83 of what they ask for; of 28 by the search as it is none. At every twentieth of a second from 4 to 10 s of the Jets' clock the old place on `23f` is too near to the funnel in 8 of 115, and the new one in none |
+| a film that fades by half between its pictures | 4a944490a051: 36 to 77 % of the places beat in all ten views, 0 to 2.6 on the page |
+| a Play that takes no way from a flick; a list that is dark under a Pencil | 87bd874b8772: both flicks; 17fdc319b0c4: twelve checks here, fourteen on a lab machine |
+| a light that is out for .12 s between two rows; a row of a glide reflection that lights nothing, and the light of the row before stays; the same of every row but the first; the same of Spin | 17fdc319b0c4, of its 51 checks: 34, 6, 19 and 3. Of the first three it told none before |
+| one print after another refused by the page's rule, on the tubes, on `of` | `test/print-kinds.test.js` fails for each of the 18 and the 20, and did for none |
+| a note with a second count of skips; 20 ms of work in each picture of a wheel | 4f4042b4aef5: four checks; 9ce8dfb93d9d: 12 and 13 pictures that the card's time stands for, 8 may be (in a small pane. At the laptop's size the section says n/a on this Mac tonight, with the work and without: its card had other browsers' pictures to draw) |
+
+- *Everything else that stands on the clock.* All 142 sections of then went through on his laptop on 31 Dec, in the builder's hands: 141 pass, and bc8cb3e4f666 fails as it does on main. Joined with main, 93 of the 145 of now ran on the mini, in all 121 sections with 833 checks, and in 83 of them every hand was recorded, 1,009 that were let go of: no throw had become a hand that stands, nor the other way round. All pass but that one and the band's.
+- *The catalog*, on the page as it goes out: eight sections with 146 checks, all pass.
+
+- *The whole unit suite*, 10,137 tests on a lab machine: 21 fail. 20 of them fail on clean main there too, and one goes by the machine's speed (`test/open-steps.test.js`) and passes on the mini. After the third reader's findings were mended, in the checks alone: the 51 unit files that read what was changed, 827 tests on the mini, and none fails.
+
+**Not tried.** His laptop, for what the readers changed and for the whole of it joined with main: the lead asks there. On the joined tree, 52 of the 145 sections on the clock, which the builder had run on the laptop before. His iPads and phones, and Safari.
+
+**On the release's tree**, where the calmer Pool and the five pieces of the night of 31 December are one (Sat 2 Jan 2027, Hub #715). Every unit file ran on the last tree, 10,465 tests in six parts on machines at Google's: 25 failed there. Of those 14 fail on clean main too, and the other 11 pass on the mini (they want git or a Mac, or go by a clock on a machine that had too much to do). All 556 browser sections ran, 5,380 checks, on the mini and on a card at Google's, those that the last mends reach on the last tree: two do not pass, and do not on the live page either: by a cusp the Pinwheels and the Triskele end in two black half discs (`sec:6edf66f58be5`, the fault of his note of Mon 14 Dec, 22:45), and at the foot of the band the Triskele's last copies come and go (`sec:a22a07d3e33c`). Both are being mended (Hub #716). Six checks were brought to what the page is today, five of them because three layers have come into the list since 1 January. Two readers who had built none of it took the joined page beside the live one, one by its code and its numbers in Node, one by eye: what they found is mended or stands in `QUEUE.md`, item 85. The gate's budgets: 238 cells, none over. Stills of every print at his five screens in both themes were looked at, and every print was drawn by this Mac's own WebKit, 339 pictures. The kept flows fit: 102. *Not tried:* his devices.
+
+**Waiting for his look** · the iPad and the phone: a quick swipe from one bag of the catalog to the next, on a page that has just opened, [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333). Nothing else of this is seen at once.
+
+## Fri 1 Jan 2027, 14:00, spoken · n-0101-140059 · The Pool is light in one water: soft pale nets on a blue-green floor, and each color is a tint of it · Hub #711
+
+> Feedback to Orbiflow. I'm looking at pool and it's looking kind of ugly. The colors are jarring to the eye.
+
+**Telemetry**: the laptop in Chrome, dark, `23∞` in the Pool, Coupled over four colors, build `d8328af`. The nearest episode is 49156; `node tools/repro-episode.mjs 49156`, or [his view](https://yaroslavvb.github.io/orbiflow/#k=23i&p=012&c=&print=fields&tc=g0.1_c4).
+
+**What it was.** Each net of light had the ink of its color at full strength on near black, hard lines with a white core and a halo, and where several nets were half lit their inks added up to plum and olive. By day the same inks lay on near white, and were near black where they crossed. Over eight views and six moments of a round, by night, one pixel in eleven was all but white and one in nine all but black.
+
+Two faults of the same kind stood under it, in how high the water is taken to stand:
+
+- **Its mean was taken over the surface**, and of a surface with funnels a funnel is nearly all, where the water lies still. In the middle of `222f` and `ffi` it was taken to stand about four times as high as on `oo`, and its light there was a few white blots.
+- **And it was the mean of a part.** The card was asked for the last of the smaller copies of a picture. It makes each from two by two texels of the one before, and where a side is odd it leaves out the last: of a grid of 122 by 122 the last copy comes from a small part beside the middle. Where a law leaves the water low in the middle, all of it was taken for low: on `∗442` with three colors, a beat and mirrors that cost half of it (`g0.1_c3_t2.1.1.1`) for a sixth and a twentieth of what it was, and the picture was a thicket of bright lines. It hung on the card and on the size of the grid.
+
+**Class.** Every picture of the Pool: each surface and each chart, without a coloring and with two to eight colors, in the three tabs of "Time + Color", at every Depth and every moment of a round, by night and by day, at rest and moving; and the tones in which its far copies, its rims and the point at infinity stand, and its cusps and funnels.
+
+**Built**, in the look's own text ([`src/field-look.js`](src/field-look.js)) and where the water is read ([`src/field-shaders.js`](src/field-shaders.js), [`src/field-gl.js`](src/field-gl.js), [`src/field-start.js`](src/field-start.js)):
+
+- **One water.** All of the light lies in one water, from a deep tone to a pale one (`POOL`), mixed in OKLab. It comes to its ends slowly: there is no white above it and no black below, and no light has an edge at its top.
+- **A sun that is wide.** The light of a line goes by the sun's width (`SUN`), so that it is broad and low, and bright where two lines cross. What a pixel has is still the exact mean over itself.
+- **A net is a tint of the water**, in the hue of its chip in the card (`swatchOf`, [`src/ink-palette.js`](src/ink-palette.js); `toneOf`, [`src/fields.js`](src/fields.js)), each as strong as another. The tint lies in the net's lines; between them it would be mud. Each color that is there brings a third of it, up to all: so two, orange and sky blue, which were the strongest picture left, have two thirds of what three and more have. Without a coloring the three nets are three tints of sunlight: sand, reed and aqua.
+- **The light goes by how far the water spreads it.** A pass of its own (`SPREAD`) asks the water of this surface, under this law and at this Depth, how far the light of all its nets is spread over the piece and a round, and the picture is as strong as that wants (`strengthOf`). With one strength for all there was a picture in the middle of the catalog and next to nothing on `∗`, `•` and the rosettes, where three nets of one water lie a third of a round apart and make up for one another, and little where a beat has one net of many up. So every surface has as much of a picture, and the Depth goes from soft to strong.
+- **Still water is the mean.** The same pass says how much light there is beside the shade, and the shade is weighed so that the two come to nothing. So the picture in the mean is as light as still water, and a rim, the far copies and infinity have that one tone (`evenTone`).
+- **Down a cusp and a funnel it is as dark as the open water about it.** There the waves are let out, for the grid is too coarse for them. With the tone of still water, which is that of the whole picture, the tip of each cusp in his view was a pale coin with a crisp edge and a dark ring round it, and the funnel of `ff` a pale blot: open water, between the lines, is much darker than the mean. It lies about as far under still water as the light is spread, on every surface and under every law, for the strength of the light goes by that. So where the waves are let out the picture is darker by that much (`netsAt`), and a pixel that lies whole in a cusp or a funnel is no far copy, so that there is no paler band at the rim (`shown`, `uRest`). The centers over which the light goes out are dark the same way.
+- **Water that goes up and down all at once** is flat twice in a round, and with two colors over the mirrors of `∗237` the whole picture went out with it. What of it is a quarter of a round behind is raised (`CREST`), by the squares of the water over all copies together, so that the law stays.
+- **Under a beat of more than two colors** each net comes out of still water with its own crest and goes back into it, and what of the bend is a quarter of a round off comes a quarter of a round before and after, and goes again within a quarter of a round, or a beat where that is less (`upOf`). With a beat of three it was not through at the crest, where it turns over, and every line of light was cut off along hard edges. The nets go out where the phase goes round about a place, and no wider (`BEND`), and over a center that the crests go round about, where what stirs the water bends it far more than any wave does (`stirOf`, `ROUND`): there stood white stars with dark holes.
+- **The water stands as high on every surface and under every law**: its mean is that of the whole grid, over the piece as the chart has it.
+
+**What a reader by eye found just before the release**, and what was made of it (Sat 2 Jan, 07:50 to 09:10; one sheet: `last.png`):
+
+- *Under every beat of three the lines of light were cut off along hard edges.* The places with an edge one pixel wide, in 10,000, before and now: `332` 186 and 3, `333` 171 and 12, `ffi` 171 and 3, a plain ball 121 and 1, `532` 118 and 7, `∗442 g0.1_c3_t2.1.1.1` 134 and 5, `632 g0.2_c6.1.2` 129 and 14; `23∞` 195 and 50, `oo` 145 and 49, `3333` 228 and 80, where the thin lines of far copies are counted too (with four colors, which never had the fault, `oo` has 63 and his view 66).
+- *In his own view the disc in each cusp was a pale coin with a crisp edge and a dark ring round it.* At eight moments of a round, in OKLab, where .02 is what one just sees: from the water close about it .079 to .085 before and .003 to .004 now by night, .058 to .062 and .002 to .003 by day; from the open water below it .093 to .095 and .005 to .008, and .069 to .070 and .005 to .012. The cusps of `23∞` and `∗23∞`, plain and in two colors, `ffi`, `∞oo`, `o∞` and `∞∞∞` were .036 to .102 lighter than the open water by them, and are .000 to .008 now. There is no pale blot with a torn edge in the funnel of `ff` in the log chart, and no band at its rim.
+- *Two colors were the strongest left.* The hues of their lines are .066 strong by night and .050 by day, where three and more have .10 and .07, and the two lie .130 and .099 apart (.195 and .131 before).
+
+The other four equations were not touched, and the function that they share with the Pool (`fromLight`) is main's own line: 128 of their pictures beside the painter before in one page are the same to the bit. (In the page itself a reader found one pixel in eighty pictures that is another one, by one step of 255: the Crystal on `∗237` in two colors, by day.)
+
+**Three ways were tried**, each built and seen in the same eight views by night and by day, and all three stand on the same water and the same measure: *A*, light in one water, which this is; *B*, ink that gathers where the light does, on paper by day and on slate by night; *C*, one pale gold light for all the nets, with the hue of each in the water about it. B is the plainest to read, and by day the nearest to the old look. C is the most beautiful without a coloring, but with four colors its nets are hardly told apart. A is as calm with one color as with eight, and one still finds a net in the card. B and C are patches that apply to the last commit, should he rather have one of them.
+
+| over eight views and six moments of a round, in OKLab | night, before | now | day, before | now |
+| --- | ---: | ---: | ---: | ---: |
+| lightness in the mean | .46 | .50 | .74 | .74 |
+| its spread | .228 | .108 | .157 | .065 |
+| from the darkest hundredth to the lightest | .19 to 1.00 | .39 to .79 | .30 to .95 | .66 to .89 |
+| strength of the hues, 95 in 100 under | .124 | .080 | .176 | .072 |
+| all but white | 8.9 % | 0.00 % | 10.2 % | 0.01 % |
+| all but black | 10.7 % | 0.0 % | 0.3 % | 0.0 % |
+| *his view*: spread; the brightest thirtieth | .202; .99 | .104; .79 | .125; .88 | .062; .89 |
+
+How far the lightness of a picture is spread, from the least to the most and in the middle, and the mean of its brightest thirtieth at the most; the whole picture, without the black round it. (The first calm look was this piece's own, before two readers had looked at it, and was never live: it had gone too far the quiet way, and not evenly so.)
+
+| | before | the first calm look | now | brightest, before | the first | now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 153 surfaces without a coloring, night | .093 to .288, .217 | .022 to .105, .071 | .078 to .131, **.112** | 1.00 | .86 | .83 |
+| the same, day | .063 to .217, .152 | .011 to .050, .034 | .048 to .079, **.068** | .98 | .94 | .91 |
+| 53 laws at eight moments, night | .088 to .298, .215 | .021 to .109, .059 | .057 to .129, **.101** | 1.00 | .91 | .82 |
+| the same, day | .071 to .228, .134 | .010 to .051, .028 | .037 to .078, **.061** | .99 | .96 | .90 |
+| the least Depth, night | .012 to .237, .142 | .005 to .105, .025 | .034 to .141, **.073** | 1.00 | .87 | .87 |
+| the least Depth, day | .009 to .174, .099 | .002 to .050, .012 | .022 to .075, **.045** | .98 | .94 | .92 |
+| the most, night | .144 to .331, .244 | .041 to .196, .107 | .078 to .160, **.123** | 1.00 | .96 | .85 |
+| the most, day | .106 to .262, .170 | .020 to .089, .050 | .049 to .094, **.074** | .99 | .99 | .91 |
+
+(The Depth: fifteen surfaces and laws at two or three sizes of the waves and four moments. The one at .034 is `∗237` in two colors at its lowest moment.)
+
+The lines of two colors that are nearest to each other are .130 apart in OKLab with two colors, .108 with four and .058 with eight, by night (.099, .081 and .043 by day); a step that one just sees is about .02. By night each color's line is as strong as another's to one part in a hundred, but for cyan, whose chip is paler than the tint; by day to one in ten, for a light page has less room for azure.
+
+**How it was checked.**
+
+- *0, the class*: the pictures of the page's own painter on this Mac's M4, over the whole catalog without a coloring, 53 laws at eight moments of a round, and the ends of the Depth: the table above. By night the whole picture is .008 in the mean over the catalog and .018 over the laws from the tone of its far copies in lightness, and .042 at the most; by day .010, .016 and .036; before it was .081 in the mean and .315 at the most. (With waves twice as long or at the ends of the Depth it is up to .057, on `333` under a beat, whose centers are dark.) In hue it is .013 in the middle and .040 at the most: the lines gray the water a little in the mean. That was tried to be taken out, with a far tone that goes toward the mean of the tints: then the cusp in his view, which had that tone at the time, was a gray disc in blue water, and easier to see. So the far tone is still water's.
+- *0*: `test/fields-picture.test.js` works the look out the long way in plain JavaScript, under 20 laws in every copy. It holds that no pixel is white, black or as strong as an ink, however rough the water; that there is as much of a picture with three waters, with one for all three nets, with one that runs out from a single place, with two colors and under beats of two, four and eight, at every moment, and more of it the deeper the floor; that a net has the hue of its swatch and is as strong as every other, and the three tints of sunlight have each a hue of its own; that still water and the whole in the mean have the tone of the far copies; that the nets go out about a place that the phase goes round, and not where the water is low; that the light of each net comes and goes without a step all the way round, for three to eight beats, asked of the shader's own text; that where the waves are let out the picture is as dark as open water, under seven laws, and is one tone from there to the very rim, in the cusps and funnels of six surfaces, while far copies keep theirs. `test/fields-law.test.js` holds that water which stands never leaves the Pool flat and keeps to the law in every copy, and that the light goes out over the centers that the crests go round about, under 13 laws, in every copy alike and at no other. Twenty-nine mends were taken back one at a time, twenty before the last seven commits and nine of the last mend: two were not seen, and each has had a line of its own since.
+- *1, every list*: in a copy the picture shows what the piece shows, in its colors and at its time, for every look under 41 laws (`test/fields-law.test.js`). The browser's own reading of that (`sec:b832818504c3`) was brought up to the new mix of the colors: all right on this Mac on the last commit, the Pool within half of one step of 255 of what the law says.
+- *Unit files*: 407 of 407 tests in the 39 files nearest to the change; the last commit after that moved one line, and the four files that read it were run again, 40 of 40.
+- *3, one shutter*: under one step of a finger the blurred picture of `3333` has the light of the two sharp ones to .4 %, where 1.5 may be, and nothing changes as the finger is lifted (`sec:bc8cb3e4f666`, all right on this Mac). By a cusp the Waves have one tone to the point itself (`sec:6edf66f58be5`, on a card at Google's; what fails there is of the Pinwheels, the Triskele and the Checkerboard).
+- *8, a simple picture is cheap*: it is not as cheap as it was. Without a beat, or with one of two colors, a picture takes the card .08 to .35 ms more than the old one, 6 to 12 in 100: a third of that is the read of how far the light is spread, which each pixel makes, and the rest the softer light and its tints. With a beat of more than two colors it is a tenth less to a twentieth more. By turns in one page on a quiet Mac, a picture of 2543 by 1652, the least of 24 rounds:
+
+| ms | before | the first calm look | now | now, of before |
+| --- | ---: | ---: | ---: | ---: |
+| `23i g0.1_c4` | 2.16 | 2.04 | 2.19 | 101 % |
+| `oo` | 1.05 | 1.09 | 1.13 | 108 % |
+| `632 c2.1.0` | 1.56 | 1.63 | 1.72 | 110 % |
+| `∗442 c2.1.1.1` | 1.51 | 1.58 | 1.67 | 111 % |
+| `333 c3.1.1_t3.1.1` | 1.69 | 1.75 | 1.85 | 109 % |
+| `632 c6.1.2_t6.1.2` | 2.59 | 2.61 | 2.75 | 106 % |
+| `∗532` | 0.97 | 1.01 | 1.05 | 108 % |
+| `333 g0.1_c8` | 5.79 | 4.76 | 5.29 | 91 % |
+| `∗442 g0.1_c2.1.1.1` | 3.89 | 3.88 | 4.24 | 109 % |
+| `632 g0.2_c6.1.2` | 3.31 | 3.11 | 3.40 | 103 % |
+| `632 g0.1_c2` | 2.41 | 2.49 | 2.71 | 112 % |
+| `333 g0.1_c3.1.1_t3.1.1` | 3.22 | 3.11 | 3.36 | 104 % |
+| `4∗2` | 1.61 | 1.69 | 1.77 | 110 % |
+| `∗ii c2.1.1_t2.r0.r0` | 0.90 | 0.95 | 1.01 | 112 % |
+
+  The last mend costs nothing that could be measured: one more read for a pixel, and that only on a surface whose waves are let out somewhere. By turns beside the commit before it, the least of 400 rounds on a busy Mac: his view 2.46 ms and 2.46, `oo` 1.26 and 1.25, `632` in two colors 2.05 and 2.06. The gate's own view of the Waves is within its budget (`tools/perf/budget.mjs`, five cells).
+
+- *10, the meters*: the one that counts ghosts weighs the Waves by the old Pool's hard lines (`PRINT_EDGES`, [`src/ghost-model.js`](src/ghost-model.js)). It was not read again: until it is, a fast slide of the Pool may be counted for ghosts that nobody sees.
+
+**What was left, or narrowed.**
+
+- The Pool is quieter than any other print of the page.
+- `2222` under a beat still has its lines in squares about two of its four centers; about the other two there is a soft light that comes and goes with each color, where before this there was none, and before all of it a dot and a bare ink.
+- With six to eight colors the nets are told apart where they lie alone, and not in a thicket.
+- Where the crests go round a center, as under an offset in time on `333` and `632`, the soft pale structure over it is one dark tone now, by the rule that took the coins out of his cusps: about half of such a picture is another one than a day ago, and it is darker by .03 in the mean by night. Two readers saw no coin, no ring and no hole there; nobody had asked for it.
+
+**The other four equations**, beside the new Pool in two and four colors: the Storm and the Quantum in four colors have the old Pool's fault, patches of every ink at full strength on black, with white where they meet, and by day the same inks run into near black. The Spirals have its lines: thin, full strength, on near black. The Crystal has not on the plane, where each color is a whole body in one light; on `23∞` under his own law it has, as hard stripes of four full inks with white between. None was changed: that is his to say.
+
+**Not tried.** His laptop, his iPads and his phones, and Safari itself. Everything here was drawn on the mini's M4 and on an NVIDIA card at Google's, in Chrome. A drag, a zoom and Play were not looked at on this last state; of the browser's sections four were run on the branch (`sec:b832818504c3`, `sec:bc8cb3e4f666`, `sec:5329bbd9d77f`, and `sec:6edf66f58be5`, which fails for other prints); the whole suites ran on the joined tree. The sweep of the fields, for no step of the water was touched.
+
+**On the release's tree**, where the calmer Pool and the five pieces of the night of 31 December are one (Sat 2 Jan 2027, Hub #715). Every unit file ran on the last tree, 10,465 tests in six parts on machines at Google's: 25 failed there. Of those 14 fail on clean main too, and the other 11 pass on the mini (they want git or a Mac, or go by a clock on a machine that had too much to do). All 556 browser sections ran, 5,380 checks, on the mini and on a card at Google's, those that the last mends reach on the last tree: two do not pass, and do not on the live page either: by a cusp the Pinwheels and the Triskele end in two black half discs (`sec:6edf66f58be5`, the fault of his note of Mon 14 Dec, 22:45), and at the foot of the band the Triskele's last copies come and go (`sec:a22a07d3e33c`). Both are being mended (Hub #716). Six checks were brought to what the page is today, five of them because three layers have come into the list since 1 January. Two readers who had built none of it took the joined page beside the live one, one by its code and its numbers in Node, one by eye: what they found is mended or stands in `QUEUE.md`, item 85. The gate's budgets: 238 cells, none over. Stills of every print at his five screens in both themes were looked at, and every print was drawn by this Mac's own WebKit, 339 pictures. The kept flows fit: 102. *Not tried:* his devices.
+
+**Waiting for his look** · the laptop, in Chrome, dark: [his own view](https://yaroslavvb.github.io/orbiflow/#k=23i&p=012&c=&print=fields&tc=g0.1_c4); [`oo` without a coloring](https://yaroslavvb.github.io/orbiflow/#k=oo&print=fields); [`632` in two colors](https://yaroslavvb.github.io/orbiflow/#k=632&print=fields&tc=c2.1.0); [`333` in three](https://yaroslavvb.github.io/orbiflow/#k=333&print=fields&tc=c3.1.1_t3.1.1). Is this a Pool that one likes to look at, and are the colors still told apart?
