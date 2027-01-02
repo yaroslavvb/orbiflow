@@ -128,6 +128,6 @@ test('a Cut moves nothing of it where all of it stands on points of the surface'
     doCut(m, ends[0], ends[2]); refresh(m);
     const after = look();
     assert.ok(m.st !== was, sig);
-    for (const k of Object.keys(before)) assert.ok(Math.abs(after[k] / before[k] - 1) < 1e-4, `${sig} ${k}: ${before[k]} and ${after[k]}`);
+    for (const k of Object.keys(before)) assert.ok(Math.abs(after[k] / before[k] - 1) < 1e-7, `${sig} ${k}: ${before[k]} and ${after[k]}`);
   }
 });

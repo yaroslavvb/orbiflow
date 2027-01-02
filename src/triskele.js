@@ -159,8 +159,6 @@ function roundOf(corners, all) {
   }
   return { n, count, unit, full, real, sum, place };
 }
-/** Where a place on the way round lies: after which corner, and how far on from it to the next one. */
-function between(real, n, a) { let j = 0; while (a < real(j)) j--; while (j < 9 * n && a >= real(j + 1)) j++; const g = real(j + 1) - real(j); return [j, g > 0 ? (a - real(j)) / g : 0]; }
 /**
  * The pattern's outlines about an eye, as [how far from the eye, which way], the first as its log in a plane where the sides of the
  * cell are at sides(way) and as they are in the plane's own cell at plain(part of a side).
@@ -168,7 +166,8 @@ function between(real, n, a) { let j = 0; while (a < real(j)) j--; while (j < 9 
 function outlinesOf(round, k, thin, sides, power) {
   const { n, full, real, sum, place } = round, plain = (f) => plainSide((f - 0.5) * SIXTH), { arm, leaf } = shapesOf(k);
   let base = 0;
-  for (let i = 0; i < 48; i++) { const a = real(0) + ((real(n) - real(0)) * i) / 48, [, f] = between(real, n, a); base += (sides(a) - thin * plain(f)) / 48; }
+  // (side by side, so that it is the same wherever the frame has its first corner)
+  for (let i = 0; i < n; i++) for (let j = 0; j < 8; j++) { const f = (j + 0.5) / 8, way = real(i + 1) - real(i); base += ((sides(real(i) + f * way) - thin * plain(f)) * way) / (8 * (real(n) - real(0))); }
   // Far in the arms go round evenly. On their way out they turn to where the corners are, and the plane's cell becomes this one:
   // where that is much nearer than elsewhere it comes on by and by, for a step outwards must never lead inwards.
   // (s: how far round, in arms, and `to`: the place on the side that it belongs to. Far in an arm has wound on past the next one, and does not go by a side so far off)
