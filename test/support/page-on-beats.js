@@ -7,6 +7,7 @@
 //     script   what the picture's script took;   card   and the graphics card after it (none: its painter has no fences to ask)
 //     own   how much of that was the page's own draw, by its loop;   queue   and its queue after the picture (loop.later);   line   how long the oldest picture had waited for the card as this one was begun
 //     stream   'pattern' or 'surface';   draw: false   a beat with no picture in it
+//     hand     a wheel turns on the page just before it
 //     still    nothing had moved in it, or, a pane's name, its painter had nothing to draw though its print goes on by itself;   rest   the motion ends with it
 import { createPageMeter } from '../../src/page-meter.js';
 import { loop } from '../../src/loop.js';
@@ -78,10 +79,10 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
     createFrameEndClock: (ended) => ({ arm(n) { end = () => ended(n, now); }, after(fn) { fn(); }, close() {} }),
   });
   const ink = { setTransform() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, measureText: (s) => ({ width: 6 * s.length }), clearRect() {}, fillText() {} };
-  let logger = null, stream = 'pattern', drawn = {}, fenced = 0;
+  let logger = null, stream = 'pattern', drawn = {}, fenced = 0, handT = 0;
   const meter = createPageMeter({
     host: 'localhost', fpsCanvas: { getContext: () => ink, clientWidth: 412 }, getMotionPacer: () => pacer, isDark: () => false, getTimes: () => null, getSkipLog: () => logger,
-    onEndPatternStreak() {},
+    onEndPatternStreak() {}, handAt: () => handT,
   });
   meter.syncMon.setTargetHz(60);
   ({ logger } = visit({}, {
@@ -110,6 +111,7 @@ export function pageOnBeats(t, { userAgent = CHROME_MAC, vendor = 'Google Inc.',
     play(beats) {
       for (const beat of beats) {
         const b = whole(beat), at = now + b.ms;
+        if (b.hand) handT = at;
         now = at + b.waited; clock(at, b.rested);
         for (const frame of frames.splice(0)) frame(at);
         now = at + b.late; handover(at, b.late, b.lag ?? b.late);

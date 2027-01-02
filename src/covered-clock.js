@@ -15,7 +15,8 @@
 // And if a beat comes at its usual pace the window came free again, or the page was stuck. Until Thu 31 Dec 2026 all of it was
 // told then as lost: 113 stretches and 3,050 pictures of his laptop's week, and not one with him there. Now three such beats on
 // end and more, each within the 140 ms, are the covered clock's too, unless the card was two pictures behind in one of them.
-// One and two are not known from a stop of the page's own, which comes with the focus too, and stay counted.
+// One and two are not known from a stop of the page's own, which comes with the focus too, and stay counted. And so does
+// whatever a hand was on: a wheel needs no focus, and what it turns is in sight.
 
 import { REST_MS } from './vsync.js';
 import { SIXTIETH } from './meter-words.js';
@@ -31,12 +32,13 @@ export function slowsWhenCovered(nav = typeof navigator !== 'undefined' ? naviga
 }
 
 /**
- * The monitor `mon` with those beats kept from it, where the browser has such a clock (`on`; elsewhere the monitor as it is),
- * and three words more: holding(), whether something waits; inTurn(fn, lineMs), which calls fn at once, or with what waits, in its
- * place (`lineMs`: so long a picture has stood in the card's line by now); and away(now), which lets go of what waits. onTold() is called
- * when what waited has been told, and onFree() when it was let go because the window came free.
+ * The monitor `mon` with those beats kept from it, where the browser has such a clock (`on`; elsewhere the monitor as it is).
+ * `inFocus()`: has the page the focus; `handAt()`: when a hand last pressed or wheeled on it. And three words more than the monitor's:
+ * holding(), whether something waits; inTurn(fn, lineMs), which calls fn at once, or with what waits, in its place (`lineMs`: so long a
+ * picture has stood in the card's line by now); and away(now), which lets go of what waits. onTold() is called when what waited has been
+ * told, and onFree() when it was let go because the window came free.
  */
-export function createCoveredClock(mon, { on = slowsWhenCovered(), inFocus = () => document.hasFocus(), onTold = () => {}, onFree = () => {} } = {}) {
+export function createCoveredClock(mon, { on = slowsWhenCovered(), inFocus = () => document.hasFocus(), handAt = () => 0, onTold = () => {}, onFree = () => {} } = {}) {
   if (!on) return { ...mon, holding: () => false, inTurn: (fn) => fn() };
   const held = [];                                    // the beats that wait, the oldest first: { t, calls, pictures }
   let telling = false, timer = 0, beatT = 0;
@@ -68,7 +70,7 @@ export function createCoveredClock(mon, { on = slowsWhenCovered(), inFocus = () 
   const wasCovered = () => held.length >= MANY && held[held.length - 1].t - since <= DELAY_MS && line < 2 * SIXTIETH && held.every((beat) => beat.gap <= SLOW_FIRST_MS);
 
   function clock(t, restedMs = 0, waitedMs = 0) {
-    const gap = t - beatT, slow = beatT > 0 && gap >= SLOW_MS && scriptMs < SIXTIETH && !(restedMs > REST_MS) && !inFocus();
+    const gap = t - beatT, slow = beatT > 0 && gap >= SLOW_MS && scriptMs < SIXTIETH && !(restedMs > REST_MS) && !inFocus() && !(handAt() > beatT);
     beatT = t;
     clearTimeout(timer);
     if (held.length) {

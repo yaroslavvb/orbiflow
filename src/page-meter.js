@@ -192,7 +192,7 @@ export function createPageMeter(deps) {
         source: printKind(),
       });
     },
-  }), { onTold: () => syncChanged(), onFree: () => latencyMeter.breakStreak() });
+  }), { handAt: deps.handAt, onTold: () => syncChanged(), onFree: () => latencyMeter.breakStreak() });
   const faceChanged = () => { metaDirty = true; schedulePaintLatency(true); };
   const popsChanged = () => { faceChanged(); deps.getSkipLog()?.onPopsChanged(); };
   const fidelity = createFidelityTracker({

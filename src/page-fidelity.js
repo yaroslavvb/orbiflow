@@ -87,7 +87,7 @@ export function createPageFidelity(deps) {
     getGovernor: () => governor, getSkipLog, getTimes,
     getC2El: () => c2El, getC3El: () => c3El, getFrameDrawCount,
     isInTick: () => page.hand.inTick, isShown2, isShown3, isSurfaceGuestActive: guests.active, fluidy, activeChart, fitMain,
-    onEndPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; }, goesIn: deps.goesIn,
+    onEndPatternStreak: () => { lastActiveAt = 0; idleTicks = 0; }, goesIn: deps.goesIn, handAt: () => page.hand.lastInputAt,
     onGlReady: (gl) => syncLateGlDevice(gl),
     getIsMobile: () => isMobileFidelityDevice(),
     isFidelitySteadyIdle: () => isFidelitySteadyIdleNow(),

@@ -2,8 +2,9 @@
 // (src/covered-clock.js): what its slow clock leaves out is no loss, in no number; and what may have been seen is counted.
 //
 // The class: the seconds of a slow clock. Swept here: a cover that ends in 'hidden', one that is taken away again (counted as lost
-// until Thu 31 Dec 2026), a page that is stuck with and without the focus, a long script, a card that is behind, a rest that was
-// told, a clock that stays slow for longer than Chrome's second, a motion that ends in it, and the browsers that have no such clock.
+// until Thu 31 Dec 2026), a page that is stuck with and without the focus, a long script, a card that is behind, a hand that wheels on
+// a window without the focus, a rest that was told, a clock that stays slow for longer than Chrome's second, a motion that ends in it,
+// and the browsers that have no such clock.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyncMonitor } from '../src/vsync.js';
@@ -128,6 +129,17 @@ test('a card that is two pictures behind is late with a covered window\'s pictur
     const beats = [112, 111, 113, 112], ep = pageOnBeats(tt, { inFocus: false }).play([...steady(60), 112, { ms: 111, line }, 113, 112, ...steady(60)]).sent('periodic');
     const all = beats.reduce((sum, ms) => sum + ms / T - 1, 0), said = line < 2 * T ? [0, all] : [all, 0];
     assert.ok(Math.abs(ep.lostPictures - said[0]) <= 1.5 && Math.abs(ep.coveredPictures - said[1]) < 0.05, `${ep.lostPictures} lost and ${ep.coveredPictures} let go of, where ${all.toFixed(1)} were not drawn`);
+  });
+});
+
+test('a window that a hand wheels on is in sight, focus or not: what it loses there stays counted', async (t) => {
+  // (three beats of 112 ms, and the hand on the first of them, the last, or all; and the same beats half a second after it went)
+  for (const [what, beats, seen] of [
+    ['under the hand', [112, 111, 113].map((ms) => ({ ms, hand: true })), true], ['as it begins', [{ ms: 112, hand: true }, 111, 113], true], ['as it comes', [112, 111, { ms: 113, hand: true }], true],
+    ['half a second after it', [...steady(29), { ms: T, hand: true }, ...steady(30), 112, 111, 113], false], ['with no hand', [112, 111, 113], false],
+  ]) await t.test(what, (tt) => {
+    const ep = pageOnBeats(tt, { inFocus: false }).play([...steady(60), ...beats, ...steady(60)]).sent('periodic'), all = 336 / T - 3;
+    assert.ok(Math.abs(ep.lostPictures - (seen ? all : 0)) <= 1.5 && Math.abs(ep.coveredPictures - (seen ? 0 : all)) < 0.05, `${ep.lostPictures} lost and ${ep.coveredPictures} let go of`);
   });
 });
 
