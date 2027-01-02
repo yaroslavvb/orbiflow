@@ -62,6 +62,8 @@ section('tapped twice at one place, by a finger on his phone upright and on its 
   await Promise.all([ten, frame, ON_SIDE].map(async (device) => {
     const { ctx, page } = await openBare({ ...contextOf(device), isMobile: true, deviceScaleFactor: 1 }, PATTERN), finger = await fingerOn(page), isUp = () => page.evaluate(() => !document.getElementById('jet-style-panel').hidden && document.getElementById('jet-style-panel').checkVisibility());
     await finger.hold('#print-pick', '#jet-style-toggle'); await page.waitForTimeout(500);
+    // (on a phone on its side all the prints there are since Jan 2027 do not fit over it: a finger slides the list to it first)
+    await page.evaluate(() => document.getElementById('jet-style-toggle')?.scrollIntoView({ block: 'nearest' })); await waitFrames(page, 2);
     const at = await finger.middleOf('#jet-style-toggle'), ways = [];
     if (!at) { rolled.push(`${device.id}: a hold does not bring the long list`); await ctx.close(); return; }
     for (let i = 0; i < 3; i++) { await finger.tap(at); await page.waitForTimeout(450); const to = await finger.middleOf('#jet-style-toggle'); ways.push([await isUp(), to && Math.round(Math.hypot(to[0] - at[0], to[1] - at[1]))]); }
