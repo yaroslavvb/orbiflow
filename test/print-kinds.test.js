@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PRINTS, HOME_PRINT, FN_PRINT, SURFACE_PRINT, FIGURE_PRINT, engineDraws, figured, isWoven, isFlow, isStrands, jetsLike, enginePrint, figureStyle, entryOf, poorOnFrieze, printIn, programmeOf, usesClockCopies, usesScrollLayout, takesTc } from '../src/print-kinds.js';
 import { rosetteFlows, defaultPrintOf, noPrintOn, canUseFnPrint } from '../src/print-on.js';
+import { isRosette } from '../src/euclid-chart.js';
 import { MOTIFS } from '../src/motifs.js';
 import { CELL_PRINTS } from '../src/prints.js';
 import { makeModel, parseSignature } from '../src/model.js';
+import { FAMOUS } from '../src/famous-data.js';
 
 const on = (sig) => makeModel(parseSignature(sig));
 const listed = [...fs.readFileSync(new URL('../src/page.template.html', import.meta.url), 'utf8').matchAll(/class="print-opt"[^>]*data-print="([a-z]+)"/g)].map((m) => m[1]);
@@ -43,6 +45,12 @@ test('the prints a surface has: the Pants where it has pairs of pants, and on a 
   assert.deepEqual(missing('333'), ['pants', 'checker'], 'a wallpaper group');
   assert.deepEqual(missing('532'), ['pants', 'checker'], 'a round one');
   assert.deepEqual(missing('22i'), ['pants', 'checker'], 'a frieze');
+  // (the surfaces of the geodesic strip, the ring and the band. The browser's sections on those three look at the prints that this rule gives them, tools/check/helpers/prints-on.mjs: one that it left out by mistake they would not ask for, so it is missed here alone)
+  for (const sig of ['ff', 'fx', 'f*', '22f']) assert.deepEqual(missing(sig), ['pants', 'checker', 'triskele'], `${sig}, which is all funnel`);
+  assert.deepEqual(missing('of'), ['checker'], 'a handle with a funnel');
+  // (and of the page's whole list no surface but a rosette goes without a fourth)
+  const most = PRINTS.filter((kind) => !['pants', 'checker', 'triskele'].includes(kind));
+  for (const { ascii } of FAMOUS.entries) { const m = on(ascii); if (!isRosette(m)) assert.deepEqual(most.filter((kind) => noPrintOn(m, kind)), [], ascii); }
   const still = ['chain', 'weave', 'kagome', 'pebbles', 'rings', 'ripples', 'quotient', 'pants', 'checker'];
   assert.ok(rosetteFlows(on('7.')) && !rosetteFlows(on('(13).')) && !rosetteFlows(on('*7.')) && !rosetteFlows(on('333')));
   assert.deepEqual(missing('7.'), still, 'a rosette of seven');

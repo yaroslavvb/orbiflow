@@ -8,6 +8,7 @@ import { runBookSlide } from './slide.js';
 import { slidBy } from './open-space.js';
 import { holdOpens } from './page-pops.js';
 import { installPenTapNormalizer } from './page-pen.js';
+import { stampOf } from './release.js';
 
 /** What the skip log keeps of the catalogue's word `ev`: what was measured of a turn of its pages only where it was. */
 function eventOf(ev) {
@@ -17,17 +18,17 @@ function eventOf(ev) {
   return told;
 }
 
-/** A finger that sweeps across the head of the page: go(1) or go(-1), which says whether there was a page to go to. */
-function onHeadSwipe(go) {
+/** A finger that sweeps across the head of the page: go(1) or go(-1), which says whether there was a page to go to. (As quick as it was made, and not as the page came to hear of it.) */
+export function onHeadSwipe(go) {
   let t0 = null;
   const inHead = (el) => el instanceof Element && !!el.closest('.top, #ctrl-bar, .fps-row') && !el.closest('.sig-pad, .custom-pop');
-  document.addEventListener('touchstart', (ev) => { t0 = ev.touches && ev.touches.length === 1 && inHead(ev.target) ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY, t: performance.now() } : null; }, { passive: true });
+  document.addEventListener('touchstart', (ev) => { t0 = ev.touches && ev.touches.length === 1 && inHead(ev.target) ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY, t: stampOf(ev) } : null; }, { passive: true });
   document.addEventListener('touchcancel', () => { t0 = null; }, { passive: true });
   document.addEventListener('touchend', (ev) => {
     const s = t0; t0 = null;
     if (!s || !ev.changedTouches || ev.changedTouches.length !== 1 || (ev.touches && ev.touches.length)) return;
     const dx = ev.changedTouches[0].clientX - s.x, dy = ev.changedTouches[0].clientY - s.y;
-    if (Math.abs(dx) < SWIPE.far || Math.abs(dy) > SWIPE.slope * Math.abs(dx) || performance.now() - s.t > SWIPE.ms) return;
+    if (Math.abs(dx) < SWIPE.far || Math.abs(dy) > SWIPE.slope * Math.abs(dx) || stampOf(ev) - s.t > SWIPE.ms) return;
     if (go(dx < 0 ? 1 : -1) && ev.cancelable) ev.preventDefault();
   }, { passive: false });
 }

@@ -36,6 +36,15 @@ test('a frame that asks for tiles is answered at once, with nothing opened and n
   assert.deepEqual([T.canPole(), p.n.contexts, p.n.links, p.n.draws, told > 1, T.counts().made], [true, 1, 2, 2, true, 2], 'and a picture at rest knows by the count that there is more to draw with');
 });
 
+// By that count a picture that stands is laid anew (src/draw-view.js, its key). Until Thu 31 Dec 2026 it went up with the first of the steps in which the program is made, and `ok` said so with the last, a turn or more later: a drawing that was laid in between
+// had its strokes one by one, and kept them so till something about it changed. On ∗632 in the projective chart its small copies far out had other light then than in every later picture.
+test('the count says that there is more to draw with in the very turn in which there is, for the tiles and for the pole\'s cell', async () => {
+  const p = page(), T = createTileGl(p.doc), seen = [], say = () => { const now = `${T.counts().made} of ${T.ok() === true}, ${T.canPole() === true}`; if (now !== seen.at(-1)) seen.push(now); };
+  say(); const turns = setInterval(say, 0), was = globalThis.setTimeout;
+  try { for (let i = 0; i < 400 && T.canPole() !== true; i++) { await new Promise((r) => was(r)); say(); } } finally { clearInterval(turns); }
+  assert.deepEqual(seen, ['0 of false, false', '1 of true, false', '2 of true, true']);
+});
+
 test('a drawing of many strokes has its tiles in the first picture that asks: the painter would lay every stroke into every copy until they are there', () => {
   const pts = (n) => Array.from({ length: 3 * n }, (_, i) => [0.01 * i, 0, 1][i % 3]), was = globalThis.document;
   const plan = (strokes) => {

@@ -6,7 +6,7 @@ import { stepped } from './stepped.mjs';
 // days that the marks lay out of sight (his note of Wed 23 Dec 2026, 12:51: "the generators disappear while I'm turning").
 
 /** A page read frame by frame (stepped.mjs) on which one hand goes one way twice: an event's own time, which a throw's speed is read from, is the page's too. */
-export const steppedForMarks = (hash, device) => stepped(hash, device, [() => { Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => window.__step.now() }); }]);
+export const steppedForMarks = stepped;
 
 /**
  * `hash`: the view, with no word of the marks. `hand`: 'turn', a throw and its glide; 'wheel', two fingers for 24 frames; 'play'.

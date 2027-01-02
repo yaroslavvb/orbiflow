@@ -2,12 +2,15 @@ import { pick as pickDevices } from '../../lib/devices.mjs';
 import {
   section, errors, ok, waitFrames, openBare, open, state, entryOf, openPrints, checkedPrint, rest, snap, diff, inked,
 } from '../harness.mjs';
+import { painterCame } from '../helpers/painter-came.mjs';
 
 section('the print is chosen from a list: weave, addresses, phone', async () => {
   const { ctx: lc, page: L } = await open({ viewport: { width: 1280, height: 900 } }, 'k=2345', true);
   {
     const BLUE = '#0072B2', ORANGE = '#D55E00', PURPLE = '#882E72', GRAY = '#56646f', AMBER = '#E69F00';
-    const go = async (h) => { await L.evaluate((h) => { location.hash = h; }, h); await L.waitForFunction(() => window.orbiflow.state().print === 'weave' && !window.orbiflow.state().moving && !!window.orbiflow.weave()); await waitFrames(L, 2); return L.evaluate(() => window.orbiflow.weave()); };
+    // (and its programs have painted it: until they are there the print's own canvas painter stands in, whose bands have other edges. Where that had made the first of the pictures below, it was 4.94 % of the pane off the last one, which is "as it was" once it is by the programs too, and else 0.00: it went
+    // by how soon the card was through, in some three runs of ten on every machine, until Thu 31 Dec 2026)
+    const go = async (h) => { await L.evaluate((h) => { location.hash = h; }, h); await L.waitForFunction(() => window.orbiflow.state().print === 'weave' && !window.orbiflow.state().moving && !!window.orbiflow.weave()); await rest(L); await painterCame(L); await waitFrames(L, 2); return L.evaluate(() => window.orbiflow.weave()); };
     let w = await go('k=3333&p=01a.a23&c=2.63392_0_1&print=weave');
     const shown = w ? w.classes.filter((c) => c.half > 0) : [], cols = new Set(shown.map((c) => c.color)), cutBand = shown.find((c) => c.cut !== undefined);
     ok(w && !w.loose && shown.length >= 3 && [BLUE, ORANGE, PURPLE].every((c) => cols.has(c)) && cols.size === 3 && cutBand && cutBand.color === BLUE, 'the weave of 3333: bands in three colours, one for each way of parting the four cone points two and two, and the band of the cut that parts P, Q from R, S is blue', `(${shown.length} classes: ${[...cols].join(' ')})`);

@@ -1,6 +1,7 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest, state, viewsKeyOf } from '../harness.mjs';
 import { pct } from '../helpers/pct.mjs';
+import { printsOn } from '../helpers/prints-on.mjs';
 import { stepped } from '../helpers/stepped.mjs';
 
 // ---- the geodesic strip, the view of a surface that is all funnel: ff, f×, f∗ and 22f (src/strip-chart.js; the units: test/strip-chart, strip-hand and strip-painters.test.js)
@@ -59,7 +60,7 @@ for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx']], ['ipa
   const err0 = errors.length, rows = [], told = [];
   for (const sig of sigs) {
     const { ctx, page } = await stepped(`k=${sig}&chart=geodesic&print=chain&marks=1&dec=0`, device), prints = await page.evaluate(async (full) => { if (full) { window.orbiflow.setFull(true); await window.__step.frames(30); } return window.orbiflow.state().prints; }, device === 'pixel-10');
-    for (const print of prints) {
+    for (const print of printsOn(sig, prints)) {
       const r = await page.evaluate(async (print) => {
         const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|fields|waves|draw/.test(print);
         // (the pinch of the print before still coasts as the zoom is set: it is set again once that has run out)
@@ -91,7 +92,6 @@ for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx']], ['ipa
         return out;
       }, print);
       const name = `${sig} in ${print} on the ${device}`;
-      if (print === 'pants' && r.print !== print) continue;                       // (no pair of pants is on a tube)
       if (r.chart !== 'geodesic' || r.print !== print || r.stands !== (device === 'pixel-10')) { rows.push(`${name}: it shows ${r.chart} in ${r.print}, ${r.stands ? 'upright' : 'level'}`); continue; }
       told.push({ name, ...r });
       if (Math.min(...r.stirs) < 0.25 * Math.max(...r.stirs) || !(r.stirs[1] > 0.02)) rows.push(`${name}: from one side to the other its light goes up and down by ${r.stirs.map(pct)}`);
@@ -102,8 +102,9 @@ for (const [device, sigs] of [['laptop', ['ff']], ['ipad-chrome', ['fx']], ['ipa
       }
       // (a print of lines along the strip is the same at every place of it, and is no witness of the half)
       if (!(r.whole.max <= 0.02 && (r.half > 0.03 || !/pebbles|commas|drops|scrolls|clocks/.test(print)))) rows.push(`${name}: slid by the length of its line the picture is ${pct(r.whole.max)} off itself at (${r.whole.x}, ${r.whole.y}), and by half of it ${pct(r.half)}`);
-      // (at the pane's very side a cell of a pinch is up to 8.8% off on the band too: what comes in there was in no picture before)
-      if (!(r.zoom.max <= 0.09)) rows.push(`${name}: in a pinch to 1.12 a cell changes by ${pct(r.zoom.max)} beyond the zoom, at (${r.zoom.x}, ${r.zoom.y}) and ${r.zoom.at}`);
+      // (as of a slide. Nine in a hundred were let pass until Thu 31 Dec 2026, for the last px at the pane's side, whose exposure has nothing to read beyond it: 8.8% off on the band too, and in the Scrolls 9.2 to 15.8 by the machine's own clock, so that this failed on most of them. Those are not
+      // measured any more, tools/lib/frames.mjs, beyond; all others change by 2.6 at the most)
+      if (!(r.zoom.max <= 0.04)) rows.push(`${name}: in a pinch to 1.12 a cell changes by ${pct(r.zoom.max)} beyond the zoom, at (${r.zoom.x}, ${r.zoom.y}) and ${r.zoom.at}`);
     }
     await ctx.close();
   }

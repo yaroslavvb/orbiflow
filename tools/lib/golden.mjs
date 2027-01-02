@@ -530,7 +530,8 @@ export const OWNED = Object.freeze(['time', 'card', 'workers', 'frame']);
  * `time` alone in 20, without `card` alone in 2, without `workers` or `frame` in none: tools/golden-frames.mjs).
  *   time     an event's time, and the document's timeline, are the page's clock. Left to the machine, the speed a
  *            hand lets go at (src/release.js, stampOf), a wheel's stream (src/pattern-gestures.js) and the pencil's
- *            strokes go by the machine's clock, and so does the Clocks' own time (src/clocks-view.js)
+ *            strokes go by the machine's clock, and so does the Clocks' own time (src/clocks-view.js). (An event's time
+ *            is the stepped clock's own since Thu 31 Dec 2026; the timeline is still owned here alone)
  *   card     the card answers at once: no program is ready "some frames later" (KHR_parallel_shader_compile), nothing
  *            is timed (EXT_disjoint_timer_query), and a picture read back is there when it is asked for (fenceSync)
  *   workers  a worker's answer is waited for, the page's clock standing while one is owed: the geometry's

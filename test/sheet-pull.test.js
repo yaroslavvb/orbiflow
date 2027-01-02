@@ -83,7 +83,7 @@ function rig(opts = {}, sheetH = 700) {
   const sheet = thing(sheetH), target = new globalThis.Element();
   let now = 0;
   const pull = attachPull(dlg, sheet, { clock: () => now, ...opts });
-  const fire = (type, x, y, n = 1) => { const t = { clientX: x, clientY: y }, ev = { target, touches: type === 'touchend' ? [] : Array(n).fill(t), changedTouches: [t], cancelable: true, prevented: 0, preventDefault() { this.prevented++; } }; for (const fn of on[type] || []) fn(ev); return ev; };
+  const fire = (type, x, y, n = 1, timeStamp = 0) => { const t = { clientX: x, clientY: y }, ev = { target, timeStamp, touches: type === 'touchend' ? [] : Array(n).fill(t), changedTouches: [t], cancelable: true, prevented: 0, preventDefault() { this.prevented++; } }; for (const fn of on[type] || []) fn(ev); return ev; };
   // a finger: down at (200, 300), then to dy in steps 30 ms apart, slowly enough to be no flick
   const drag = (dy, lift = true) => { now += 1000; fire('touchstart', 200, 300); for (let k = 1; k <= 10; k++) { now += 60; fire('touchmove', 200, 300 + (dy * k) / 10); } if (lift) { now += 400; fire('touchend', 200, 300 + dy); } };
   return { pull, sheet, fire, drag, tick: (ms) => { now += ms; } };
@@ -209,4 +209,18 @@ test('the page is handed the finger\'s pace down as it let go: of a finger that 
   r.tick(500); r.drag(200);
   assert.equal(seen.length, 2);
   assert.deepEqual(seen[1], [190, 0]);
+});
+
+// (each touch says when it was made. By when the page came to hear of them, until Fri 1 Jan 2027, 60 px in 80 ms that it heard of after half a second were a slow pull, which comes back; and a slow pull of which it heard all at once was a flick)
+test('a page that was busy hears of a pull late, and takes the one that was made: a flick goes, and a slow pull of the same length comes back', () => {
+  const real = performance.now.bind(performance); let away = 0;
+  Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: () => real() + away });
+  const of = (ms, late) => {
+    const r = rig({ clock: undefined, hand: () => true }), at = (type, y, t) => r.fire(type, 200, y, 1, t);
+    at('touchstart', 300, 1000);
+    for (let k = 1; k <= 4; k++) { away += late / 4; at('touchmove', 300 + 15 * k, 1000 + (ms * k) / 4); }
+    at('touchend', 360, 1000 + ms);
+    return r.pull.state().handed;
+  };
+  try { assert.deepEqual([of(80, 0), of(80, 500), of(900, 900), of(900, 0)], [1, 1, 0, 0]); } finally { delete performance.now; }
 });

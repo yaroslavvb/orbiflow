@@ -613,3 +613,38 @@ test('a swipe back whose events still come as the push comes to rest is a step a
     h.cleanup();
   }
 });
+
+// Until Thu 31 Dec 2026 a finger's swipe and a mouse's, and the two fingers' up and down, were timed by when the page came to hear of them, and of those across the tail alone by the events' own times: on a page that was busy meanwhile a quick swipe was
+// a slow one, which does nothing, and one swipe down the pad was two, of which the second put the sheet away. Seen first as a check that failed now and then on every machine.
+test('a page that is busy hears of a swipe late, and takes the one that was made: a finger\'s across and up, a mouse\'s, two fingers\' across in small steps, and two fingers\' down a pad, which is one swipe however long the page was away in the middle of it', async () => {
+  const real = performance.now.bind(performance), h = makeHarness({ width: 600, height: 400, scrollHeight: 400 });
+  let away = 0, t = 1000;
+  Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: () => real() + away });
+  const finger = (x, y) => ({ clientX: x, clientY: y }), says = () => [h.famous.isOpen(), h.famous.state().level, h.famous.state().cat].join(' ');
+  /** From one place to the other in 100 ms, and 100 more there; the page hears of the way 900 ms late. */
+  const touch = (from, to) => {
+    h.board.dispatch('touchstart', { touches: [finger(...from)], timeStamp: t });
+    for (let i = 1; i <= 6; i++) h.board.dispatch('touchmove', { touches: [finger(from[0] + (to[0] - from[0]) * i / 6, from[1] + (to[1] - from[1]) * i / 6)], cancelable: true, timeStamp: t + 16 * i });
+    away += 900; h.board.dispatch('touchend', { touches: [], changedTouches: [finger(...to)], timeStamp: t += 200 }); t += 1000;
+  };
+  try {
+    h.famous.open(); h.famous.go('rosettes');
+    touch([300, 200], [230, 204]); assert.equal(says(), 'true 1 friezes', 'a finger\'s swipe across a bag, 70 px in 200 ms'); await wait(60);
+    const mouse = { pointerType: 'mouse', isPrimary: true, button: 0, pointerId: 1, clientY: 200 };
+    h.board.dispatch('pointerdown', { ...mouse, clientX: 230, timeStamp: t }); h.board.dispatch('pointermove', { ...mouse, clientX: 300, timeStamp: t + 90 });
+    away += 900; h.board.dispatch('pointerup', { ...mouse, clientX: 300, timeStamp: t += 200 }); assert.equal(says(), 'true 1 rosettes', 'and a mouse\'s back'); t += 1000; await wait(60);
+    // (steps of 10 px, 80 in all: too short to be a step by how far it came, and too gentle to be one by its pace at any moment, so it goes by how long it took, once its stream has ended. Then the same by a hand that took a second over it, which the board follows, and comes back from)
+    const across = (dx, ms) => h.board.dispatch('wheel', { deltaX: dx, deltaY: 0, deltaMode: 0, cancelable: true, timeStamp: t += ms });
+    for (let i = 0; i < 8; i++) { if (i === 4) away += 900; across(10, 16); } await wait(WHEEL.endMs + 260); assert.equal(says(), 'true 1 friezes', 'two fingers\' across in 128 ms, of which the page was away for 900'); t += 1000;
+    for (let i = 0; i < 8; i++) across(-10, 125); await wait(WHEEL.endMs + 260); assert.equal(says(), 'true 1 friezes', 'and across in a second, which the page heard of at once: no swipe'); t += 1000;
+    for (let i = 0; i < 8; i++) across(-10, 16); await wait(WHEEL.endMs + 260); assert.equal(says(), 'true 1 rosettes', 'and back'); t += 1000;
+    const pad = (dy, ms) => h.board.dispatch('wheel', { deltaX: 0, deltaY: dy, deltaMode: 0, cancelable: true, timeStamp: t += ms });
+    // (24 px, and the page is away for 200 ms: the rest of the swipe, 16 ms after that by its own times, and its tail)
+    pad(-12, 16); pad(-12, 16); away += 200; pad(-12, 16); pad(-12, 16); assert.equal(says(), 'true 0 ', 'two fingers down the pad, 48 px in 64 ms: from the bag to the kinds');
+    for (const dy of [-12, -10, -8, -6, -5, -4, -3, -2, -1, -1]) { away += 40; pad(dy, 16); } assert.equal(says(), 'true 0 ', 'and its tail is no second swipe, which would put the sheet away'); t += 1000; await wait(60);
+    touch([300, 300], [302, 200]); assert.equal(says(), 'true 1 rosettes', 'a finger\'s swipe up on the kinds, 100 px in 200 ms: down into the bag that one came up from');
+    // (and one that was slow is slow however soon the page hears of it: over the 700 ms that a swipe has)
+    await wait(60); h.board.dispatch('touchstart', { touches: [finger(300, 200)], timeStamp: t }); h.board.dispatch('touchmove', { touches: [finger(225, 200)], cancelable: true, timeStamp: t + 300 }); h.board.dispatch('touchend', { touches: [], changedTouches: [finger(225, 200)], timeStamp: t + 900 });
+    assert.equal(says(), 'true 1 rosettes', '75 px in 900 ms are no swipe');
+  } finally { delete performance.now; h.cleanup(); }
+});

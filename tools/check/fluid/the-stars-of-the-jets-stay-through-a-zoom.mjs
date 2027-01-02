@@ -10,19 +10,21 @@ const pct = (x) => `${(100 * x).toFixed(1)} %`, JETS = '&print=jets&marks=0&dec=
 //   - and how much of a pixel's light is the average of the ink's own, the brighter of the two where the ink is thin. A coarser grid had less of it, from that picture on.
 section('as a zoom of the Jets comes home and their ink goes back to its smaller grid, the picture in which it does is as bright as the one before it', async () => {
   const err0 = errors.length, rows = [];
-  // (a window of his in which the disc rests on the smaller grid, opened under a zoom, where it has the larger one)
-  const { ctx, page } = await stepped(`k=3333${JETS}&z=2.4`, 'laptop-frame-wide');
-  try {
-    await page.evaluate(fluidLight);
-    for (const [name, sig] of [['3333', '3333'], ['∗237', '*237'], ['∗642', '*642']]) rows.push({ name, ...await page.evaluate(async (address) => {
-      const S = window.__step, o = window.orbiflow, F = window.__fluid, seen = [], note = async (act = null) => { await S.frame(act); seen.push({ light: F.light(), grid: o.fluid().dyeRes }); };
-      if (!window.location.hash.startsWith(`#${address}&`)) await F.go(`${address}&z=2.4`);
-      for (let i = 0; i < 60 && o.state().zoom > 1.02; i++) await S.frame(() => F.turn(5));
-      for (let i = 0; i < 80; i++) await note();
-      const at = seen.map((s, i) => i).filter((i) => i && seen[i].grid !== seen[i - 1].grid);
-      return { grids: at.map((i) => `${seen[i - 1].grid} to ${seen[i].grid}`), by: at.map((i) => seen[i].light / seen[i - 1].light - 1), next: at.map((i) => seen[i + 1].light / seen[i].light - 1) };
-    }, `k=${sig}${JETS}`) });
-  } finally { await ctx.close(); }
+  // (a window of his in which the disc rests on the smaller grid, opened under a zoom, where it has the larger one. Each on a page of its own: of a surface that comes after another the program that brings the ink to a larger grid may still be in the making as it is
+  // drawn first, and once the zoom's window lies over it the ink stays on the smaller one. Then nothing changes at home, and nothing is asked here: so it was with ∗237 on both Apple cards until Thu 31 Dec 2026, and on no other)
+  for (const [name, sig] of [['3333', '3333'], ['∗237', '*237'], ['∗642', '*642']]) {
+    const { ctx, page } = await stepped(`k=${sig}${JETS}&z=2.4`, 'laptop-frame-wide');
+    try {
+      await page.evaluate(fluidLight);
+      rows.push({ name, ...await page.evaluate(async () => {
+        const S = window.__step, o = window.orbiflow, F = window.__fluid, seen = [], note = async (act = null) => { await S.frame(act); seen.push({ light: F.light(), grid: o.fluid().dyeRes }); };
+        for (let i = 0; i < 60 && o.state().zoom > 1.02; i++) await S.frame(() => F.turn(5));
+        for (let i = 0; i < 80; i++) await note();
+        const at = seen.map((s, i) => i).filter((i) => i && seen[i].grid !== seen[i - 1].grid);
+        return { grids: at.map((i) => `${seen[i - 1].grid} to ${seen[i].grid}`), by: at.map((i) => seen[i].light / seen[i - 1].light - 1), next: at.map((i) => seen[i + 1].light / seen[i].light - 1) };
+      }) });
+    } finally { await ctx.close(); }
+  }
   const say = (r) => `${r.name}: ${r.grids.map((g, i) => `${g}, ${pct(r.by[i])}, and the next ${pct(r.next[i])}`).join('; ') || 'one grid'}`;
   // (3333 rests on the larger grid in this window since the same day, for the ink goes by what the view shows: it has one all the way. The two of small tiles go from the one to the other)
   ok(rows.length === 3 && rows.every((r) => (r.name === '3333' ? ['', '1024 to 512'] : ['1024 to 512']).includes(r.grids.join())), 'the ink goes to a coarser grid as the zoom comes home, where it rests on one', rows.map(say).join(' | '));

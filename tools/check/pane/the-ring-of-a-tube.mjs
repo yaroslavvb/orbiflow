@@ -2,6 +2,7 @@ import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, waitFrames, openBare, rest, state, viewsKeyOf } from '../harness.mjs';
 import { inkAt } from '../helpers/drawing-seen.mjs';
 import { pct } from '../helpers/pct.mjs';
+import { printsOn } from '../helpers/prints-on.mjs';
 import { stepped } from '../helpers/stepped.mjs';
 
 // ---- the conformal ring of a surface that is all funnel, ff, f×, f∗ and 22f: its band wound round, eight repeats (src/ring-chart.js; the units: test/tube-ring*.test.js)
@@ -48,7 +49,7 @@ section(`${NOTE}: it is the last in the list under the picture of these four sur
 // (a hand turns the picture about the ring's middle, all of it by one angle: from frame to frame nothing changes but that. What a frame has beyond the turn is the painter's own, a copy that comes or goes, a line that jumps, a seam where the ring closes)
 for (const [device, sig] of [['laptop', 'ff'], ['ipad-chrome', 'fx'], ['ipad-chrome', '22f'], ['pixel-10', 'f*']]) section(`${NOTE}, ${sig} on the ${device}: every print goes all the way round, eight times the same with no seam; a finger turns the picture by the angle that it goes round the middle, and nothing else changes as it goes, stops and lets go; a pull straight out does nothing`, async () => {
   const err0 = errors.length, rows = [], told = [], { ctx, page } = await stepped(`k=${sig}&chart=ring&print=chain&marks=1&dec=0`, device), prints = await page.evaluate(() => window.orbiflow.state().prints);
-  for (const print of prints) {
+  for (const print of printsOn(sig, prints)) {
     const r = await page.evaluate(async (print) => {
       const S = window.__step, K = window.__ink, fn = window.orbiflow, flows = /jets|fluid|fields|waves|draw/.test(print);
       fn.setPrint(print); for (let k = 0; k < 2; k++) { fn.setZoom(1, true); await S.frames(24); } document.getElementById('reset2').click(); await S.breathe(); await S.frames(flows ? 320 : 50); await S.breathe(); if (print === 'clocks') { fn.clocks(1.5); await S.frames(10); }
@@ -81,7 +82,6 @@ for (const [device, sig] of [['laptop', 'ff'], ['ipad-chrome', 'fx'], ['ipad-chr
       return out;
     }, print);
     const name = `${sig} in ${print} on the ${device}`;
-    if (print === 'pants' && r.print !== print) continue;                       // (no pair of pants is on a tube)
     if (r.chart !== 'ring' || r.print !== print || r.repeats !== 8) { rows.push(`${name}: it shows ${r.chart} in ${r.print}, ${r.repeats} repeats round`); continue; }
     told.push({ name, ...r });
     if (Math.min(...r.stirs) < 0.25 * Math.max(...r.stirs) || !(r.stirs[1] > 0.02)) rows.push(`${name}: over the eighths of the ring its light goes up and down by ${r.stirs.map(pct)}`);

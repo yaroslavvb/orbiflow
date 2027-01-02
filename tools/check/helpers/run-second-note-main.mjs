@@ -1,5 +1,6 @@
-import { ok, waitFrames, settled, open, state, snap, diff, inked } from '../harness.mjs';
+import { ok, waitFrames, settled, open, state, snap, diff, inked, rest } from '../harness.mjs';
 import { HY } from './hy.mjs';
+import { painterCame } from './painter-came.mjs';
 import { secondNoteHelpers } from './second-note-helpers.mjs';
 
 export async function runSecondNoteMain(mode) {
@@ -9,14 +10,16 @@ export async function runSecondNoteMain(mode) {
   const g = await D.evaluate(() => { const r = document.querySelector('.stage-disc').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, R: Math.max(10, (0.94 * Math.min(r.width, r.height)) / 2) }; });
   const px = (z) => [g.cx + g.R * z[0], g.cy - g.R * z[1]];
   const start = await conesOf(D, 2.4);
-  await snap(D, 'drift0');
+  // (once the print's own programs have painted it, here and at the end: a picture of the canvas painter's, which stands in until then, was 5.06 % of the pixels off the one at the end, and by chance on every machine. Until Thu 31 Dec 2026)
+  const own = async () => { await rest(D); await painterCame(D); await waitFrames(D, 2); };
+  await own(); await snap(D, 'drift0');
   // a stroke round a circle of 0.75 of the disc's radius about its middle, twice, never let go: 4 across, and
   // the first cure began afresh at 2.6
   { const N = 60, at = (i) => [0.75 * Math.cos((2 * Math.PI * i) / N), 0.75 * Math.sin((2 * Math.PI * i) / N)];
     await D.mouse.move(...px(at(0))); await D.mouse.down();
     let half = 0;
     for (let i = 1; i <= 2 * N; i++) { await D.mouse.move(...px(at(i))); await frame2(D); if (i === N / 2) half = await offFrom(D, start); }
-    await D.waitForTimeout(200); await D.mouse.up(); await settled(D);
+    await D.waitForTimeout(200); await D.mouse.up(); await settled(D); await own();
     await snap(D, 'drift1');
     const off = await offFrom(D, start), dp = await diff(D, 'drift0', 'drift1');
     ok(start.length >= 6 && half > 1 && off < 1e-4 && dp < 0.01 && (await state(D)).sel.length === 0, `${name}, on the state he sent: a stroke twice round a circle across the disc (0.75 of its radius), and the pattern is back where it was, not turned`, `(half-way it was ${half.toFixed(2)} off; at the end ${off.toExponential(1)}, ${(dp * 100).toFixed(2)} % of the pixels differ)`);
@@ -101,9 +104,11 @@ export async function runSecondNoteMain(mode) {
     ok((await offFrom(D, home0)) < 1e-6, `${name}: and Centre brings the opening picture back from there`);
   } else {
     // in the chainmail a mouse drag let go while moving runs on with inertia; rested before release, it stops strictly
-    await D.mouse.move(g.cx - 60, g.cy + 10); await D.mouse.down();
-    for (let i = 1; i <= 8; i++) { await D.mouse.move(g.cx - 60 + 14 * i, g.cy + 10 - 3 * i); await D.waitForTimeout(12); }
-    await D.mouse.up(); await frame2(D);
+    // (each event says when the hand made it, 16 ms after the one before: by when a busy browser handed them over the hand had stopped before it let go, and nothing ran on. Once in three runs on a busy mini, Fri 1 Jan 2027)
+    const cdp = await D.context().newCDPSession(D), t0 = Date.now(), hand = (type, i, ms = 16 * i) => cdp.send('Input.dispatchMouseEvent', { type, x: g.cx - 60 + 14 * i, y: g.cy + 10 - 3 * i, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, timestamp: (t0 + ms) / 1000 });
+    await D.mouse.move(g.cx - 60, g.cy + 10); await hand('mousePressed', 0);
+    for (let i = 1; i <= 8; i++) { await hand('mouseMoved', i); await D.waitForTimeout(12); }
+    await hand('mouseReleased', 8, 16 * 9); await frame2(D);
     const going = (await state(D)).moving;
     const atUp = await D.evaluate(() => window.orbiflow.place());
     await settled(D);

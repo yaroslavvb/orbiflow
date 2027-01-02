@@ -1,5 +1,13 @@
+import { APPLE_MAX_RE } from '../../../src/device-profile.js';
+
 // ---- The Jets under a time reversal ("Time + Color"; src/fluid-turn-gl.js), as the sections that read them open a view and wait until it is
 // solved: the flow comes round, and the film of it, by which half of the jets catch what the others blow, is whole and in the wind.
+
+/**
+ * Is the page on one of Apple's largest cards, as his laptop's M5 Max is? The film is as fine there as it can ever be shown, from its first picture on, however near he looks (src/plan-film.js, filmAlways, since Mon 28 Dec 2026), and holds up to four times the memory
+ * that it takes where it goes by the view: such a Mac shares 36 GB and more between its card and all else.
+ */
+export const isVast = (page) => page.evaluate(() => window.orbiflow.perf.tier().renderer).then((name) => APPLE_MAX_RE.test(name));
 
 /** What the page says of the film, of its part in the wind, of the solve and of the jets. */
 export const filmOf = (page) => page.evaluate(() => {
@@ -31,9 +39,13 @@ export async function solvedFilm(page, patience = 120000) {
   return false;
 }
 
-/** The same for a stopped print, all of the solve's steps at once: with the page's own few to a frame a busy machine takes minutes over each view. */
+/**
+ * The same for a stopped print, all of the solve's steps at once: with the page's own few to a frame a busy machine takes minutes over each view. Once a first picture has been drawn: by that the film knows how fine it is to be. Solved before any frame has asked it is
+ * as fine as its class may have it (src/fluid-turn-gl.js, sidesOf), 315 MB for 22 on a strong desk where the page has 149, and so it was in one run of two on a busy machine on Fri 1 Jan 2027.
+ */
 export async function solvedAtOnce(page) {
   if (!(await jetsUp(page))) return false;
+  await page.waitForFunction(() => window.orbiflow.jets().clock > 0, null, { timeout: 90000 }).catch(() => null);
   await page.evaluate(() => { const f = window.orbiflow; if (f.jetsTurn().wanted) { f.jetsTurn({ solve: true }); f.shot(); } });
   if (!(await solvedFilm(page))) return false;
   // (and until what a motion is drawn with is there, the flow standing meanwhile: the page brings it by itself after sixty pictures, src/fluid-gl-compile.js, bringOwed, and in the middle of a measure the picture would be drawn another way from there on)
