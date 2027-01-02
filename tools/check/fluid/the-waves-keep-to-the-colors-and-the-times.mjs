@@ -2,7 +2,7 @@ import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, errors, openBare, pickPrint, state } from '../harness.mjs';
 import { carriedTo, onTurnsRow } from '../helpers/turn-law.mjs';
 import { EQUATION_IDS } from '../../../src/fields.js';
-import { tcImages, tcParse } from '../../../src/tc-store.js';
+import { tcParse } from '../../../src/tc-store.js';
 import { tcInk } from '../../../src/ink-palette.js';
 
 // His ask, typed Wed 30 Dec 2026, about 21:30: "implement another layer … with some extra choices of layers using other differential equations. Differential equations that obey the color and time symmetries".
@@ -24,7 +24,7 @@ async function lawOn(page, which) {
   for (let y = 24; y < box.height - 24; y += 6) for (let x = 24; x < box.width - 24; x += 6) pts.push([x, y]);
   const asked = await onTurnsRow(page, async (card, gi) => ({ card, gi, to: await carriedTo(page, pts, 40), text: await page.evaluate(() => window.orbiflow.tc().text) }), which);
   if (!asked?.to) return null;
-  const { card, gi, to, text } = asked, gen = card.gens[gi], law = tcParse(text), swaps = law && law.n === 2 && tcImages(law, card.gens.length)[gi].p[0] === 1;
+  const { card, gi, to, text } = asked, gen = card.gens[gi], law = tcParse(text), swaps = law && law.n === 2 && gen.col === 1;
   return readLaw(page, { pts, to, tau: gen.time / card.m, back: !!gen.back, inks: swaps ? [tcInk(2, 0).a, tcInk(2, 1).a] : null });
 }
 /** What a beat does by itself ("Coupled"): a place shows what it showed a beat ago, in the other color. */
@@ -71,6 +71,8 @@ section('the Waves (his ask of Wed 30 Dec 2026, "differential equations that obe
     for (const [what, hash, which] of [
       ['a sixth of a turn that costs half the period', 'k=632&tc=t2.1.0', (g) => g.time > 0 && !g.back],
       ['a mirror that turns time round', 'k=*442&tc=t2.r0.r0.r0', (g) => g.back],
+      // (his 4∗2, of Thu 31 Dec 2026, 21:00: what the turn by a quarter makes of the translations that the card lists since)
+      eq === 'crystal' ? ['a translation of 4∗2 that costs half the period', 'k=4*2&tc=t4.0.1', (g) => g.what === 'translation' && g.time === 2] : ['a translation that changes the two colors', 'k=442&tc=c2.1.0', (g) => g.what === 'translation' && g.col === 1],
       // (and a beat that moves the two colors on, by itself and over mirrors that change them too, where the one field has two sides: his word of Thu 31 Dec 2026, "also add the coupled tab")
       ...(eq === 'crystal' ? [] : [['a mirror that changes the two colors', 'k=*442&tc=c2.1.1.1', () => true], ['a beat that changes the two colors', 'k=632&tc=g0.1_c2', 'beat'], ['a beat that does, over mirrors that do', 'k=*442&tc=g0.1_c2.1.1.1', 'beat']]),
     ]) {

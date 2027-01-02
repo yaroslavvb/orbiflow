@@ -187,6 +187,7 @@ export const FILES = [
   'ui/the-key-of-time-color-stands-in-the-bar-at-the-left-of-the.mjs',
   'ui/a-stopped-picture-takes-an-offset-at-once-and-stands-still.mjs',
   'ui/a-generator-under-the-pointer-is-lit-with-every-copy-of-it.mjs',
+  'ui/the-translations-stand-under-the-generators.mjs',
   'fluid/under-colours-alone-a-stroke-of-the-pencil-is-laid-once-with.mjs',
   'scrolls/the-scrolls-take-the-colours-of-time-color-and-no-time.mjs',
   'scrolls/plane-shutter-preserves-tc-colors-at-edges.mjs',

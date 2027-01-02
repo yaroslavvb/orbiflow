@@ -46,7 +46,8 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   const cardOpen = async (pg) => { await pg.evaluate(() => window.orbiflow.tcCard('time')); await pg.waitForSelector('#tc-pop .tc-gen'); await waitFrames(pg, 8); };
   /** The key of a generator's way: on (0) or back (1). */
   const wayKey = (gen, back) => `.tc-dir[data-gen="${gen}"][data-val="${back}"]`;
-  const onSwitch = (c) => c.dirs.map((d) => (d.on === d.fore.on ? '?' : d.gray ? 'x' : d.on ? 'B' : 'F')).join('');
+  // (of the set's own generators: what the translations of a flat surface have follows from these, n-1231-210050)
+  const onSwitch = (c) => c.dirs.slice(0, c.rev.length).map((d) => (d.on === d.fore.on ? '?' : d.gray ? 'x' : d.on ? 'B' : 'F')).join('');
   const until = (pg, f, arg) => pg.waitForFunction(f, arg, { timeout: 8000 }).catch(() => null);
   const shut = async (ctx) => { await ctx.close(); };
 
