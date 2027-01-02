@@ -406,15 +406,24 @@ function funnelView(st, geo, V) {
   return null;
 }
 
+/**
+ * Does the pattern open on the middle of all of its pairs of pants? (The line of a surface with a funnel is looked for about the pair that it stands on; and where a mirror has corners some pairs are its thin collar, and the middle of
+ * them all is none of the surface's)
+ */
+export const opensAmid = (st) => !st.elementary && !st.orders.length && !funnelled(st) && !st.corners?.length && st.pants.length > 1;
+/**
+ * How the pattern stands as its surface opens: on the place that he has asked for; else about the middle of its cone points. And where there are none, about the middle of all the pairs of pants, as their front hexagons lie side by side:
+ * that is the middle of the tile which Unfold lays flat, and the picture is as symmetric about it as the surface is. (His words of Fri 1 Jan 2027, 14:07, on oo: "I kind of like the ending position where things are symmetrical so the
+ * black line, the equator, ends up directly in the center". Until then oo and ooo stood on the middle of their first pair, a point with no symmetry)
+ */
 export function centreView(st) {
   st.view = I3.slice();
   if (st.elementary) return st;
   const geo = geometry(st);
   const up = halfTurnView(st, geo) || kaleidoscopeView(st, geo);
   if (up) { st.view = up; return st; }
-  const c = [0, 0, 0];
-  for (let f = 0; f < st.orders.length; f++) { const p = conePoint(geo, f); c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; }
-  if (!st.orders.length) { const p = apply(geo.M[st.root], geo.hex[st.root].centre); c[0] = p[0]; c[1] = p[1]; c[2] = p[2]; }
+  const c = [0, 0, 0], about = st.orders.length ? st.orders.map((_, f) => conePoint(geo, f)) : (opensAmid(st) ? [...st.pants.keys()] : [st.root]).map((y) => apply(geo.M[y], geo.hex[y].centre));
+  for (const p of about) for (let k = 0; k < 3; k++) c[k] += p[k];
   st.view = toOrigin(unitPt(c));
   const onLine = funnelView(st, geo, st.view);
   if (onLine) st.view = onLine;

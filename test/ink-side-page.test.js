@@ -43,7 +43,8 @@ test('the page opens on the side that the ink is on, goes round to it as such a 
   const [, first] = await walk('k=oo&print=chain&tab=surface', act("o.setPrint('clocks')")), sets = first.eyes.findIndex(([az]) => !near(az, HOME, 0.5));
   assert.ok(near(first.at, OO) && sets >= 8 && sets < 45, `the chainmail goes over the Swirls first, and the figure sets out after ${sets} pictures`);
   const [draws] = await walk('k=oo&print=draw&tab=surface'), [bare] = await walk('k=oo&print=chain&tab=surface');
-  assert.ok(near(draws.at, 116.5, 4) && near(bare.at, HOME), `with a first drawing from ${draws.at}, and in the chainmail from ${bare.at}`);
+  // (a first drawing stands on the middle of the tile, which is the middle of the back)
+  assert.ok(near(draws.at, -139.3, 4) && near(bare.at, HOME), `with a first drawing from ${draws.at}, and in the chainmail from ${bare.at}`);
 });
 
 test('a link that is opened in a page which stands on another side, the tabs, and the scissors beside the Pattern: a figure that no hand has turned is never left with its ink out of sight', async () => {

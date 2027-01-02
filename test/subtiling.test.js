@@ -17,7 +17,7 @@ import { PANTS_INK } from '../src/pants-look.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { parseSignature, classifySignature } from '../src/signature.js';
 import { EUCLID_WALLPAPERS, EUCLID_FRIEZES } from '../src/euclid-rosette.js';
-import { apply, inv, det, mul, mcross, unitLn, reflect, dist } from '../src/hyp.js';
+import { apply, inv, det, mul, mcross, unitLn, reflect, dist, unitPt } from '../src/hyp.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
 
 // ---- the painters, in small: where each entry is laid, and what colour is over a point
@@ -349,11 +349,11 @@ test('a mirrored still equals itself: a point and its image in any line of the l
 test('the fan: two flags that share a line of the fan are light and deep, and so are a flag and its image in a seam', () => {
   for (const sig of ['3333', 'oo', '2345', '*2345']) {
     const m = makeModel(sig), lay = laid(m, 1.6, 5);
-    // (a thin line of the fan, in the tile nearest the middle: a point just to one side of its middle, and just to the other)
+    // (a thin line of the fan, in the tile nearest the middle: a point just to one side of it by its middle, where another line may cross it, and just to the other)
     const near = lay.copies.slice().sort((a, b) => a.T[8] - b.T[8])[0], thin = near.strands.filter((s) => s.look === 'edge');
     assert.ok(thin.length >= 8, `${sig}: ${thin.length} lines of the fan in a tile`);
     for (const s of thin) {
-      const a = apply(near.T, s[0]), b = apply(near.T, s[s.length - 1]), mid = apply(near.T, s[s.length >> 1]), n = unitLn(mcross(a, b));
+      const a = apply(near.T, s[0]), b = apply(near.T, s[s.length - 1]), [p, q] = [0, 1].map((k) => apply(near.T, s[Math.min(s.length - 1, (s.length >> 1) + k)])), mid = unitPt(p.map((v, k) => 0.7 * v + 0.3 * q[k])), n = unitLn(mcross(a, b));
       const step = (e) => { const p = [mid[0] + e * n[0], mid[1] + e * n[1], mid[2] + e * n[2]], k = Math.sqrt(p[2] * p[2] - p[0] * p[0] - p[1] * p[1]); return [p[0] / k, p[1] / k, p[2] / k]; };
       const left = lay.at(step(0.004)), right = lay.at(step(-0.004));
       assert.ok(left.length === 1 && right.length === 1, `${sig}: one fill on each side of a line of the fan`);

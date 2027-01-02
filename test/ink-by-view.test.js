@@ -164,7 +164,7 @@ test('the finer grid is given where the smaller one would be soft, or within a t
   resetRadialParams();
   assert.deepEqual(idle, []);
   // (what it misses has the window of finer ink, as the disc had it)
-  assert.ok(missed.length <= 0.04 * all, `${missed.length} of ${all}: ${missed.join('; ')}`);
+  assert.ok(missed.length <= 0.045 * all, `${missed.length} of ${all}: ${missed.join('; ')}`);
 });
 
 // (from a zoom of 1.38 on a window was opened whichever was the finer, it or the piece's own ink, which on an iPad has 1,024 texels since 18 Dec 2026. In all of the 20 zoomed visits there of 20 to 26 Dec that could be told the

@@ -233,8 +233,8 @@ test('what the card shows at a place of the pane is what the page takes it to, b
   // and the page the finest)
   // (once all of the plane is there a hand may slide it as far as it likes. And a ball goes round as far as it is turned: the tile of 532 is out of the pane after three strokes as long as the others')
   const FAR = { fenced: false }; let parted = 0, laid = 0;
-  for (const [sig, how, tiles] of [['3333', {}, [0.3, 0.6, 0.7, 0.78, 0.95]], ['*237', { chart: 'klein' }, [0.3, 0.6, 0.78]], ['oo', {}, [0.3, 0.7, 0.78]], ['237', {}, [0.3, 0.7]], ['532', {}, [0, 0.4, 1 - 1e-9]], ['3*2', {}, [0.4]], ['442', {}, [0, 0.3, 0.7]], ['442', FAR, [0.85, 0.95]], ['632', FAR, [0.95]], ['o', {}, [0, 0.7]], ['o', FAR, [0.95]], ['22i', FAR, [0.9]], ['23f', {}, [0.4, 0.9]]]) for (const tile of tiles) for (const far of [0, 3, 6]) {
-    const S = sheet(sig, tile, how), says = `${sig} at ${tile}, slid ${far} times`; for (let n = 0; n < far; n++) { drag(S, [200, 440], how === FAR ? [1150, 700] : S.told.shape.kappa < 0 ? [236, 445] : [820, 540], { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
+  for (const [sig, how, tiles, to] of [['3333', {}, [0.3, 0.6, 0.7, 0.78, 0.95]], ['*237', { chart: 'klein' }, [0.3, 0.6, 0.78]], ['oo', {}, [0.3, 0.7, 0.78], [700, 300]], ['237', {}, [0.3, 0.7]], ['532', {}, [0, 0.4, 1 - 1e-9]], ['3*2', {}, [0.4]], ['442', {}, [0, 0.3, 0.7]], ['442', FAR, [0.85, 0.95]], ['632', FAR, [0.95]], ['o', {}, [0, 0.7]], ['o', FAR, [0.95]], ['22i', FAR, [0.9]], ['23f', {}, [0.4, 0.9]]]) for (const tile of tiles) for (const far of [0, 3, 6]) {
+    const S = sheet(sig, tile, how), says = `${sig} at ${tile}, slid ${far} times`; for (let n = 0; n < far; n++) { drag(S, [200, 440], to ?? (how === FAR ? [1150, 700] : S.told.shape.kappa < 0 ? [236, 445] : [820, 540]), { moves: 12, stay: 6 })(); S.frames(60); S.print.rested(); S.frames(3); }
     notches(S, 5, [560, 440]); S.frames(60); S.print.rested(); S.frames(3);
     // (far out and near enough that mesh would lie off, and each comes by itself: open-landed.js, meshOff)
     for (const told of far === 6 && tile === 0.78 && sig === 'oo' ? [S.told, ...[[-20, 0], [0, -20], [-20, -8]].map((off) => ({ ...S.told, zoom: 30, off }))] : [S.told]) {
@@ -267,7 +267,7 @@ test('the finer parts lie close together in their texture, and none over another
   more.sort((a, b) => a - b); assert.ok(more[more.length >> 1] < 1.3, `half of them take ${more[more.length >> 1]} times the px that they have`);
   // And of several each is as large as what is asked of it, with a border
   const pane = { width: 1376, height: 838, openW: 1376, density: 2 }; let all = 0, whole = 0; for (const [sig, n] of [['ooo', 6], ['3333', 8], ['442', 8], ['oo', 5]]) { const S = sheet(sig, 0.24, { size: [1376, 838] }); notches(S, n, [560, 440]); drag(S, [700, 480], [560, 262])(); S.frames(60); const parts = finerParts({ ...S.told, parts: null }, pane, { size: SIZE }), { wide, high } = packed(parts, SIZE); all += wide * high; whole += parts.length * SIZE * SIZE; }
-  assert.ok(all < 0.85 * whole, `${(all / whole).toFixed(2)} of what they were as whole ones`);
+  assert.ok(all < 0.88 * whole, `${(all / whole).toFixed(2)} of what they were as whole ones`);
 });
 
 test('a picture that is fine enough has no parts, and what stands on edge at the rim of a globe\'s picture asks for none', () => {

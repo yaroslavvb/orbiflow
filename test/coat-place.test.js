@@ -6,7 +6,7 @@
 // How sharp it is is told here by the page's own meter (src/fidelity-printed.js), which knows nothing of how the place was sought.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cutsOf, makeModel, parseSignature, setLen, shift } from '../src/model.js';
+import { cutsOf, makeModel, parseSignature, refreshView, setLen, shift } from '../src/model.js';
 import { I3, apply, inv, matDiff, mul, toOrigin, tx } from '../src/hyp.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { flatFit } from '../src/euclid-rosette.js';
@@ -52,7 +52,9 @@ function closed(sig, far = 0) {
     /** As the page had it until then: a shape that has a name in the copies nearest to the Pattern's middle; and the page's own figure as its sheet lies, in the disc whose radii are true where that has room for it (torus-print.js, ownCell). */
     was() {
       if (isPainted(shape.id)) { startRadialParams(areaOfState(model.st), true); const reach = radialParam('equi'), equi = 0.96 / shape.wide < 1.25 && shape.reach < 0.96 * reach; return { shape: { ...shape, view: I3 }, ...(equi ? { reach } : { lens: Math.max(1, 0.96 / shape.wide) }) }; }
-      const near = nearCopies(model, plain, mesh, shape.home, shape.figure && made); return { near, view: model.st.view, lens: 1 / Math.tanh((near.reach + 0.3) / 2) };
+      // (and oo and ooo opened on the middle of their first pair of pants until Sat 2 Jan 2027: tree.js, centreView)
+      const { st, geo } = model, stood = st.view, standIn = (view) => { st.view = view; refreshView(model); }; if (!st.orders.length && !far) standIn(mul(toOrigin(apply(geo.M[0], geo.hex[0].centre)), stood));
+      try { const near = nearCopies(model, plain, mesh, shape.home, shape.figure && made); return { near, view: st.view, lens: 1 / Math.tanh((near.reach + 0.3) / 2) }; } finally { standIn(stood); }
     },
     px: ({ from, lens = 1, reach = 0, sides, near, view = from, shape: as = shape }, turn = 0) => createPrintMeter()({ vp: seenFrom(shape, scale, turn).vp, corners, stride: 12, size: SIDE, frame: { t: 1, tile: 0, shape: as, near, view, cell: { disc: true, reach, lens, ...(sides && { sides, aside: [0, 0] }) } } }, W, H),
   };
@@ -99,7 +101,8 @@ test('the figure has more of its pixels than it had, from any side: a half of th
 test('what the eye sees has the most of them: from the side that it was sought for oo and ooo have a sixth fewer px of the screen to one, and no surface has many more', () => {
   const said = [];
   for (const sig of ['oo', 'ooo', 'o33', 'oof', '22*22', '3333']) {
-    const s = SURFACES.get(sig), [own, other] = [0.35, 0.35 + Math.PI].map((turn) => s.px(s.place(turn), 0.35).ppt); said.push([sig, own / other]);
+    // (ooo a little aside from where it opens: about the middle of its tile both of the eyes find that very place)
+    const s = sig === 'ooo' ? closed(sig, 0.7) : SURFACES.get(sig), [own, other] = [0.35, 0.35 + Math.PI].map((turn) => s.px(s.place(turn), 0.35).ppt); said.push([sig, own / other]);
   }
   // (it is sought by some hundred of the triangles, and the meter goes by others)
   assert.ok(said.every(([, k]) => k < 1.15) && said.slice(0, 2).every(([, k]) => k < 0.9), said.map(([sig, k]) => `${sig} ${k.toFixed(2)}`).join(', '));
@@ -199,7 +202,7 @@ test('the next surface finds the stage as it wants it: the donut, which makes it
 });
 
 test('with the scissors on it is the small pane\'s picture, which is in sight; the shape goes on with the one that it wears until the other is there, and one that has a name with nothing over it, for it is on its way through the pane', () => {
-  for (const [sig, isNamed] of [['oo', true], ['3333', true], ['22f', false]]) {
+  for (const [sig, isNamed] of [['ooo', true], ['3333', true], ['22f', false]]) {
     const { print, told, page, frame } = stand(sig, 'jets'), near = frame().near, { zoom, off } = told; told.kept = 0; assert.ok(Math.hypot(...off) > 1e-4, sig);
     page.layout.decomposing = true; print.paint(true); assert.deepEqual([...told.off], [0, 0], `${sig}: with its disc in the middle, as the pane has it`);
     assert.ok(told.zoom === 1 && frame().near === near, `${sig}: the stage is laid for the pane, and the shape reads its last picture still`);
@@ -325,7 +328,7 @@ test('with the scissors on the top line goes by the coarser of the two pictures 
   // (the small pane's picture, which is about the Pattern's middle: so the shape reads it as long as the scissors are on)
   const stage = { card: () => 'tablet_high', printSampling: () => ({ vp, corners, stride: 12, size: SIDE, frame: { t: 1, tile: 0, shape, near, view: model.st.view, cell: { disc: true, reach: 0, lens: 1 } } }) }, f = { stage, m: model, print: { kind: 'jets', torusMode: 'paint' }, fluid: null };
   const pane = { source: 'fluid-h', ppt: 1.1, worstPpt: 1.4, dyeRes: 1408 }, both = quality.withShape(pane, f);
-  assert.ok(both.ppt > 3 && both.worstPpt >= both.ppt, `${both.ppt}`); assert.deepEqual({ ...both, ppt: 0, worstPpt: 0 }, { ...pane, ppt: 0, worstPpt: 0 }, 'and all else is the Pattern\'s');
+  assert.ok(both.ppt > 2 * pane.ppt && both.worstPpt >= both.ppt, `${both.ppt}`); assert.deepEqual({ ...both, ppt: 0, worstPpt: 0 }, { ...pane, ppt: 0, worstPpt: 0 }, 'and all else is the Pattern\'s');
   const coarse = { ...pane, ppt: 9 }; assert.equal(quality.withShape(coarse, f), coarse); assert.equal(quality.withShape(pane, { ...f, print: { kind: 'jets', torusMode: 'beside' } }), pane, 'a shape that wears nothing says nothing');
   quality.sample(f); assert.ok(told.length === 1 && told[0].source === 'surface' && told[0].ppt === both.ppt, 'by the same count as without them');
 });

@@ -87,6 +87,9 @@ import { trayFault } from './support/tray-says.js';
 
 // The same surface as the full app reads it.
 const reference = (sig, metric) => readModel(new URLSearchParams({ k: sig, ...metric }));
+// The full app opens the surfaces of handles, cross-caps and plain mirrors on the middle of their tile since Sat 2 Jan
+// 2027, and Mini on their first pair of pants, as before: what comes over is his to choose (AGENTS.md, "Orbiflow Mini").
+const firstPair = { oo: '0_-1.5707963268_0.5554884231_1.5707963268', ooooooo: '11_-1.5707963268_1.0896514383_1.5707963268' };
 // A rosette has a flat plane in the full app and that of a ball here. It has a test of its own.
 const [rosettes, others] = [true, false].map((is) => catalog.filter((sig) => sig.endsWith('.') === is));
 // Where the camera of a link stands in the full app, seen from Mini's own cell.
@@ -193,7 +196,7 @@ test('a link of the full app opens at the same place, and Full leads back to it'
   for (const hash of [
     ...flatAndSpherical.map((sig) => '#k=' + sig),
     '#k=*642&chart=log',
-    '#k=oo',
+    '#k=oo&v=' + firstPair.oo,
     '#k=3333&p=01a.a23&c=2.63392_0_0&chart=log&v=1_-.25_1.14_1.49',
     '#k=23x&p=01a&c=2.4_0_1_x0&v=0_1.6312854294_0.3283567691_1.783246655_f',
     '#k=o&v=.25_-.5_.8',
@@ -780,7 +783,7 @@ test('Quotient is the picture of the full app on every surface of the catalog', 
   for (const sig of [...others, ...typed].filter((sig) => !['ff', '22f'].includes(sig))) {
     const scene = surface(sig);
     const { G } = scene;
-    const model = reference(sig, sig === 'o' ? { e: '1.41421_0' } : {});
+    const model = reference(sig, sig === 'o' ? { e: '1.41421_0' } : sig in firstPair ? { v: firstPair[sig] } : {});
     const rule = skinPrint(model, 'quotient');
     const { M, Vi, view } = picToDomMatrix(model, baseFluidDomain(model));
     // (the piece of ooooooo has another middle there: Mini's own camera stands at the same place)

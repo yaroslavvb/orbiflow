@@ -239,7 +239,7 @@ test('where the pattern is slid while its places are looked for, or the sheet th
     const s = closed('ooo'), { it, coat, made, painted, mesh } = standing('ooo', s), { model } = s, root = model.st.root;
     let turns = 0;
     // (in the midst of it, so far that the model stands on another pair of pants then)
-    it.turn = () => { if (it.begun === when && ++turns === 4) { model.st.view = mul(mul(mul(rot(4.7), tx(2.4)), rot(-4.7)), model.st.view); refreshView(model); settle(model); coat.behind(); } };
+    it.turn = () => { if (it.begun === when && ++turns === 4) { model.st.view = mul(mul(mul(rot(1.2), tx(2.4)), rot(-1.2)), model.st.view); refreshView(model); settle(model); coat.behind(); } };
     it.open = { mesh: { of: 'the sheet' }, parts: function* parts() { it.begun = 'the sheet'; for (let i = 0; i < 6; i++) yield; return made; } };
     coat.again();
     await until(() => coat.state().on && coat.state().opens);

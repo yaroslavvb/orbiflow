@@ -83,10 +83,11 @@ test('nothing is held while more than half of it is in the pane, on the plane an
     if ((n + c + j) % 2) continue;
     const [size, openW] = SIZES[(n + j) % 3], S = openSheet(sig, { tile, chart, size, openW, corner: [0, 0] }), first = inPane(S).px, [x, y] = turned(S.disc.euclidSubtype === 'frieze' ? n * Math.PI : 0.4 + n + 2.1 * j, [0.25 * openW, 0]);
     clock.now += 400; swipe(S, 24, -x, -y, middleOf(S)); rests(S);
-    if (S.parts.stage.sheetSeen().wall.room(200 * x, 200 * y) < 30) left.push([inPane(S).px / first, `${sig}${chart ? ` in ${chart}` : ''} at ${tile}, ${size.join(' × ')}`]);
+    if (S.parts.stage.sheetSeen().wall.room(200 * x, 200 * y) < 30) left.push([inPane(S).px / first, `${sig}${chart ? ` in ${chart}` : ''} at ${tile}, ${size.join(' × ')}`, KAPPA[S.m.kind] > 0 ? Math.acosh(S.told.hand.by[8]) : 0]);
   }
-  left.sort((a, b) => b[0] - a[0]);
-  assert.ok(left[0][0] < 0.6, `${left[0][1]}: it is held with ${(100 * left[0][0]).toFixed(0)} % of it in the pane`);
+  // (Klein's disc is full of the copies of ooo by then, whichever way they have gone: it is held there once it is five units and more from where it was, with nearly all of the pane covered in some of the ways)
+  left.sort((a, b) => b[0] - a[0]); const early = left.find(([share, , gone]) => share >= 0.6 && !(gone > 4));
+  assert.ok(!early, early && `${early[1]}: it is held with ${(100 * early[0]).toFixed(0)} % of it in the pane`);
   assert.ok(left.length > 80, `${left.length} came to the end of the room that they have`);
 });
 
@@ -175,15 +176,16 @@ test('what is let go of far out sets off softly, and comes in no faster than a s
     for (const a of [1.13, 1.2]) { lift?.(); lift = drag(S, [mid[0] - R * Math.cos(a), mid[1] - R * Math.sin(a)], [mid[0] + R * Math.cos(a), mid[1] + R * Math.sin(a)], { moves, stay: 14 }); }
     // (how far the picture goes in one: by which place is in its middle. What is wanting may be less at a stroke, as the shorter way back is another one)
     const middle = () => S.under(S.picture().mid), { dist } = PLANES[KAPPA[S.m.kind]];
-    let was = wall(), stood = middle(), pace = 0, most = 0, n = 0; assert.ok(was.over * was.px > 300, `${says}: ${(was.over * was.px).toFixed(0)} px out of sight`);
+    // (from farther off it is as much quicker: page-open-hand.js, AFAR)
+    let was = wall(), stood = middle(), pace = 0, most = 0, n = 0; const quick = Math.max(1, (was.over * was.px) / 1400); assert.ok(was.over * was.px > 300, `${says}: ${(was.over * was.px).toFixed(0)} px out of sight`);
     lift();
     for (; n < 90; n++) {
       S.frames(); const now = wall(), here = middle(), goes = dist(stood, here) * now.px; stood = here;
-      assert.ok(goes - pace < 9, `${says}: ${pace.toFixed(0)} px in a picture, and ${goes.toFixed(0)} in the next`);
+      assert.ok(goes - pace < 9 * quick, `${says}: ${pace.toFixed(0)} px in a picture, and ${goes.toFixed(0)} in the next`);
       most = Math.max(most, goes); pace = goes; was = now;
       if (n > 2 && !S.disc.moving()) break;
     }
-    assert.ok(most > 40 && most < 51 && n < 70 && was.over < 2e-3, `${says}: ${most.toFixed(0)} px in a picture at the most, ${n} pictures, ${was.over} out of sight`);
+    assert.ok(most > 40 && most < 51 * quick && n < 70 && was.over < 2e-3, `${says}: ${most.toFixed(0)} px in a picture at the most, ${n} pictures, ${was.over} out of sight`);
   }
 });
 

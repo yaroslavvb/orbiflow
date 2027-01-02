@@ -55,7 +55,7 @@ test('his oo as it was: a texel over some ten pixels, where the page counted one
 
 test('a figure at rest is judged by the sharp pictures that it is read off, and not by the one that it has while it moves', () => {
   // (until Sun 27 Dec 2026 it was: a figure that stood still in the Chain was blurry by the page's count, for good, and sharp to the eye)
-  for (const [sig, one, sharp] of [['oo', 2, 1.6], ['3333', 1.2, 1], ['ooo', 3, 2]]) {
+  for (const [sig, one, sharp] of [['oo', 1.7, 1.6], ['3333', 1.2, 1], ['ooo', 2.2, 2]]) {
     const m = makeModel(sig), shape = printedUnfold(m, { disc: true }), mesh = shape.mesh.at(1), plain = skinPrint(m, 'quotient', { dark: true }), made = shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home);
     let r = 0;
     for (let i = 0; i < mesh.pos.length; i += 3) r = Math.max(r, Math.hypot(mesh.pos[i], mesh.pos[i + 1], mesh.pos[i + 2]));

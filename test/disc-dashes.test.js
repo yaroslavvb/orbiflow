@@ -271,7 +271,9 @@ test('getHypLineAnchors and hypLineArrowPlacements pin arrows to surface feature
 
   // Verify arrows stay pinned to the exact same H^2 points across pan AND zoom in all 8 hyperbolic charts!
   const charts = ['disc', 'uhp', 'klein', 'band', 'equi', 'log', 'area', 'soft'];
-  const m0 = makeModel('oo');
+  // (slid until one of its handles has its line near the middle)
+  const slid = () => { const m = makeModel('oo'); shift(m, mul(rot(Math.PI / 2), mul(tx(0.64), rot(-Math.PI / 2)))); return m; };
+  const m0 = slid();
   const sc0 = scene(m0, 3.6);
   const anc0 = getHypLineAnchors(sc0, m0);
   const line0 = sc0.lines.find((l) => l.trans && Math.abs(l.n[2]) < 1.2);
@@ -279,7 +281,7 @@ test('getHypLineAnchors and hypLineArrowPlacements pin arrows to surface feature
   const meta0 = anc0.get(line0);
   assert.ok(meta0, 'oo trans line has anchor');
 
-  const m1 = makeModel('oo');
+  const m1 = slid();
   shift(m1, stepMotion);
   const sc1 = scene(m1, 3.6);
   const anc1 = getHypLineAnchors(sc1, m1);
