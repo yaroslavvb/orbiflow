@@ -35,7 +35,7 @@ import { subNum } from './sphere.js';
 const PRIMES = ['', '′', '″', '‴'];
 
 /** The kinds of features that are places, and what a place's title says before its name. */
-const TITLES = {
+export const TITLES = {
   cone: 'Cone point', corner: 'Mirror corner', 'ideal-corner': 'Ideal corner', cusp: 'Cusp', port: 'Handle', funnel: 'Funnel',
   halfFunnel: 'Half-funnel', mirror: 'Mirror', cross: 'Crosscap', crown: 'Mirror',
 };
@@ -76,7 +76,7 @@ export function namedPlaces(m) {
           k: ci,
           order: ord,
           label,
-          title: ord === Infinity ? `Ideal mirror corner ${label}` : `Mirror corner ${label}`,
+          title: `${TITLES[ord === Infinity ? 'ideal-corner' : 'corner']} ${label}`,
           color: feat.color || null,
         });
       }

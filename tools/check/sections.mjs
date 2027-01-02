@@ -429,5 +429,6 @@ export const FILES = [
   'ui/tapped-twice-at-one-place-a-key-opens-and-shuts.mjs',
   'ui/what-a-finger-opens-hides-nothing-of-what-it-is-for.mjs',
   'ui/on-a-phone-what-is-read-is-whole-and-what-is-typed-stays-under-the-finger.mjs',
+  'ui/the-price-says-where-it-comes-from.mjs',
 ];
 for (const f of FILES) await import(new URL(f, import.meta.url).href);

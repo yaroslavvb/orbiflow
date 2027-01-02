@@ -31,8 +31,8 @@ section('his notes of Sat 12 Dec 2026, 17:28, and Sun 13 Dec, 09:00: back in the
       await go(); await waitFrames(P, 4); await type('3'); await leave();
       is('edits', (await field()).value === name, `${what}, back and a 3`, await field());
     }
-    // the Tab key, of a keyboard that is plugged in too: it comes from the book's key, the other way round
-    await P.focus('#famous-key'); await P.keyboard.press('Shift+Tab'); await waitFrames(P, 4);
+    // the Tab key, of a keyboard that is plugged in too: it comes from the book's key, the other way round, past the cost where there is one
+    await P.focus('#famous-key'); await P.keyboard.press('Shift+Tab'); if (await P.evaluate(() => document.activeElement.id === 'sig-cost')) await P.keyboard.press('Shift+Tab'); await waitFrames(P, 4);
     const tab = await field();
     is('came', tab.in && tab.sel === '4,4' && !tab.dim, 'the Tab key', tab);
     await P.keyboard.press('ArrowLeft'); await P.keyboard.type('2'); await waitFrames(P, 2);

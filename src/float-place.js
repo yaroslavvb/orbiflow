@@ -1,9 +1,9 @@
 // float-place.js — where a thing that floats over the page stands: inside the window, and over no key; and the drawer
 // that a list is on a phone, where it stands in the page under the bar.
 //
-// Four things float that no stylesheet can place, because what is free depends on what is up: the few words a gray key
-// says (key-note.js), Play's card (path-pop.js), the card of Time + Color (tc-ui.js), and Reload's list of
-// places (centre-pop.js), which is a menu at its key (menuSpot) and no card. On the iPad the
+// Five things float that no stylesheet can place, because what is free depends on what is up: the few words a gray key
+// says (key-note.js), Play's card (path-pop.js), the card of Time + Color (tc-ui.js), the card at the price
+// (sig-cost.js), and Reload's list of places (centre-pop.js), which is a menu at its key (menuSpot) and no card. On the iPad the
 // words of the gray scissors stood on the catalogue's key, on the phone on Unfold's, and Time + Color's card covered the
 // five keys of the bar while the room under them was empty. The rule for all of them is here, in rectangles alone
 // ({ l, t, r, b }, pixels of the window), so that it can be tried without a browser (test/float-place.test.js).
@@ -99,6 +99,20 @@ export function placeUnderBar(card, { key = null } = {}) {
   return cardSpot({ w, h, win, keys: keysInSight(doc, { skip: card }), places });
 }
 
+/** What is open, by what its key says of it (aria-expanded, and aria-controls for which that is). */
+const openNow = (doc) => [...doc.querySelectorAll('[aria-expanded="true"][aria-controls]')].map((key) => doc.getElementById(key.getAttribute('aria-controls'))).filter((el) => el && !el.hidden);
+/**
+ * Where the card at the price stands (sig-cost.js): beside the bar, level with the name, where the window has room there, and else under it (over the Surface under the keys at the top of the picture), as the word on a wrong name does (page.css,
+ * .custom-pop). But a mouse that rests on the price has pressed nothing, and a card or a list that is open stays: where that is in the way this one goes to the left of it, or to its right, or under it. Measured as placeUnderBar measures a
+ * card. Returns { left, top, room }.
+ */
+export function placeBesideBar(card) {
+  const doc = card.ownerDocument, win = roomOf(doc), w = card.offsetWidth, row = doc.getElementById('ctrl-bar'), bar = boxOf(row), open = openNow(doc).map(boxOf), isBeside = bar.l - 16 - w >= win.l + 8;
+  const top = isBeside ? bar.t : bar.b + (row.dataset.main === 'surface' ? 64 : 3), leftOf = (b) => ({ left: b.l - 16 - w, top });
+  const places = isBeside ? [bar, ...open].map(leftOf) : [{ left: bar.l, top }, ...open.flatMap((b) => [{ left: b.r + 16, top }, { left: bar.l, top: b.b + 8 }])];
+  return cardSpot({ w, h: card.scrollHeight + 2, win, keys: [...open, ...keysInSight(doc, { skip: card })], places });
+}
+
 /**
  * A menu at its key: a short list that goes as soon as one of its lines is chosen (Reload's places, centre-pop.js). It
  * opens right under the key that was held, whatever else is up, and over what is there, as a menu does; over the key
@@ -167,13 +181,13 @@ export function watchBar(doc, fn) {
 export const onKey = (el) => !!(el && typeof el.closest === 'function' && el.closest('button, a[href], input, select, label, [role="button"], [role="tab"], [role="slider"]'));
 
 /**
- * A hand is about to press `key`: comes(isDown) once a mouse has rested on it a moment (one that only passes over it asks for nothing), and as a
+ * A hand is about to press `key`: comes(isDown) once a mouse has rested on it a moment, `rest` ms (one that only passes over it asks for nothing), and as a
  * pointer goes down on it, a finger's some 80 ms before its press; leaves() as it goes. can(): whether a press there brings anything now.
  */
-export function nearKey(key, { can = () => true, comes, leaves = () => {} }) {
+export function nearKey(key, { can = () => true, comes, leaves = () => {}, rest = 80 }) {
   let dwells = 0;
   const come = (isDown) => { clearTimeout(dwells); if (can()) comes(isDown); };
-  key?.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') dwells = setTimeout(come, 80, false); });
+  key?.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') dwells = setTimeout(come, rest, false); });
   key?.addEventListener('pointerleave', () => { clearTimeout(dwells); leaves(); });
   key?.addEventListener('pointerdown', () => come(true));
 }

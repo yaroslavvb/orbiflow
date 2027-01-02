@@ -38,7 +38,7 @@ function standsAtEnd(field, isPassing) {
 
 export function createPageSigField({ page, parts, dom: { $ } }) {
   const field = $('custom-in'), pop = $('custom-pop');
-  const syncCost = createSigCost({ $, field }), pad = createSigPad({ $, field, hostFoot: parts.chrome.hostFoot });
+  const { syncCost, shut: shutCost } = createSigCost({ $, field, closeOthers: () => parts.popups.closePopups('cost') }), pad = createSigPad({ $, field, hostFoot: parts.chrome.hostFoot });
   let typed = false, wrong = { name: '', why: '' };                       // (wrong: the last name that was refused, and why)
   const say = (text) => { pop.hidden = !text; pop.textContent = text; };
   const refuse = (why) => { field.dataset.on = '0'; syncCost(null); wrong = { name: field.value, why }; say(why); };
@@ -79,5 +79,5 @@ export function createPageSigField({ page, parts, dom: { $ } }) {
     const q = new URLSearchParams(words), [first = ''] = q.keys(), name = q.get('k') ?? (/^([\d*∗(o×xfi∞.]|s\d)/i.test(first) && /[\d*∗]/.test(first) ? first : ''), { error } = name ? parseSignature(name) : {};
     if (error) { field.value = name.slice(0, PAD_MAX).replace(/\*/g, '∗'); refuse(error); }
   }
-  return { syncCost, refused };
+  return { syncCost, shutCost, refused };
 }

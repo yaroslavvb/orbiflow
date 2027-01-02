@@ -122,7 +122,7 @@ section('his note of Sun 6 Dec 2026, 16:48: on a touch screen the signs of a sig
     // a keyboard that is plugged in
     await P.fill('#custom-in', '3333'); await rest(P);
     await P.evaluate(() => document.getElementById('custom-in').blur()); await waitFrames(P, 2);
-    await P.focus('#famous-key'); await P.keyboard.press('Shift+Tab'); await waitFrames(P, 2);
+    await P.focus('#famous-key'); await P.keyboard.press('Shift+Tab'); await P.keyboard.press('Shift+Tab'); await waitFrames(P, 2);   // (past the cost)
     const m0 = await padOf(P);
     await P.keyboard.type('2'); await rest(P);
     const m1 = await padOf(P), sm = await state(P);

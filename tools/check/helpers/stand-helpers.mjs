@@ -24,7 +24,7 @@ export function standHelpers() {
     };
     addEventListener('scroll', measure, { passive: true }); addEventListener('resize', measure); measure(); setTimeout(measure, 600);
   });
-  const FLOATS = ['#print-menu', '#views-note', '#tc-pop', '#path-pop', '#key-note', '#custom-pop', '#about .about-sheet', '#famous .famous-sheet'];
+  const FLOATS = ['#print-menu', '#views-note', '#tc-pop', '#path-pop', '#key-note', '#custom-pop', '#cost-pop', '#about .about-sheet', '#famous .famous-sheet'];
   /** What is in sight and where it stands: the picture, the keys that are to hold still, everything that floats with the
    *  keys it lies on, and the keys whose middle something else lies on. A sheet over the whole page (the catalogue, the
    *  ⓘ's card) makes the page behind it deaf: what it lies on is asked all the same, whether its keys can be pressed is not. */

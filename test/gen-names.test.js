@@ -17,7 +17,7 @@ import { cutsOf, decode, encode, makeModel, pan, parseSignature, refresh, setLen
 import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { seenIso } from '../src/play-iso.js';
 import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
-import { createGenNamer, namedPlaces, namesOf, tellApart, wordName, placeIcon, handleName, KIND_WORDS } from '../src/gen-names.js';
+import { createGenNamer, namedPlaces, namesOf, tellApart, wordName, placeIcon, handleName, KIND_WORDS, TITLES } from '../src/gen-names.js';
 import { genChipHtml, genIconHtml, genChipEl } from '../src/gen-chip.js';
 import { FAMOUS } from '../src/famous-data.js';
 import { createTcLook } from '../src/tc-look.js';
@@ -237,6 +237,11 @@ test('a place of Reload\'s list has the mark of the generator that is named afte
   assert.deepEqual(by('22x'), { P2: 'mark2', Q2: 'mark2', '×': 'glide' });
   assert.deepEqual(namedPlaces(makeModel('ii')), [], 'a strip with no feature has no place');
   assert.ok(!namedPlaces(makeModel('3333')).some((p) => p.kind === 'origin' || p.label === 'Origin'), 'and "Origin" is no place (his note of Thu 17 Dec 2026, 11:53)');
+});
+
+test('a place of Reload\'s list is called by the one name of its kind, on every surface of the book', () => {
+  // (a corner at infinity was an "Ideal corner" on a triangle of mirrors and an "Ideal mirror corner" on a crown, until Sat 2 Jan 2027)
+  for (const { ascii } of FAMOUS.entries) for (const p of namedPlaces(makeModel(ascii))) assert.equal(p.title, `${TITLES[p.kind]} ${p.label}`, `${ascii}: ${p.label}`);
 });
 
 test('the chip: the mark in the feature\'s colour and the name in it, as markup and as elements alike', () => {

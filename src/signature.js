@@ -122,32 +122,49 @@ function addBig([n1, d1], [n2, d2]) {
   return fracBig(n1 * d2 + n2 * d1, d1 * d2);
 }
 
-/** Exact Conway cost as BigInt pair [num, den] in lowest terms. */
-function costBig(sig) {
-  const orders = sig.orders || [];
-  const H = sig.handles || 0;
-  const X = sig.cross || 0;
-  const mirrors = sig.mirrors || [];
-  const F = sig.funnels || 0;
-  const hf = sig.halfFunnels || 0;
-  let c = [BigInt(2 * H + X + mirrors.length + F), 1n];
-  if (hf > 0) c = addBig(c, [BigInt(hf), 2n]);
-  for (const p of orders) {
-    c = addBig(c, p === Infinity ? [1n, 1n] : [BigInt(p - 1), BigInt(p)]);
-  }
-  for (const cs of mirrors) {
-    for (const q of cs) {
-      c = addBig(c, q === Infinity ? [1n, 2n] : [BigInt(q - 1), BigInt(2 * q)]);
+const toPair = ([n, d]) => [Number(n), Number(d)];
+
+/**
+ * What each feature of a signature costs (The Symmetries of Things, Table 3.1), in the order the page writes them, like ones told once: [{ kind, sign, n, cost, under }].
+ * n: how many there are of it; cost: of one, [num, den] in lowest terms; kind: as featuresOf (model.js) has it, 'port' for a whole handle; under: it stands on the mirror told before it, where a
+ * point costs half of what it costs before the ∗. The open end of a rosette and a bare sphere cost nothing.
+ */
+export function costParts(sig) {
+  const out = [], { orders = [], mirrors = [] } = sig, isStrip = !!friezeOfParsed(sig), texts = mirrors.map(String);
+  const add = (kind, sign, n, num, den = 1, under = false) => { if (n > 0) out.push({ kind, sign, n, cost: toPair(fracBig(BigInt(num), BigInt(den))), under }); };
+  const points = (list, times, under) => {
+    for (const p of new Set(list)) {
+      const n = times * list.filter((q) => q === p).length, half = under ? 2 : 1;
+      if (p === Infinity) add(isStrip ? 'end' : under ? 'ideal-corner' : 'cusp', '∞', n, 1, half, under);
+      else add(under ? 'corner' : 'cone', orderText(p), n, p - 1, half * p, under);
     }
-  }
-  return c;
+  };
+  add('port', 'o', sig.handles, 2);
+  points(orders, 1, false);
+  add('funnel', 'f', sig.funnels, 1);
+  mirrors.forEach((corners, i) => {
+    const n = texts.filter((t) => t === texts[i]).length;
+    if (texts.indexOf(texts[i]) === i) { add('mirror', '∗', n, 1); points(corners, n, true); }
+  });
+  add('halfFunnel', '|', sig.halfFunnels, 1, 2, true);
+  add('cross', '×', sig.cross, 1);
+  if (sig.rosette) add('end', '•', 1, 0);
+  else if (!out.length) add('sphere', '1', 1, 0);
+  return out;
 }
 
-const toPair = ([n, d]) => [Number(n), Number(d)];
+/** Exact Conway cost as BigInt pair [num, den] in lowest terms. */
+const costBig = (sig) => costParts(sig).reduce((sum, { n, cost: [num, den] }) => addBig(sum, [BigInt(n * num), BigInt(den)]), [0n, 1n]);
 
 /** Exact Conway cost in lowest terms: [num, den]. */
 export function costOf(sig) {
   return toPair(costBig(sig));
+}
+
+/** A cost, [num, den], in dollars, rounded half-up to the nearest cent: '$2.67'. */
+export function dollarsOf([num, den]) {
+  const cents = String((BigInt(num) * 200n + BigInt(den)) / (2n * BigInt(den))).padStart(3, '0');
+  return `$${cents.slice(0, -2)}.${cents.slice(-2)}`;
 }
 
 /** Format Conway's cost in dollars rounded half-up to the nearest cent, plus exact fraction text. */
@@ -155,12 +172,7 @@ export function formatConwayCost(sig) {
   if (!sig || typeof sig !== 'object' || sig.error !== undefined) return null;
   const [cn, cd] = costBig(sig);
   if (cd <= 0n) return null;
-  const cents = Number((cn * 200n + cd) / (2n * cd));
-  const dollars = Math.floor(cents / 100);
-  const rem = cents % 100;
-  const text = `$${dollars}.${String(rem).padStart(2, '0')}`;
-  const exact = cd === 1n ? `$${cn}` : `${cn}/${cd}`;
-  return { text, exact, num: Number(cn), den: Number(cd), cents };
+  return { text: dollarsOf([cn, cd]), exact: cd === 1n ? `$${cn}` : `${cn}/${cd}`, num: Number(cn), den: Number(cd) };
 }
 
 /** Exact orbifold Euler characteristic χ = 2 − cost in lowest terms: [num, den]. */

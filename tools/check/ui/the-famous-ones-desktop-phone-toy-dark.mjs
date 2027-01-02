@@ -135,12 +135,12 @@ section('the famous ones: desktop, phone, toy, dark', async () => {
   const key = await F.evaluate(() => {
     const k = document.getElementById('famous-key'), f = document.getElementById('custom-in'), kb = k.getBoundingClientRect(), fb = f.getBoundingClientRect();
     return {
-      none: !document.getElementById('inf-key') && !document.querySelector('.inf-key'), only: f.parentElement.querySelectorAll('button').length === 1 && f.parentElement.lastElementChild === k,
+      none: !document.getElementById('inf-key') && !document.querySelector('.inf-key'), only: [...f.parentElement.querySelectorAll('button')].map((b) => b.id).join() === 'sig-cost,famous-key' && f.parentElement.lastElementChild === k,
       inField: kb.left > fb.left && kb.right <= fb.right + 1 && kb.top >= fb.top - 1 && kb.bottom <= fb.bottom + 1, end: fb.right - kb.right,
       pop: k.getAttribute('aria-haspopup'), label: k.getAttribute('aria-label') || '', svg: !!k.querySelector('svg'), text: k.textContent.trim(), shut: !document.getElementById('famous').open && !window.orbiflow.famous.state().open,
     };
   });
-  ok(key.none && key.only && key.inField && key.end >= 0 && key.end <= 6 && key.pop === 'dialog' && key.svg && key.text === '' && /famous/i.test(key.label) && key.shut, 'the field has no ∞ key any more: the one control in it, at its end, is a book, and no sheet is up yet', `(the book ends ${Math.round(key.end)} px from the field's end)`);
+  ok(key.none && key.only && key.inField && key.end >= 0 && key.end <= 6 && key.pop === 'dialog' && key.svg && key.text === '' && /famous/i.test(key.label) && key.shut, 'the field has no ∞ key any more: beside the price the one control in it, at its end, is a book, and no sheet is up yet', `(the book ends ${Math.round(key.end)} px from the field's end)`);
   {
     // (his ask of the noon of Fri 4 Dec 2026: "Get rid of all the previous orbifold symbols. Just have a text box")
     const head = await F.evaluate(() => { const seg = document.querySelector('.ctrl-bar .seg'), f = document.getElementById('custom-in'); return { chips: document.querySelectorAll('.chip').length, presets: document.querySelectorAll('[data-sig]').length, kids: [...seg.children].filter((el) => el.getClientRects().length).map((el) => el.className).join(), lit: getComputedStyle(f).boxShadow !== 'none', hint: f.placeholder }; });
