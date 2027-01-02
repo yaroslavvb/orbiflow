@@ -266,9 +266,10 @@ vec4 shown(vec2 z, int kind, float upp, float cov, float soft, float light) {
   vec4 k = texelFetch(uKinds, ivec2(5, kind), 0), at, part;
   k.xy = by(uPhase, k.xy);
   softly(p, at, part);
-  // (many: how much of the piece a pixel has. rest: how far the Pool's waves are let out at z, if they are anywhere. That is one tone, and a pixel that lies in it whole, by the chart's own measure, has that: else there is a pale band at the rim of a funnel)
+  // (many: how much of the piece a pixel has. rest: how far the Pool's waves are let out at z, if they are anywhere. That is one tone, and a pixel that lies in it whole, by the chart's own measure, has that: else there is a pale band at the rim of a funnel.
+  // Its place is told from z: told from p, a card rounds p otherwise, and every picture of the other looks had a pixel that differed by the last step)
   float many = upp / uPiece, rest = 0.0;
-  if (uLook == 4 && uMean.y > 0.5) { rest = textureLod(uRest, (p + 0.5) / vec2(textureSize(uRest, 0)), 0.0).x; many *= mix(1.0, min(1.0, 1.0 + uGrid.w * dot(z, z)), rest); }
+  if (uLook == 4 && uMean.y > 0.5) { rest = textureLod(uRest, (z - uGrid.xy) / (uGrid.z * vec2(textureSize(uRest, 0))), 0.0).x; many *= mix(1.0, min(1.0, 1.0 + uGrid.w * dot(z, z)), rest); }
   vec3 col = uLook == 0 ? ringsAt(at, part, k, upp, texel) : uLook == 1 ? gemsAt(at, part, k, upp, texel) : uLook == 2 ? stormAt(at, part, k, texel) : uLook == 3 ? statesAt(at, part, k) : netsAt(at, part, kind, k, rest);
   // (where many copies fall on a pixel they are one tone, whatever each has there: without it the far ones were noise by a rim and toward a point at infinity)
   col = mix(col, uEven, smoothstep(0.18, 0.6, many));
