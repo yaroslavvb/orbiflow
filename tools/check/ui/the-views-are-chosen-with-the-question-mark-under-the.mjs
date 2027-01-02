@@ -3,7 +3,7 @@ import { section, ok, waitFrames, open, rest } from '../harness.mjs';
 section('his note of Mon 7 Dec 2026, 11:29: the views are chosen with the question mark under the picture; the key at the top that stepped through them is gone', async () => {
   const look = (pg) => pg.evaluate(() => {
     const $ = (id) => document.getElementById(id), seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-    const row = [...document.querySelectorAll('#ctrl-bar .seg button')].filter(seen).map((b) => b.id);
+    const row = [...document.querySelectorAll('#ctrl-bar .seg button:not(#sig-cost)')].filter(seen).map((b) => b.id);   // (the price, in the field, is none of the row's keys)
     const store = $('chart-btn'), k = $('views-key'), f = document.querySelector('#ctrl-bar .custom-field').getBoundingClientRect(), v = window.orbiflow.views();
     const tabbable = [...document.querySelectorAll('button, [tabindex]')].filter((e) => seen(e) && e.tabIndex >= 0 && !e.disabled).map((e) => e.id);
     return { row, storeTag: store ? store.tagName : '', storeSeen: seen(store), storeIn: tabbable.includes('chart-btn'), pics: store ? store.querySelectorAll('svg.ic-chart').length : 0, key: seen(k) && !k.disabled, label: k.getAttribute('aria-label'), title: k.title, field: f.width, wide: document.documentElement.scrollWidth - window.innerWidth, open: v.open, head: v.head, rows: v.rows.map((r) => r.id).join(), says: [...document.querySelectorAll('#views-rows .views-row')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()), now: v.now, chart: window.orbiflow.state().chart, address: window.orbiflow.state().address };

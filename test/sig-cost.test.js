@@ -1,9 +1,17 @@
-// sig-cost.test.js — where the price of a symbol comes from: what each of its features costs (costParts, src/signature.js), over every kind of feature there is.
-import test from 'node:test';
+// sig-cost.test.js — where the price of a symbol comes from: the lines of the card at the price (src/sig-cost.js), over every kind of feature there is, and the card on the page under every hand. His note of Fri 1 Jan 2027,
+// 13:43: "If the price is showing, hovering over it should give a breakdown of where the cost comes from." (In browsers, at each of his screens: tools/check/ui/the-price-says-where-it-comes-from.mjs.)
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { playApart } from '../tools/lib/page-twin/thread.mjs';
 import { FAMOUS } from '../src/famous-data.js';
 import { makeModel, sigOf } from '../src/model.js';
-import { FRIEZES, WALLPAPERS, costOf, costParts, parseSignature, sigTextOf } from '../src/signature.js';
+import { conwayCostTitle, costRows } from '../src/sig-cost.js';
+import { FRIEZES, WALLPAPERS, costOf, costParts, formatConwayCost, parseSignature, sigTextOf } from '../src/signature.js';
 
 // ------------------------------------------------------------------------------------------------------ the lines
 const gcd = (a, b) => (b ? gcd(b, a % b) : a), add = ([a, b], [c, d]) => { const n = a * d + c * b, m = b * d, g = gcd(n, m); return [n / g, m / g]; };
@@ -60,4 +68,117 @@ test('the corners of a mirror stand under it, and mirrors that are alike are tol
     }
     assert.deepEqual(told.flatMap(({ n, corners }) => Array.from({ length: n }, () => corners.sort().join())).sort(), mirrors(written(sig)).sort(), text);
   }
+});
+test('a line has the sign, the page\'s own name for it, what it costs as a fraction, several that are alike as a count, and dollars', () => {
+  const say = (text) => costRows(parseSignature(text)).map((r) => `${r.under ? '  ' : ''}${r.sign} ${r.name} ${r.cost} ${r.money}`), all = {
+    632: ['6 Cone point 5/6 $0.83', '3 Cone point 2/3 $0.67', '2 Cone point 1/2 $0.50'],
+    '∗632': ['∗ Mirror 1 $1.00', '  6 Mirror corner 5/12 $0.42', '  3 Mirror corner 1/3 $0.33', '  2 Mirror corner 1/4 $0.25'],
+    2222: ['2 Cone points 4 × 1/2 $2.00'], '∞∞': ['∞ Open ends 2 × 1 $2.00'], '∗∞∞': ['∗ Mirror 1 $1.00', '  ∞ Open ends 2 × 1/2 $1.00'],
+    '23∞': ['2 Cone point 1/2 $0.50', '3 Cone point 2/3 $0.67', '∞ Cusp 1 $1.00'], '∗∞∞∞': ['∗ Mirror 1 $1.00', '  ∞ Ideal corners 3 × 1/2 $1.50'],
+    'oo(12)': ['o Handles 2 × 2 $4.00', '(12) Cone point 11/12 $0.92'], '2ff×': ['2 Cone point 1/2 $0.50', 'f Funnels 2 × 1 $2.00', '× Crosscap 1 $1.00'],
+    '∗23∗∗23∗2': ['∗ Mirrors 2 × 1 $2.00', '  2 Mirror corners 2 × 1/4 $0.50', '  3 Mirror corners 2 × 1/3 $0.67', '∗ Mirror 1 $1.00', '∗ Mirror 1 $1.00', '  2 Mirror corner 1/4 $0.25'],
+    '∗|∗|∗': ['∗ Mirror 1 $1.00', '  | Half-funnels 3 × 1/2 $1.50'], '∗3|∗': ['∗ Mirror 1 $1.00', '  3 Mirror corner 1/3 $0.33', '  | Half-funnels 2 × 1/2 $1.00'],
+    '5•': ['5 Cone point 4/5 $0.80', '• Open end 0 $0.00'], '•': ['• Open end 0 $0.00'], 1: ['1 Sphere 0 $0.00'],
+    '∗238c': ['∗ Mirror 1 $1.00', '  2 Mirror corner 1/4 $0.25', '  3 Mirror corner 1/3 $0.33', '  8 Mirror corner 7/16 $0.44'],
+  };
+  for (const [text, lines] of Object.entries(all)) assert.deepEqual(say(text), lines, text);
+  // (no kind of feature without a name, and a symbol's whole price is among no line's)
+  for (const [text, sig] of symbols()) for (const r of costRows(sig)) assert.match(`${r.name} ${r.cost} ${r.money}`, /^[A-Z][a-z]+(-[a-z]+| [a-z]+)? (\d+ × )?\d+(\/\d+)? \$\d+\.\d\d$/, text);
+});
+
+// --------------------------------------------------------------------------------------------- the card on the page
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let dir = '';
+/** The page of this tree, built for this file. */
+function builtPage() {
+  if (dir) return path.join(dir, 'index.html');
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sig-cost-'));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;                              // (the runner would take the build for a test)
+  const build = spawnSync(process.execPath, [path.join(REPO, 'tools', 'build.mjs'), '--out-dir', dir, '--no-minify', '--skip-gen', '--quiet'], { cwd: REPO, encoding: 'utf8', env });
+  assert.equal(build.status, 0, build.stderr);
+  return path.join(dir, 'index.html');
+}
+after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
+const rest = (ms) => Array.from({ length: Math.ceil(ms / 16) }, () => ({ act: 'rest' })), on = (act, sel, more = {}) => [{ act, on: sel, ...more }, ...rest(50)];
+/** The card's lines, or '' where it is away; and the name, the cost beside it, where the keyboard is, and the titles that a browser would show. */
+const SAYS = { act: 'run', js: `const pop = document.getElementById('cost-pop'), cost = document.getElementById('sig-cost'), f = document.getElementById('custom-in');
+  return JSON.stringify({ card: pop.hidden ? '' : [...pop.querySelectorAll('tr')].map((r) => [...r.children].map((c) => c.textContent).join(' ')).join(' | '), cost: cost.hidden ? '' : cost.textContent, name: f.value, at: document.activeElement?.id || '', caret: f.selectionStart,
+    pad: !document.getElementById('sig-pad').hidden, open: cost.getAttribute('aria-expanded'), titles: [f.title, cost.title] });` };
+/** How wide the field is at his screens. (The twin lays nothing out: there it is 40 px, and no cost finds room in it) */
+const FIELD = { laptop: 192, 'ipad-chrome': 180, 'pixel-10': 267 };
+async function walk(device, address, steps) {
+  const wide = { act: 'run', js: `Object.defineProperty(document.getElementById('custom-in').parentElement, 'clientWidth', { value: ${FIELD[device]} }); window.dispatchEvent(new Event('resize'));` };
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'the card at the price', device, address, theme: 'dark', brief: true, steps: [...rest(700), wide, ...rest(50), ...steps.flat(Infinity)] } });
+  assert.equal(fell, undefined);
+  assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${device}: the page runs without an error`);
+  return lines.filter((l) => l.startsWith('  gives "{')).map((l) => JSON.parse(JSON.parse(l.slice(8))));
+}
+const S632 = '6 Cone point 5/6 $0.83 | 3 Cone point 2/3 $0.67 | 2 Cone point 1/2 $0.50 | Conway’s cost 2 $2.00', S3333 = '3 Cone points 4 × 2/3 $2.67 | Conway’s cost 8/3 $2.67';
+/** A mouse, or a Pencil held over the glass: it comes to the cost, to the card, or to neither. */
+const hover = (sel, type = 'mouse') => ({ act: 'over', on: sel, type }), key = (name) => [{ act: 'key', key: name }, ...rest(50)];
+
+test('a mouse that rests on the cost has the card, and has it for as long as it is there or on the card; one that passes has none, and a click is one beside the name', async () => {
+  const [still, passed, came, on_, onCard, left, gone, clicked, rests, typed, wrong, again, shut, out, press] = await walk('laptop', '#k=632&print=quotient', [
+    SAYS, hover('#sig-cost'), rest(60), hover(''), rest(300), SAYS, hover('#sig-cost'), rest(250), SAYS, hover('#cost-pop'), rest(50), SAYS, rest(900), SAYS, hover(''), rest(100), SAYS, rest(500), SAYS,
+    hover('#sig-cost'), rest(50), on('click', '#sig-cost'), SAYS, rest(600), SAYS, { act: 'write', on: '#custom-in', text: '3333' }, rest(50), SAYS, { act: 'write', on: '#custom-in', text: '33(' }, rest(50), SAYS,
+    { act: 'write', on: '#custom-in', text: '632' }, hover(''), hover('#sig-cost'), rest(250), SAYS, key('Escape'), SAYS, key('Escape'), SAYS,
+    { act: 'run', js: "const ev = new PointerEvent('click', { bubbles: true, cancelable: true }); document.getElementById('sig-cost').dispatchEvent(ev); return JSON.stringify({ isTaken: ev.defaultPrevented });" },
+  ]);
+  assert.deepEqual([still.cost, still.card, still.open, still.titles], ['$2.00', '', 'false', ['', '']], 'at rest the cost, and no title of the browser\'s own beside the card');
+  assert.equal(passed.card, '', 'a mouse on its way to somewhere else');
+  assert.deepEqual([came.card, came.open], [S632, 'true']); assert.equal(on_.card, S632); assert.equal(onCard.card, S632, 'the pointer is on the card');
+  assert.deepEqual([left.card, gone.card, gone.open], [S632, '', 'false'], 'the pointer has left it');
+  assert.deepEqual([clicked.at, clicked.caret, clicked.card, rests.card], ['custom-in', 3, S632, S632], 'a quick click puts the caret behind the name, and the card is there for the mouse that is');
+  assert.deepEqual([typed.name, typed.card], ['3333', S3333], 'typed on under a mouse that rests there');
+  assert.deepEqual([wrong.cost, wrong.card], ['', ''], 'a name that cannot be read has no cost, and no card');
+  assert.equal(again.card, S632);
+  assert.deepEqual([shut.card, shut.at], ['', 'custom-in'], 'Escape puts the card away, and the field keeps the keyboard'); assert.equal(out.at, '', 'the next one leaves the field');
+  assert.equal(press.isTaken, true, 'the page\'s record of dead presses takes a click on it for none: a caret is no change that it would see (test/skip-log.test.js)');
+});
+test('the keyboard has the card at the cost, which stands between the name and the book', async () => {
+  const focus = (id) => [{ act: 'run', js: `document.getElementById('${id}').focus()` }, ...rest(50)];
+  const [there, on_, escaped, entered] = await walk('laptop', '#k=632&print=quotient', [focus('sig-cost'), SAYS, focus('famous-key'), SAYS, focus('sig-cost'), key('Escape'), SAYS, focus('famous-key'), focus('sig-cost'), key('Enter'), rest(600), SAYS]);
+  assert.deepEqual([there.card, there.at], [S632, 'sig-cost']); assert.equal(on_.card, ''); assert.deepEqual([escaped.card, escaped.at], ['', 'sig-cost']);
+  assert.deepEqual([entered.card, entered.at, entered.caret], ['', 'custom-in', 3], 'Enter goes on with the name');
+  const html = fs.readFileSync(path.join(REPO, 'src', 'page.template.html'), 'utf8');
+  assert.ok(html.indexOf('id="custom-in"') < html.indexOf('id="sig-cost"') && html.indexOf('id="sig-cost"') < html.indexOf('id="famous-key"') && /<button[^>]* id="sig-cost"[^>]* aria-describedby="cost-pop"/.test(html));
+});
+test('a finger opens the card with a tap on the cost and shuts it with the next, there or outside; he can type on beside it, and the cost takes neither the pad nor the caret from him', async () => {
+  const pad = (...ids) => ids.map((id) => on('tap', `#sig-pad .sig-key[data-pad="${id}"]`)), tap = () => on('tap', '#sig-cost');
+  await Promise.all(['pixel-10', 'ipad-chrome'].map(async (device) => {
+    const [up, stays, away, twice, outside, beside, wrong, right, shut, done, book] = await walk(device, '#k=632&print=quotient', [
+      tap(), SAYS, rest(1200), SAYS, rest(700), tap(), SAYS, rest(700), tap(), tap(), SAYS, rest(700), tap(), on('tap', '#print-pick'), SAYS, on('tap', '#print-pick'), rest(700),
+      tap(), on('tap', '#custom-in'), SAYS, pad('back', '(', '1'), SAYS, pad('2', ')'), SAYS, rest(700), tap(), SAYS, rest(700), tap(), pad('done'), SAYS, on('tap', '#famous-key'), SAYS,
+    ]);
+    assert.deepEqual([up.card, up.at, up.pad, up.open], [S632, '', false, 'true'], `${device}: a tap on the cost`); assert.equal(stays.card, S632, `${device}: it stays as the finger has gone`);
+    assert.deepEqual([away.card, twice.card, outside.card], ['', '', ''], `${device}: a second tap, one that comes at once, and a press on a key of the page`);
+    assert.deepEqual([beside.card, beside.at, beside.pad, beside.caret], [S632, 'custom-in', true, 3], `${device}: a tap on the name brings the pad, and leaves the card`);
+    assert.deepEqual([wrong.name, wrong.card, wrong.pad], ['63(1', '', true], device);
+    assert.deepEqual([right.name, right.card], ['63(12)', '6 Cone point 5/6 $0.83 | 3 Cone point 2/3 $0.67 | (12) Cone point 11/12 $0.92 | Conway’s cost 29/12 $2.42'], `${device}: with a name that can be read it is back, and says what that one costs`);
+    assert.deepEqual([shut.card, shut.at, shut.pad, shut.caret], ['', 'custom-in', true, 6], `${device}: a tap on the cost as he types`);
+    assert.ok(done.card && !done.pad, `${device}: Done`); assert.equal(book.card, '', `${device}: the book's key`);
+  }));
+});
+test('a Pencil has the card as a mouse has it while it is held over the cost, and as a finger by its tap', async () => {
+  const tap = [{ act: 'pointerdown', on: '#sig-cost', type: 'pen' }, ...rest(50), { act: 'pointerup', type: 'pen' }, ...rest(50)];
+  const [over, gone, tapped, stays, shut] = await walk('ipad-chrome', '#k=632&print=quotient', [hover('#sig-cost', 'pen'), rest(250), SAYS, hover(''), rest(600), SAYS, hover('#sig-cost', 'pen'), tap, SAYS, hover(''), rest(900), SAYS, tap, SAYS]);
+  assert.deepEqual([over.card, gone.card], [S632, '']);
+  assert.deepEqual([tapped.card, stays.card, shut.card], [S632, S632, ''], 'by its tap, which comes once');
+});
+test('the field\'s own title, which tells the cost where it has no room beside the name, tells what it is the sum of', () => {
+  const title = (text) => conwayCostTitle(formatConwayCost(parseSignature(text)), costRows(parseSignature(text)));
+  const all = { 632: '$2.00 (5/6 + 2/3 + 1/2 = 2)', 237: '$2.02 (1/2 + 2/3 + 6/7 = 85/42)', 3333: '$2.67 (4 × 2/3 = 8/3)', '∗642': '$2.04 (1 + 5/12 + 3/8 + 1/4 = 49/24)', '5•': '$0.80 (4/5)', o: '$2.00', 1: '$0.00', '∗∗': '$2.00 (2 × 1 = 2)' };
+  for (const [text, want] of Object.entries(all)) assert.equal(title(text), `Conway's cost: ${want}`, text);
+});
+test('where the cost finds no room beside the name there is no card, and the field\'s own title has the whole of it', async () => {
+  const long = '(12)(13)(14)(15)', write = (text) => [{ act: 'write', on: '#custom-in', text }, ...rest(50)], put = (text) => [{ act: 'run', js: `const f = document.getElementById('custom-in'); f.value = '${text}'; f.dispatchEvent(new InputEvent('input', { bubbles: true }));` }, ...rest(50)];
+  const [room, none, again, keys, lost, back] = await walk('laptop', '#k=632&print=quotient', [
+    hover('#sig-cost'), rest(250), SAYS, write(long), SAYS, write('333'), SAYS, hover(''), rest(600), { act: 'run', js: "document.getElementById('sig-cost').focus()" }, rest(50), SAYS, put(long), SAYS, put('632'), SAYS,
+  ]);
+  assert.deepEqual([room.cost, room.card, room.titles[0]], ['$2.00', S632, '']);
+  assert.deepEqual([none.name, none.cost, none.card, none.titles[0]], [long, '', '', "Conway's cost: $3.70 (11/12 + 12/13 + 13/14 + 14/15 = 6737/1820)"]);
+  assert.deepEqual([again.cost, again.titles[0], again.card], ['$2.00', '', ''], 'with room again the cost is there, and the card for who comes to it anew');
+  // (the keyboard was on it as the arrows brought another surface: it is on no cost that is gone, whether the browser says so, as Chrome does, or not)
+  assert.deepEqual([keys.card, lost.card, back.cost, back.card], ['3 Cone points 3 × 2/3 $2.00 | Conway’s cost 2 $2.00', '', '$2.00', '']);
 });

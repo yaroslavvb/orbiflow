@@ -59,7 +59,7 @@ take a bag of named functions in place of `parts`, because a test or a tool buil
 | **The keys and the words** | |
 | `page-ui-input.js` | what the page hears: the keys of the bar (`page-bar-keys.js`), the keyboard (`page-keyboard.js`), the window |
 | `page-pen.js`, `key-note.js` | the Apple Pencil; why a press did nothing |
-| `page-sig-field.js`, `page-catalog.js` | the field a surface is typed in, with its cost and its pad of signs (`sig-cost.js`, `sig-pad-ui.js`); the famous orbifolds (`famous.js`, `famous-warm.js`) |
+| `page-sig-field.js`, `page-catalog.js` | the field a surface is typed in, with its cost, which says where it comes from (`sig-cost.js`), and its pad of signs (`sig-pad-ui.js`); the famous orbifolds (`famous.js`, `famous-warm.js`) |
 | `page-pops.js`, `page-about.js` | the cards that a hold opens (`pop-card.js` is what they share), and the hold itself; the (i) card |
 | `page-words.js` | what the page says in words |
 | **The meters** | |

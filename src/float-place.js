@@ -167,13 +167,13 @@ export function watchBar(doc, fn) {
 export const onKey = (el) => !!(el && typeof el.closest === 'function' && el.closest('button, a[href], input, select, label, [role="button"], [role="tab"], [role="slider"]'));
 
 /**
- * A hand is about to press `key`: comes(isDown) once a mouse has rested on it a moment (one that only passes over it asks for nothing), and as a
+ * A hand is about to press `key`: comes(isDown) once a mouse has rested on it a moment, `rest` ms (one that only passes over it asks for nothing), and as a
  * pointer goes down on it, a finger's some 80 ms before its press; leaves() as it goes. can(): whether a press there brings anything now.
  */
-export function nearKey(key, { can = () => true, comes, leaves = () => {} }) {
+export function nearKey(key, { can = () => true, comes, leaves = () => {}, rest = 80 }) {
   let dwells = 0;
   const come = (isDown) => { clearTimeout(dwells); if (can()) comes(isDown); };
-  key?.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') dwells = setTimeout(come, 80, false); });
+  key?.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') dwells = setTimeout(come, rest, false); });
   key?.addEventListener('pointerleave', () => { clearTimeout(dwells); leaves(); });
   key?.addEventListener('pointerdown', () => come(true));
 }

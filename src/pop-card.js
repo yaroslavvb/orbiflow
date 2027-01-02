@@ -1,6 +1,6 @@
 // pop-card.js — what the cards and lists that open at a key of the bar have in common: Play's paths (path-pop.js) and
 // Reload's places (centre-pop.js) are one card with two contents. Here are its frame (up or away, its key, Escape, the bar
-// it stands under), the line of a list that a hand is on, the arrow keys in a list, and the few things that they draw.
+// it stands under), which the card at the cost has too (sig-cost.js), the line of a list that a hand is on, the arrow keys in a list, and the few things that they draw.
 
 import { watchBar } from './float-place.js';
 import { genChipEl } from './gen-chip.js';
@@ -11,10 +11,10 @@ export const focusQuiet = (el) => { if (!el) return; try { el.focus({ preventScr
 
 /**
  * The frame of a card: whether it is up, what its key says of that, and what it hears while it is up. `place()` puts it
- * where it stands, `close(back)` shuts it (back: the keyboard goes back to its key) and `keys(ev)` hears every key but
+ * where it stands (none where its styles do), `close(back)` shuts it (back: the keyboard goes back to its key) and `keys(ev)` hears every key but
  * Escape. A card opens and shuts in an order of its own, with steps of its own between these.
  */
-export function createPopFrame({ pop, key, place, close, keys = null, onOpen = null, onClose = null }) {
+export function createPopFrame({ pop, key, place = () => {}, close, keys = null, onOpen = null, onClose = null }) {
   let open = false, stopBar = null;
   // (Escape shuts it wherever the keyboard is: a key of the card that went gray leaves it on the page)
   const heard = (ev) => {
