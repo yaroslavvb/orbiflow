@@ -38905,3 +38905,23 @@ His answer to the question under the Pattern Lab (the entry above): "Should I bu
 **His to decide.** Whether it joins the short list, which holds what he named for it; gray or Conway's red at a mirror; what should mark a surface without special points.
 
 **Waiting for his look** · any device: [`3∗3`](https://yaroslavvb.github.io/orbiflow/#k=3*3&print=wheels), [`632`](https://yaroslavvb.github.io/orbiflow/#k=632&print=wheels) beside [`∗632`](https://yaroslavvb.github.io/orbiflow/#k=*632&print=wheels), [`23∞`](https://yaroslavvb.github.io/orbiflow/#k=23i&print=wheels); and on his phone a scroll over [`237`](https://yaroslavvb.github.io/orbiflow/#k=237&print=wheels).
+
+## Sat 2 Jan 2027, about 00:10 UTC, typed to a cloud session · Patterns that look nice on wallpaper, transformed for every other surface · Hub #704
+
+> Can you use lessons of https://arxiv.org/pdf/2507.07569 to come up with some patterns, which looks nice on wallpaper groups,  but then transform it to work for other surfaces?
+
+**The class.** A study with something to try, like the Pattern Lab: patterns of the plane, and one method that carries any of them to any surface. Nothing in the app or in Mini has changed.
+
+**Built** ([`pattern-transfer/`](pattern-transfer/README.md), a page of its own): ten patterns for `632`, `442` and `∗442` (Leaf whirl, Woven stars, Comma swirls, Birds, Ringed knot, Triskele scroll, Swell, Folded stars, Shutter rose, Lotus court), nine of them with a hand. Two pictures side by side show one on its wallpaper and on any surface. The averaging can be watched, and a pen draws on either picture and is seen on both.
+
+**From the paper:** keep angles; map one triangle and let reflection do the rest; find the map by plain averaging; hold the corners. **Added here:** the triangles are the flags of a net on the surface, so the surface need not be a relative of the wallpaper.
+
+**How it was checked.** In Node (`pattern-transfer/test/`, 6 of 6): on its own wallpaper a pattern arrives exactly as drawn; on `532`, `237`, `∗642`, `3333`, `23∞` and the like the stretching is under 0.6 %; no wall is torn on 20 surfaces, glides included. A second reader measured angles directly and found six faults, which are mended (tears on `××`, nets that folded though a better one was there, cones of a high order, and others). Looked at in Chromium with a software renderer: every pattern on six to eight surfaces, the page at 1000 and 390 px.
+
+**Not so good:** `oo` is stretched by 4 % and `×××` by 10 % with a six-fold pattern, and more with a four-fold one. 26 surfaces have no net: the ones that run out for ever, the very roundest, and those with four handles and more, which were not tried.
+
+**Not tried.** His devices, Safari, a real graphics card, so nothing is known of its speed there.
+
+**His to decide.** Whether one of these becomes a layer of the app (my pick: Triskele scroll), and whether the pen does.
+
+**Waiting for his look** · any device: [the page](https://yaroslavvb.github.io/orbiflow/pattern-transfer/), and there [your own pattern on `532`](https://yaroslavvb.github.io/orbiflow/pattern-transfer/#k=532&a=yours).
