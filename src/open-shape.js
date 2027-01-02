@@ -18,7 +18,7 @@
 //           where an end runs on for ever (null: of all of it all); rims: its mirrors' rims and the lines it passes through itself along, as points of the tile; edges: its border, stretch by
 //           stretch (open-edges.js, edgesOf); comma: where its motif lies (open-comma.js)
 //   openMesh(opening)     the mesh on its way, at(t): 1 closed, 0 flat
-//   paperOf(worn)         that figure, of the page's own as it wears its print (skin-sheet.js)
+//   paperOf(worn, behind)  that figure, of the page's own as it wears its print (skin-sheet.js); behind: turned round, for an eye that looks at it from behind.  paperAxes(behind): the PAPER frame's axes then
 //
 // THE TILE'S OWN FRAME. The open tile lies with its middle at the origin and as the figure's back lay, so that it opens without a roll; seen from the eye it shows the
 // pattern as it is, and not its mirror image. A place of the tile is told there. The picture unit: the picture's half height (0.47 of it), as printFrame has it
@@ -46,6 +46,13 @@ const FILL = 0.93, FILL_FLAT = 0.86;
 export const WHOLE = 0.25;
 /** The paper frame's axes in the figure's own world: the eye that looks at the front of a figure stands in +y, and z is up. */
 export const PAPER = Object.freeze({ r: [-1, 0, 0], u: [0, 0, 1], e: [0, 1, 0] });
+/** The same frame for an eye that looks from behind: turned half round about its upright. */
+const ROUND = Object.freeze({ r: [1, 0, 0], u: [0, 0, 1], e: [0, -1, 0] });
+export const paperAxes = (behind) => (behind ? ROUND : PAPER);
+/** A point there, and back. */
+const faceRound = ([x, y, z]) => [-x, y, -z];
+/** A figure as the paper has it, seen from behind: what was its back is its front, and is what is cut. */
+const fromBehind = (f) => ({ ...f, behind: true, pos: f.pos.map((v, i) => (i % 3 === 1 ? v : -v)), rails: f.rails.map((l) => l.map(faceRound)), pinch: f.pinch.map((l) => l.map(faceRound)), world: (p) => f.world(faceRound(p)) });
 
 /** Points of the figure's own world as the paper has them: its middle at the origin, its size 1. */
 const inPaper = ({ centre: [cx, cy, cz], radius }, X) => { const out = new Float64Array(X.length), k = 1 / radius; for (let i = 0; i < X.length; i += 3) { out[i] = -(X[i] - cx) * k; out[i + 1] = (X[i + 2] - cz) * k; out[i + 2] = (X[i + 1] - cy) * k; } return out; };
@@ -57,8 +64,8 @@ const inPaper = ({ centre: [cx, cy, cz], radius }, X) => { const out = new Float
 export const sideOf = (w, X, tri) => (outwardOf(w.radius ? inPaper(w, X) : X, tri) ? 1 : 2);
 
 /** The figure that open-sheet.js takes, of the page's own as it wears its print: a shape of skin-sheet.js (wornShape); or of a drawing that is a printed mesh (printed-unfold.js), which has the paper's frame itself. */
-export function paperOf(w) {
-  if (!w.radius) return leavesOf(w);
+export const paperOf = (w, behind = false) => { const f = w.radius ? standsOf(w) : leavesOf(w); return behind ? fromBehind(f) : f; };
+function standsOf(w) {
   const m = w.mesh.at(1), plane = PLANES[w.kappa], n = m.pos.length / 3, pos = inPaper(w, m.pos), k = 1 / w.radius, [cx, cy, cz] = w.centre;
   const turn = (v) => [-(v[0] - cx) * k, (v[2] - cz) * k, (v[1] - cy) * k], line = ({ points, closed }) => { const out = points.map(turn); if (closed) out.push(out[0]); return out; };
   const three = (a) => Array.from({ length: n }, (_, i) => [a[3 * i], a[3 * i + 1], a[3 * i + 2]]), places = three(m.places), folded = !!m.cellAt;

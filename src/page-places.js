@@ -88,8 +88,8 @@ export function createPagePlaces({ page, ask, parts, dom: { $, still, p2El, stag
     page.pane.dirty2 = true;
     if (!(keepGo && parts.play.takeUp(keepGo))) { request(); parts.url.address(); }
   }
-  /** The picture is brought home. */
-  function centre(keepGo = null) { goHome(keepGo); arrive(keepGo); }
+  /** The picture is brought home; at the end of Unfold, to where that has it while nobody has moved it: about the middle of the tile (page-open-hand.js, lead). */
+  function centre(keepGo = null) { goHome(keepGo); if (parts.print.lent()) parts.openHand.lead(); arrive(keepGo); }
   function showCut(id) {
     if (page.view.m.kind !== 'H') return;
     parts.cuts.finishMoves(); page.hand.glide = null; parts.play.stopPlay();

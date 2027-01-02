@@ -154,20 +154,20 @@ test('the figure wears them once the page has stood still, all at once, and the 
   const { pictures, painted } = coat.state(), order = Array.from({ length: pictures }, (_, k) => (k === pictures - 1 ? `${k} and back` : `${k}`));
   assert.ok(pictures > 1 && painted === pictures);
   assert.deepEqual(log.filter((x) => x !== `none from ${pictures}`), [...order, 'told'], 'the last one gives the stage its own back, and the figure is told once');
-  const sharp = coat.of(mesh, false);
-  assert.equal(sharp.pictures.length, pictures); assert.equal(coat.of({}, false), null, 'they are of no other figure');
+  const sharp = coat.of(mesh);
+  assert.equal(sharp.pictures.length, pictures); assert.equal(coat.of({}), null, 'they are of no other figure');
   log.length = 0;
   coat.behind();
-  assert.deepEqual([coat.of(mesh, false), coat.state().on, log], [null, false, ['told']]);
+  assert.deepEqual([coat.of(mesh), coat.state().on, log], [null, false, ['told']]);
   await until(() => coat.state().on);
-  assert.deepEqual([log, coat.of(mesh, false) === sharp], [['told', ...order, 'told'], true], 'they are painted anew, about the same places');
+  assert.deepEqual([log, coat.of(mesh) === sharp], [['told', ...order, 'told'], true], 'they are painted anew, about the same places');
   // (brought a good deal nearer it asks for others)
   it.px = 4 * 850; log.length = 0;
   it.larger.fn();
-  await until(() => coat.of(mesh, false) !== sharp && coat.state().on);
+  await until(() => coat.of(mesh) !== sharp && coat.state().on);
   assert.ok(coat.state().pictures >= pictures);
   coat.drop();
-  assert.deepEqual([coat.state().on, coat.state().pictures, coat.of(mesh, false)], [false, 0, null]);
+  assert.deepEqual([coat.state().on, coat.state().pictures, coat.of(mesh)], [false, 0, null]);
 });
 
 // (his word, Mon 7 Dec 2026: "I don't want to have these sharp transitions between qualities while I'm looking at the picture". Until Thu 31 Dec 2026 a print that was painted once more as it was sent them away for a third of a second, at every end that was chosen under the scissors)
@@ -177,7 +177,7 @@ test('where the print is painted once more as it was they stay on the figure, an
   coat.behind(); await until(() => coat.state().on);
   // (none are worn: they come at the next rest, and where something is chosen meanwhile as soon as they can be painted)
   for (const [why, least] of [['alone', 220], ['chosen', 0]]) { coat.behind(); await rest(60); log.length = 0; assert.equal(coat.renew(why), true); const t = Date.now(); assert.ok(!coat.state().on); await until(painted); const took = Date.now() - t; assert.ok(took >= least && took < 1100, `${why}: ${took} ms`); await until(() => coat.state().on); }
-  const sharp = coat.of(mesh, false), { pictures } = coat.state(), order = Array.from({ length: pictures }, (_, k) => (k === pictures - 1 ? `${k} and back` : `${k}`)), stays = () => assert.ok(coat.state().on && coat.of(mesh, false) === sharp, 'they stay');
+  const sharp = coat.of(mesh), { pictures } = coat.state(), order = Array.from({ length: pictures }, (_, k) => (k === pictures - 1 ? `${k} and back` : `${k}`)), stays = () => assert.ok(coat.state().on && coat.of(mesh) === sharp, 'they stay');
   const ms = {}; for (const why of ['chosen', 'by hand', 'alone']) { ms[why] = await took(() => { assert.equal(coat.renew(why), true, why); stays(); assert.deepEqual(log, [], 'and nothing is told'); }); stays(); assert.deepEqual(log, [...order, 'told'], `${why}: each is painted over, and the figure is told of all at once`); }
   // (a machine that is at something else is late, and never early)
   assert.ok(ms.chosen < ms['by hand'] && ms['by hand'] >= 220 && ms.alone >= 1190, JSON.stringify(ms));
@@ -186,7 +186,7 @@ test('where the print is painted once more as it was they stay on the figure, an
   coat.renew('chosen'); coat.renew('alone'); await over(); await rest(200); assert.deepEqual(log, [...order, 'told']);
   // (from picture to picture under a hand nobody can say what it draws, and the figure is to show that at once: a second one before that is done takes them off. Not a second choice)
   log.length = 0; assert.deepEqual([coat.renew('chosen'), coat.renew('chosen'), coat.renew('by hand'), coat.renew('by hand')], [true, true, true, false]); stays(); await over();
-  coat.renew('by hand'); coat.behind(); assert.deepEqual([coat.state().on, coat.of(mesh, false)], [false, null], 'and in another print they go at once');
+  coat.renew('by hand'); coat.behind(); assert.deepEqual([coat.state().on, coat.of(mesh)], [false, null], 'and in another print they go at once');
   await until(() => coat.state().on); coat.drop();
 });
 
@@ -208,26 +208,30 @@ test('the pattern may be told from another pair of pants by now: the figure has 
   const coat = createFineCoat({ stage: { figurePx: () => 850, setFine() {} }, page, busy: () => false, tell: () => log.push('told'), paint: (p, k) => { log.push(k); return true; }, subject: () => ({ model: s.model, mesh: it.mesh, key: it.mesh, side: 2048, made: () => made, open: () => it.open }) });
   it.open = { mesh: { of: 'the sheet' }, parts: function* parts() { yield; return made; } };
   coat.behind(); await until(() => coat.state().opens);
-  const sharp = coat.of(s.mesh, false), sheet = coat.of(s.mesh, true), again = { ...s.mesh }; assert.ok(sharp && sheet);
-  assert.equal(coat.of(again, false), sharp); assert.equal(coat.of(again, true), null, 'what opens is told by the places that it has now');
+  const sharp = coat.of(s.mesh), sheet = coat.of(s.mesh, it.open.mesh), again = { ...s.mesh }; assert.ok(sharp && sheet);
+  assert.equal(coat.of(again), sharp); assert.equal(coat.of(again, it.open.mesh), null, 'what opens is told by the places that it has now');
   log.length = 0; it.mesh = again; it.open = { mesh: { of: 'another sheet' }, parts: function* parts() { yield; return made; } };
-  coat.again(); await until(() => coat.of(again, true)); assert.deepEqual(log, [], 'and nothing is painted for it'); assert.notEqual(coat.of(again, true), sheet);
-  assert.equal(coat.of({ ...s.mesh, pos: s.mesh.pos.slice() }, false), null, 'another figure');
-  s.model._rev++; assert.equal(coat.of({ ...s.mesh }, false), null, 'and the surface after a slider'); coat.drop();
+  coat.again(); await until(() => coat.of(again, it.open.mesh)); assert.deepEqual(log, [], 'and nothing is painted for it'); assert.notEqual(coat.of(again, it.open.mesh), sheet);
+  assert.equal(coat.of({ ...s.mesh, pos: s.mesh.pos.slice() }), null, 'another figure');
+  s.model._rev++; assert.equal(coat.of({ ...s.mesh }), null, 'and the surface after a slider'); coat.drop();
 });
 
 test('the sheet that opens is read off the same pictures', async () => {
   const { it, coat, made, mesh } = standing('oo');
   coat.again();
   await until(() => coat.state().on);
-  assert.equal(coat.of(mesh, true), null, 'the sheet is not made yet');
+  const front = { of: 'the sheet' }, back = { of: 'the sheet of its other side' };
+  assert.equal(coat.of(mesh, front), null, 'the sheet is not made yet');
   // (any mesh of the surface does for one: its own)
-  it.open = { mesh: { of: 'the sheet' }, parts: function* parts() { yield; return made; } };
-  coat.again();
-  await until(() => coat.state().opens);
-  const open = coat.of(mesh, true), shut = coat.of(mesh, false);
+  const opens = (sheet) => { it.open = { mesh: sheet, parts: function* parts() { yield; return made; } }; coat.again(); return until(() => coat.of(mesh, sheet)); };
+  await opens(front);
+  const open = coat.of(mesh, front), shut = coat.of(mesh);
   assert.equal(open.pictures.length, shut.pictures.length);
   assert.equal(open.parts.reduce((s, p) => s + p.count, 0), made.tri.length);
+  // (and a hand may turn the figure round, which opens on the side that the eye sees then: another sheet, with other corners)
+  assert.equal(coat.of(mesh, back), null, 'what was told of the one side is none of the other\'s');
+  await opens(back);
+  assert.deepEqual([coat.of(mesh, back).pictures.length, coat.of(mesh, front), coat.of(mesh) === shut], [shut.pictures.length, null, true]);
   it.wanted = false;
   coat.drop();
   await rest(400);
@@ -244,7 +248,7 @@ test('where the pattern is slid while its places are looked for, or the sheet th
     coat.again();
     await until(() => coat.state().on && coat.state().opens);
     assert.ok(turns > 4 && model.st.root !== root, when);
-    const shut = coat.of(mesh, false), open = coat.of(mesh, true);
+    const shut = coat.of(mesh), open = coat.of(mesh, it.open.mesh);
     // (the places are those that the pattern has as it stands now, and the sheet is read in the pictures as they are painted now)
     if (when === 'the places') assert.ok(alike(shut, whole(fineParts(model, made, placesFor(s).pictures))), 'the closed figure is read off other pictures than from a fresh start');
     assert.ok(alike(open.parts, whole(fineParts(model, made, painted, true)).parts), `${when}: the sheet is read where the pattern has other places`);

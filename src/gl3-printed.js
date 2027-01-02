@@ -29,11 +29,13 @@ import { PRINT_TONE } from './unfold-look.js';
 import { ALL_OUT } from './vendor/folding/journey.js';
 
 const home = viewOf(HOME_EYE.az + 0.16, HOME_EYE.el + 0.31);
+/** And how it stands for an eye that looks from behind, whose back is then the front of its opening (open-unfold.js): the same, half round. */
+const away = qmul([0, 1, 0, 0], home);
 // Turn the band so the jet near its seam is visible from the start.
 const band = qmul([0, Math.sin(1.15), 0, Math.cos(1.15)], home);
 
 /** How the closed figure stands: as its shape says (start); else facing the home eye a little from the side, turned in the picture by its shape's `stand`. */
-const standOf = ({ start, stand = 0 }, disc) => start ?? (disc ? qmul(rollQ(-stand), home) : band);
+const standOf = ({ start, stand = 0, behind = false }, disc) => start ?? (disc ? qmul(rollQ(-stand), behind ? away : home) : band);
 /** The three ways of the closed figure's own frame in the stage's world. */
 export const standing = (shape) => axesOf(standOf(shape, isDiscShape(shape.id)));
 

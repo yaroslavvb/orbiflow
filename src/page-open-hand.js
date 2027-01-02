@@ -11,6 +11,8 @@
 //   lands(p, q)     where the place p of a ball has to turn to, for it to be at q, under the hand, once the ball has drawn back, or come near again, by that turn (open-ball.js, heldAt; page-camera.js, slideSphere);  resized()  it has been brought nearer
 //   comeBack()      the picture goes back to where it would have been without the hand, before the tile folds up. → the seconds that it takes
 //   unroll(journey) the way, for the stage to show it: the tile stays flat until the picture is back
+//   takeSide(anew)  the side of the figure that the eye sees is the one to open, and where the surface opens on the middle of its tile the Pattern stands about that one's, if nobody has moved it: lead();  stand()  the same, in another chart;  leadBack()  it stands as its surface opens again;  stays()  it is left where it stands
+//   asOpened()      how an address is to tell the Pattern then: as its surface opens;  null: as it stands
 //   put(part)       a hand's part as an address has it (open-hand.js, handOf), as the page opens;  part()  what the address is to say of it, null where there is none
 //   stoodBy(stand)  the ball is stood for another chart, by stand()
 //   placedBefore()  how near the Pattern stood before the hand, and where it had its middle: { zoom, off }; null where none has moved it
@@ -20,17 +22,18 @@
 // larger and higher up as yet (disc.js, seenAs).
 
 import { request } from './loop.js';
-import { whileNamed } from './model.js';
+import { opensAmid, standsAsItOpens, whileNamed } from './model.js';
 import { calmMotion, nowMs } from './browser.js';
 import { isNone, lessOf, wayOf } from './open-hand.js';
 import { heldAt } from './open-ball.js';
 import { liftToS2 } from './sphere.js';
-import { I3, PLANES, apply, mul } from './three-planes.js';
+import { I3, PLANES, apply, mul, sameView } from './three-planes.js';
 import { ORIGIN } from './hyp.js';
 import { DEEP_ENTER_LOG_Z } from './hyp-deep-zoom.js';
 import { tcAddressText } from './fluid-domain.js';
 import { tcStandAgain, tcStanding } from './tc-kernel.js';
 import { isRosette } from './euclid-chart.js';
+import { unfoldsOnto } from './chart-kinds.js';
 import { smooth } from './gl-math.js';
 import { WHEEL } from './wheel-kind.js';
 
@@ -209,7 +212,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
       // (at once where it has gone nowhere, or where nobody has seen it as yet. And where little motion is asked for, and then another picture is no pop, as with the Pattern's own way home: page-places.js, goHome)
       const unseen = isNone(hand, now) || !on(), calm = !unseen && calmMotion();
       if (calm) parts.meters.fidelity.suppress(450);
-      if (unseen || calm) { goTo(less(1)); isBack(); return 0; }
+      if (unseen || calm) { homeNow(); return 0; }
       const s = Math.min(BACK_MOST, BACK + BACK_FAR * wayOf(hand, kappa) + BACK_FAR * Math.abs(Math.log(now.zoom / hand.zoom)));
       home = { at: nowMs(), ms: 1000 * s, less, gone: 0 };
       request();
@@ -225,6 +228,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     try { parts.camera.carryBy(step); } finally { left = null; }
     if (page.view.patZoom !== zoom || off.some((v, i) => v !== disc.placed().off[i])) parts.camera.placeAt(zoom, off);
   });
+  const homeNow = () => { const { hand } = print(); goTo(lessOf(hand, kappaOf(), { zoom: page.view.patZoom, off: disc.placed().off })(1)); isBack(); };
   /** Nothing is left of it. The Pattern has its first name again, too: a hand that has gone far has it told from another tile, which another picture may lie on. */
   function isBack() {
     home = null;
@@ -254,6 +258,64 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   // ---- the way of Unfold, as the stage is to show it
   // told: how far the page has it;  peak: how far out the copies were at most since a hand last did anything
   let told = null, peak = 0;
+  // ---- where nobody has moved the Pattern
+  /**
+   * Of oo, ooo and their like, whose Pattern opens on the middle of its tile (model.js, opensAmid), what is in the middle as that lies flat is in the middle at the end as well, and as upright (his notes of Fri 1 Jan 2027, 14:04 and
+   * 14:07). Seen from behind another tile opens, the mirror image of that one. So a Pattern that stands as its surface opens is stood about the tile that is to open, out of sight, before anything of it does; and as its surface opens
+   * again once the figure has shut. Where he has moved it himself the way ends there; and on every other surface it ends on the Pattern as that opens, from either side.
+   * led: how it stood as its surface opens (its name, and the copies' colours), by what motion it was taken from there, the view that it has had since, and which copies of the tile looked alike (torus-print.js, alike). null: it is not
+   * Unfold's to stand anywhere
+   */
+  let led = null;
+  const isShut = (at) => !at || (at.t === 1 && !at.tile);
+  const isPlain = ({ zoom, off, deep }) => zoom === 1 && !off.some(Boolean) && !deep;
+  const isLed = () => { const m = page.view.m, { hand } = print(), at = hand ?? standsNow(); return !!led && led.m === m && sameView(at.view, led.at) && isPlain(hand ? placedBefore() : { ...at, deep: disc.placed().deep }); };
+  function leadBack() {
+    const was = isLed() && !print().hand ? led : null;
+    led = null;
+    if (!was || sameView(was.by, I3)) return;
+    parts.camera.carryBy(PLANES[kappaOf()].inv(was.by));
+    parts.pane.nameAgain(was); tcStandAgain(was.m.st, was.stood);
+    parts.loop.camAcc.resetFidelity();
+  }
+  function lead() {
+    leadBack();
+    const m = page.view.m, now = standsNow();
+    if (!opensAmid(m) || !unfoldsOnto(ask.activeChart()) || !isPlain({ ...now, deep: disc.placed().deep }) || !standsAsItOpens(m)) return;
+    const by = print().toMiddle();
+    if (!by) return;
+    // (it is no travel to the meters, as in `put`)
+    if (!sameView(by, I3)) { parts.camera.carryBy(by); parts.loop.camAcc.resetFidelity(); }
+    led = { ...now, m, by, at: m.st.view.slice(), alike: print().alike };
+  }
+  /** The side that the eye sees is the one to open; and with Unfold up the Pattern stands for it. (Asked as all of it is made, as the page opens, as Unfold comes up and as a hand has turned the figure: page-print.js, page-guests.js) */
+  function takeSide(anew = false) {
+    if (isShut(told) && (print().takeSide() || anew) && parts.guests.unfNow()) standAbout();
+  }
+  // (how long the way is laid out goes by how far the tile has to go: page-guests.js, ownOpening)
+  function standAbout() { lead(); print().stoodAnew(); if (told) print().layAnew(); }
+  /** From the end of Unfold he goes to the Pattern, which comes to the front as he sees it there. (Shut otherwise, it is where its surface opens, out of sight) */
+  const stays = () => { led = null; };
+  /** A chart has been taken that the stage unfolds onto: back from one that it does not, the Pattern is stood about the tile again. */
+  function stand() { if (!print().hand && !isLed()) standAbout(); }
+  /**
+   * An assignment that is put on or taken off, and another print, may have another copy of the tile lie open. That one is in the middle then, and what a hand has done comes after it, as in a page that is opened so. (At the end the Pattern
+   * stays as he sees it)
+   */
+  function keepMiddle() {
+    if (!led || !told || led.alike === print().alike) return;
+    if (told.tile === 1 || !isLed()) { led = null; return; }
+    const had = home ? null : part();
+    if (print().hand) homeNow();
+    standAbout();
+    if (had) put({ by: had.by, ...had.now });
+  }
+  /** How an address is to tell the Pattern where Unfold itself has it about the tile: as its surface opens, and on which copy. null: as it stands */
+  function asOpened() {
+    if (!told || !isLed()) return null;
+    const { view, root, perm, by } = led, { hand } = print();
+    return { view, root, perm, stood: stoodThen({ view, root, perm, by: hand ? mul(hand.by, by) : by }) };
+  }
   /** A hand does something: the way home that was under way stops, and how far out the copies are is counted from now. */
   const touched = () => { home = null; peak = told?.tile ?? 0; };
   function shownOf(journey) {
@@ -270,6 +332,9 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }
   function unroll(journey) {
     const wasEnd = told?.tile === 1;
+    // (the way sets out: where a hand has just turned the figure round, what is left to be made of its other side is made now)
+    if (isShut(told) && !isShut(journey) && print().facing !== print().behind) parts.print.makeOpening(true);
+    if (!journey) leadBack();
     told = journey;
     print().unfold(shownOf(journey));
     // (shut, and from the end on, the Pattern stays as a hand has left it, and nothing is given back. Until Fri 25 Dec 2026 it leapt there under the first drag, from 1 to 29 times and to where it had stood before all
@@ -315,6 +380,7 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   let went = false, resting = 0;
   function step(t, dtMs) {
     lifts = false;
+    keepMiddle();
     // (while no hand is at work nothing is asked of the picture there)
     const swiping = disc.hasHand() || disc.moving() ? onSheet(() => disc.step(t, dtMs), disc.moving()) : disc.step(t, dtMs), homing = stepHome(t), folding = stepLate(t), coming = stepIn(t), goes = swiping || homing || folding || coming;
     showUpright();
@@ -425,5 +491,5 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
     return ev.type === 'pointerdown' ? free() : mine.has(ev.pointerId) || (old.has(ev.pointerId) && !home && free());
   }
 
-  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, lands, resized, comeBack, unroll, put, part, placedBefore, takes, get walls() { return walls; } };
+  return { on, has, step, moved, isTooFar, chartTaken, turns, stoodBy, zoomBy, lands, resized, comeBack, unroll, takeSide, stand, stays, lead, leadBack, put, part, asOpened, placedBefore, takes, get walls() { return walls; } };
 }

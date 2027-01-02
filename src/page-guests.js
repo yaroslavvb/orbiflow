@@ -145,7 +145,7 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
   const rollsOut = (id) => !!id && !isPainted(id) && !opensOnStage(id);       // (o and ∗∗, by formulas of their own: torus-unfold.js, mirror-cylinder.js)
   function ownOpening() {
     const m = page.view.m, id = printedShape(m), shown = parts.surfaceViews.coat() || (opensOnStage(id) && !isPainted(id));
-    const made = !stage.setTorusUnfold || !shown ? null : openOf(m, poleOf(page.view.chartKind));
+    const made = !stage.setTorusUnfold || !shown ? null : openOf(m, poleOf(page.view.chartKind), parts.loop.torusPrint.facing);
     if (made === null) return null;
     const s = sigOf(m), copies = made?.copies.seconds, more = made ? longerBy(parts.loop.torusPrint.toGo(), copies) : 0;
     const ends = [...(s.orders || []), ...(s.mirrors || []).flat()];
@@ -179,7 +179,8 @@ export function createPageGuests({ page, ask, parts, dom: { $, workEl, stage3El,
           inspectSeams: parts.meters.inspectUnfoldSeams,
           torus: () => (ownOpening() || (stage.setTorusUnfold && rollsOut(printedShape(page.view.m)))) && (print.unpainted ? 'plane' : print.kind),
           own: ownOpening,
-          makeOwn: (ms) => makeSome(page.view.m, ms, poleOf(page.view.chartKind)),
+          // (and once it is all there the figure and the Pattern stand for it: page-open-hand.js)
+          makeOwn: (ms) => { if (makeSome(page.view.m, ms, poleOf(page.view.chartKind), parts.loop.torusPrint.facing)) return true; parts.openHand.takeSide(true); return false; },
           // (a surface that the scissors had apart comes together first, as when they are put away by themselves)
           canUnroll: () => { const { at, to } = stage.cuff?.() ?? {}; return (stage.canOpen?.() ?? true) && (at === to || !figureOf(page.view.m)?.cuts.length); },
           // (what the stage has of the open tile and its copies, and where a place of the picture that it opens into stands: for unfold.state())

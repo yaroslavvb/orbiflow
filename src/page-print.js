@@ -8,8 +8,8 @@
 //                                                whose first picture is ('coming')
 //   lent()                                       does the Pattern's own stage stand in the Surface's pane now, at the end of Unfold? The hand is the Pattern's there
 //   forUnfold(), fromUnfold(gone)                he goes to Unfold, which opens in the Quotient, and the print that stood there waits; Unfold is shut, and that one is back
-//   makeOpening(), makeFigure()                  how the figure opens, and the figure itself while the Pattern is in front: made in spare time, for
-//                                                Unfold, for the tab and for the scissors to find them
+//   makeOpening(now), makeFigure()               how the figure opens on the side that the eye sees, and the figure itself while the Pattern is in front: made in spare time, for
+//                                                Unfold, for the tab and for the scissors to find them; now: all of it at once
 //   setMarks(on, quiet)                          the marks of the group are shown, or hidden
 
 import { afterPicture, loop, request, soon } from './loop.js';
@@ -106,21 +106,24 @@ export function createPagePrint({ page, ask, parts, dom: { stage2, stage3El, wor
     parts.layout.redrawAll();
   }
   /**
-   * How the figure opens (open-unfold.js) is made as soon as it stands, a little at a time in the page's spare time: a press of Unfold then finds it. And once Unfold
-   * stands open, how it opens into the other of the two discs, for the key that goes from the one to the other (page-charts.js, stepView).
+   * How the figure opens (open-unfold.js) is made as soon as it stands, a little at a time in the page's spare time: a press of Unfold then finds it. It is cut on the side that the eye sees, and where a hand turns it round its other
+   * side is made too (page-stage.js). And once Unfold stands open, how it opens into the other of the two discs, for the key that goes from the one to the other (page-charts.js, stepView).   now: all of it at once, for the way sets out
    */
-  function makeOpening() {
+  function makeOpening(now = false) {
     if (!opensOnStage(printedShape(page.view.m))) return;
-    afterPicture('opening', () => {
-      const m = page.view.m, unf = parts.guests.unfNow(), pole = poleOf(page.view.chartKind);
+    const some = () => {
+      const m = page.view.m, unf = parts.guests.unfNow(), pole = poleOf(page.view.chartKind), { facing } = parts.loop.torusPrint;
       if (!wears() || print.torusMode === 'coming' || page.layout.decomposing || page.figure.phases.length) return false;
-      if (makeSome(m, TURN, pole) || (isKind('H') && !!unf && !unf.busy() && makeSome(m, TURN, 1 - pole))) return true;
+      if (makeSome(m, now ? Infinity : TURN, pole, facing)) return true;
+      parts.openHand.takeSide();
+      if (now || (isKind('H') && !!unf && !unf.busy() && makeSome(m, TURN, 1 - pole, facing))) return true;
       parts.loop.torusPrint.openingMade();
       // (it may be that it does not open as it stands: the key says so before a press)
       parts.guests.guestKinds.sync();
       parts.body.makeAhead();
       return false;
-    }, TURN);
+    };
+    if (now) some(); else afterPicture('opening', some, TURN);
   }
   /**
    * With the Pattern in front the Surface's figure is made in the page's spare time as well, for the tab to find it: until Thu 24 Dec 2026 the tab did not answer before the whole figure was made, up to

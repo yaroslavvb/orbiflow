@@ -8,17 +8,19 @@
 // in the seams where they meet. The back stays whole: it is the middle of the tile. The front is cut from its middle, where the eye looks, to every
 // end: to a cone's tip, to the nearest point of a rim. So it falls into petals, one for each seam, and each petal turns outward about its seam and
 // comes to lie beside the back. (His words of 20 Dec: "make sure the things unfold from the front so it's easier to see this way".) A figure of one
-// leaf, a plate or a hat, keeps the cut that its sheet has.
+// leaf, a plate or a hat, keeps the cut that its sheet has. The front is the side that the eye sees: one that is looked at from behind is turned round
+// before it comes here (open-shape.js, paperOf), and then what was its back is cut.
 //
 // THE PAPER'S FRAME. x to the right, y up, z toward the eye, as the closed figure stands; and the open tile lies in the plane z = 0, turned so that
 // its middle lies as the back did. The eye looks into the opened figure and sees the pattern from within, as it stands on the Pattern.
 //
-//   openSheet({ plane, pos, places, standard, tri, fade, rails, pinch, piece, folded })  -> { n, closed, places, tri, fade, root, middle, petals, sides, mirrors, border }
+//   openSheet({ plane, pos, places, standard, tri, fade, rails, pinch, piece, folded, behind })  -> { n, closed, places, tri, fade, root, middle, petals, sides, mirrors, border }
 //        plane      one of three-planes.js; pos: 3n numbers in the paper's frame about the figure's middle; places: n vectors; standard: the same
 //                   for the tile that no Length and no Twist has changed, in which the cuts are straight lines (the places, where there is none);
 //                   rails: the rims of its mirrors, pinch: the lines along which a cross-cap passes through itself, each a list of points in the paper's
 //                   frame; piece: for each point the piece of the sheet it is on, where the sheet is made of pieces;
-//                   folded: `standard` is given with the front laid on the back, both in one frame, as a cell and its mirror images are
+//                   folded: `standard` is given with the front laid on the back, both in one frame, as a cell and its mirror images are;
+//                   behind: it has been turned round
 //        closed     Float64Array, where each point of the sheet stands on the closed figure; places: where it lies in the pattern (n vectors), all in
 //                   one frame, the back's
 //        root       a triangle at the middle of the back; middle: the place that the picture of the tile is drawn about
@@ -299,11 +301,11 @@ export const why = { last: '' };
 const no = (reason) => { why.last = reason; return null; };
 
 /** The triangles of the front and of the back: by the pieces that the sheet was made of, each of which is on one side; or by where each triangle stands. null where there are no two such sides. */
-function* sidesOfEye(plane, { X, standard, tri, piece, folded }, tall, rest) {
+function* sidesOfEye(plane, { X, standard, tri, piece, folded, behind }, tall, rest) {
   const m = tri.length / 3, high = new Float64Array(m), flat = 2e-3 * tall, split = (front) => { const out = [[], []]; for (let f = 0; f < m; f++) out[front(f) ? 0 : 1].push(f); return out[0].length && out[1].length ? out : null; };
   for (let f = 0; f < m; f++) high[f] = (X[3 * tri[3 * f] + 2] + X[3 * tri[3 * f + 1] + 2] + X[3 * tri[3 * f + 2] + 2]) / 3;
   yield* rest();
-  // (of a cell and its mirror images the cell is the back, though its end at a mirror with corners may stand forward. In the cell's own frame the images' triangles run the other way round)
+  // (of a cell and its mirror images the cell is the back, though its end at a mirror with corners may stand forward; and seen from behind the front. In the cell's own frame the images' triangles run the other way round)
   if (folded) {
     const way = new Float64Array(m);
     let cell = 0;
@@ -313,7 +315,7 @@ function* sidesOfEye(plane, { X, standard, tri, piece, folded }, tall, rest) {
       if (piece[a] === 0 && piece[b] === 0 && piece[c] === 0) cell += way[f];
       if (!(f & 511)) yield* rest();
     }
-    return split((f) => way[f] * cell < 0 || (way[f] === 0 && high[f] > 0));
+    return split((f) => (behind ? -way[f] : way[f]) * cell < 0 || (way[f] === 0 && high[f] > 0));
   }
   if (piece) {
     const by = new Map();
@@ -609,11 +611,11 @@ function* sidesOf(plane, sheet, { near, rails, pinch, known }, rest) {
  */
 const PIECES = 400;
 /** -> null where the numbers of the tile give out */
-export function* openSheet({ plane, pos, places, standard = places, tri, fade = null, rails = [], pinch = [], piece = null, folded = false }, rest = createRest()) {
+export function* openSheet({ plane, pos, places, standard = places, tri, fade = null, rails = [], pinch = [], piece = null, folded = false, behind = false }, rest = createRest()) {
   let far = 0;
   for (let i = 0; i < pos.length; i++) far = Math.max(far, Math.abs(pos[i]));
   const near = NEAR * far;
-  let figure = { X: pos, places, standard, tri, near, piece, rails, pinch, folded };
+  let figure = { X: pos, places, standard, tri, near, piece, rails, pinch, folded, behind };
   figure.tri = yield* cleaned(plane, figure, rest);
   figure.tri = yield* stitched(plane, figure, rest);
   figure = yield* evened(plane, figure, rest);

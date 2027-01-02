@@ -12,7 +12,7 @@
 
 import { I3, FLIP_Y, mul, inv, flipOf, tx, rot, apply, slide, dist, fromDisc, posOf, matDiff, ORIGIN, tidyHigh } from './hyp.js';
 import { parseSignature, classifySignature, orderText, sigTextOf, sigTokenOf, COLORS, LETTERS } from './signature.js';
-import { keyOf, cloneState, defaultState, geometry, reposition, pieces, partOf, partKeys, hold, isGeoStale, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
+import { keyOf, cloneState, defaultState, geometry, reposition, pieces, partOf, partKeys, hold, isGeoStale, setLength, setTwist, moveView, reroot, tubeView, cusped, funnelled, funnelAt, checkState, centreView, homeRoot, opensAmid as amid, isCross, mirrorsIn, advanceStar238cPerm, LEN_MIN, LEN_MAX, LEN_FLOOR, LEN_CEIL } from './tree.js';
 import { tileHere, locate } from './tile-locate.js';
 import { goTo, hasGone, toldFrom, turnHold } from './slider-hold.js';
 import { canCut, findArc, cut, join, CUT_LEN_MAX } from './carve.js';
@@ -680,6 +680,14 @@ export function recentre(m) {
   tcStandAgain(m.st, null);
   forgetCam(m);
 }
+/** Does the pattern stand as its surface opens? */
+export function standsAsItOpens(m) {
+  const home = { ...m, st: { ...m.st } };
+  recentre(home);
+  return (m.kind !== 'H' || home.st.root === m.st.root) && matDiff(home.st.view, m.st.view) < 1e-6;
+}
+/** And does it open on the middle of its tile (tree.js, opensAmid)? */
+export const opensAmid = (m) => m.kind === 'H' && amid(m.st);
 /**
  * Invalidate cached viewport tile set after a non-incremental recenter/jump. The epoch goes on by one, with no way back
  * from it (camPrev): the next step makes the camera anew, and a list of tiles that nobody had asked for in between

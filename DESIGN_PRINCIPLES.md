@@ -503,11 +503,15 @@ black first view of `o` (7 Dec 09:39, principle 4).
 **How to hold it.**
 
 - Today: the address is written in one function, `fullAddress` in `src/page-address.js`: the surface (`k`, with
-  `p` and `c`, or `e`), then `chart print marks jets visc tc each fig inks a v copy z dp eye sv g s tab dec info toy gk zip unf hand`,
+  `p` and `c`, or `e`), then `chart print marks jets visc tc each fig inks a v copy z dp eye sv g s tab dec info toy gk zip unf side hand`,
   Play's path (`rate`, `dir`) and `play`. `tools/check.mjs` round-trips many of them, a section a note.
 - `hand` is what a hand has done with the picture that Unfold has laid open (his "Slide it", 24 Dec 2026). While it is
   there, `v`, `z` and `pan` say how the Pattern stood before the hand, for which copy of the tile lies open goes by that;
   and the Lengths, `z` and `unf` have all their digits, for how far a hand may take the picture goes by them.
+- `side` is the side of the closed figure that was cut, `front` or `back`, where the eye has gone round to the other one
+  since: a page that opens on the picture cuts the one that its eye sees (his note of Fri 1 Jan 2027, 14:04). And where
+  Unfold itself has stood the Pattern of `oo`, `ooo` and their like about the middle of the tile, `v` is not there: the
+  page that opens does the same.
 - `unf` is the place that a page which opens on this picture has on the way: that is laid out as Unfold opens, by how far
   the Pattern has to go at its end. While Unfold stands open `dec` says which shape it has opened: the one that the
   scissors cut comes with them, and has its copies another way round than the page's own.

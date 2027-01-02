@@ -41,7 +41,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   }
   function fullAddress() {
     parts.cuts.ensureLayoutFresh();
-    const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed(), hand = parts.guests.unfNow() ? parts.openHand.part() : null, tc = tcAddressText(page.view.m), plan = tc ? parts.timeColor.planNow() : null;   // (first: what is said below is what the last plan has)
+    const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed(), hand = parts.guests.unfNow() ? parts.openHand.part() : null, led = parts.guests.unfNow() ? parts.openHand.asOpened() : null, tc = tcAddressText(page.view.m), plan = tc ? parts.timeColor.planNow() : null;   // (first: what is said below is what the last plan has)
     return buildFullAddress({
       m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn: defaultEuclidChart,
       print, marksOn: marksOn(), marksDefault: marksDefault(),
@@ -57,7 +57,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       decomposing: page.layout.decomposing || (!!parts.guests.unfNow() && parts.body.isScissors()), aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy, full: !!parts.chrome?.isFull(),
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null, zipView: parts.guests.zipNow()?.view() ?? null,
-      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, hand, copy: tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), plan, !!tc),
+      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, unfSide: parts.guests.unfNow() ? parts.loop.torusPrint.sideWord() : '', hand, led, copy: tcCopyWord((led ?? hand)?.stood ?? tcStanding(page.view.m.st), plan, !!tc),
       playPath: pathTold(stands.deep), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),

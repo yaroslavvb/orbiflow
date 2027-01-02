@@ -68,7 +68,7 @@ function openSurface(t, { sig = 'ooo', linked = () => true } = {}) {
     return { drawn: n.drawn, said: fstate.drewSurface3 };
   }
   const turns = (k, hand) => Array.from({ length: k }, (_, i) => turn(hand && (() => hand(i))));
-  return { page, stage, clock, fire, turn, turns, told: () => n.told };
+  return { page, parts, stage, clock, fire, turn, turns, told: () => n.told };
 }
 const drawnIn = (all) => all.filter((x) => x.drawn > 0).length, held = (all, what) => { for (const [i, x] of all.entries()) assert.equal(x.said, x.drawn > 0, `${what}, turn ${i}: ${x.drawn} drawings onto the canvas, told as ${x.said ? 'a picture' : 'none'}`); return drawnIn(all); };
 
@@ -87,6 +87,18 @@ for (const pointerType of ['mouse', 'touch', 'pen']) test(`under a ${pointerType
   fire('pointerup', at());
   assert.ok(held(turns(60), 'it runs on') >= 20);
   held(turns(600), 'and comes to rest');
+});
+
+// (a figure opens on the side that the eye sees, and what there is to make for its other side takes 2.5 million lines of script: under the hand that was some in each of its pictures, for seventy thousand)
+test('turned round by a hand, the figure has its other side made once it rests, and nothing of that while the hand turns it', (t) => {
+  const { parts, fire, turns } = openSurface(t), n = { asked: 0, made: 0 }, at = (x) => ({ clientX: x, clientY: 300 }); let isRound = false;
+  parts.loop.torusPrint = { looksRound: () => { n.asked++; const was = isRound; isRound = false; return was; } }; parts.print = { makeOpening: () => { n.made++; } };
+  turns(40); n.asked = 0;
+  fire('pointerdown', at(400)); turns(1, () => fire('pointermove', at(410)));
+  turns(30, (k) => { isRound ||= k === 9; fire('pointermove', at(420 + 9 * k)); });
+  assert.deepEqual(n, { asked: 0, made: 0 }, 'under the hand');
+  fire('pointerup', at(690)); turns(400);
+  assert.ok(n.asked > 0 && n.made === 1, `and once it rests: ${JSON.stringify(n)}`);
 });
 
 test('a wheel over the figure, and a figure made anew in one turn or in every turn', (t) => {
