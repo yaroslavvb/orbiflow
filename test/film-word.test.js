@@ -28,11 +28,11 @@ function builtPage() {
 
 /** The twin's own top line takes so many px of a window; in a browser it lies over the picture. */
 const LINE = 56, MAX = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)';
-/** What the page says of itself on a device, in a window of `size` where that is given, once the film of the view has long been whole: { grade, ppt, film, isWindowed }. */
-async function wordAt(device, address, size = null) {
+/** What the page says of itself on a device, in a window of `size` where that is given, once the film of the view has long been whole: { grade, ppt, film, isWindowed, filter }, the last how strong the filter is that sharpens a stopped picture. `stops`: the print has stopped by then. */
+async function wordAt(device, address, size = null, stops = false) {
   const own = pick(device)[0].viewport, sized = size ? [{ act: 'size', dw: size[0] - own.width, dh: size[1] + LINE - own.height }] : [], rest = Array.from({ length: 700 }, () => ({ act: 'rest' }));
-  const js = 'const f = o.fidelity.get(), t = o.jetsTurn(), l = o.fluid(); return JSON.stringify({ grade: f.grade, ppt: f.ppt, film: t.ready && t.shown === 1, isWindowed: !!(l.zoomActive || l.sphereZoomActive) });';
-  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a word', device, address: `#${address}`, theme: 'dark', brief: true, person: true, named: device === 'laptop' ? MAX : '', steps: [...sized, ...rest, { act: 'run', js }] } }, { minutes: 4 });
+  const js = 'const f = o.fidelity.get(), t = o.jetsTurn(), l = o.fluid(); return JSON.stringify({ grade: f.grade, ppt: f.ppt, film: t.ready && t.shown === 1, isWindowed: !!(l.zoomActive || l.sphereZoomActive), filter: l.shockStrength });', stop = stops ? [{ act: 'run', js: 'o.setPrintPaused(true); return 1;' }, ...rest.slice(0, 40)] : [];
+  const { lines, fell } = await playApart({ file: builtPage(), walk: { id: 'a word', device, address: `#${address}`, theme: 'dark', brief: true, person: true, named: device === 'laptop' ? MAX : '', steps: [...sized, ...rest, ...stop, { act: 'run', js }] } }, { minutes: 4 });
   assert.equal(fell, undefined, fell); assert.deepEqual(lines.filter((l) => /^(ERROR|REJECTED|console\.(error|warn)|  threw )/.test(l)), [], `${address}: the page runs without an error`);
   return JSON.parse(JSON.parse(lines.find((l) => l.startsWith('  gives "{')).slice(8)));
 }
@@ -67,4 +67,10 @@ test('where no window lies over a film, and where a window has the fluid\'s own 
   assert.deepEqual([home.film, home.isWindowed, forth.film, forth.isWindowed], [true, false, false, true]);
   // (the numbers of the build before, to four digits)
   for (const [{ grade, ppt }, was] of [[home, 2.3094], [forth, 2.2325]]) { assert.equal(grade, 'soft'); assert.ok(Math.abs(ppt - was) < 1e-3, `${ppt} px to a texel, and ${was} before`); }
+});
+
+test('a ball that is stopped under a zoom keeps the filter that sharpens its picture, whatever the page says of it: that goes by the cells of its film, as it did', async () => {
+  // (226 on his iPad, whose edges the window draws some five times shorter than those cells are. With the page's word, sharp since Thu 31 Dec 2026, the filter would have gone out and the stopped picture been another)
+  const { grade, film, isWindowed, filter } = await wordAt('ipad-chrome', 'k=226&print=jets&tc=t2.r0.0&z=6', null, true);
+  assert.deepEqual([grade, film, isWindowed, filter], ['sharp', true, true, 1]);
 });

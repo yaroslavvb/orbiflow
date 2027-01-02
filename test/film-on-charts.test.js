@@ -82,8 +82,8 @@ test('the page tells how sharp a film is under a window by the edges that the wi
   assert.equal(edgeTexel(0.1, 1), edgeTexel(1, 1)); assert.ok(Math.abs(edgeTexel(0.03, 0.01, true) / edgeTexel(3, 1, true) - 0.01) < 1e-9);
 });
 
-/** The page's engine as on his laptop, on a card that keeps what it is told, with the whole film of `text` on the surface `sig`: the passes of its last two pictures in `chart`, by their texts, and the piece; `stops`: of a print that has stopped by then. */
-function pictureOf(sig, text, chart, zoom = 1, stops = false) {
+/** The page's engine as on his laptop, on a card that keeps what it is told, with the whole film of `text` on the surface `sig`: the passes of its last two pictures in `chart`, by their texts, and the piece; `stops`: of a print that has stopped by then; `then`: and gone over to another chart, [its name, the zoom]. */
+function pictureOf(sig, text, chart, zoom = 1, stops = false, then = null) {
   const e = flatEngine('desktop', undefined, undefined, 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)'), { f, draws, size: [W, H] } = e, m = makeModel(sig);
   tcClear(); tcSet({ ...tcParse(text), sig: tcSigOf(m) });
   try {
@@ -99,6 +99,7 @@ function pictureOf(sig, text, chart, zoom = 1, stops = false) {
     assert.ok(f.giveTurnFilm({ ...streams(16, 16, 36), start: clock }), 'the film takes the flow'); for (let k = 0; k < TURN_WALKS; k++) assert.ok(f.walkTurn(k, TURN_WALKS));
     gain = 1; tell(); for (let k = 0; k < 40; k++) next();
     paused = stops; if (stops) for (let k = 0; k < 10; k++) next();
+    if (then) { [chart, zoom] = then; for (let k = 0; k < 4; k++) next(); }
     draws.length = 0; next(); next();
     const by = (text) => draws.filter((x) => x.src.endsWith(text.slice(-400))).map((x) => x.u), long = [Math.hypot(...d.e1), Math.hypot(...d.e2)];
     const { shownSides: shown, inkSides } = f.turnStats(), px = 2 * euclidChartGeom(chart, W, H, { subtype: 'wallpaper', zoom }).scaleE;
@@ -112,6 +113,14 @@ test('in the page\'s own engine the inks of a film lie as the piece does on ever
     assert.ok(Math.abs((shown[0] / long[0]) / (shown[1] / long[1]) - 1) < 0.03, `${at}: ${shown} texels for ${long.map((x) => x.toFixed(2))}`);
     assert.ok(windows.length > 0, `${at}: a window shows it`);
     for (const { uBends } of windows) assert.equal(uBends, chart === 'plane' ? 0 : 1, at);
+  }
+});
+
+test('a print that has stopped keeps its window as it goes over to another chart, and the window is told of that one: the plane is drawn as it always was, and Riemann\'s sphere as it is while the print runs', () => {
+  // (found by the second reader, Fri 1 Jan 2027: the window was told of its chart as it is placed, and on a stopped print it is placed no more. ∗2222 brought from Riemann's sphere to the plane had its edges made short as on the sphere, until Play)
+  for (const [sig, text, from, zoom, then] of [['*2222', 't6.0.r1.r0.0', 'riemann', 1, ['plane', 9]], ['*2222', 't6.0.r1.r0.0', 'plane', 9, ['inverted', 1]]]) {
+    const { windows } = pictureOf(sig, text, from, zoom, true, then); assert.ok(windows.length > 0, `${sig}, ${from} and then ${then[0]}: a window shows it`);
+    for (const { uBends } of windows) assert.equal(uBends, then[0] === 'plane' ? 0 : 1, `${sig}, ${from} and then ${then[0]}`);
   }
 });
 

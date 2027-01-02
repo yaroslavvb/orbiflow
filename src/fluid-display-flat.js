@@ -213,7 +213,7 @@ export function renderEuclideanBranch(ctx, frame, out) {
   const zoomChildOn = F.zoomChildOn = syncFlatWindow(ctx, frame, F.lowTierE, windowAt, eMax, parentGridE, isFine || (grain > 0 && px < (ctx.zoomGL?.isActive() ? FILM_STAYS_PX : FILM_SOFT_PX) * grain));
   const zoomGL = ctx.zoomGL;
   // (in the plane a film asks for a picture with a texel to a pixel of the screen; in the other charts, where one piece lies large here and small there, for one with as many as the ink has, laid as the piece lies. What the card has the time for is plan-film.js's)
-  const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null, { near: ctx.flatNear });
+  const filmed = showTurnFilm(ctx, zoomGL, zoomChildOn, isPlane ? [px * long[0], px * long[1]] : null, { near: ctx.flatNear, bends: !isPlane });
   const eChildBlendRaw = (zoomChildOn && zoomGL && zoomGL.isActive()) ? zoomGL.blendWeight() : 0;
   const eChildActive = !!(zoomChildOn && zoomGL && zoomGL.isActive() && isChildActiveNow(ctx.prevRenderInfo.childActive, eChildBlendRaw));
   const cells = filmed ? ctx.filmGrain(long) : 0, fine = cells / FILM_EDGE;           // (how many cells of the film there are to a unit of the surface, and as how many texels of the fluid's own ink they count)
