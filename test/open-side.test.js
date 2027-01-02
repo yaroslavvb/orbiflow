@@ -198,8 +198,8 @@ test('on every surface that opens elsewhere the way ends on the Pattern as that 
   }
   // (slid, turned on its place, and put aside in its pane)
   for (const [name, more] of [['oo', { ready: slid }], ['ooo', { ready: slid }], ['3333', { ready: slid }], ['ooo', { ready: turned }], ['3333', { ready: turned }], ['ooo', { off: [0.2, 0], zoom: 1.5 }]]) for (const eye of [FRONT, BACK]) {
-    const S = sheetOn(name, { kind: 'quotient', eye, ...more }), had = S.m.st.view.slice();
-    S.way(0, 0.5); S.frames(2, S.wake); assert.deepEqual(S.m.st.view, had, `${name} from ${eye.az}, moved before: ${Object.keys(more)}`);
+    const S = sheetOn(name, { kind: 'quotient', eye, ...more }), had = model(name); more.ready?.(had);
+    S.way(0, 0.5); S.frames(2, S.wake); assert.ok(standsAsItOpens(had) === !more.ready && S.m.st.view.every((v, i) => Math.abs(v - had.st.view[i]) < 1e-9), `${name} from ${eye.az}, moved before: ${Object.keys(more)}`);
   }
 });
 
@@ -254,7 +254,7 @@ test('under Time + Color the copy that is open from behind ends in the middle as
   const put = (m, law) => (law ? tcSet({ ...tcParse(law), sig: tcSigOf(m) }) : tcClear());
   for (const [name, law, other] of [['ooo', 'c2.1.0.0.0.0.0', 'c2.0.1.0.0.0.0'], ['oo', 'c2.1.0.0.0', 'c3.1.0.1.0'], ['3333', 'c3.0.1.2', 'c3.1.1.1'], ['2222', 'c2.0.1.1.0', 'c2.1.1.0.0']]) for (const first of [law, '']) {
     tcClear();
-    const S = sheetOn(name, { kind: 'clocks', tile: 0.5, eye: BACK, ready: (m) => put(m, first) }), home = model(name), says = [], ends = (what) => { const [{ far }] = along(S, LAST); says.push(`${what} ${far.toFixed(3)}`); assert.ok(far < 1e-6 && S.told.shape.behind, `${name}: ${says}`); S.way(0, 0.5); S.frames(2, S.wake); };
+    const S = sheetOn(name, { kind: 'jets', tile: 0.5, eye: BACK, ready: (m) => put(m, first) }), home = model(name), says = [], ends = (what) => { const [{ far }] = along(S, LAST); says.push(`${what} ${far.toFixed(3)}`); assert.ok(far < 1e-6 && S.told.shape.behind, `${name}: ${says}`); S.way(0, 0.5); S.frames(2, S.wake); };
     ends(first ? 'with it' : 'without');
     for (const next of first ? [other, ''] : [law, other]) { put(S.m, next); S.wake(); S.frames(3, S.wake); ends(next || 'without'); }
     S.page.print.kind = 'quotient'; S.print.reset('paint', 1); S.wake(); S.frames(3, S.wake); ends('in the Quotient');
