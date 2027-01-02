@@ -10,7 +10,7 @@ import { radialRho } from './radial-chart.js';
 import { deepLine, deepPixelScale, deepSight, runIn } from './hyp-deep-zoom.js';
 import { unitPt } from './hyp.js';
 import { areaOfState } from './tree.js';
-import { clamp01, lightOut, smooth, smoothstep, wrapPi } from './gl-math.js';
+import { clamp01, lightOut, parseHexRgb, smooth, smoothstep, wrapPi } from './gl-math.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID, RADIAL_ID, PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID, GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LEE_ID, MERCATOR_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
@@ -199,6 +199,12 @@ export function markArrowOpts(kind, G, scaleE, most, pen = 1) {
     size, sizeAt: (x, y) => markArrowSize(kind, G, x, y, size, scaleE, least), spacing: 85, minLen: 4 * most, edgeMargin: 3.2 * most,
     leastScale: kind === 'H' ? (markRefScale(kind, G, scaleE) * least) / size : 0,
   };
+}
+
+/** The same of the folding painter's arrowheads on a wallpaper's round charts (domain-cell.js, packMarks; marksAt in domain-gl-shaders.js), for a canvas whose picture is to be that one's. An arrowhead is as large on the plane itself everywhere, `mag` times as large as at zoom 1, and all of a line's go at once as they crowd. */
+export function cardArrowOpts(G, most, mag) {
+  const own = (ARROW_MOST * most * mag) / markRefScale('E', G, G.scaleE, true);
+  return { alike: true, sizeAt: (x, y) => own * screenScaleAt('E', G, x, y, G.scaleE) };
 }
 
 /**
@@ -466,6 +472,8 @@ const GLIDE_INK = {
 };
 const inkIn = (table, dark, fluid) => table[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')];
 /** An ink as CSS (for the 2D canvas), and as four numbers from 0 to 1 (for WebGL). */
+/** The ink of mirrors that are not drawn: under a print whose own borders they are (page-draw2-sphere.js). */
+export const NO_INK = 'rgba(0,0,0,0)';
 const cssInk = (c) => `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`, glInk = (c) => [c[0] / 255, c[1] / 255, c[2] / 255, c[3]];
 /** The mirrors' ink. fluid: over the Fluid or the Jets. */
 export const mirrorInk = (dark, fluid = false) => cssInk(inkIn(MIRROR_INK, dark, fluid));
@@ -517,6 +525,8 @@ export function litApart({ lines, segs }) {
 }
 /** The glow of what is chosen: under a line or a ribbon, and round a point's mark. */
 export const glowInk = (dark) => (dark ? 'rgba(255,214,64,0.9)' : 'rgba(255,196,0,0.95)');
+/** The same as it comes out over the bare ground, '#rrggbb': an ink that is whole. */
+export const glowOver = (dark, ground) => { const [rgb, a] = dark ? [[255, 214, 64], 0.9] : [[255, 196, 0], 0.95], under = parseHexRgb(ground); return `rgb(${rgb.map((v, i) => Math.round(a * v + (1 - a) * 255 * under[i])).join()})`; };
 export const markGlowInk = (dark) => (dark ? 'rgba(255,214,64,0.95)' : 'rgba(255,196,0,0.98)');
 /** The plate under a name that stands in the picture. */
 export const plateInk = (dark) => (dark ? 'rgba(23,34,32,0.86)' : 'rgba(255,255,255,0.88)');
@@ -986,7 +996,7 @@ function arrowCrowdFade(k, periodPx) {
 }
 /** Arrow k's size (px) where it stands at (x, y), its neighbours periodPx away; 0 where it is too small to be seen. */
 function arrowSizeAt(opts, k, periodPx, x, y) {
-  const crowd = arrowCrowdFade(k, periodPx);
+  const crowd = arrowCrowdFade(opts?.alike ? 1 : k, periodPx);
   if (!(crowd > 0.02)) return 0;
   const size = (typeof opts?.sizeAt === 'function' ? opts.sizeAt(x, y) : opts?.size ?? ARROW_MOST * MARK_MAX) * crowd;
   return size > 0.2 ? size : 0;

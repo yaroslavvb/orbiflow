@@ -706,7 +706,7 @@ test('PEIRCE_LUT_GLSL, createPeirceLut caching/lazy Peirce init, and 512x512 FP1
 
 // The first drag on a tablet brings tier 1 (page-lod.js, hardMotion): "When the quality setting drops, and the meter
 // flags ghosting, well, this should be fixed. Maybe the quality should drop gradually" (Fri 11 Dec 2026, 17:57).
-test('a globe that stands or goes slowly takes every step of its flow at tier 1 on a tablet and a strong desktop; one that goes fast, and a phone, every second', () => {
+test('a globe that stands or goes slowly takes every step of its flow at tier 1, and one that goes fast every second on a tablet and a strong desktop, and every one on a phone; at tier 2 every second', () => {
   const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 0, maxColorAttachments: 0 });
   const solver = createSphereFluidGL(gl, { isPhone: false, gpuClass: 'tablet_high' });
   solver.setDomain(buildFluidDomain(makeModel(parseSignature('332'))), { preserve: false });
@@ -728,7 +728,13 @@ test('a globe that stands or goes slowly takes every step of its flow at tier 1 
     assert.equal(steps({ tier: 1, gpuClass, motionAlpha: 0.8 }), 4, `${gpuClass} at tier 1, a fast turn`);
     assert.equal(steps({ tier: 2, gpuClass, motionAlpha: 0 }), 4, `${gpuClass} at tier 2`);
   }
-  assert.equal(steps({ tier: 1, gpuClass: 'mobile_mid', motionAlpha: 0 }), 4, 'a phone at tier 1');
+  // (a phone and a weak card put them off from tier 1 on until Thu 31 Dec 2026, and the Pixel 10 is never above that. Where several steps go to one picture they still do)
+  for (const gpuClass of ['mobile_mid', 'mobile_low', 'desktop_igpu']) {
+    for (const tier of [0, 1]) for (const motionAlpha of [0, 0.27, 0.8]) assert.equal(steps({ tier, gpuClass, motionAlpha, swipeFast: motionAlpha > 0 }), 8, `${gpuClass} at tier ${tier}, motion ${motionAlpha}`);
+    assert.equal(steps({ tier: 2, gpuClass, motionAlpha: 0 }), 4, `${gpuClass} at tier 2`);
+    assert.equal(steps({ tier: 2, gpuClass, motionAlpha: 0, playing: true }), 8, `${gpuClass} at tier 2 under Play`);
+    assert.equal(steps({ tier: 1, gpuClass, motionAlpha: 0, inPairs: true }), 4, `${gpuClass} at tier 1, in a solve`);
+  }
   solver.destroy();
 });
 
@@ -768,21 +774,29 @@ test('sphere fluid motion surrogate: dyeTex, highResTouch iters, half-cadence st
     assert.equal(solver.step({ dt: 1 / 60, splats, motionAlpha: 0.8, tier: 0 }), true);
     assert.equal(stats.drawsByProgram.get('PRESSURE_FS'), 14 * 6, 'desktop_high Tier 0 never skips odd PDE frames');
 
-    // Mobile / Tier 1+ retains half-cadence stepRate=2, 6 pressure iters, semilag dye, no SYNC_VEL
+    // A phone under a fast hand: 6 pressure iters, semilag dye, no SYNC_VEL
     stats.drawsByProgram.clear();
     assert.equal(solver.step({ dt: 1 / 60, splats, motionAlpha: 0.8, tier: 0, gpuClass: 'mobile_mid' }), true);
     assert.equal(stats.drawsByProgram.get('PRESSURE_FS'), 6 * 6);
     assert.equal(stats.drawsByProgram.get('MACCORMACK_DYE_FS') || 0, 0);
     assert.equal(stats.drawsByProgram.get('SYNC_VEL_FS') || 0, 0);
 
+    // ... in every picture, at the full level and at level 1
+    for (const tier of [0, 1]) {
+      stats.drawsByProgram.clear();
+      assert.equal(solver.step({ dt: 1 / 60, splats, motionAlpha: 0.8, tier, gpuClass: 'mobile_mid' }), true);
+      assert.equal(stats.drawsByProgram.get('PRESSURE_FS'), 6 * 6, `level ${tier}`);
+    }
+    solver.step({ dt: 1 / 60, splats: null, motionAlpha: 0.8, tier: 2, gpuClass: 'mobile_mid' });   // (at level 2 this one is taken, and the next is put off)
+
     // Step 2 (odd tick 1): decoupled half-cadence skips PDE passes cleanly and buffers dt + splats
     stats.drawsByProgram.clear();
-    assert.equal(solver.step({ dt: 1 / 60, splats, motionAlpha: 0.8, tier: 0, gpuClass: 'mobile_mid' }), true);
-    assert.equal(stats.drawsByProgram.size, 0, 'odd surrogate frame must skip PDE GPU passes on mobile/Tier 1+');
+    assert.equal(solver.step({ dt: 1 / 60, splats, motionAlpha: 0.8, tier: 2, gpuClass: 'mobile_mid' }), true);
+    assert.equal(stats.drawsByProgram.size, 0, 'odd surrogate frame must skip PDE GPU passes at Tier 2');
 
     // Step 3 (even tick 2): runs PDE with buffered splats flushed (2 packets -> at least 2 SPLAT_DYE_FS draws)
     stats.drawsByProgram.clear();
-    assert.equal(solver.step({ dt: 1 / 60, splats: null, motionAlpha: 0.8, tier: 0, gpuClass: 'mobile_mid' }), true);
+    assert.equal(solver.step({ dt: 1 / 60, splats: null, motionAlpha: 0.8, tier: 2, gpuClass: 'mobile_mid' }), true);
     assert.equal(stats.drawsByProgram.get('PRESSURE_FS'), 6 * 6);
     assert.ok((stats.drawsByProgram.get('SPLAT_DYE_FS') || 0) >= 6, 'buffered splats flushed on next PDE step');
 
@@ -1618,8 +1632,8 @@ test('a step that is put off asks nothing of the film, and the one after it has 
   solver.setDomain(d, { preserve: false });
   const packets = (n) => Array.from({ length: n }, () => starterSplats(d, 1)[0]), counted = [], count = gl.uniform1i;
   gl.uniform1i = (loc, v) => { if (loc && loc.name === 'uPktCount') counted.push(v); count(loc, v); };
-  const two = (dt, opts, n = 6) => { counted.length = 0; order.length = 0; solver.step({ dt, tier: 1, splats: packets(n), ...opts }); const first = order.length; solver.step({ dt, tier: 1, splats: packets(n), ...opts }); return first; };
-  solver.step({ dt: 1 / 60, tier: 1, film });                                      // (at level 1 a phone puts off every second step: this one is taken)
+  const two = (dt, opts, n = 6) => { counted.length = 0; order.length = 0; solver.step({ dt, tier: 2, splats: packets(n), ...opts }); const first = order.length; solver.step({ dt, tier: 2, splats: packets(n), ...opts }); return first; };
+  solver.step({ dt: 1 / 60, tier: 2, film });                                      // (at level 2 a phone puts off every second step: this one is taken)
   for (const [dt, most] of [[1 / 60, 1 / 30], [1 / 30, 1 / 15], [1 / 20, 1 / 12]]) {
     assert.equal(two(dt, { film }), 0, 'the step that is put off draws nothing and asks nothing');
     assert.ok(Math.abs(numbers.ADVECT_VEL_FS.uDt - most) < 1e-9, `pictures of ${dt.toFixed(3)} s: the step carries ${numbers.ADVECT_VEL_FS.uDt.toFixed(4)} s`);

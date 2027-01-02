@@ -276,7 +276,7 @@ export function computePerceptualGhosting({
   // comb's penalty came on top of a separation that the model no longer attenuated, so 16 moments 2.8 px apart
   // over a step of 41 px scored 1.67 against 1.03 for none; the frames themselves stood at 0.36 against 1.01 in
   // tools/perf/motion-naturalness.mjs. The comb's own weight is still a guess: QUEUE.md.)
-  const effEdges = Number.isFinite(edges) && edges >= 0 ? Math.min(1.5, edges) : 1;
+  const effEdges = Number.isFinite(edges) && edges >= 0 ? Math.min(2, edges) : 1;
   const span = Number.isFinite(spanPx) && spanPx > 0 ? spanPx : (isPhone ? 400 : 800);
   const sharpScore = clampVal(sepVis * rateFactor * contrastW, 0, 2.0);
   // The attenuation and the comb are guesses, made when every shutter was even over the step, and they stay for such a

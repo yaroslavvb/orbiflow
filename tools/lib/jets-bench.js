@@ -17,7 +17,7 @@ import { buildFluidDomain, tcSigOf } from '/src/fluid-domain.js';
 import { tcClear, tcParse, tcSet } from '/src/tc-store.js';
 import { makeModel, parseSignature } from '/src/model.js';
 import { buildJets, jetPackets, setJetLook, JET_ENGINE } from '/src/jets.js';
-import { defaultRiemannView, euclidChartGeom } from '/src/euclid-chart.js';
+import { defaultRiemannView, euclidChartGeom, FLAT_BALL } from '/src/euclid-chart.js';
 import { sphereChartGeom, sphereScaleAt, unprojectSphere } from '/src/sphere-chart.js';
 import { isSphereDiscChart } from '/src/chart-kinds.js';
 import { softEnd, radialTravelPx, zoomPivotHolds } from '/src/exposure.js';
@@ -53,11 +53,11 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
   const flow = (how = null) => { t += 1 / 60; for (const p of jetPackets(set, t, 1 / 60)) fluid.queueSplat(p); fluid.step(1 / 60, how); };
   const draw = (pose, more = null) => fluid.render({ W, H, dpr, dark, chart, subtype, zoom, scaleE, uhpAngle: 0, before: null, open: 0, exposed: 0, taps: 0, shutter: 0, movingTouch: false, motionAlpha: 0, ...pose, ...more });
   // the middle of the picture as it stands, over the page's ground where it is clear: its light, 0 to 1, three numbers a pixel.
-  // `spot` moves the square off the middle, by so many of the chart's radii across and up (the rim of a sphere is at 1)
+  // `spot` moves the square off the middle, by so many of the chart's radii across and up (the rim of a sphere is at 1); it has `most` px a side at the most
   const gl = () => { const c = [...document.querySelectorAll('canvas')].filter((x) => x !== over && x.width > 8).find((x) => x.getContext('webgl2')); return c && c.getContext('webgl2'); };
-  const read = (spot = null, maxCss = Infinity) => {
+  const read = (spot = null, maxCss = Infinity, most = 640) => {
     const g = gl(), FW = g.drawingBufferWidth, FH = g.drawingBufferHeight;
-    const M = Math.floor(Math.min(640, 0.8 * Math.min(FW, FH), maxCss * Math.min(FW / W, FH / H))), px = new Uint8Array(4 * M * M), o = new Float32Array(3 * M * M);
+    const M = Math.floor(Math.min(most, 0.8 * Math.min(FW, FH), maxCss * Math.min(FW / W, FH / H))), px = new Uint8Array(4 * M * M), o = new Float32Array(3 * M * M);
     const far = spot ? 0.47 * Math.min(W, H) * zoom : 0, at = (n, k) => Math.max(0, Math.min(n - M, ((n - M) >> 1) + Math.round(spot ? spot[k] * far * (n / (k ? H : W)) : 0)));
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(at(FW, 0), at(FH, 1), M, M, g.RGBA, g.UNSIGNED_BYTE, px);
     for (let i = 0, j = 0; i < px.length; i += 4) { const a = 1 - px[i + 3] / 255; for (let c = 0; c < 3; c++) o[j++] = LIN[Math.min(255, Math.round(px[i + c] + a * ground[c]))]; }
@@ -70,7 +70,8 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
 /**
  * `views`: [signature, chart, 'drag' or 'turn', [css px a frame, …], zoom, spot]. For 'zoom' on the Riemann sphere or either
  * hyperbolic disc use signed percentages per frame instead (+15 moves from zoom / 1.15 to zoom). An optional seventh item
- * adds a horizontal slide in hyperbolic units per zoom step. The eighth item sets the pivot relative to the final centre,
+ * adds a horizontal slide in hyperbolic units per zoom step; on Riemann's sphere and the inverted plane, which it turns, in the picture's
+ * radii (0.47 of the pane's shorter side at a zoom of 1). The eighth item sets the pivot relative to the final centre,
  * in final disc radii, Y down. A ninth, [x, y] in CSS px, Y down, is how far that pivot came in each step, as the point
  * between two fingers does: the step that ends u steps back was made about the pivot less u times that, and the sharp
  * pictures follow each step about its own. One row for each pace gives the passes the shutter took, its length
@@ -83,7 +84,9 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
 export async function movingAgainstSharp(o) {
   const { size: [W, H], touch } = o, R = 0.47 * Math.min(W, H), out = [], kept = [];
   for (const [sig, chart, way, paces, zoom = 1, spot = null, pan = 0, pivot = null, drift = null] of o.views) {
-    const J = jetsOn(sig, chart, zoom, o), K = J.domain.kind, flat = K === 'E' && chart !== 'riemann', V0 = chart === 'riemann' ? defaultRiemannView(J.subtype) : null;
+    const J = jetsOn(sig, chart, zoom, o), K = J.domain.kind, ball = chart === 'riemann' || chart === 'inverted', flat = K === 'E' && !ball, V0 = ball ? defaultRiemannView(J.subtype, chart) : null;
+    // (the inverted plane is what lies round infinity on a ball so many times as large)
+    const wide = chart === 'inverted' ? FLAT_BALL : 1;
     const zooming = way === 'zoom', warmPace = zooming ? paces[0] : 60;
     // At ±20% a step the smallest radius through two steps is R·zoom / 1.2². With the spot at most
     // 0.35 radii off axis the whole half-radius square stays inside it, clear of the moving rim.
@@ -123,12 +126,12 @@ export async function movingAgainstSharp(o) {
         const factor = Math.exp(-u * Math.log1p(px / 100));
         return {
           picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] },
-          riemannView: pan ? mul(turnY(u * pan), V0) : V0,
+          riemannView: pan ? mul(turnY((u * pan) / wide), V0) : V0,
           zooming: true, zoom: zoom * factor, scaleE: J.scaleE * factor,
           ...(pivot && { cx: centreOf(u, px)[0], cy: centreOf(u, px)[1] }),
         };
       }
-      if (!flat) return { picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] }, riemannView: mul(turnY((-u * px) / (R * zoom)), V0) };
+      if (!flat) return { picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] }, riemannView: mul(turnY((-u * px) / (R * zoom * wide)), V0) };
       const a = way === 'turn' ? (u * px) / (0.35 * Math.min(W, H)) : 0;
       return { picToDom: { kind: 'E', Vi: [Math.cos(a), Math.sin(a), mid + (way === 'turn' ? 0 : (u * px) / J.scaleE), -Math.sin(a), Math.cos(a), mid] } };
     };
@@ -181,7 +184,7 @@ export async function movingAgainstSharp(o) {
         const [x, y] = pivot || [0, 0];
         const corner = Math.hypot(W / 2 + Math.abs(x) * R * zoom, H / 2 + Math.abs(y) * R * zoom);
         const panPx = K === 'H' ? panTravel * radius : Math.abs(pan) * radius;
-        return Math.abs(Math.log1p(px / 100)) * Math.min(radius * (1 + Math.hypot(x, y)), corner) + panPx;
+        return Math.abs(Math.log1p(px / 100)) * Math.min(radius * (wide + Math.hypot(x, y)), corner) + panPx;
       };
       const stepPx = zooming ? zoomStep(0) : st.stepPx || st.tentTravel || px;
       const row = { name, plan: [st.n0, st.n1, st.n2].filter((x) => x > 1).join(' x '), moments: st.total || 0, reads: st.reads || st.total || 0, passes: st.passes || 1, sheet: st.sheet || 0, steps: st.steps || 1, rule: drift && !zoomPivotHolds(drift[0], drift[1], Math.log1p(px / 100)) ? 1 : 1 + softEnd(stepPx, 2, zooming ? zoomStep(1) : Infinity, Math.min(W, H)),
@@ -233,18 +236,18 @@ export async function movingCost(o) {
 }
 
 /**
- * `views`: [signature, chart, zoom]. At rest the sphere's fine window lies over the whole sphere's picture, and a fast drag takes it
+ * `views`: [signature, chart, zoom, how many px a side of the picture's middle are read (640)]. At rest the sphere's fine window lies over the whole sphere's picture, and a fast drag takes it
  * off. The same ink is drawn both ways, and the picture is shared out among the copies, each point to the copy of one fixed point that
  * it is nearest to. One row a view: how many copies it shows more than half of, and how much light the window gives each of them against
  * the whole sphere's picture: the least and the most, as parts of the middle one.
  */
 export async function copiesAlike(o) {
   const { size: [W, H] } = o, out = [], STEP = 2, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  for (const [sig, chart, zoom = 1] of o.views) {
+  for (const [sig, chart, zoom = 1, most] of o.views) {
     const J = jetsOn(sig, chart, zoom, o), pose = { picToDom: { kind: 'S', view: ASLANT, peircePan: [0, 0] } };
     for (let i = 0; i < 100; i++) { J.flow(); J.draw(pose); if (i % 4 === 3) await beat(); }
-    J.draw(pose); const fine = !!J.fluid.stats().sphereZoomActive, over = J.read();
-    J.draw(pose, { motionAlpha: 1 }); const under = J.read();
+    J.draw(pose); const fine = !!J.fluid.stats().sphereZoomActive, over = J.read(null, Infinity, most);
+    J.draw(pose, { motionAlpha: 1 }); const under = J.read(null, Infinity, most);
     const g = J.gl(), FW = g.drawingBufferWidth, FH = g.drawingBufferHeight, M = Math.round(Math.sqrt(over.length / 3)), G = sphereChartGeom(chart, W, H, [0, 0], zoom);
     const row = (m, k) => [m[3 * k], m[3 * k + 1], m[3 * k + 2]], col = (m, k) => [m[k], m[3 + k], m[6 + k]], lum = (l, i) => 0.2126 * l[i] + 0.7152 * l[i + 1] + 0.0722 * l[i + 2];
     const mine = [0.31, 0.47, 0.8264], copies = J.domain.group.map((e) => ({ at: [0, 1, 2].map((k) => dot(row(e, k), mine)), over: 0, under: 0, area: 0 }));

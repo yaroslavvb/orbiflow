@@ -26,14 +26,15 @@ export function createFluidStep({ loop, ask, settings, solve, feed, fluidGL, req
     stepClock: null, movingTouch: false, playing: false, painting: false,
     motionAlpha: 0, swipeFast: false, zooming: false, sliderActive: false,
     px60: 0, tier: 0, forceStep: false, dyeOnly: false, seeding: true, flowOnly: false,
+    inPairs: true,                              // (several go to one picture, where nobody sees that a weak card takes them by twos: stepCadence, plan-fluid-sphere.js)
   };
   function seedOptsOf(stepOpts) {
     seedStepOpts.tier = stepOpts && Number.isFinite(stepOpts.tier) ? stepOpts.tier : 0;
     seedStepOpts.dyeOnly = !!(stepOpts && stepOpts.dyeOnly);
     return seedStepOpts;
   }
-  // (a step of a time reversal's solve: its options, by whether the ink stands still in it)
-  const ofSolve = (opts) => { opts.flowOnly = solve.flowOnly(); return opts; };
+  // (a step of a time reversal's solve, several to a picture too: its options, by whether the ink stands still in it)
+  const ofSolve = (opts) => { opts.flowOnly = solve.flowOnly(); opts.inPairs = true; return opts; };
 
   // The engine's step, told of the jets' clock first, on which "Time + Color" counts its period, and of the film's.
   function stepEngine(dt, opts) {

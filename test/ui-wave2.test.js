@@ -2,7 +2,7 @@
 // - n-1220-120607: "ghosts" instead of "ghost risks" in meter bar & tooltips
 // - n-1220-090028 / n-1220-115225: drop Time + Color reversal list & drag handle
 // - n-1220-112435: log radial disc replaces Klein disc in CHARTS_OFFERED; Klein moves to CHARTS_MORE
-// - n-1220-114121, n-1222-115648: hide less-used prints behind long press on #print-pick (keep Jets, Clocks, Weave, Quotient)
+// - n-1220-114121, n-1222-115648: hide less-used prints behind long press on #print-pick (keep Jets, Clocks, Weave, Quotient; and the Waves since 31 Dec, the Triskele since 2 Jan 2027)
 // - n-1220-092739, n-1228-144343: a kaleidoscope (*642, *237, *532, etc.) has a zip proof as every surface has
 // - n-1220-112554: a prominent key at the top of the Shape view, in the middle, that says "Unfold!"
 import test from 'node:test';
@@ -46,12 +46,12 @@ test('n-1220-112435: log radial disc replaces Klein disc in offered charts and K
 
 // (Until his note of Tue 22 Dec 2026, 11:56, "just jets, clocks, weave, and fan", the Scrolls were in the short list too, as
 // his note of 20 Dec had it. What a press and a hold open is asked in test/print-list-forms.test.js.)
-test('n-1220-114121, n-1222-115648: print menu keeps Jets, Clocks, Weave, Quotient and hides the rest behind long press', () => {
+test('n-1220-114121, n-1222-115648: print menu keeps Jets, Waves, Clocks, Weave, Quotient, Triskele and hides the rest behind long press', () => {
   const tpl = read('page.template.html'), js = uiSrc();
   for (const id of ['chain', 'scrolls', 'pebbles', 'pants', 'draw']) {
     assert.match(tpl, new RegExp(`data-print="${id}" data-more="1"`), `${id} marked data-more="1"`);
   }
-  for (const id of ['jets', 'clocks', 'weave', 'quotient']) {
+  for (const id of ['jets', 'fields', 'clocks', 'weave', 'quotient', 'triskele']) {
     assert.doesNotMatch(tpl, new RegExp(`data-print="${id}" data-more="1"`), `${id} stays visible on single press`);
   }
   assert.match(js, /holdOpens\(key, \{ can: \(\) => !key\.disabled, open:/);

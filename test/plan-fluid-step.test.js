@@ -42,6 +42,12 @@ proveLevers(test, {
   plan,
   legacy: {
     ...legacy,
+    // (and one thing more since Thu 31 Dec 2026: whether the grid sits out every second step of a fast swipe. At BASE it did in all of them;
+    //  now a phone and a weak card do from level 2 on)
+    motionGatesNext(cell) {
+      const was = legacy.motionGatesNext(cell), weak = cell.isPhone || ['mobile_mid', 'mobile_low', 'desktop_igpu'].includes(cell.gpuClassNow);
+      return { ...was, putsOff: was.swipeSurrogateActive && (!weak || cell.tierNow > 1) };
+    },
     hypChildHalfCadence() {
       // Visible hyperbolic zoom child steps at display cadence without hot/swipe half-cadence skips.
       return false;
@@ -87,6 +93,7 @@ const sphereCtx = (sg, sphereZoomGL, over = {}) => ({
   currentDomain: { kind: 'S', key: '532' },
   gpuMonitor: { beginGpuFrameCounters() {}, snapshot() {} },
   updateMovingTouchState() {}, updateGpuHot() {}, updateDrs() {}, updateLongFrames() {},
+  readUnseen() {}, inkRests: () => false,
   ensureSphereGL: () => sg,
   sphereZoomGL,
   lastViewS: { suppress: true, synced: true },
@@ -209,6 +216,7 @@ test('stepTwoDFrame steps visible zoomed child on every swipeSurrogate tick with
     currentDomain: { kind: 'H', key: '*2223', walls: [] },
     gpuMonitor: { beginGpuFrameCounters() {}, snapshot() {} },
     updateMovingTouchState() {}, updateGpuHot() {}, updateDrs() {}, updateLongFrames() {},
+    readUnseen() {}, inkRests: () => false,
     ensure2DResources: () => true,
     modeOfDomain: () => 0,
     setPassState() {},
@@ -241,7 +249,7 @@ test('stepTwoDFrame steps visible zoomed child on every swipeSurrogate tick with
   const dt = 1 / 60;
   const oddClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
   const evenClock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
-  const opts = { tier: 1, motionAlpha: 0.7, movingTouch: true, swipeFast: true, px60: 10 };
+  const opts = { tier: 2, motionAlpha: 0.7, movingTouch: true, swipeFast: true, px60: 10 };
   stepFluidFrame(ctx, dt, { ...opts, stepClock: oddClock });
   stepFluidFrame(ctx, dt, { ...opts, stepClock: evenClock });
   assert.equal(oddClock.steps, 0, 'odd surrogate tick skips full parent 2D grid');
@@ -250,4 +258,12 @@ test('stepTwoDFrame steps visible zoomed child on every swipeSurrogate tick with
   assert.equal(evenClock.childSteps, 1, 'even surrogate tick steps active zoomed child');
   assert.equal(childDts.length, 2);
   assert.ok(Math.abs(childDts[0] - dt) < 1e-6 && Math.abs(childDts[1] - dt) < 1e-6, 'child takes single-frame dt on both odd and even ticks');
+
+  // (at the levels above, the grid goes on with its window: until Thu 31 Dec 2026 a phone's stood in every second picture of a fast swipe from the full level on)
+  for (const tier of [0, 1]) for (let i = 0; i < 4; i++) {
+    const clock = { ms: 0, steps: 0, childMs: 0, childSteps: 0 };
+    stepFluidFrame(ctx, dt, { ...opts, tier, stepClock: clock });
+    assert.deepEqual([clock.steps, clock.childSteps], [1, 1], `level ${tier}, picture ${i}`);
+    assert.ok(Math.abs(clock.ms - 1000 * dt) < 1e-6, `level ${tier}, picture ${i}: a picture's own time`);
+  }
 });

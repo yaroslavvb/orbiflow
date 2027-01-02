@@ -14,7 +14,7 @@ import { PIXEL_UNIFORMS, PLACE } from './pixel-place.js';
 import { createPixelPrint } from './pixel-print.js';
 
 export { BLUR_H, BLUR_E } from './pixel-place.js';
-export { shortGlobeTaps } from './pixel-print.js';
+export { shortGlobeTaps } from './pixel-shutter.js';
 
 const INKS = JET_INKS.length;
 

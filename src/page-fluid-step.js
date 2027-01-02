@@ -32,6 +32,7 @@ export function createPageFluidStep({
       movingTouch: movingTouchNow,
       swiping: swipingNow,
       holding: !!disc.holding(),
+      pinched: !!disc.pinched(),
       playing: playingNow,
       painting: paintingNow,
     };

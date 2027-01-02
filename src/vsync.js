@@ -35,6 +35,7 @@ export const REST_MS = 45;       // no loop of the page waited for a frame for t
 export const STEADY_SLOW_SHARE = 0.45;
 const THROUGH_MS = 0.75 * SIXTIETH;      // a script that ends so soon after its frame was in time for sixty pictures a second
 const BUSY_MS = 0.5 * SIXTIETH;          // a callback that comes so long after its frame's time has waited for other work of the page's
+const COMPOSED_MS = 2;           // so long before its refresh the card has to be through with a picture: a guess, for nobody here can see when WebKit's screen takes it (card-pace.js)
 const SLOWER = 1.05;             // of a sixtieth of a second: a screen that cannot do sixty a second gives a picture longer than this (56 Hz: 17.9 ms, 165: 18.2)
 
 /** Whether the current navigator is an iPhone/iPad (capped at 120 Hz). */
@@ -253,6 +254,13 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   const beatOf = createRhythm({ late: byBeginning });
   let placeOf = createRhythm({ late: byBeginning });
   const refreshOf = (t) => placeOf(t, 1000 / (slowScreen() || hz));
+  /**
+   * How long after the time of the frame that takes it a picture may be handed over and still be in time, ms. Chrome's is a share of a picture's time (LATE_SHARE), measured beside a recording of the screen on a Mac.
+   * WebKit has none but the next refresh, told from the one that the frame was for: what its browser process has by then is shown at it, and only where nothing has come by then does it let the next frame wait
+   * (RemoteLayerTreeDrawingAreaProxy, read on Fri 1 Jan 2027; by recordings of his iPad's own screen Orbiflow Mini has had it so since Thu 24 Dec 2026: mini/timing.js, tolerance). Until then this had Chrome's for both. In Low Power
+   * Mode his iPad takes 5.4 to 15 ms over one picture in thirty: each was called lost, in the Waves on the last evening of 2026, "56 fps · 823 hitches", with nearly every picture there and 16.7 ms after the last.
+   */
+  const inTimeMs = (drawBeat = 0) => (byBeginning ? 1000 / (slowScreen() || hz) : LATE_SHARE * drawBeat) + coarseTimerMs;
   const defaultTimer = { overrunRun: 0 };
   let gpuRun = 0, gpuRunStart = 0, gpuQueueStreak = 0, lastGpuSkipFrame = -1e9;
   let dragLastDrawT = 0, dragLastMoveT = 0, dragLastDrawAt = 0, dragLastMoveAt = 0, dragActiveFrames = 0, dragZeroMoveDraws = 0, lastCadenceSkipFrame = -1e9;
@@ -367,12 +375,14 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     if (begunLateSeen[i]) return;
     begunLateSeen[i] = 1;
     webkitBegunLate += 1;
-    recordHitch(s);
     for (const cp of windowCheckpoints.values()) {
       if (s >= cp.startSerial) cp.webkitBegunLate += 1;
     }
     // A late start can be followed by an on-time picture. Report the
     // evidence independently, even when the skip account stays unchanged.
+    // (It is no hitch by itself: one is a picture that missed its refresh,
+    // and then the account has it. From 19 Dec 2026 to 1 Jan 2027 it was
+    // one, and his iPad counted hundreds with every picture there in time.)
     onLateStart?.(at, startDelay, handedMs, limit);
   }
 
@@ -608,16 +618,16 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     account++;
     acc.reset(); wait.fill(0); small = []; newest = null; lostAt = -Infinity; onlyScreen = 0;
     mac = { told: 0, busy: 0, sum: 0 };
-    // Reclassifying the screen clock retracts losses but preserves late starts.
-    hitches = webkitBegunLate;
-    hitchSeen.set(begunLateSeen);
+    // Reclassifying the screen clock retracts losses, and the hitches with them. The late starts have a count of their own.
+    hitches = 0;
+    hitchSeen.fill(0);
     causeCounts = emptyCauseCounts(); lostRefreshes = 0;
     for (const e of events) {
       e.n = 0; e.lost = 0; e.own = 0;
       e._countedN = 0; e._primaryCause = null; e._countedRefreshes = 0;
     }
     for (const cp of windowCheckpoints.values()) {
-      cp.skips = 0; cp.hitches = cp.webkitBegunLate; cp.lostRefreshes = 0; cp.causeCounts = emptyCauseCounts();
+      cp.skips = 0; cp.hitches = 0; cp.lostRefreshes = 0; cp.causeCounts = emptyCauseCounts();
       cp.straddle.clear();
     }
   }
@@ -922,13 +932,16 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     // second late is no lateness but a break, as it is for the clock: a computer that slept, a page that was stopped)
     const refT = refreshOf(t);
     const first = handMs[i] < 0 || t === handT, near = first && t - tRaf[i] <= BREAK_MS && lateMs <= BREAK_MS;
-    const ms = near ? acc.handed(serial, refT, lateMs) : 0;
-    if (near && lateMs > handOver[i]) { handAt[i] = t; handOver[i] = lateMs; }
+    // (from the refresh that the frame was for: in WebKit the frame's own time is later by as much as it was begun late)
+    const limit = inTimeMs(effDrawBeat), since = byBeginning ? Math.max(0, t - refT) + lateMs : lateMs;
+    // (one that is over it only because WebKit began the frame late, with the card at work on that very picture: how late it is the card says, cardThrough, and it is not counted twice. Where the card is then through before the refresh after all nobody says it: at 120 Hz, behind a script that is too long by a ms or two, seven pictures in a hundred. Counted here as well a full page had two to three times what it lost)
+    const isCards = byBeginning && lateMs <= limit && card.has(serial), counts = near && !isCards;
+    const ms = counts ? acc.handed(serial, refT, since, byBeginning ? limit : undefined) : 0;      // (Chrome's limit is the account's own)
+    if (counts && since > handOver[i]) { handAt[i] = t; handOver[i] = since; }
     if (first) handT = t;
-    const limit = LATE_SHARE * effDrawBeat + coarseTimerMs;
     if (byBeginning && near && pos[i] > GRACE_FRAMES) {
-      const begunLateMs = t - refT;
-      if (begunLateMs > 0.25 && (begunLateMs + lateMs) > limit) recordWebkitBegunLate(serial, t, begunLateMs, lateMs, limit);
+      const begunLateMs = t - refT, telling = LATE_SHARE * effDrawBeat + coarseTimerMs;      // (from the same lateness on as ever, so that builds can be set side by side)
+      if (begunLateMs > 0.25 && since > telling) recordWebkitBegunLate(serial, t, begunLateMs, lateMs, telling);
     }
     const info = () => ({ handedMs: lateMs, rafLagMs, over: pictures.overlapOf(t) }), told = () => ms > 0 && lose('late', serial, ms, info());
     if (t - tRaf[i] > 1.6 * effDrawBeat) return told();
@@ -944,11 +957,11 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
     lastHanded = serial;
     recordCoarseSample(isIntMs(t) && isIntMs(lateMs));
     if (pos[i] <= GRACE_FRAMES) {
-      if (lateMs > limit) recordOnsetSkip(serial, lateMs, t + lateMs);
+      if (since > limit) recordOnsetSkip(serial, lateMs, t + lateMs);
       if (lateMs >= 25) recordColdStartHitch({ at: t, frame: serial, pos: pos[i], kind: 'handed', handedMs: lateMs });
       return false;
     }
-    if (lateMs <= limit) return told();
+    if (since <= limit) return told();
     slip('late', serial, Math.max(1, Math.round(lateMs / Math.max(T, floorMs))), info());
     return told();
   }
@@ -1021,7 +1034,9 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   /** By `now` the card was through with that painter's pictures up to the `seq`th. True where time was lost by it. */
   function cardThrough(source, seq, now) {
     let lost = false;
-    for (const { s, ms, lag, before, isCards } of card.through(source, seq, now, { step: acc.step(), lostAt: acc.lostAt })) {
+    // (by the refreshes of the page's own clock: in Low Power Mode an iPad's screen has no others. A picture is due at the second of them after its own, and a little of that is the screen's, which has to lay it out)
+    const step = 1000 / (slowScreen() || hz);
+    for (const { s, ms, lag, before, isCards } of card.through(source, seq, now, { step, due: 2 * step - COMPOSED_MS, lostAt: acc.lostAt })) {
       if (lose('gpu', s, ms, { isCards, why: `the GPU was through with it ${lag.toFixed(0)} ms after its frame, and with the one before ${before.toFixed(0)} ms after` })) lost = true;
     }
     return lost;
@@ -1333,7 +1348,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
         if (stillAt[i] > 0) acc.still(refreshOf(stillAt[i]));
         ms = acc.frame(s, refreshOf(tRaf[i]));
       }
-      if (handOver[i] > 0) ms += acc.handed(s, refreshOf(handAt[i]), handOver[i]);
+      if (handOver[i] > 0) ms += acc.handed(s, refreshOf(handAt[i]), handOver[i], byBeginning ? inTimeMs() : undefined);
       if (counts && shownMs.has(s)) {
         const stoodMs = Math.max(acc.place(), shownMs.get(s));
         cameLate(s, Math.round((stoodMs - acc.place()) / acc.step()) * acc.step());
@@ -1415,7 +1430,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
       displayHz: hz, every: div, drawHz: drawHz(), targetHz, clockHz: clockRate.hz(),
       by: witness(),
       handoverMs: answers.count() ? { usual: answers.median(), worst: answerWorst } : null,
-      lateAfterMs: LATE_SHARE * Math.max(floorMs, (1000 * div) / hz) + coarseTimerMs,
+      lateAfterMs: inTimeMs(Math.max(floorMs, (1000 * div) / hz)),
       coarseTimerMs, coarsePresMs, coldStartHitches, coldStartEvents: coldStartEvents.map((e) => ({ ...e })),
       shownLateMs: SHOWN_LATE_MS, trust,
       inTimeSkips: trust ? onlyScreen : 0,
@@ -1530,7 +1545,7 @@ export function syncMark(st, now = 0) {
   const recent = st.skips > 0 && now - st.lastSkipAt < RECENT_MS, hot = recent ? (st.lastSkipScreen ? 'screen' : 'bad') : 'warn';
   return {
     dot: st.skips > 0 ? hot : st.frames < 20 ? 'faint'
-      : st.measuresLateStarts && pageTimingOnly(st) ? (st.webkitBegunLate ? 'warn' : 'muted') : 'ok',
+      : st.measuresLateStarts && pageTimingOnly(st) ? 'muted' : 'ok',
     solid: st.by === 'handover' || st.by === 'shown', ring,
     rate, rateTone: st.frames < 20 && !st.skips ? 'faint' : 'ink',
     skips: st.skips > 0 ? plural(st.skips, 'skip') : '', skipTone: hot,
@@ -1580,10 +1595,10 @@ export function syncTitle(st, { ahead = true } = {}) {
     if (st.screenSkips > 0) out.push('Earlier screen misses are still included.');
   }
   if (Number.isFinite(st.hitches)) {
-    out.push(`${st.hitches} ${st.hitches === 1 ? 'hitch' : 'hitches'}${st.skips ? '' : ', 0 skips'}. Hitches count affected frames once, even when a late start and a skip overlap. A long delay can cost several skipped pictures.`);
+    out.push(`${st.hitches} ${st.hitches === 1 ? 'hitch' : 'hitches'}${st.skips ? '' : ', 0 skips'}. Hitches count affected frames once. A long delay can cost several skipped pictures.`);
   }
   if (st.measuresLateStarts || st.webkitBegunLate > 0) {
-    out.push(`${plural(st.webkitBegunLate || 0, 'late WebKit start')} detected. The measured delay includes handover time when available. A late start alone cannot confirm a missed picture.`);
+    out.push(`${plural(st.webkitBegunLate || 0, 'late WebKit start')} beside them, in no count: a frame that began late can still have its picture on the screen in time.`);
   }
   if (!st.frames && !st.skips) out.push(`Sync: nothing has moved yet. Drawn at ${rate}.`);
   else if (!st.skips) out.push(`Sync: ${plural(st.frames, 'frame')} at ${rate}, none skipped${pageTimingOnly(st) ? ' by the page’s count' : ''}.`);

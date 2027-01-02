@@ -1,7 +1,7 @@
 // page-meter.js — Top-bar sync/fidelity/latency meter & readback/probe scheduling extracted from page.js.
 
 import { setFramesAhead, framesAhead, isFrameHandoverPending, requestBeat } from './ahead.js';
-import { loop, later } from './loop.js';
+import { loop, later, withPicture } from './loop.js';
 import { isTypingTarget, nowMs, screenDensity } from './browser.js';
 import { perf } from './perf.js';
 import { errorOf } from './gl-utils.js';
@@ -68,7 +68,7 @@ export function resolveToplineDefault({
 const APPLE_KEYS = /Mac|iPhone|iPad|iPod/.test((typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent)) || '');
 const TOPLINE_HINT = ` ${APPLE_KEYS ? '\u2318D' : 'Ctrl+D'} puts this line away, and brings it back.`;
 const FPS_W = 412, FPS_H = 16;
-const METER_INTERVAL_MS = 150, METER_MAX_AGE_MS = 250;
+const METER_MAX_AGE_MS = 250, METER_INTERVAL_MS = METER_MAX_AGE_MS;      // (as it goes along the line is painted four times a second at the most. At once, with the next picture, come the first loss after a while without one, a pop, a first ghost and another word for how sharp the picture is. Until Fri 1 Jan 2027 it was 150 ms where there was time over: loop.js, withPicture, has why less is better)
 const QUALITY_NAMES = ['high', 'medium', 'low', 'lowest'];
 const FIDELITY_POLL_MIN_MS = 120;
 const FIDELITY_IDLE_POLL_MIN_MS = 1000;
@@ -111,7 +111,7 @@ export function createPageMeter(deps) {
   // screen itself can be watched; until then it is the template's short one)
   let fpsDpr = 1, fpsW = FPS_W, lastMeterRefresh = 0, lastMeterKey = '', metaDirty = true, fpsTabW = 0, meterMinPx = 11;
   let meterFit = { px: 11, showGrade: false, slots: true };
-  let paintedLine = '', paintedHitches, lastLateWarning = -Infinity;
+  let paintedLine = '', paintedHitches;
   let meterPal = { ink: '#1a1a1f', muted: '#62615a', faint: '#8a8a93', warn: '#c2500a', bad: '#c82333', ok: '#1f8a4c', screen: '#1d6fd8' };
   let qualityNow = null;
   const qualityName = (q = qualityNow) => (q && QUALITY_NAMES[q.tier] ? QUALITY_NAMES[q.tier] : '');
@@ -172,11 +172,8 @@ export function createPageMeter(deps) {
       });
     },
     onLateStart: (t, startMs, handedMs, limit) => {
+      // (for the note alone: the line does not tell of it, and is not painted for it)
       metaDirty = true;
-      // A recovered handover never calls syncChanged. Show even a lone
-      // warning after the last paint, coalescing repeated late starts.
-      if (!toplineOff) schedulePaintLatency(!loop.isActive() || t - lastLateWarning >= METER_MAX_AGE_MS);
-      lastLateWarning = t;
       // Keep the whole count in the sync monitor. Sample the timing of
       // individual late starts so a recording can be matched to the burst.
       fidelity.recordAnomaly('webkit-late-start', {
@@ -462,8 +459,9 @@ export function createPageMeter(deps) {
   };
 
   function schedulePaintLatency(force = false) {
+    if (toplineOff) return;      // (put away it is not painted, and brought back it is at once: setTopline. So it is for every visitor who has not asked for it, and the time it takes is a picture's: loop.js, withPicture)
     if (force) pendingLatencyForce = true;
-    later('meter.paint', paintLatencyTask);
+    withPicture('meter.paint', paintLatencyTask);
   }
 
   function syncChanged() {
@@ -617,9 +615,9 @@ export function createPageMeter(deps) {
     onFrameEnd: (n, at, drawT, start, end) => {
       if (syncMon.ended(n, at, frameNote, drawT, start, end)) syncChanged();
       syncRebuildsSeen = sceneStats.fullRebuilds;
-      // At 120 Hz the meter waits for a beat with no draw. During slow Play every
-      // callback can need a draw, so that beat may never come. After timing the
-      // frame, service just the overdue meter. Keep expensive probes deferred.
+      // At 120 Hz the line is painted with a picture (loop.js, withPicture). At 60
+      // it waits for time left over, and during slow Play none may come. After timing
+      // the frame, service just the overdue meter. Keep expensive probes deferred.
       if (!toplineOff && (isolatedSkip || at - lastMeterRefresh >= METER_MAX_AGE_MS) &&
           !isFrameHandoverPending() && loop.cancelLater('meter.paint')) paintLatencyTask();
     },
@@ -839,8 +837,8 @@ export function createPageMeter(deps) {
     if (typeof document !== 'undefined' && document.hidden) { syncMon.away(); latencyMeter.breakStreak(); }
     const sn = syncMon.frame(stream, t, src.hz, src.div, directDraw);
     if (syncMon.skips() !== syncSkipsSeen || syncMon.lostAt() !== syncLostSeen) syncChanged();      // (a skip that waited for the browser's word and got none is counted with this frame)
-    const i = sn & 63;
-    if (sn !== syncSerial) {            // (the first of the page's streams to draw in this animation frame)
+    const i = sn & 63, isFirst = sn !== syncSerial;            // (the first of the page's streams to draw in this animation frame)
+    if (isFirst) {
       syncSerial = sn;
       syncSerialT = t;
       syncDrawSerial[i] = sn;
@@ -848,7 +846,6 @@ export function createPageMeter(deps) {
       receipts[i] = 0;
       if (syncProbe) syncProbe.mark(sn);
       if (strip) strip.mark(sn);
-      loop.armFrameEnd(sn);
     }
     if (stream === 'surface') {
       if (syncDrew3 !== sn) surfaceDrawPerf[i] = performance.now();
@@ -859,6 +856,8 @@ export function createPageMeter(deps) {
     }
     if (syncMon.holding()) { const pace = { ...paceOpts }; syncMon.inTurn(() => timeFrame(stream, t, pace)); }
     else timeFrame(stream, t, paceOpts);
+    // (the last of all: the line goes over with this picture, loop.js, withPicture)
+    if (isFirst) loop.armFrameEnd(sn);
   }
   function timeFrame(stream, t, pace) {
     const r = latencyMeter.frame(stream, t, pace);
@@ -936,7 +935,6 @@ export function createPageMeter(deps) {
     if (clearProbes) probes.reset();
     if (resetLatency) latencyMeter.reset();
     resetSkips();
-    lastLateWarning = -Infinity;
     fidelity.reset();
     screenLink.reset();
     if (resetPerf) perf.reset();

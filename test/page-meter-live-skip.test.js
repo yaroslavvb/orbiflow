@@ -7,9 +7,9 @@ import { loop } from '../src/loop.js';
 import { createPageMeter } from '../src/page-meter.js';
 import { createSkipMeterAudit } from '../src/skip-meter-audit.js';
 
-function play(t, hz, stream) {
+function play(t, hz, stream, deps = null) {
   const pace = { hz, div: hz / 60 }, pacer = { hz: () => hz, div: () => pace.div };
-  let now = 1000, at = now, tick, handover, finish, keepGoing = true, notices = 0;
+  let now = 1000, at = now, tick, handover, finish, keepGoing = true, notices = 0, isPicture = true;
   const after = [], paints = [], receipts = [];
   t.mock.method(performance, 'now', () => now);
   t.mock.method(globalThis, 'setTimeout', () => 0); // no later fade can rescue the mark
@@ -17,7 +17,7 @@ function play(t, hz, stream) {
     pacer, now: () => now,
     requestFrame(cb) { tick = cb; return 1; }, cancelFrame() {},
     onClock() {}, onHandover(cb) { handover = cb; },
-    beforeFrame: () => ({ run: true, keepGoing, pace }),
+    beforeFrame: () => ({ run: isPicture, keepGoing, pace }),
     createFrameEndClock: ended => ({
       arm(n) { finish = () => ended(n, now); },
       after(fn) { after.push(fn); },
@@ -31,7 +31,7 @@ function play(t, hz, stream) {
     fillText(s) { paints[paints.length - 1] += s; },
   };
   const meter = createPageMeter({
-    host: 'localhost', fpsCanvas: { getContext: () => ink, get clientWidth() { assert.fail('layout read'); } },
+    host: 'localhost', fpsCanvas: { getContext: () => ink, get clientWidth() { return deps ? 412 : assert.fail('layout read'); } }, ...deps,
     getMotionPacer: () => pacer, isDark: () => false, getTimes: () => null,
     getSkipLog: () => ({ onSkipsChanged() { notices++; }, onSkipMeterSubmitted() { receipts.push(now); } }),
   });
@@ -53,6 +53,20 @@ function play(t, hz, stream) {
     finish();
     while (after.length) after.shift()();
   }
+  /** The beat without a picture between two, on a screen of 120 Hz. */
+  function between() {
+    isPicture = false; now = Math.max(now, at + 1000 / 120);
+    tick(at + 1000 / 120);
+    while (after.length) after.shift()();
+    isPicture = true;
+  }
+  /** The same of pictures that another loop than the page's draws, which tells the meter of each (page-copies.js, ownFrame; the guests' onFrame). */
+  const told = {
+    at: () => at,
+    picture(t) { now = at = t; meter.recordFrame(stream, t, pace); now += 1; },
+    handed(t, late) { now = Math.max(now, t + late); handover(t, late); },
+    end() { finish?.(); finish = null; while (after.length) after.shift()(); },
+  };
   function expectOneMore(opts) {
     meter.paintLatency(true); // routine refresh moments before the skip
     const n = meter.syncMon.skips(), hits = meter.syncMon.hitches(), sent = notices, before = paints.length;
@@ -69,10 +83,10 @@ function play(t, hz, stream) {
     assert.ok(m.writes > 0 && m.maxWaitMs >= 0);
     assert.equal(m.pendingMs, undefined);
   }
-  return { meter, frame, expectOneMore, paints, receipts };
+  return { meter, frame, between, told, expectOneMore, paints, receipts };
 }
 
-test('Safari Play shows late starts as hitches, keeps raw losses separate and clears both on reset', t => {
+test('Safari Play tells of late starts beside the line, and not as hitches on it, and clears them on reset', t => {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { vendor: 'Apple Computer, Inc.' } });
   t.after(() => {
@@ -80,6 +94,7 @@ test('Safari Play shows late starts as hitches, keeps raw losses separate and cl
     else delete globalThis.navigator;
   });
   const { meter, paints } = play(t, 60, 'pattern');
+  // (two frames that were begun 9 and 10 ms late, each handed over a ms later: with 6 ms and more to the next refresh)
   let at = 1000;
   for (let i = 0; i < 60; i++) {
     at = i === 36 ? at + 26 : i === 48 ? at + 27 : Math.round(1000 + i * 1000 / 60);
@@ -88,15 +103,15 @@ test('Safari Play shows late starts as hitches, keeps raw losses separate and cl
   }
   meter.paintLatency(true);
   const ink = paints.at(-1).replace(/\s*·\s*/g, ' · ');
-  assert.match(ink, /fps\* · 2 hitches · 0 pops$/);
+  assert.match(ink, /fps\* · 0 hitches · 0 pops$/);
   assert.equal(meter.toplineReading().paintedLine, ink);
   assert.equal(meter.syncApi().get().mark.face, ink);
   assert.equal(meter.toplineReading().lateStarts, 2);
-  assert.equal(meter.toplineReading().hitches, 2);
-  assert.equal(meter.toplineReading().paintedHitches, 2);
+  assert.equal(meter.toplineReading().hitches, 0);
+  assert.equal(meter.toplineReading().paintedHitches, 0);
   assert.equal(meter.getSkipMeter().canvas, 0);
   assert.equal(meter.toplineReading().pageTimingOnly, true);
-  assert.equal(meter.syncApi().get().mark.dot, 'warn');
+  assert.equal(meter.syncApi().get().mark.dot, 'muted');
   const events = meter.fidelity.get().anomalies.filter(a => a.kind === 'webkit-late-start');
   assert.equal(events.length, 1, 'sample one timestamp in a 250 ms burst');
   assert.ok(events[0].score > events[0].thresh);
@@ -115,6 +130,61 @@ test('Safari Play shows late starts as hitches, keeps raw losses separate and cl
   assert.match(paints.at(-1), /fps\* · 0 hitches · 0 pops$/);
   assert.equal(meter.toplineReading().lateStarts, 0);
   assert.equal(meter.syncApi().get().mark.dot, 'muted');
+});
+
+for (const pane of ['pattern', 'surface']) test(`120 Hz · ${pane}: the line is painted with a picture, and never in the beat between two`, t => {
+  // (each loss changes the count, the rate and the color, and all of them back again: on his laptop each of those was a frame of its own, and cost the next picture a refresh)
+  const { meter, frame, between, paints } = play(t, 120, pane);
+  let inBetween = 0;
+  for (let i = 0; i < 600; i++) {
+    frame(i % 12 === 7 ? { late: 12 } : {});
+    // (what comes of a timer, and so at any moment: the mark that goes from red to amber, the reading of Time + Color)
+    if (i % 60 === 20) meter.schedulePaintLatency(true);
+    const before = paints.length;
+    between();
+    inBetween += paints.length - before;
+    if (i % 60 === 50) meter.schedulePaintLatency(true);
+  }
+  assert.ok(meter.syncMon.hitches() >= 40, `${meter.syncMon.hitches()} hitches`);
+  assert.ok(paints.length >= 30 && paints.length <= 65, `the line was painted ${paints.length} times in ten seconds: four times a second, and twenty times for a timer`);
+  assert.equal(inBetween, 0);
+  assert.equal(meter.getSkipMeter().canvas, meter.syncMon.skips(), 'and what it says is the count');
+});
+
+test('a line that is put away takes no time of a picture, and brought back it has the count', t => {
+  // (every visitor's is put away who has not asked for it. Until the reading of Fri 1 Jan 2027 it was worked out and painted four times a second all the same, .5 ms each on the mini, and by then in a picture's own time)
+  const { meter, frame, between, paints } = play(t, 120, 'pattern', { rootEl: { classList: { toggle() {}, contains: () => false }, dataset: {} }, fitMain() {} });
+  frame(); between(); meter.setTopline(false, false);
+  const before = paints.length;
+  for (let i = 0; i < 300; i++) { frame(i % 12 === 7 ? { late: 12 } : {}); if (i % 60 === 20) meter.schedulePaintLatency(true); between(); }
+  assert.ok(meter.syncMon.hitches() >= 20); assert.equal(paints.length, before);
+  meter.setTopline(true, false);
+  assert.match(paints.at(-1), new RegExp(` · ${meter.syncMon.hitches()} hitches · `));
+  const back = paints.length, had = meter.syncMon.hitches();
+  for (let i = 0; i < 80; i++) { frame(i < 60 && i % 12 === 7 ? { late: 12 } : {}); between(); }
+  assert.ok(paints.length > back && meter.syncMon.hitches() > had); assert.match(paints.at(-1), new RegExp(` · ${meter.syncMon.hitches()} hitches · `), 'and it goes on');
+});
+
+for (const pane of ['pattern', 'surface']) test(`120 Hz · ${pane} drawn by a loop of its own, while the page's rests: the line is painted with its pictures too`, t => {
+  // (the Swirls and Draw at rest, Zip it up. Until the reading of Fri 1 Jan 2027 a loss that was told of in the beat between had the line painted there: 6 times of 17 in the Swirls, 9 of 15 in Zip it up under a hand)
+  const { meter, frame, paints, told } = play(t, 120, pane), BEAT = 1000 / 120;
+  frame({ last: true });
+  assert.equal(loop.isActive(), false);
+  let inBetween = 0, at = told.at();
+  const seen = (what) => { const before = paints.length; what(); inBetween += paints.length - before; };
+  for (let i = 0; i < 600; i++) {
+    at += 2 * BEAT; told.picture(at);
+    // (the frame after a picture is the one that takes it, and says how late that was. The end of the picture's task is heard of before it, or after it where the drawing took long)
+    if (i % 2) told.end();
+    seen(() => told.handed(at + BEAT, i % 12 === 7 ? 12 : 1));
+    if (!(i % 2)) seen(told.end);
+    if (i % 60 === 20) seen(() => meter.schedulePaintLatency(true));
+    seen(told.end);
+  }
+  assert.ok(meter.syncMon.hitches() >= 40, `${meter.syncMon.hitches()} hitches`);
+  assert.ok(paints.length >= 30, `the line was painted ${paints.length} times in ten seconds`);
+  assert.equal(inBetween, 0);
+  assert.equal(meter.getSkipMeter().canvas, meter.syncMon.skips(), 'and what it says is the count');
 });
 
 for (const hz of [60, 120]) {

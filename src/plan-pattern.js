@@ -44,6 +44,9 @@
 
 const done = Object.freeze;
 
+/** The prints of whole pieces side by side: print-kinds.js, fillsPlane, whose list this is (test/checkerboard.test.js). */
+export const isFill = (print) => print === 'quotient' || print === 'pants' || print === 'checker';
+
 // The painter, scene padding and Play must agree on which chart uses the
 // upper half-plane's orientation and framing.
 export const isHalfPlane = chart => chart === 'uhp';
@@ -206,7 +209,7 @@ export function* planPainter(v, phase) {
   // over a print that has a canvas of its own, a fluid's or the Clocks', it draws the group's marks, flat-marks.js:
   // marksFolded)
   const wholePlane = isWallpaper && v.euclidChart !== 'plane';
-  const fills = (v.kind === 'H' || v.kind === 'E') && (v.print === 'quotient' || v.print === 'pants'), lawDrawn = fills && wholePlane;
+  const fills = (v.kind === 'H' || v.kind === 'E') && isFill(v.print), lawDrawn = fills && wholePlane;
   const marksFolded = !!(wholePlane && v.fluidOn && v.marks && v.domainGL && v.hasFolding && !v.inLodStill && !v.pane);
   // may the folding painter be asked at all (draw2 makes what it is asked about, and asks, only then)
   const askFolding = (
@@ -322,7 +325,7 @@ export function* planReproject(v, phase, painter, r) {
   // then one picture in three was drawn on a touch screen, 7.7 million corners of it on ∗842, and two were the last one
   // moved: the card was late with every third. "It's quite slow, but it's still showing up as 60 fps", Sat 19 Dec, his iPad)
   const mayReproject =
-    v.print !== 'quotient' && v.print !== 'pants' &&
+    !isFill(v.print) &&
     !painter.useDomainGLNow &&
     v.kind === 'H' &&
     (v.chartKind === 'disc' || v.chartKind === 'klein') &&

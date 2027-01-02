@@ -178,12 +178,13 @@ const edgePower = (u) => Math.exp(-((Math.PI * u) ** 2)) / (EDGE_FROM * EDGE_FRO
  * Voronoi: a print of drawn lines is the likelier kind, and a ghost counted that is not seen costs less than one
  * seen and not counted. The Scrolls and the Drops were not measured (QUEUE.md).
  *
- * The Waves (`fields`) are an estimate, and no frame of theirs was read (QUEUE.md). What edges they have goes by the
- * equation that is chosen. All of them fill the pane, so there are more than the Ripples' thin rings on their even water;
- * and they stand as far apart as the waves are long, so there are fewer than the Voronoi's borders. The number is the
- * middle of those two, a factor of two from either. (`waves` here is the Ripples, by their id.)
+ * The Waves (`fields`) were read on Thu 31 Dec 2026, in the Pool, the equation that they open with: an even step made of
+ * the tool's sharp pictures under Play at x16 leaves 1.3 to 1.9 times what the model has for the Voronoi at that speed, in
+ * eleven windows (the globe of 532, its map on Peirce's square, the disc of 237, the plane of 442). They have the most of
+ * all, thin lines as bright as the screen on a dark ground. (By a guess they had stood at half of the Voronoi's.) The other
+ * equations were not read, and count as the Pool. (`waves` here is the Ripples, by their id.)
  */
-export const PRINT_EDGES = Object.freeze({ chain: 1, clocks: 0.9, jets: 0.8, fields: 0.5, fluid: 0.37, quotient: 0.35, pebbles: 0.28, waves: 0.25, commas: 0.08 });
+export const PRINT_EDGES = Object.freeze({ chain: 1, clocks: 0.9, jets: 0.8, fields: 1.6, fluid: 0.37, quotient: 0.35, pebbles: 0.28, waves: 0.25, commas: 0.08 });
 export const printEdges = (kind) => (Object.prototype.hasOwnProperty.call(PRINT_EDGES, kind) ? PRINT_EDGES[kind] : 1);
 
 const ghostMemo = new Map();

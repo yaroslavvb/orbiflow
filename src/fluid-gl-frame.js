@@ -363,6 +363,7 @@ export function installFrame(ctx) {
       sizePicture(args);
       placePicture(args);
       readMotion(args);
+      ctx.readUnseen(true);
       if (!fitGrids(args)) return false;
       if (frame.kindNow !== 'S') frame.lightDye = weighLight();
       openShutter(args);

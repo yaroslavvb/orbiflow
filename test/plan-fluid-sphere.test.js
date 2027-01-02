@@ -36,6 +36,13 @@ function dyeFaceResUpdated({ isPhone, isTouch, gpuClass, curLowTier, tier, G, Gs
   return (((hiDesk && Gs.chartId !== 2) || (hiTablet && !map)) && anyGroup && (wPx || 0) >= 900) ? 768 : least;
 }
 
+// stepCadence says one thing more since Thu 31 Dec 2026: which of the thinner steps are put off by turns. At BASE all of them were, so on a phone
+// and on a weak card at level 1 every one of them at rest; now those do so from level 2 on, and where several steps go to one picture.
+function stepCadenceUpdated({ inPairs, ...cell }) {
+  const was = legacy.stepCadence(cell), strong = ['desktop_high', 'tablet_high'].includes(cell.gpuClassNow);
+  return { ...was, putsOff: was.surrogateActive && (strong || was.tierNow > 1 || inPairs) };
+}
+
 // The four sides of a face that src/fluid-sphere-gl.js gave out at BASE (its lines 37-40). They moved into the plan
 // with the lever that reads them; the old lines are handed these, so that a spoiled size in the plan is seen.
 const SIZES_AT_BASE = Object.freeze({ SPHERE_SIM_RES_DESKTOP: 96, SPHERE_SIM_RES_PHONE: 64, SPHERE_DYE_RES_DESKTOP: 512, SPHERE_DYE_RES_PHONE: 256 });
@@ -50,7 +57,7 @@ test('plan-fluid-sphere.js: the sizes the old lines of base are handed are git\'
 
 proveLevers(test, {
   plan,
-  legacy: { ...legacy, dyeFaceRes: dyeFaceResUpdated },
+  legacy: { ...legacy, dyeFaceRes: dyeFaceResUpdated, stepCadence: stepCadenceUpdated },
   planFile: new URL('../src/plan-fluid-sphere.js', import.meta.url),
   legacyFile: new URL('./legacy/plan-fluid-sphere.mjs', import.meta.url),
   rows: [...DEVICE_ROWS, ...DRESSED_ROWS],

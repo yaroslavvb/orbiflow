@@ -93,7 +93,7 @@ export function createFluidTold({ deps, loop, ask, wavesGL, fieldsGL, reqFrame, 
     const hold = (on) => { loop.wavesHeld = !!on; loop.fluidNeedsRender = true; reqFrame('fields-hold'); return loop.wavesHeld; };
     return {
       on: isJetsOn() && isFields(), kind: set.kind, equation: set.equation, size: set.size, shape: set.shape, problem: set.problem, period: set.period, t: loop.jetClock % set.period, wave: set.wave, forming: fieldsGL.isForming(),
-      sources: set.sources.map((s) => ({ kind: s.kind, f: s.fi, order: s.order, core: s.isCore, turn: s.turn })), copies: set.piece.N, colors: set.piece.n, gl, held: loop.wavesHeld || isPrintPaused(), seek, hold,
+      sources: set.sources.map((s) => ({ kind: s.kind, f: s.fi, order: s.order, core: s.isCore, turn: s.turn })), copies: set.piece.N, colors: set.piece.colors, beats: set.piece.beats, gl, held: loop.wavesHeld || isPrintPaused(), seek, hold,
     };
   }
 

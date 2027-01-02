@@ -39,7 +39,7 @@ async function walk(address, ...steps) {
 }
 /** Shift is held, and the wheel turns the picture. */
 const turn = [{ act: 'holdkey', key: 'Shift' }, ...Array.from({ length: 6 }, () => ({ act: 'wheel', x: 0.5, y: 0.5, dx: 0, dy: 120, notch: true, shift: true })), ...rest(40), { act: 'letkey', key: 'Shift' }];
-const word = (s, name) => new URLSearchParams(s.address).get(name), normal = ({ F }) => [F[1], F[4], F[7]];
+const word = (s, name) => new URLSearchParams(s.address ?? s).get(name), normal = ({ F }) => [F[1], F[4], F[7]];
 
 test('a hand drags the picture under Play, and the address that the page writes then opens a page where Play goes along that very line: the page\'s own, a dot and a mirror, on the disc, past 16 times and on a wallpaper that is turned', async () => {
   let told = 0;
@@ -95,4 +95,41 @@ test('a page that opens on the Surface keeps the word of the way in its bar unti
   const [made] = await walk('k=*642&print=chain&dir=mirror.0&play=1', drag(0.02, 0.21), rest(70), says), way = word(made, 'way'); assert.ok(way, made.address);
   const [on, then] = await walk(`${made.address}&tab=surface`, BAR, run("o.setMain('pattern')"), rest(20), says);
   assert.equal(word(on, 'way'), way, `on the Surface: ${on.address}`); const a = normal(made), b = normal(then); assert.ok(then.on && a.every((v, i) => Math.abs(v - b[i]) < 2e-4 * (1 + Math.abs(v))), `then along ${b}, and it went along ${a}`);
+});
+
+/** What the card shows of the path, looked at two pictures after it is opened: the lines of its list and the dots of its dial that are lit, by their angles; where Play goes, and how fast. */
+const LIT = [{ act: 'run', js: `o.path.open(); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const all = (sel) => [...document.querySelectorAll(sel)], lit = all('#path-ways .path-way').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.way), q = o.play();
+  const dots = all('#path-dial .path-tick').filter((c) => c.style.display !== 'none' && / on\\b/.test(c.getAttribute('class'))).map((c) => (Math.atan2(-c.getAttribute('cy'), +c.getAttribute('cx')) * 180) / Math.PI);
+  o.path.close(); done(JSON.stringify({ lit, dots, address: decodeURIComponent(location.hash.replace(/^#/, '')), deg: q?.dirDeg ?? null, orbit: !!q?.orbit, v: q?.v ?? null })); })));` }, ...rest(4)];
+
+test('a finger swipes over the picture while Play goes along a way of the list: the card puts its name out and lights the dot where Play goes, the bar of the browser says that angle, and loaded again Play goes that very way, as fast; Reload takes it back', async () => {
+  // (QUEUE.md, item 72, until Thu 31 Dec 2026: ∗642 round ∗6, 532 round P5 and oo along o₁ went on at −56 degrees, and the card and the bar said orbit.6, orbit.5 and handle.0)
+  const off = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
+  for (const [k, dir] of [['*642', 'orbit.6'], ['532', 'orbit.5']]) {
+    const [first, made, home] = await walk(`k=${k}&print=chain&dir=${dir}&play=1`, LIT, flick(-0.1, -0.13), rest(260), LIT, { act: 'click', on: '#reset2' }, rest(120), LIT), [again] = await walk(made.address, rest(20), LIT), what = `${k}, ${dir}, ${JSON.stringify(made)}`;
+    assert.deepEqual([first.lit, first.dots], [[dir], []], what);
+    // (how fast it is goes by where between two centers it is just then: play-tempo.js)
+    assert.ok(!made.lit.length && made.dots.length === 1 && off(made.dots[0], made.deg) < 0.8 && !made.orbit, `${what}: the card`); assert.ok(off(Number(word(made, 'dir')), made.deg) <= 0.6 && /_2$/.test(word(made, 'way')), `${what}: the bar`);
+    assert.ok(off(again.deg, made.deg) < 0.1 && Math.abs(Math.log(again.v / made.v)) < 0.25 && !again.lit.length && off(again.dots[0], made.dots[0]) < 0.1, `${what}: loaded again, ${JSON.stringify(again)}`);
+    // (the point that he chose is in the middle again: the picture turns about it, and goes no way)
+    assert.deepEqual([home.lit, word(home, 'dir'), word(home, 'way'), home.deg], [[dir], dir, null, null], `${what}: after Reload`);
+  }
+});
+
+test('M on the Surface, where Play waits for the pattern, opens Orbiflow Mini on the way that Play will go on: after a swipe off a point of a ball too, and on a page that was opened there', async () => {
+  // (until the afternoon of Thu 31 Dec 2026 a slide that waits said no way: by the name of Spin alone Mini turned the ball about the middle of the view, and by that of a point round the nearest)
+  const M = [run("window.toMini = ''; location.assign = (to) => { window.toMini = String(to); }"), { act: 'key', key: 'm' }, ...rest(2), { act: 'run', js: "return JSON.stringify({ address: decodeURIComponent(window.toMini.replace(/^[^#]*#/, '')), bar: decodeURIComponent(location.hash.replace(/^#/, '')) });" }];
+  for (const [dir, hand, says] of [['orbit.5', flick(-0.1, -0.13), 'spin'], ['orbit.5', drag(0.1, 0.12), 'orbit.5']]) {
+    const [there, here] = await walk(`k=532&print=chain&dir=${dir}&play=1`, hand, rest(200), M, run("o.setMain('surface')"), rest(40), M), [again] = await walk(here.bar, M), way = (s) => (word(s, 'way') ?? '').split('_').map(Number); assert.match(here.bar, /tab=surface/);
+    for (const s of [there, here, again]) { assert.deepEqual([word(s, 'dir'), word(s, 'play')], [says, '1'], JSON.stringify(s)); const a = way(there), b = way(s); if (s !== again || word(here.bar, 'way')) assert.ok(b.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 1e-6), `${dir}: ${b} from the Surface, and ${a} from the Pattern`); }
+  }
+});
+
+test('a mouse over a key of Play\'s list lights its generator on a rosette of more than twelve turns and mirrors too, under the prints that have no piece of it', async () => {
+  // (the page asks for the piece, page-time-color.js, and the list for the motion. Until Thu 31 Dec 2026 ∗7•, 13• and all of more lit nothing under these, where ∗6• does. What the motion is: test/play-way-dial.test.js)
+  const on = (type) => run(`const b = [...document.querySelectorAll('#path-ways .path-way')].find((x) => x.dataset.way === 'cw'); b.dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerType: 'mouse', pointerId: 1 }))`), lit = { act: 'run', js: "const { on, mark } = o.tc().over; return JSON.stringify({ order: on && mark ? mark.order : 0 });" };
+  for (const [k, print, order] of [['*6.', 'commas', 6], ['*7.', 'commas', 7], ['(13).', 'commas', 13]]) {
+    const said = await walk(`k=${k}&print=${print}`, run('o.path.open()'), rest(8), lit, on('pointerover'), rest(20), lit); assert.deepEqual(said.map((s) => s.order), [0, order], `${k} in the ${print}: the mark that is lit`);
+  }
 });

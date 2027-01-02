@@ -9,7 +9,7 @@
 // So an offset turns the h-th state by h times itself, a step of color turns either by an n-th of a round, and once the two are there the film needs no step at all.
 //
 // With the color in the phase, a mirror that swaps two colors makes ψ nothing all along it: a dark line on the edge of the tile, and his word of Wed 30 Dec 2026 is "I want to avoid the visible boundary that defines
-// fundamental domain". So the states can have a part for each color as well (`tiles`: as many as there are colors). The parts never act on one another, and a wall puts each in another's place:
+// fundamental domain". So the states can have a part for each color as well (`tiles`: as many as there are colors, or families of them that a beat moves on: field-piece.js). The parts never act on one another, and a wall puts each in another's place:
 //
 //     B_{h, p(c)}(g x) = e^{−2πi h τ} B_{h, c}(x),     p: where the wall sends the colors.
 //
@@ -208,8 +208,11 @@ function besideOf({ W, H, n, own, spans, homeAt, round }) {
 
 // ---- over the walls
 
-/** What a copy of each kind makes of a value of the h-th state at home: a matrix of its two numbers, [a, b, c, d]; and `from`: the part at home that each of the copy's parts is. */
-const lawOf = (P, h, K) => P.kinds.map(({ t, r, p }) => { const e = TAU * ((K > 1 ? 0 : p[0] / P.n) - h * t), c = Math.cos(e), s = Math.sin(e); return { T: r ? [c, s, s, -c] : [c, -s, s, c], from: Array.from({ length: K }, (_, j) => (K > 1 ? p.indexOf(j) : 0)) }; });
+/** What a copy of each kind makes of a value of the h-th state at home: `from`, the part at home that each of the copy's parts is, and for each of those a matrix of its two numbers, [a, b, c, d]: some may come later than the others there (field-piece.js, `late`). */
+const lawOf = (P, h, K) => P.kinds.map(({ t, r, p, late }) => {
+  const from = Array.from({ length: K }, (_, j) => (K > 1 ? p.indexOf(j) : 0));
+  return { from, T: from.map((part) => { const e = TAU * ((K > 1 ? 0 : p[0] / P.n) - h * (t + (late?.[part] ?? 0))), c = Math.cos(e), s = Math.sin(e); return r ? [c, s, s, -c] : [c, -s, s, c]; }) };
+});
 
 /**
  * What a step has to be told first, from the ground's own texels alone: { at, from, of, by }, the texel at[i] is the sum over from[i] ≤ e < from[i + 1] of the matrix by[4e …] times the value at of[e]. That is the eyes, and the
@@ -227,7 +230,7 @@ function toldFrom({ W, n, own, eyes }, { list, first, spot, home }, law, K) {
   const more = (row, other, [a, b, c, d]) => { for (let q = 0; q < other.length; q += 5) { const e = other[q + 1], f = other[q + 2], g = other[q + 3], h = other[q + 4]; add(row, other[q], a * e + b * g, a * f + b * h, c * e + d * g, c * f + d * h); } };
   /** `much` of the part `part` at a place { u, v, vi } more. */
   const read = (row, { u, v, vi }, part, much) => {
-    const { T, from } = law[vi], q = from[part], a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b;
+    const { T: Ts, from } = law[vi], T = Ts[part], q = from[part], a = Math.floor(u), b = Math.floor(v), f = u - a, g = v - b;
     for (let e = 0; e < 4; e++) { const w = much * (e & 1 ? f : 1 - f) * (e > 1 ? g : 1 - g), k = (b + (e >> 1)) * W + a + (e & 1); if (w > 1e-9 && (own[k] || spot[k] >= 0)) add(row, own[k] ? q * n + k : -1 - ask(q * L + spot[k]), w * T[0], w * T[1], w * T[2], w * T[3]); }
   };
   for (let c = 0; c < K; c++) for (let i = 0; i < first; i++) ask(c * L + i);
@@ -235,7 +238,7 @@ function toldFrom({ W, n, own, eyes }, { list, first, spot, home }, law, K) {
   // (what of a state a center does not turn is the mean of what the copies about it make of it, a matrix for each two of its parts: none where that is all of it)
   const seen = eyes.flatMap(({ k, about, rim }) => {
     const still = Array.from({ length: K }, () => Array.from({ length: K }, () => [0, 0, 0, 0])), costs = about.map((vi) => law[vi]);
-    for (const { T, from } of costs) for (let c = 0; c < K; c++) T.forEach((x, i) => { still[c][from[c]][i] += x / costs.length; });
+    for (const { T, from } of costs) for (let c = 0; c < K; c++) T[c].forEach((x, i) => { still[c][from[c]][i] += x / costs.length; });
     return still.every((l, c) => Math.abs(l[c][0] - 1) + Math.abs(l[c][3] - 1) < 1e-9) ? [] : [{ k, still, parts: still.map((_, c) => { const row = []; for (const q of rim) read(row, q, c, q.w); return row; }) }];
   });
   for (let z = 0; z < order.length; z++) { const i = order[z] % L, row = []; read(row, home[i], (order[z] - i) / L, 1); rows.push(row); }
@@ -310,7 +313,7 @@ function stateOf(D, beside, h, k, band, K, start) {
 }
 
 /**
- * The two states on the grid G (gridOf, with texels as wide as quantumGrid says), `sources` as sourcesOf has them; `tiles`: 1, or one part for each color.
+ * The two states on the grid G (gridOf, with texels as wide as quantumGrid says), `sources` as sourcesOf has them; `tiles`: 1, or one part for each color or family of colors.
  * `from`: what they go on from, under a slider (goesOnFrom).
  *   run(ms)      goes on for about so many ms, one step at the least, and says whether all is done
  *   picture()    brings `at` up to date with what has been gathered, and gives it
@@ -343,7 +346,7 @@ export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from
     },
     picture() { states.forEach(paint); return at; },
   };
-  const isBack = kinds.some((q) => q.r);
+  const isBack = kinds.some((q) => q.r), isApart = kinds.some((q) => q.late);
 
   /** One state as it has been gathered so far, into its two numbers of `at`. */
   function paint({ k, law, told, x: s, y: t }, z) {
@@ -355,13 +358,13 @@ export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from
       for (let q = 0; q < spans.length; q += 2) for (let j = spans[q]; j < spans[q + 1]; j++) {
         const m = unit[j] * unit[j];
         let u = 0, v = 0;
-        if (of > 1) { for (const c of o) { u += s[c * n + j] / of; v += t[c * n + j] / of; } put(common, of * m, u, v); }
+        if (of > 1 && !isApart) { for (const c of o) { u += s[c * n + j] / of; v += t[c * n + j] / of; } put(common, of * m, u, v); }
         for (const c of o) put(apart, m, s[c * n + j] - u, t[c * n + j] - v);
       }
       // A state of a law that turns by nothing or by half a round is two standing waves, a quarter of its round apart. They are made as strong as one another and strangers to one another, as far as that goes, by g times the state
       // turned over more: so no moment of the film is dark all over. And where the colors have more in common than each has of its own, the picture is white and hardly a color is seen: then that is made as weak as the rest (`less`;
-      // never nothing: along a mirror that changes the colors there is nothing else). Either changes the other, a little.
-      const isTurned = law.some(({ T }) => Math.abs(T[2]) > 1e-6);
+      // never nothing: along a mirror that changes the colors there is nothing else). Either changes the other, a little. (Of colors that come over a wall one later than another the mean keeps no law: isApart.)
+      const isTurned = law.some(({ T }) => T.some((m) => Math.abs(m[2]) > 1e-6));
       let less = 1, gx = 0, gy = 0;
       const strong = ([e, u2, uv]) => (1 + gx * gx + gy * gy) * e + 2 * (gx * u2 + gy * uv);
       for (let round = 0; round < 6; round++) {
@@ -387,9 +390,9 @@ export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from
   function fillBeside(law) {
     const { list, home, from, X, Y, self } = beside;
     for (let round = 0; round < 3; round++) for (let i = 0; i < list.length; i++) {
-      const { T, from: parts } = law[home[i].vi], k = list[i];
+      const { T: Ts, from: parts } = law[home[i].vi], k = list[i];
       for (let c = 0; c < K; c++) {
-        const o = parts[c] * n + from[i], w = parts[c] === c ? self[i] : 0;
+        const T = Ts[c], o = parts[c] * n + from[i], w = parts[c] === c ? self[i] : 0;
         let u = 0, v = 0;
         for (let b = 0; b < 4; b++) { const l = o + b * W, h = Y[4 * i + b]; u += h * (X[4 * i] * x[l] + X[4 * i + 1] * x[l + 1] + X[4 * i + 2] * x[l + 2] + X[4 * i + 3] * x[l + 3]); v += h * (X[4 * i] * y[l] + X[4 * i + 1] * y[l + 1] + X[4 * i + 2] * y[l + 2] + X[4 * i + 3] * y[l + 3]); }
         const j = c * n + k;
@@ -404,15 +407,15 @@ export function createStates(P, G, sources, { wave, seed = 1, tiles: K = 1, from
   function fillHorn({ along, tips }, law, k) {
     const mean = new Float64Array(2 * K), kk = k * k - 0.25, q = Math.sqrt(Math.max(1e-6, Math.abs(kk)));
     for (const { u, v, vi } of along) {
-      const i = Math.max(1, Math.min(W - 3, Math.floor(u))), j = Math.max(1, Math.min(H - 3, Math.floor(v))), X = cubic(u - i), Y = cubic(v - j), { T, from } = law[vi];
-      for (let c = 0; c < K; c++) { let p = 0, r = 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const l = from[c] * n + (j + b - 1) * W + i + a - 1, w = X[a] * Y[b]; p += w * x[l]; r += w * y[l]; } mean[2 * c] += (T[0] * p + T[1] * r) / along.length; mean[2 * c + 1] += (T[2] * p + T[3] * r) / along.length; }
+      const i = Math.max(1, Math.min(W - 3, Math.floor(u))), j = Math.max(1, Math.min(H - 3, Math.floor(v))), X = cubic(u - i), Y = cubic(v - j), { T: Ts, from } = law[vi];
+      for (let c = 0; c < K; c++) { const T = Ts[c]; let p = 0, r = 0; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) { const l = from[c] * n + (j + b - 1) * W + i + a - 1, w = X[a] * Y[b]; p += w * x[l]; r += w * y[l]; } mean[2 * c] += (T[0] * p + T[1] * r) / along.length; mean[2 * c + 1] += (T[2] * p + T[3] * r) / along.length; }
     }
     for (const { vi, list } of tips) {
-      const { T, from } = law[vi], det = T[0] * T[3] - T[1] * T[2];
+      const { T: Ts, from } = law[vi];
       for (const { k: j, y: high } of list) {
         const l = Math.log(high), f = Math.sqrt(high) * (kk > 0 ? Math.cos(q * l) - Math.sin(q * l) / (2 * q) : Math.cosh(q * l) - Math.sinh(q * l) / (2 * q)), rest = 1 - smoothstep(1 / OVER, 1, high);
         // (the copy's part c is the part from[c] of home: here home is told from the copy)
-        for (let c = 0; c < K; c++) { const a = mean[2 * c], b = mean[2 * c + 1], o = from[c] * n + j, p = (f * (T[3] * a - T[1] * b)) / det, r = (f * (T[0] * b - T[2] * a)) / det; x[o] = p + rest * (x[o] - p); y[o] = r + rest * (y[o] - r); }
+        for (let c = 0; c < K; c++) { const T = Ts[c], det = T[0] * T[3] - T[1] * T[2], a = mean[2 * c], b = mean[2 * c + 1], o = from[c] * n + j, p = (f * (T[3] * a - T[1] * b)) / det, r = (f * (T[0] * b - T[2] * a)) / det; x[o] = p + rest * (x[o] - p); y[o] = r + rest * (y[o] - r); }
       }
     }
   }

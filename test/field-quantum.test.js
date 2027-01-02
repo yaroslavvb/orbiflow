@@ -174,8 +174,8 @@ test('the same seed gives the same states to the last bit, in whatever slices th
     const one = make(3), many = make(3), other = make(4);
     assert.ok(one.run(1e6) && one.steps === one.of);
     let slices = 0;
-    // (one step at the least, however little time there is; and a look now and then)
-    for (let was = 0, isDone = false; !isDone; slices++) { isDone = many.run(slices % 2 ? 0 : 0.2); assert.ok(slices % 2 ? many.steps === was + 1 : many.steps > was); was = many.steps; if (slices % 37 === 0) many.picture(); }
+    // (one step at the least, however little time there is; and a look now and then. The first two dozen have none, for a quick chip is through with all of it in 19 slices of a fifth of a ms)
+    for (let was = 0, isDone = false; !isDone; slices++) { const hasNone = slices < 24 || slices % 2 === 1; isDone = many.run(hasNone ? 0 : 0.2); assert.ok(hasNone ? many.steps === was + 1 : many.steps > was); was = many.steps; if (slices % 37 === 0) many.picture(); }
     assert.ok(slices > 20, `${sig}: ${slices} slices`);
     assert.ok(many.run(0), 'and once done it stays done');
     other.run(1e6);

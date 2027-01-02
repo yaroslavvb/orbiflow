@@ -1535,13 +1535,13 @@ export function scene(model, R, opts = null) {
  * when the full scene is stale or skipped, e.g. bare Jets in UHP, so hovering or clicking a
  * generator never triggers a full viewport scene walk; and for how the mark at a point lies: commas.js, markHeadingAt).
  * Returns `{ cones, corners, ideal, tips }` within `reach` of `pt`, a point with its frame `T` as scene() has it, or `null` if
- * the local walk cannot complete and callers should fall back.
+ * the local walk cannot complete and callers should fall back (after `most` tiles: a pointer's move may not cost more).
  */
-export function playableNearH(model, pt, reach) {
+export function playableNearH(model, pt, reach, most = 320) {
   if (!model || model.kind !== 'H' || !model.geo || !model.st || model.st.elementary || !pt) return null;
   const geo = model.geo, st = model.st;
   const rClamped = Math.max(0.15, reach);
-  const tiles = tilesAroundPoint(geo, pt, rClamped + 0.35, 320);
+  const tiles = tilesAroundPoint(geo, pt, rClamped + 0.35, most);
   if (!tiles) return null;
   const meta = geo._sceneMeta || getSceneMeta(geo, st);
   const cones = [], corners = [], ideal = [], tips = [];

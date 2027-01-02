@@ -76,6 +76,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     curVpW: 0, curVpH: 0,                                // (the viewport as it was set last; 0: not known)
     lastWrittenFbo: null, lastWrittenIsFloat: false,
     dyeEpoch: 0,                                         // (how often the ink was begun anew)
+    unseen: false,                                       // (is the film of a time reversal all that is seen of the ink, in this step or in this frame? What the fluid carries by itself rests then: fluid-gl-film.js, readUnseen)
 
     // ---- the piece of surface, and the engines made for it (fluid-gl-domain.js, fluid-gl-children.js)
     currentDomain: null, pendingDomain: null, domainSeq: 0, inkSeq: 0, rendersSinceDomain: 0,
@@ -86,6 +87,7 @@ export function createFluidRecord(overlayCanvas, opts) {
     cuspState: createCuspState(),
     lastCuspCadence: 'auto',
     lastViewE: null, lastViewH: null, lastViewS: null,
+    ballGate: { chart: '', zoom: 0, W: 0, H: 0, cx: 0, cy: 0, stood: 0, halfR: 0 },    // (by which side a near ball's window comes and goes, and how the ball stood in its pane then: fluid-display-sphere.js, gateSide)
     // (whether a flat piece is so near, in whatever chart, that it would have a window of finer ink, film or no film: fluid-display-flat-child.js)
     flatNear: false,
     skippedHypChildDt: 0, skippedFlatChildDt: 0,

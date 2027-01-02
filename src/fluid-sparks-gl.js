@@ -230,10 +230,10 @@ export function createSparkSystem(deps) {
     if (max) gl.blendEquation(gl.FUNC_ADD);
   }
 
-  /** The dye with the layer over it, for the display. */
+  /** The dye with the layer over it, for the display. (Not while a film is all that is seen of the ink, which has the layer laid over its own: fluid-gl-film.js, readUnseen) */
   function layOverDye() {
     lit = true;
-    if (apart) return;
+    if (apart || deps.isUnseen?.()) return;
     const gl = deps.getGl(), res = deps.getDyeRes(), p = progs.lit, u = p.u;
     gl.useProgram(p.prog);
     deps.setDomainModeUniforms(u, true);

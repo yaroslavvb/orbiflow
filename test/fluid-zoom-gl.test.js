@@ -8,7 +8,7 @@ import { EUCLID_FRIEZES } from '../src/euclid-rosette.js';
 import { computeViewportPptGrid } from '../src/fluid-quality.js';
 import { createFluidGL, FLUID_SHADERS } from '../src/fluid-gl.js';
 import { setFlags, resetFlags } from '../src/flags.js';
-import { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, snapZoomWindow, createFluidZoomGL } from '../src/fluid-zoom-gl.js';
+import { ZOOM_SHADERS, ZOOM_SPLAT_SHADERS, snapSpan, snapZoomWindow, createFluidZoomGL } from '../src/fluid-zoom-gl.js';
 import { createMockGl, mountCanvas, checkBalanced as _checkBalanced } from './_gl-mock.js';
 import { deviceView } from '../src/device-profile.js';
 const checkBalanced = (src, name) => _checkBalanced(src, name, assert);
@@ -261,6 +261,28 @@ test('fluid-zoom-gl preserves blendAlpha and seeds from previous child on half-o
   } finally {
     env.restore();
   }
+});
+
+// (Its own ink stood still while it was shut: opened over that it showed what had been there seconds ago, a fifth of it still after ten pictures. On an iPad a second zoom has had a window again since Thu 31 Dec 2026)
+test('a window of the plane that opens again begins with the piece\'s ink, and one that is laid anew where a zoom rests reads its own by the sharper of its two readings', () => {
+  const env = createMockWebGL2();
+  try {
+    const fmt = { internal: env.gl.RGBA16F, format: env.gl.RGBA, type: env.gl.HALF_FLOAT, filter: env.gl.LINEAR }, zg = createFluidZoomGL(env.gl, { velFmt: fmt, dyeFmt: fmt, scalarFmt: fmt }), d42 = buildFluidDomain(makeModel(parseSignature('4*2'))), tex = { attach: (u) => u };
+    const from = () => { const { uForceInit, uHasPrevChild, uShiftTexels } = env.events.uniformsByTag.get('ZOOM_SHIFT_INIT_FS'); return [uForceInit, uHasPrevChild, ...uShiftTexels]; };
+    const sync = (wantSpan, zoom, more = {}) => zg.syncWindow(d42, { camX: 0, camY: 0, wantSpan, zoom, dt: 1 / 60, parentVelTex: tex, parentDyeTex: tex, parentDyeRes: 1024, ...more }), shut = () => { sync(8, 1, { forceFadeOut: true }); while (zg.isActive()) zg.step({ dt: 1 / 60, parentVelTex: tex, parentDyeTex: tex, parentDyeRes: 1024 }); };
+    sync(1.4, 4); assert.deepEqual(from(), [1, 0, 0, 0], 'the first time: the piece\'s');
+    sync(0.8, 6); assert.deepEqual(from(), [1, 1, 0, 0], 'another square, while it is open: its own, at the size that it had');
+    shut(); sync(0.8, 6); assert.deepEqual(from(), [1, 0, 0, 0], 'opened again with the square that it had last: the piece\'s');
+    shut(); sync(0.5, 8); assert.deepEqual(from(), [1, 0, 0, 0], 'and with another');
+    // (a square of 0.84 is held down to a wish of 0.52)
+    sync(0.8, 6); shut(); sync(0.55, 8); assert.deepEqual([from()[1], zg.rect().span], [0, snapSpan(0.55)], 'and as large as one that opens there for the first time, not as the last one was');
+    // (and one that is not half as fine again as the piece's ink waits until the last has been gone for half a second)
+    while (sync(8, 1, { forceFadeOut: true })); let waited = 0; while (waited < 99 && !sync((4 * zg.dyeRes) / 1024 / 1.42, 2)) waited++; assert.ok(waited > 9 && waited < 40, `it comes after ${waited} pictures`);
+    // (a window of 0.71 is held down to a wish of 0.44, and at the rest it is as fine as that asks)
+    sync(0.7, 7); const held = zg.rect().span, view = { zoom: 8, W: 1200, H: 800 }; for (let i = 0; i < 12; i++) sync(0.5, 8, { view });
+    assert.equal(zg.rect().span, held); sync(0.5, 8, { view }); assert.ok(zg.rect().span < 0.8 * held, `${zg.rect().span} for ${held}`); assert.deepEqual(from(), [1, 2, 0, 0], 'at the rest: its own, read sharply');
+    zg.dispose();
+  } finally { env.restore(); }
 });
 
 test('fluid-zoom-gl supports Friezes (22i) and Rosettes (. / *3.) including 1x viewport-fitted dot', () => {

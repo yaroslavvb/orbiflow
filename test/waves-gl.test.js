@@ -16,6 +16,7 @@ import { RADIAL_CHARTS } from '../src/radial-chart.js';
 import { lightOut } from '../src/gl-math.js';
 import { apply, dist, halfTurn, mul, rot, tx } from '../src/hyp.js';
 import { shader } from './_glsl-card.js';
+import { evenTaps } from './_pixel-pane.js';
 import { enterDeepFromChart, stepDeepZoom } from '../src/hyp-deep-zoom.js';
 import { euclidChartGeom, defaultRiemannView, spinRiemannView } from '../src/euclid-chart.js';
 import { swapGlobals } from './_dom.js';
@@ -107,6 +108,7 @@ function makeMockGLCanvasEnv() {
     uniform3f() {},
     uniform3fv() {},
     uniform4f() {},
+    uniform4fv() {},
     uniformMatrix3fv() {},
     drawArrays(mode, first, count) { draws.push({ mode, first, count }); },
     readPixels() {},
@@ -380,7 +382,7 @@ test('the Ripples blur a turn of Riemann\'s sphere back along it, each moment wi
       const found = p.map((v, i) => v * Math.cos(w) + x[i] * Math.sin(w) + k[i] * dot * (1 - Math.cos(w))), stands = at(now, q);
       for (const i of [0, 1, 2]) assert.ok(Math.abs(found[i] - stands[i]) < 1e-6, 'what stood at a place a frame ago is looked for where it stands now');
     }
-    assert.ok(shaders.some((s) => s.includes('ballMoved(eBall, pScreen, tau)')), 'and a moment between, between them');
+    assert.ok(shaders.some((s) => s.includes('ballMoved(eBall, pScreen, m.x)')), 'and a moment between, between them');
   } finally { env.restore(); }
 });
 
@@ -439,11 +441,11 @@ test('that blur looks where the camera past 16 times shows what the pixel had, u
     modes.add(d.mode);
     // (a slide of 60 px in the middle of the window: the picture under the shutter says at each place where that is)
     const G = { ...near, deep: d }, mid = unproject(G, W / 2, H / 2).p, to = unproject(G, W / 2 + 52, H / 2 - 30).p, half = (p, q) => { const m = p.map((v, i) => v + q[i]), l = Math.sqrt(m[2] ** 2 - m[0] ** 2 - m[1] ** 2); return m.map((v) => v / l); }, step = mul(halfTurn(half(mid, to)), halfTurn(mid));
-    const told = { uChart: G.chartId, uUhp: [G.y0, G.S, 1, 0], uCenter: [G.cx, G.cy], uRpx: 1, uSize: [W, H], uInvPxScale: [1, 1], uDeepAxis: [d.nx, d.ny, d.mode, 1], uDeepRim: [d.h0Px, d.kap, d.vRefPx, d.mode === 2 ? d.scalePx : 0], uShutTex: ([u, v]) => [u, v, 0.5, 1], uOpen: 1, uTaps: 2, uTurn: 0, uJitter: 0 };
+    const told = { uChart: G.chartId, uUhp: [G.y0, G.S, 1, 0], uCenter: [G.cx, G.cy], uRpx: 1, uSize: [W, H], uInvPxScale: [1, 1], uDeepAxis: [d.nx, d.ny, d.mode, 1], uDeepRim: [d.h0Px, d.kap, d.vRefPx, d.mode === 2 ? d.scalePx : 0], uShutTex: ([u, v]) => [u, v, 0.5, 1] };
     // (the mean of its two moments, a quarter of the way and three: how light those two places are)
     const light = (v) => v * (v * (0.305306011 * v + 0.682171111) + 0.012522878), seen = (places) => [0, 1].map((k) => places.reduce((sum, [x, y]) => sum + light(k ? 1 - y / H : x / W), 0) / 2);
     for (const grown of [0, 0.04]) {
-      const hand = [600, 200]; shut.set({ ...told, uPrevFromNow: columns(grown ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : step), uGrown: grown, uPivot: hand });
+      const hand = [600, 200]; shut.set({ ...told, ...evenTaps(2, grown), uPrevFromNow: columns(grown ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : step), uGrown: grown, uPivot: hand });
       for (const [x, y] of [[W / 2, H / 2], [200, 160], [700, 480], [330, 500]]) {
         const p = unproject(G, x, y)?.p; if (!p) continue;
         const was = apply(step, p), places = [0.25, 0.75].map((u) => { if (grown) { const f = Math.exp(grown * u); return hand.map((v, i) => v + f * ([x, y][i] - v)); } const q = p.map((v, i) => v + u * (was[i] - v)), z = Math.hypot(1, q[0], q[1]); return project(G, [q[0], q[1], z]); });
@@ -473,7 +475,7 @@ test('in a radial view a ring of the Ripples stands as far from its pebble as th
     }
     // (the picture under the shutter: as light at each place as one number of the plane there says. What is seen is the mean of it along the way that the place came, all of it in the picture)
     const light = (p) => 0.5 + 0.12 * Math.tanh(p[0]) + 0.1 * Math.tanh(p[1] - 0.4 * p[0]), step = mul(rot(0.7), mul(tx(0.09), rot(-0.65))), taps = 6;
-    shut.set({ ...here, uPrevFromNow: columns(step), uShutTex: ([u, v]) => { const q = unproject(G, u * W, (1 - v) * H)?.p, l = q ? light(q) : 0; return [l, l, l, 1]; }, uOpen: 1, uTaps: taps, uTurn: 0, uJitter: 0, uGrown: 0, uPivot: [0, 0] });
+    shut.set({ ...here, uPrevFromNow: columns(step), uShutTex: ([u, v]) => { const q = unproject(G, u * W, (1 - v) * H)?.p, l = q ? light(q) : 0; return [l, l, l, 1]; }, ...evenTaps(taps), uGrown: 0, uPivot: [0, 0] });
     for (let i = 0; i < 30; i++) {
       const { x, y, p } = place(110), was = [0, 1, 2].map((r) => step[3 * r] * p[0] + step[3 * r + 1] * p[1] + step[3 * r + 2] * p[2]);
       const on = Array.from({ length: taps }, (_, j) => { const t = (j + 0.5) / taps, q = p.map((v, k) => v + t * (was[k] - v)); return light([q[0], q[1], Math.hypot(1, q[0], q[1])]); }), got = shut.run({ gl_FragCoord: [x, H - y, 0, 1] }).o[0];

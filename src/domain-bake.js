@@ -6,12 +6,24 @@ import { featuresOf } from './model.js';
 import { litEntries } from './scene-by-feature.js';
 import { euclidSubtype } from './euclid-chart.js';
 import { MAX_FLUID_WALLS, buildFluidDomain, domainShapeKey } from './fluid-domain.js';
+import { geometry, isGeoStale } from './tree.js';
 import { cornerSlots, hexOfRgb } from './color-sym.js';
 import { roundRim, asBall } from './chart-kinds.js';
 import { flatLawOf } from './flat-law.js';
 import { markMost } from './marks.js';
 
 export const DOMAIN_CACHE_SLOTS = 8;
+
+/** A model whose geometry is that of its shape now: a slider may have left it behind. */
+export const freshModel = (m) => (m && isGeoStale(m) ? { ...m, geo: geometry(m.st) } : m);
+const pieces = new Map();
+/** The piece of surface that the atlas has, of a fresh model: the last sixteen shapes' are kept, for the folding painter and for the 2D canvas, which stands in for it (canvas-bands.js). */
+export function pieceOf(model) {
+  const key = domainShapeKey(model);
+  let piece = pieces.get(key);
+  if (!piece && (piece = buildFluidDomain(model))) { if (pieces.size >= 16) pieces.delete(pieces.keys().next().value); pieces.set(key, piece); }
+  return piece;
+}
 
 /**
  * How many times wider than its pen a line baked into the folding painter's atlas comes out in the middle of the picture: that atlas is the cell in Poincaré's disc at the size of zoom 1 (domain-cell.js,

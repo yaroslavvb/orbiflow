@@ -29,7 +29,7 @@ const FRAME = 1000 / 60;
  * told as a picture }. linked: are the stage's programs there?
  */
 function openSurface(t, { sig = 'ooo', linked = () => true } = {}) {
-  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), heard = new Map(), n = { drawn: 0 };
+  const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), heard = new Map(), n = { drawn: 0, told: 0 };
   const gl = createProxyMockGl(), LINKED = 0x91B1, ask = gl.getProgramParameter;
   gl.getExtension = (name) => (name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: LINKED } : {});
   gl.getProgramParameter = (p, what) => (what === LINKED ? linked() : ask(p, what));
@@ -51,7 +51,7 @@ function openSurface(t, { sig = 'ooo', linked = () => true } = {}) {
   page.layout.decomposing = false;
   page.figure.L = page.figure.now3 = build(viewOf());
   const parts = {
-    loop: { fstate }, pacer, url: { touch() {} }, cuts: {},
+    loop: { fstate }, pacer, url: { touch() { n.told++; } }, cuts: {},
     meters: { recordFrame() {}, endStreak() {}, noteStill() {}, getSkipLog: () => null },
   };
   const stage = parts.stage = createPageStage({ page, parts, dom: { $: (id) => (id === 'c3' ? canvas : null) } });
@@ -68,7 +68,7 @@ function openSurface(t, { sig = 'ooo', linked = () => true } = {}) {
     return { drawn: n.drawn, said: fstate.drewSurface3 };
   }
   const turns = (k, hand) => Array.from({ length: k }, (_, i) => turn(hand && (() => hand(i))));
-  return { page, stage, clock, fire, turn, turns };
+  return { page, stage, clock, fire, turn, turns, told: () => n.told };
 }
 const drawnIn = (all) => all.filter((x) => x.drawn > 0).length, held = (all, what) => { for (const [i, x] of all.entries()) assert.equal(x.said, x.drawn > 0, `${what}, turn ${i}: ${x.drawn} drawings onto the canvas, told as ${x.said ? 'a picture' : 'none'}`); return drawnIn(all); };
 
@@ -167,4 +167,11 @@ test('the look at the Surface is told of either motion, and the rest after it wa
   assert.deepEqual(asked, [false, true, true, true]);
   clock.tick(200);
   assert.equal(looked, 1, 'the handles are looked at once the eye stands, as before');
+});
+
+test('two fingers that have pinched the figure, and go on together, take it along: the address hears of that, though it is neither turned nor any nearer by it', (t) => {
+  const F = openSurface(t), say = (type, e, x) => [-e, e].forEach((d, i) => F.fire(type, { pointerId: i + 1, pointerType: 'touch', clientX: 380 + x + d, clientY: 300 }));
+  F.turns(4); say('pointerdown', 60, 0); F.turns(10, (i) => say('pointermove', 63 + 3 * i, 0)); F.turns(60); const was = F.stage.view, told = F.told(); F.turns(10); assert.equal(F.told(), told, 'at rest it hears nothing');
+  F.turns(10, (i) => say('pointermove', 90, 6 + 6 * i)); F.turns(60); const is = F.stage.view;
+  assert.deepEqual([is.zoom, is.az, is.el, is.roll], [was.zoom, was.az, was.el, was.roll]); assert.ok(is.x - was.x > 0.15 && F.told() > told, `${is.x - was.x} aside, told ${F.told() - told} times`);
 });

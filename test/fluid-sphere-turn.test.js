@@ -481,6 +481,8 @@ function createCard({ name, most = 8, floats = true, room = Infinity, silent = f
         framebufferTexture2D(_t, at, _target, tex) { onto.at[at - g.COLOR_ATTACHMENT0] = tex; }, framebufferTextureLayer(_t, at, tex) { onto.at[at - g.COLOR_ATTACHMENT0] = tex; },
         checkFramebufferStatus: () => ((!floats && onto?.at[0] && isFloat.has(sizes.get(onto.at[0]).internal)) || sizes.get(onto?.at[0])?.none ? 0x8cdd : g.FRAMEBUFFER_COMPLETE),
         viewport(_x, _y, w, h) { view = `${w} by ${h}`; },
+        // (and nothing is left in a picture of what drew it)
+        clear() { for (const tex of onto ? onto.at.slice(0, onto.n) : []) drewLast.delete(tex); },
         drawArrays() {
           const own = onto ? onto.at.slice(0, onto.n) : [], { tag, samplers } = prog, at = told.get(prog) || {};
           const reads = Object.fromEntries(samplers.map(({ name, type }) => [name, drewLast.get((bound[at[name] || 0] || {})[samples[type]])]));
@@ -658,15 +660,21 @@ test('a step keeps the flow and the wind that it makes, and each fifteenth a pic
   }
 });
 
-test('the layers go by the clock, also where the ball\'s steps are held back', () => {
-  // (a phone at the first level takes every second step. Layers made once a step would show the film at 30 pictures a second)
+test('the layers go by the clock, also where the ball\'s steps are held back; and those of a phone are from level 1 on while the picture is the film\'s, though in the ink of the fluid itself it takes each', () => {
+  // (a phone takes every second step then. Layers made once a step would show the film at 30 pictures a second)
+  // (Thu 31 Dec 2026: for some hours a phone at level 1 took each step here too. No picture had more of it, and the flow was another than the one that its solve had found by twos: on the Pixel 10's page the pictures of 432 were 9.6 levels of 255 off those of the period before as the solve
+  //  had ended, and 3.8 a period later, where they are 3.1 and 0.6 off)
   const e = engineOn(PHONE);
   try {
-    e.on.tier = 1;
-    assert.ok(e.lay('432', 'c2.1.0_t2.r0.0').solve().ready);
-    let steps = 0, layers = 0;
-    for (let k = 0; k < 60; k++) { const { step, frame } = e.go(); clean([...step, ...frame], 'a phone at level 1'); steps += of(step, 'ballWind').length ? 1 : 0; layers += of(frame, 'layer').length; }
-    assert.deepEqual([steps, layers], [30, 120]);
+    for (const [tier, before] of [[1, 20], [2, 10]]) {
+      e.on.tier = tier;
+      e.lay('432', 'c2.1.0_t2.r0.0');
+      const stepped = (n) => { let steps = 0, layers = 0; for (let k = 0; k < n; k++) { const { step, frame } = e.go(); clean([...step, ...frame], `a phone at level ${tier}`); steps += step.length ? 1 : 0; layers += of(frame, 'layer').length; } return [steps, layers]; };
+      e.go();
+      assert.deepEqual(stepped(20), [before, 0], `level ${tier}, before there is a film`);
+      assert.ok(e.solve().ready); e.go();
+      assert.deepEqual(stepped(60), [30, 120], `level ${tier}`);
+    }
   } finally { e.restore(); }
 });
 
@@ -697,7 +705,7 @@ test('a stopped print under a hand asks nothing more of the film; an ink of anot
     }
     assert.ok(sides.size === 2, 'the ink had two sides');
     e.f.setDomain(e.on.d, { preserve: true, burst: false, chart: 'globe' });
-    assert.deepEqual(names(frame()), anew, 'the same piece put on again, with its ink');
+    assert.deepEqual([names(e.card.take()), names(frame())], [anew, anew], 'the same piece put on again, with its ink: that had rested, and is what was shown (fluid-gl-film.js, renewInks)');
     e.f.clear();
     assert.deepEqual(names(frame()), anew, 'cleared');
     e.on.chart = 'peirce';

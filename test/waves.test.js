@@ -21,11 +21,13 @@ import { build } from '../src/figure-layout.js';
 import { chartGeom } from '../src/chart.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
 import { createWavesGL } from '../src/waves-gl.js';
+import { NO_END, pixelPasses } from '../src/pixel-shutter.js';
 import { overWallXYGLSL } from '../src/fluid-shaders-common.js';
 import { resetFlags, setFlags } from '../src/flags.js';
 import { apply, inv, mul, rot, tx } from '../src/hyp.js';
 import { createProxyMockGl, mountCanvas } from './_gl-mock.js';
 import { shader } from './_glsl-card.js';
+import { evenTaps } from './_pixel-pane.js';
 import { pageSrc, uiSrc } from './support/page-src.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -644,7 +646,7 @@ function builtShaders() {
 }
 
 test('saved links still open Ripples, the fluid\'s loop runs it as a programme with a renderer of its own, and an address names it', () => {
-  const js = pageSrc() + '\n' + uiSrc(), html = read('src/page.template.html'), css = read('src/page.css'), gl = ['waves-gl', 'pixel-print', 'pixel-place'].map((f) => read(`src/${f}.js`)).join('\n');
+  const js = pageSrc() + '\n' + uiSrc(), html = read('src/page.template.html'), css = read('src/page.css'), gl = ['waves-gl', 'pixel-print', 'pixel-place', 'pixel-shutter'].map((f) => read(`src/${f}.js`)).join('\n');
   assert.ok(PRINTS.includes('waves'), 'a print of the page');
   assert.doesNotMatch(html, /data-print="waves"/, 'Ripples is available only through an explicit selection');
   assert.ok(enginePrint('waves') === 'jets' && jetsLike('waves') && isFlow('waves'), 'it has the Jets\' place on the page');
@@ -677,7 +679,7 @@ test('saved links still open Ripples, the fluid\'s loop runs it as a programme w
 
   // Blur shaders must mask by base.a, preserve alpha, and compute UHP with uhp.y (not uUhp.y)
   // (the three are built from one skeleton: so it is the built shaders that are read, each as the card is given it)
-  const still = { uShutTex: () => [9 / 255, 17 / 255, 40 / 255, 1], uOpen: 1, uTaps: 9, uSize: [800, 600], uInvPxScale: [1, 1], uCenter: [400, 300], uRpx: 280, uUhp: [500, 200, 1, 0], uScaleE: 120, uSphereScale: 280,
+  const still = { uShutTex: () => [9 / 255, 17 / 255, 40 / 255, 1], ...evenTaps(9), uSize: [800, 600], uInvPxScale: [1, 1], uCenter: [400, 300], uRpx: 280, uUhp: [500, 200, 1, 0], uScaleE: 120, uSphereScale: 280,
     uPrevVi0: [1, 0, 0, 0], uPrevVi1: [0, 1, 0, 0], uPrevFromNow: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
   for (const [kind, { blur }] of Object.entries(builtShaders())) {
     assert.equal((blur.match(/if \(base\.a <= 0\.002\) discard;/g) || []).length, 1, `all 3 blur shaders discard transparent background pixels (${kind})`);
@@ -694,13 +696,14 @@ test('saved links still open Ripples, the fluid\'s loop runs it as a programme w
   // The shutter is one frame's real way, looked back along (Sat 12 Dec 2026; until then two passes of the whole
   // step each made a tent over two steps whose moments bunched, and the taps took what was still to come: the
   // measure, tools/perf/motion-naturalness.mjs, put the smear a frame ahead of the picture). Its two passes lay
-  // n1 * n2 moments at equal distances over the one step. It prewarms shaders, pools FBOs, and exposes blurInfo/stats.
+  // n1 * n2 moments at equal distances over the one step. (Of a fast step they go on over the one before, since Thu
+  // 31 Dec 2026: pixel-soft-end.test.js.) It prewarms shaders, pools FBOs, and exposes blurInfo/stats.
   assert.ok(gl.includes('const tentT = Number.isFinite(shut.exposed) ? shut.exposed : (shut.open > 1.25 ? 0.5 * shut.open : shut.open);'), 'the exposure is the part of the step the loop names, else half of an open over 1.25');
-  assert.ok(gl.includes('const open1 = tentT;') && gl.includes('const open2 = useTwoPass ? tentT / n1 : 0;'), 'the two passes lay their moments evenly over the whole of one step');
   {
-    // the moments the two passes make together, as the shader lays them (tau = open * (j + 0.5) / taps in each)
-    for (const n1 of [5, 7, 9, 11, 13, 15]) {
-      const n2 = n1 + 1, T = 1, open1 = T, open2 = T / n1, at = [];
+    // the moments the two passes make together, as they are laid (momentsOf: open * (j + 0.5) / taps in each)
+    for (const [px, isSlow] of [[8, false], [20, false], [40, false], [70, false], [100, false], [20, true], [40, true], [100, true]]) {
+      const T = 1, { n1, n2, passes: [first, second] } = pixelPasses(px, T, NO_END, { isSlow }), open1 = first.open, open2 = second.open, at = [];
+      assert.deepEqual([first.taps, second.taps, n2, open1], [n1, n2, n1 + 1, T], `${px} px: the two passes lay their moments evenly over the whole of one step`);
       for (let j = 0; j < n1; j++) for (let k = 0; k < n2; k++) at.push(open1 * (j + 0.5) / n1 + open2 * (k + 0.5) / n2);
       at.sort((a, b) => a - b);
       const pitch = T / (n1 * n2);

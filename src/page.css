@@ -23,6 +23,12 @@
 /* Disable browser double-tap page zoom everywhere on touch browsers (his note of Mon 14 Dec 2026, 14:42);
    zero-specificity so stages/canvases/dials/grips/wires keep touch-action: none and scrollable ranges/sheets keep pan-y. */
 :where(*) { touch-action: manipulation; }
+/* Nor do two fingers magnify the page, wherever they come down: what its root may not, nothing in it may. Safari on glass asks every element by itself, and there its pinch is taken by its own events (page-ui-input.js, pinchesBesidePicture). Where the
+   page is magnified all the same two fingers are the browser's until it has its size again, over the pictures too, and over the book, which else gives the browser one finger alone (pinchesOnMagnifiedPage there). Until Thu 31 Dec 2026 two fingers on the bar or a card made it up to five times as large, and over a
+   picture nothing made it small again. A reader's own size of text, and the zoom that a browser allows on every page at his word, stay his. */
+@supports not (-webkit-touch-callout: none) { html:not([data-magnified]) { touch-action: pan-x pan-y; } }
+html[data-magnified] :is(.stage, .stage > canvas, .zip-stage > canvas, .fluid-gl, .waves-gl, .chain-gl, .pat-gl) { touch-action: pinch-zoom !important; }
+html[data-magnified] .famous-body { touch-action: pan-y pinch-zoom; }
 /* Prevent third-party iOS WKWebView from clamping CADisplayLink from 120 Hz down to 60 Hz on transitions/animations. */
 html.ios-wk-120 *, html.ios-wk-120 *::before, html.ios-wk-120 *::after { transition: none !important; animation: none !important; }
 /* Reserve scrollbar gutter so panes do not shift horizontally when cut cards appear. */
@@ -153,14 +159,14 @@ html.no-topline .fps-row { display: none; }
 .print-pair > [data-print="clocks"][aria-checked="true"] .print-anim-ico { color: var(--accent); }
 :where(.print-menu[data-all="1"]) .print-pair > .print-opt[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
 /* (in the short list the Clocks are a line like the others, with a tick for a sign that they are on. Where the lines stand
-   two to a row, and the print in front makes five of the four, the first has a row to itself) */
+   two to a row and there is an odd number of them, five as a rule, the first has a row to itself: page-print-menu.js. By the list's own name, for that has to win over what a phone on its side and a rosette say of its lines) */
 .print-menu:not([data-all="1"]) .print-pair { display: contents; }
 .print-menu[data-all="1"] [data-print="clocks"] > .print-chk, .print-menu:not([data-all="1"]) .print-anim-ico { display: none; }
 /* (and where the Scrolls are in front, and so in the short list too, it has its sign there as well, in the tick's place: "Scrolls" and "Swirls",
    its name since Mon 28 Dec 2026, are one word at a glance) */
 .print-menu:not([data-all="1"]) [data-print="scrolls"]:not([hidden], [data-away="1"]) + [data-print="clocks"] > .print-anim-ico { display: inline-grid; width: 14px; color: var(--muted); }
 .print-menu:not([data-all="1"]) [data-print="scrolls"]:not([hidden], [data-away="1"]) + [data-print="clocks"] > .print-chk { display: none; }
-.print-menu:not([data-all="1"]):has(.print-opt[data-more="1"][data-away="0"]) .print-opt[data-print="jets"] { grid-column: 1 / -1; }
+#print-menu:not([data-all="1"]) .print-opt[data-wide="1"] { grid-column: 1 / -1; }
 @media (pointer: coarse) { .print-opt { min-height: 40px; font-size: 15.5px; } .print-menu { gap: 0; } }
 @media (hover: hover) { .print-opt:hover { background: var(--card); } }
 .print-opt:active { background: var(--card); }
@@ -330,11 +336,19 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
   .print-menu .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
   /* (Jets, Waves and Voronoi share the first line, so the list is no taller for the Waves. On a rosette there is no Voronoi, and the other two share it) */
   .print-menu:has(> .print-opt[data-print="chain"][hidden]) .print-opt[data-print="jets"], .print-menu:has(> .print-opt[data-print="chain"][hidden]) .print-opt[data-print="fields"] { grid-column: span 3; }
-  .print-menu .print-opt[data-print="weave"], .print-menu .print-opt[data-print="pebbles"] { grid-column: span 3; }
   .print-menu:not([data-all="1"]) .print-opt { grid-column: span 3; }
-  /* (Quotient, Pants and Draw share the next line, so the list is no taller for the Pants. Where a surface has no
-     pairs of pants and the Pants are not listed, the other two share it as they did.) */
-  .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="quotient"], .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="draw"] { grid-column: span 3; }
+  /* (Weave, Pebbles and Quotient share a line, and Pinwheels, Pants and Draw the next, so the list is no taller for the Pants and for the Pinwheels. Where a surface has no
+     pairs of pants and the Pants are not listed, the other two share it.) */
+  .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="wheels"], .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="draw"] { grid-column: span 3; }
+  /* (the Checkerboard, on a surface whose tile has mirrors for its sides, is the third of that line where the Pants are not listed. With them they are four, two to a line) */
+  .print-menu:has(> [data-print="pants"][hidden]):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="draw"]) { grid-column: span 2; }
+  .print-menu:has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="checker"], [data-print="pants"], [data-print="draw"]) { grid-column: span 3; }
+  /* (the Triskele is on nearly every surface. Pinwheels, Triskele and Draw share the line where neither the Pants nor the Checkerboard is listed; with one of these they are four, two to a line, and with both three and two) */
+  .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="triskele"], [data-print="draw"]) { grid-column: span 2; }
+  .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])):has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"][hidden]) > .print-opt:is([data-print="wheels"], [data-print="triskele"], [data-print="pants"], [data-print="draw"]) { grid-column: span 3; }
+  .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])):has(> [data-print="pants"][hidden]):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="triskele"], [data-print="checker"], [data-print="draw"]) { grid-column: span 3; }
+  .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])):has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="triskele"], [data-print="checker"]) { grid-column: span 2; }
+  .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])):has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="pants"], [data-print="draw"]) { grid-column: span 3; }
   .print-menu .print-pair { grid-column: 1 / -1; background: var(--card); }
   .print-menu[data-all="1"] .print-pair > .print-opt { grid-column: auto; flex: 1 1 0; justify-content: center; background: transparent; box-shadow: none; border-radius: 0; }
   .print-menu[data-all="1"] .print-pair > .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
@@ -346,8 +360,13 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
      the lowest window alone: data-tight, print-menu-place.js. The one in front is told by its ground and its rim, and its tick stands in the corner) */
   .print-menu { --prints-forms: 3; --foot: 6px; }
   .print-menu[data-tight] { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 3px 4px; padding: 3px 8px; --foot: 3px; }
+  /* (the short list in one row, the five and the print in front with them: in Spacesheep's frame the phone has no room for two) */
+  .print-menu[data-tight]:not([data-all="1"]) { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
   .print-menu[data-tight] .print-opt { position: relative; grid-column: auto !important; padding: 0 2px; gap: 4px; font-size: 14px; }
   .print-menu[data-tight="3"] .print-opt { min-height: 36px; }
+  /* (the long list has twelve lines at the most, and the lowest window has room for two rows of them: six to a row) */
+  .print-menu[data-tight="3"][data-all="1"] { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 3px; }
+  .print-menu[data-tight="3"][data-all="1"] .print-opt { padding: 0 1px; font-size: 12.5px; }
   .print-menu[data-tight] .print-name { flex: 0 1 auto; }
   .print-menu[data-tight] .print-chk { position: absolute; left: 3px; top: 2px; width: 9px; height: 9px; }
   .print-menu[data-tight] .print-opt[aria-checked="true"] .print-chk::before { font-size: 9px; }
@@ -472,13 +491,20 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
     html:not(.toy) .app .win-foot .print-menu { position: fixed; top: 8px; right: calc(var(--side-w) + var(--pad) + 14px); max-width: 260px; max-height: calc(100vh - 16px - var(--host-foot, 0px)); }
     @supports (height: 100dvh) { html:not(.toy) .app .win-foot .print-menu { max-height: calc(100dvh - 16px - var(--host-foot, 0px)); } }
     @media (max-height: 440px) and (pointer: coarse) {
-      /* (two names to a row, and the first three and the last three of the long list in one, as on a phone upright; its settings stand close
+      /* (two names to a row, and the lines of three that the long list has on a phone upright in one, as on a phone upright; its settings stand close
          together. So all of it is 352 px tall under the Jets, and has room on a phone on its side) */
       html:not(.toy) .app .win-foot .print-menu { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 4px; max-width: 320px; }
       html:not(.toy) .app .win-foot .print-menu .print-opt { grid-column: span 3; }
       html:not(.toy) .app .win-foot .print-menu .print-pair { grid-column: 1 / -1; }
-      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="chain"][hidden])) > :is([data-print="jets"], [data-print="fields"], [data-print="chain"]) { grid-column: span 2; padding: 6px; gap: 6px; }
-      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="pants"][hidden])) > :is([data-print="quotient"], [data-print="pants"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="chain"][hidden])) > :is([data-print="jets"], [data-print="fields"], [data-print="chain"], [data-print="weave"], [data-print="pebbles"], [data-print="quotient"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="pants"][hidden])) > :is([data-print="wheels"], [data-print="pants"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"]:not([hidden])) > :is([data-print="wheels"], [data-print="pants"], [data-print="draw"]) { grid-column: span 3; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="pants"][hidden]):has(> [data-print="checker"]:not([hidden])) > :is([data-print="wheels"], [data-print="checker"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="triskele"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])):has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"][hidden]) > .print-opt:is([data-print="wheels"], [data-print="triskele"], [data-print="pants"], [data-print="draw"]) { grid-column: span 3; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])):has(> [data-print="pants"][hidden]):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="triskele"], [data-print="checker"], [data-print="draw"]) { grid-column: span 3; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])):has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="triskele"], [data-print="checker"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="triskele"]:not([hidden])):has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="pants"], [data-print="draw"]) { grid-column: span 3; }
       html:not(.toy) .app .win-foot .print-menu .print-visc { margin-top: 0; padding-top: 0; padding-bottom: 0; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: fixed; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }

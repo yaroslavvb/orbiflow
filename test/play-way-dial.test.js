@@ -13,9 +13,10 @@ import { createPlayController } from '../src/play-controller.js';
 import { installPathPop } from '../src/page-pops.js';
 import { fullAddress, lookOf } from '../src/page-address.js';
 import { PATH } from '../src/play-path.js';
-import { baseFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
+import { baseFluidDomain, picToDomMatrix, scrollLayoutDomain } from '../src/fluid-domain.js';
 import { toPicIso } from '../src/play-iso.js';
-import { tcGroup, tcGenSets } from '../src/tc-kernel.js';
+import { walkOf } from '../src/tc-copies.js';
+import { tcGroup, tcGenSets, tcLocate } from '../src/tc-kernel.js';
 import { describeIso } from '../src/tc-group.js';
 import { createGenNamer, namedPlaces, namesOf, placeIcon, KIND_WORDS, capital } from '../src/gen-names.js';
 import { findSpecialTarget } from '../src/centre-pop.js';
@@ -260,10 +261,11 @@ test('a glide that is lit takes the pattern onto itself, and is the shortest alo
 });
 
 test('Left and Right of every strip, and the two turns of every rosette, light the motion that the picture has made of itself once Play has gone a leg that way: the least of the group, also where that is no generator of its own', () => {
-  // (QUEUE.md, item 72: until Wed 30 Dec 2026 ∗∞∞, 22∞, 2∗∞ and ∗22∞, whose generators are mirrors and half turns, lit nothing there, and no ∗n• did either)
+  // (QUEUE.md, item 72: until Wed 30 Dec 2026 ∗∞∞, 22∞, 2∗∞ and ∗22∞, whose generators are mirrors and half turns, lit nothing there, and no ∗n• did either. And until Thu 31 Dec a rosette of more than twelve turns and mirrors, ∗7•, 13• and up, lit nothing but under the Scrolls and Draw: the
+  //  fluid has no piece of it, and what is lit is told on the one that those two prints have)
   const seen = {};
-  for (const sig of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '2.', '3.', '5.', '7.', '*2.', '*3.', '*4.', '*5.', '*6.']) for (const euclidChart of sig.endsWith('.') ? ['plane', 'riemann'] : ['plane', 'ring']) {
-    const { m, ctrl } = makeRig(sig, { euclidChart }), base = baseFluidDomain(m), els = tcGroup(base).els, [right, left] = ['cw', 'ccw'].map((id) => ctrl.wayMatrix(id)), what = `${sig} on the ${euclidChart}`, P = picToDomMatrix(m, base), isRosette = sig.endsWith('.');
+  for (const sig of ['ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i', '2.', '3.', '5.', '7.', '*2.', '*3.', '*4.', '*5.', '*6.', '*7.', '*8.', '(13).', '(24).', '*(12).', '*(30).']) for (const euclidChart of sig.endsWith('.') ? ['plane', 'riemann'] : ['plane', 'ring']) {
+    const { m, ctrl } = makeRig(sig, { euclidChart }), base = baseFluidDomain(m) ?? scrollLayoutDomain(m), els = tcGroup(base).els, [right, left] = ['cw', 'ccw'].map((id) => ctrl.wayMatrix(id)), what = `${sig} on the ${euclidChart}`, P = picToDomMatrix(m, base), isRosette = sig.endsWith('.');
     assert.ok(right && left, `${what}: something is lit`);
     assert.ok([right, left].every((M) => els.some((el) => el.every((v, i) => Math.abs(v - M[i]) < 1e-9))), `${what}: what is lit is one of the group's`);
     assert.ok(mul(right, left).every((v, i) => Math.abs(v - I3[i]) < 1e-9), `${what}: the one undoes the other`);
@@ -275,9 +277,29 @@ test('Left and Right of every strip, and the two turns of every rosette, light t
     }
     (seen[its.type] ??= new Set()).add(sig);
   }
-  assert.deepEqual(Object.fromEntries(Object.entries(seen).map(([type, sigs]) => [type, [...sigs].join(' ')])), { slide: 'ii i* *ii 22i *22i', glide: 'ix 2*i', turn: '2. 3. 5. 7. *2. *3. *4. *5. *6.' });
+  assert.deepEqual(Object.fromEntries(Object.entries(seen).map(([type, sigs]) => [type, [...sigs].join(' ')])), { slide: 'ii i* *ii 22i *22i', glide: 'ix 2*i', turn: '2. 3. 5. 7. *2. *3. *4. *5. *6. *7. *8. (13). (24). *(12). *(30).' });
+  // (and its mirrors, which Play goes along on Riemann's sphere: the one of them that Play takes there)
+  for (const [sig, id] of [['*6.', 'mirror.0'], ['*7.', 'mirror'], ['*8.', 'mirror'], ['*(12).', 'mirror'], ['*(30).', 'mirror']]) {
+    const { m, ctrl } = makeRig(sig, { euclidChart: 'riemann' }), M = ctrl.wayMatrix(id), base = baseFluidDomain(m) ?? scrollLayoutDomain(m), its = M && describeIso('E', toPicIso(m, picToDomMatrix(m, base), M)); ctrl.setPath({ rate: 1, dir: id }, true); assert.equal(ctrl.goOn(true), true);
+    const { t } = ctrl.getPlay(); assert.ok(its?.type === 'mirror' && Math.abs(its.axis.dir[0] * t[1] - its.axis.dir[1] * t[0]) < 1e-9 && tcGroup(base).els.some((el) => el.every((v, i) => Math.abs(v - M[i]) < 1e-9)), `${sig}, ${id}: ${JSON.stringify(its)}, and Play goes ${t}`);
+    assert.ok(ctrl.wayTarget(id) && ctrl.wayTarget('cw'), `${sig}: as on ∗6•, both have a place`);
+  }
   // (a point that has no turn, and the bare plane, have nothing to light)
   for (const sig of ['.', '1.', '*1.']) for (const id of ['cw', 'ccw']) assert.equal(makeRig(sig).ctrl.wayMatrix(id), null, sig);
+});
+
+test('CW and CCW of a tube\'s ring light the way once through its waist that Play goes, and a press on either leaves the ring where it stands', () => {
+  // (until Thu 31 Dec 2026 they lit nothing: they are no generator of the list, and the strip's rule was for flat strips alone)
+  for (const sig of ['ff', '22f', 'fx', 'f*']) {
+    const { m, ctrl } = makeRig(sig, { chartKind: 'ring' }), base = baseFluidDomain(m), P = picToDomMatrix(m, base), grp = tcGroup(base);
+    for (const [id, left] of [['cw', 1], ['ccw', -1]]) {
+      const M = ctrl.wayMatrix(id); assert.ok(M, `${sig}, ${id}: something is lit`); const its = describeIso('H', M), to = apply(M, grp.p0), home = apply(inv(tcLocate(walkOf(grp), to).g), to);
+      assert.ok(its.type === 'slide' && dist(home, grp.p0) < 1e-6, `${sig}, ${id}: it takes the pattern onto itself: ${its.type}`);
+      ctrl.setPath({ rate: 1, dir: id }, true); assert.equal(ctrl.goOn(true), true); const { F, len } = ctrl.getPlay(), x = toPicIso(m, P, M)[2];
+      assert.ok(Math.abs(its.length - len) < 1e-6 && left * F[0] > 0 && left * x > 0, `${sig}, ${id}: ${its.length} long, and Play goes ${len}, to ${F[0]}; the middle goes to ${x}`);
+      assert.equal(ctrl.wayTarget(id), null, `${sig}, ${id}: it has no place to be brought to the middle`); ctrl.stopPlay();
+    }
+  }
 });
 
 test('what Left and Right of a strip light lies within its band, on the strip and on its ring', () => {
@@ -775,8 +797,7 @@ test('p-1921d119-1217-1148: on every surface of the catalogue, every choice of P
     if (!grp) noGroup.push(sig);
     for (const p of pl) {
       const M = rig.ctrl.placeMatrix(p.id);
-      if (grp) assert.ok(Array.isArray(M) && M.length === 9 && M.every(Number.isFinite), `${sig}: the place ${p.label} has a generator to light`);
-      else assert.equal(M, null, `${sig}: with no group to draw a generator in, the place ${p.label} lights none (and throws nothing)`);
+      assert.ok(Array.isArray(M) && M.length === 9 && M.every(Number.isFinite), `${sig}: the place ${p.label} has a generator to light`);
       places++;
     }
     const list = rig.ctrl.pathWays(), wl = list.map((w) => w.label);
@@ -806,9 +827,8 @@ test('p-1921d119-1217-1148: on every surface of the catalogue, every choice of P
       for (const l of labs) { assert.ok(l && named(l), `${sig} set ${si}: "${l}" is a feature's name, two of them, a ∗ or the word for its kind [${plNames.join(' ')}]`); gens++; }
     });
   }
-  // (two rosettes have more mirrors than the fluid's piece holds, so the page has no domain to draw a generator in:
-  //  their one place still comes to the middle, and lights nothing. A surface added to them fails here.)
-  assert.deepEqual(noGroup, ['*7.', '*8.'], 'the surfaces with no group to draw a generator in');
+  // (two rosettes have more mirrors than the fluid's piece holds, and Time + Color lists no generator of them. What is lit of them is told on the piece that the Scrolls have: play-iso.js, getLitBase. A surface added to them fails here.)
+  assert.deepEqual(noGroup, ['*7.', '*8.'], 'the surfaces with no group for Time + Color');
   assert.ok(surfaces >= 140 && ways > 500 && places > 400 && gens > 400, `the sweep: ${surfaces} surfaces, ${ways} ways, ${places} places, ${gens} generators`);
 });
 

@@ -4,25 +4,26 @@
 // frieze open-band tint & dashed borders, mirrors/segs/glides, crystallographic marks, ring badges, name pills)
 // and overlay-only / fluid mode over WebGL2 passes.
 
-import { projectEuclidInto, ringRadius, euclidScaleAt, euclidMarkAngle, listedRound, isInverted, invertedAt, invertedDisc } from './euclid-chart.js';
+import { projectEuclidInto, unprojectEuclid, ringRadius, euclidScaleAt, euclidMarkAngle, listedRound, isInverted, invertedAt, invertedDisc } from './euclid-chart.js';
 import { BAND } from './euclid-rosette.js';
 import {
   markShape, markHeading, marked, isRingOrder, markBadge, markInks, markMost, nameAbove, MARK_UNIT, MARK_FILL, MARK_REACH, CHOSEN_FROM, CHOSEN_LEAST, chosenRing, markGlow, DASH_LAP,
-  MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, isPort, isBend,
+  MARK_SHAPE_MIN, MARK_BADGE_MIN, markRefScale, markLocalRadius, largeMarkSize, plainMarkSize, markPen, markArrowOpts, cardArrowOpts, isPort, isBend,
   mirrorInk, mirrorInk4, transInk, transInk4, glideInk, planeGlideInk, mirrorPen, dashPen, flatLineRoom, glowInk, markGlowInk, plateInk, refusedInk, underCutInk, beyondInk, themeOf, generatorLineSample, arrowHeadsPath,
-  euclidArrowSpec, euclidCurveArrowPlacements,
+  euclidArrowSpec, euclidCurveArrowPlacements, euclidDashSpec, euclidLineCoord,
 } from './marks.js';
 import { clipS2Runs, cutAtLimb } from './sphere-draw.js';
 import { appendSphereMark } from './sphere-marks.js';
 import { steppedPath } from './line-steps.js';
 import { apply3, clamp01, mix3, mod, smoothstep } from './gl-math.js';
-import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt } from './paint-2d.js';
+import { fillBand, outlinesFirst, roundKeep, roundOutline, noteSpan, paintFigures, COMMA_ROUND_PX, recordMarkStat, bucketAsCard, LIT_FINER, bucketInMap, featureCount, conesByFeature, collarPlaces, collarTiers, tierMap, tierBody, tierWide, wayRound, runsBack, sideInPiece, paintCollarTiers, ringStep, fillMarks, paintLitApart, marksByLook, rimHalf, glowHalf, gapHalf, paintOver, paintPile, paintChosenBands, EDGE_FLOOR, openChart, strokeDisc, shadeLimb, chosenLook, GLOW_WIDE, NONE, shutAt, NOBODY } from './paint-2d.js';
 import { drawNames, createCopyLabelChooser } from './copy-labels.js';
 import { isChosenLine, litEntries } from './scene-by-feature.js';
 import { shutterOn, strokeBy, smearMarks, smearRings, strokeGlows, ringsPath, smearBadges, inkAt, GLOW_LIGHT } from './pane-shutter.js';
 import { calmMotion } from './browser.js';
 import { createSubE2Cache } from './smooth.js';
 import { PROJ_MAX_R, apartOf, coverFar, farFrom, lightOf, listEnd, smallOf, underFar } from './euclid-far.js';
+import { atlasWoven } from './domain-bake.js';
 import { PLANE_ID, PROJ_ID, RIEMANN_ID, RING_ID } from './chart-ids.js';
 
 const TAU = 2 * Math.PI;
@@ -42,6 +43,9 @@ function ensureScratch(n) {
     scK = new Float64Array(cap);
   }
 }
+
+/** How many px the plane's unit has at zoom 1, on a wallpaper's charts that show the whole plane: the scale at which the folding painter lays its one piece (domain-bake.js, resolveEuclidTargetScale), whose bands and edges have their px there and grow with the chart from that. 0: elsewhere. */
+const pieceScale = (o, G) => (G.chartId !== RING_ID && G.subtype === 'wallpaper' && o.scaleE > 0 ? o.scaleE / (o.zoom || G.zoom || 1) : 0);
 
 function signedArea2D(pts) {
   let a = 0;
@@ -101,6 +105,34 @@ function onBall(G, pts, closed = true) {
   return out;
 }
 
+/** A band on the inverted plane that is anywhere so wide, px, is laid by its outline: along its way it grows, from px to screens, which no stroke does. */
+const OUTLINE_PX = 8;
+/** The outline of a band through the places `pts` of the plane, in turn, and `half` of its units to either side of them, with the band to its left. An open one goes on by a little past its ends, over which the next copy's begins. */
+function bandOutline(pts, half, open) {
+  const n = pts.length, right = [], left = [], way = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  for (let i = 0; i < (open ? n : n + 1); i++) {
+    const b = pts[i % n], come = open && i === 0 ? null : way(pts[(i + n - 1) % n], b), go = open && i === n - 1 ? come : way(b, pts[(i + 1) % n]), [px, py] = come || go, x = px + go[0], y = py + go[1], k = (2 * half) / Math.max(1, x * x + y * y);
+    const past = !open || (i > 0 && i < n - 1) ? 0 : i ? 0.25 * half : -0.25 * half, bx = b[0] + past * go[0], by = b[1] + past * go[1];
+    right.push([bx + k * y, by - k * x]); left.push([bx - k * y, by + k * x]);
+  }
+  return right.concat(left.reverse());
+}
+/**
+ * The stretches of a band on the inverted plane that come into the picture or near it, each { pts, open }: its places as far as they lie `least` from the plane's origin, with a little more at either end; or all of it, as it is. (That origin is behind the
+ * ball, whose edge is 48,000 px off: an outline that goes by there, as the line round a cell does that has a corner on it, was closed round the whole of the edge, and all of the pane was ink)
+ */
+function stretchesInSight(pts, open, least) {
+  const n = pts.length, isNear = pts.map(([x, y]) => x * x + y * y > least * least), from = open ? 0 : Math.max(0, isNear.indexOf(false)), out = [];
+  if (isNear.every(Boolean)) return [{ pts, open }];
+  const toward = (a, b) => { for (let t = 1; ; t *= 0.8) { const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; if (t < 0.01 || p[0] * p[0] + p[1] * p[1] > (least * least) / 4) return p; } };
+  let run = null;
+  for (let k = 0; k < (open ? n : n + 1); k++) {
+    const i = (from + k) % n, p = pts[i];
+    if (isNear[i]) { if (!run) out.push({ pts: (run = k ? [toward(p, pts[(i + n - 1) % n])] : []), open: true }); run.push(p); } else if (run) { run.push(toward(run.at(-1), p)); run = null; }
+  }
+  return out;
+}
+
 /** Runs of points of the ball as lines, those stretches of them that the picture has. (At a thousand times a line goes on for three million px round the ball, and a dashed one is stroked dash by dash.) */
 function traceS2Runs(path, runs, G) {
   const { cx, cy, Rpx } = G;
@@ -135,7 +167,7 @@ function traceS2ProjSpan(path, pts, cx, cy, Rpx, minDim, commaStats) {
  * Trace a closed S^2 polygon (in view space, CCW around interior) clipped against pz >= 0 with smooth limb arcs. On the inverted plane
  * one with the plane's origin in it, which is behind the ball, is all of the picture but what its line goes round.
  */
-export function traceS2Fill(path, wCCW, G, commaStats = null) {
+export function traceS2Fill(path, wCCW, G, commaStats = null, hasOrigin = isInverted(G) && signedArea2D(wCCW) < 0) {
   const m = wCCW.length;
   if (m < 3) return false;
   let anyIn = false, allIn = true;
@@ -148,7 +180,7 @@ export function traceS2Fill(path, wCCW, G, commaStats = null) {
   const { cx, cy, Rpx, W, H } = G;
   const minDim = Math.max(1, Math.min(W || (2 * cx), H || (2 * cy)));
   if (allIn) {
-    if (isInverted(G) && signedArea2D(wCCW) < 0) { const m = SIGHT_PX; path.moveTo(-m, H + m); path.lineTo(W + m, H + m); path.lineTo(W + m, -m); path.lineTo(-m, -m); shutAt(path, -m, H + m); }
+    if (hasOrigin) { const m = SIGHT_PX; path.moveTo(-m, H + m); path.lineTo(W + m, H + m); path.lineTo(W + m, -m); path.lineTo(-m, -m); shutAt(path, -m, H + m); }
     traceS2ProjSpan(path, wCCW, cx, cy, Rpx, minDim, commaStats);
     return true;
   }
@@ -310,6 +342,26 @@ function traceS2FadeRuns(buckets, runs, G, step) {
 /** Four paths for a kind of line, the faintest first (traceS2FadeRuns), and how strongly each is stroked. by: how wide it is, { pen, room }, where it narrows with the copies (line-steps.js). */
 const fourPaths = (G, by = null) => Array.from({ length: 4 }, () => (by ? steppedPath(G, { ...by, flat: true }) : new Path2D()));
 const LINE_FADE_MULTS = [0.07, 0.22, 0.55, 1.0];
+/** So much of a lap a dash has; dashes that begin so near to one another, px, are a whole line with as much ink; and in a stretch so long, px, a lap is as long at both its ends. */
+const DASH_PART = 7 / 12, LEAST_LAP = 3, LAP_HOLDS = 20;
+/** What lays a line in dashes, each where it lies on the plane: into `path`, and where they cannot be told apart whole into `fine`. lapsAt(x, y): how many laps along the line that place of the picture is; isSeen(x0, y0, x, y): may a stretch be in the picture? (Near by one is thousands of px long.) */
+function inDashes(path, fine, lapsAt, isSeen) {
+  let x0 = 0, y0 = 0, s0 = NaN;
+  function piece(x, y) {
+    if (isSeen(x0, y0, x, y)) {
+      if (Number.isNaN(s0)) s0 = lapsAt(x0, y0);
+      const s1 = lapsAt(x, y), a = Math.min(s0, s1), b = Math.max(s0, s1), at = (s) => { const t = (s - s0) / (s1 - s0); return [x0 + t * (x - x0), y0 + t * (y - y0)]; };
+      if (Math.hypot(x - x0, y - y0) < LEAST_LAP * (b - a)) { fine.moveTo(x0, y0); fine.lineTo(x, y); }
+      else for (let k = Math.floor(a); k < b; k++) { const from = Math.max(a, k), to = Math.min(b, k + DASH_PART); if (to > from) { path.moveTo(...at(from)); path.lineTo(...at(to)); } }
+      s0 = s1;
+    } else s0 = NaN;
+    x0 = x; y0 = y;
+  }
+  return {
+    moveTo(x, y) { x0 = x; y0 = y; s0 = NaN; },
+    lineTo(x, y) { const u = x0, v = y0, n = isSeen(u, v, x, y) ? Math.ceil(Math.hypot(x - u, y - v) / LAP_HOLDS) : 1; for (let i = 1; i <= n; i++) piece(u + ((x - u) * i) / n, v + ((y - v) * i) / n); },
+  };
+}
 /** A path that takes nothing. */
 const NO_PEN = { moveTo() {}, lineTo() {} };
 function strokeLineFades(ctx, paths, mask) {
@@ -447,6 +499,9 @@ function pictureOf(o, G) {
     segsShown: o.segsShown !== undefined ? o.segsShown : (marksOff ? NONE : sc.segs || NONE),
     glidesShown: o.glidesShown !== undefined ? o.glidesShown : (marksOff ? NONE : sc.glides || NONE),
     least: 0,                             // (a copy where the plane's unit is smaller is left out: thinned)
+    // (how many times as large as at zoom 1 the folding painter is to have the group's marks and its mirrors, for whom a wallpaper's zoom is a magnifying glass: domain-cell.js, packMarks. 0: this canvas keeps the picture, or another has the print. Until Thu 31 Dec
+    // 2026 they were as large at every zoom, and at twice the size all of them doubled as the card's first picture came)
+    mag: pieceScale(o, G) > 0 && !o.isFluid && !o.overlayOnly && !o.over && (!(o.weave && o.weave.length) || atlasWoven({ kind: 'E', chart: G.chart, model: o.model, print: o.print, woven: o.woven })) ? Math.max(1, o.zoom || G.zoom || 1) : 0,
     arrows: null, genStroked: false, genConeDrawn: false, generatorLine: null,
   };
 }
@@ -586,7 +641,9 @@ export function createEuclidDrawer(labelTracker) {
   function paintWeave(ctx, p) {
     const { o, G, dark, edge } = p;
     if (p.isFluid || p.overlayOnly || p.over || !o.weave || !o.weave.length) return;
-    const pxE = Math.max(20, isInverted(G) ? invertedAt(G).unit : G.originScale);
+    // (pxE: a band's dark edge is half a px wider than its share of the band (paint-2d.js, rimHalf), of the piece where the folding painter is to have the weave, and of this picture where it stays the canvas's. Until Thu 31 Dec 2026 it was of this one
+    // everywhere, and at 8 times on Riemann's sphere the edges were 3 times as wide a second later)
+    const folds = atlasWoven({ kind: 'E', chart: G.chart, model: o.model, print: o.print, woven: o.woven }), pxE = (folds && pieceScale(o, G)) || Math.max(20, isInverted(G) ? invertedAt(G).unit : G.originScale);
     if (o.woven) { paintKagomeWeave(ctx, p, pxE); return; }
     for (const g of o.weave) {
       const rim = new Path2D(), body = new Path2D(), glow = g.on ? new Path2D() : null;
@@ -816,26 +873,31 @@ export function createEuclidDrawer(labelTracker) {
     const { o, G, chartId, cx, cy, Rpx, dark, edge, sc, colors, n, byF, selC } = p, RIB = o.ribbon || 0.075, levelGap = o.levelGap || 0;
     if (p.isFluid || p.overlayOnly || p.over || !o.collar || !o.collar.length) return;
     const bucketStep = (o.lod || 0) >= 0.25 ? 4 : 6, invLn2 = bucketStep / Math.LN2;
-    const bucketIn = (map, w) => bucketInMap(map, w, invLn2, bucketStep);
+    // (the folding painter is to have the wallpapers' pictures; those of the ring, and of a rosette, are this canvas's for good)
+    let finer = 1;
+    const bucketIn = (map, w) => (plane ? bucketAsCard : bucketInMap)(map, w, invLn2, bucketStep, finer);
+    let side = 0;                                                                 // (how much wider a band is with its dark edge, in parts of its width: paint-2d.js, sideInPiece)
     const emitBucketSeg = (map, prevEntry, prevEnd, a, ax, ay, bx, by, w) => {
       const entry = bucketIn(map, w);
+      entry.side = side;
       if (entry === prevEntry && prevEnd === a) entry.d.lineTo(bx, by);
       else { entry.d.moveTo(ax, ay); entry.d.lineTo(bx, by); }
       return entry;
     };
     const kMinMail = 1.0;
-    // (how many px the plane's unit has, where a wallpaper lies on Riemann's sphere or the projective disc: a band is as wide there as the plane has it, and the chart makes that larger in the middle and smaller by the rim. So the card has
-    // it, whose picture of one piece is the plane's own: domain-cell.js, flatCell. This canvas has the first pictures, and until Tue 29 Dec 2026 it held a band to its px on the plane everywhere: Voronoi's of 442 doubled in the middle of
-    // the ball as the card came. On the inverted plane a stretch of a band grows from px to screens, which no stroke does)
-    const plane = chartId !== RING_ID && G.subtype === 'wallpaper' && !isInverted(G) && o.scaleE > 0 ? o.scaleE / (o.zoom || G.zoom || 1) : 0;
+    // (how many px the plane's unit has, where a wallpaper lies on Riemann's sphere, the inverted plane or the projective disc: a band is as wide there as the plane has it, and the chart makes that larger in the middle and smaller by the rim.
+    // So the card has it, whose picture of one piece is the plane's own: domain-cell.js, flatCell. This canvas has the first pictures, and until Tue 29 Dec 2026 it held a band to its px on the plane everywhere: Voronoi's of 442 doubled in the
+    // middle of the ball as the card came; and the outermost of the inverted plane's were a third of what they came to until Thu 31 Dec)
+    const plane = pieceScale(o, G), inverted = plane && isInverted(G) ? invertedAt(G) : null;
     const viewFlipE = !!(o.view && (o.view[0] * o.view[4] - o.view[1] * o.view[3] < 0));
     for (let f = n - 1; f >= 0; f--) {
       const got = o.collar[f];
       if (!got) continue;
       const strands = got.strands ? got : [got];
-      const at = collarPlaces(sc, byF, f);
+      const at = collarPlaces(sc, byF, f), isLit = litEntries(o.collar, selC).has(f);
       if (!at.length) continue;
 
+      finer = isLit ? LIT_FINER : 1;
       const tiers = collarTiers(got, strands, colors[f] || '#0072B2', viewFlipE);
 
       for (const poly of strands) {
@@ -844,12 +906,14 @@ export function createEuclidDrawer(labelTracker) {
         const rib = poly.rib || RIB;
         const wmax = (poly.wmax || 11) * Math.max(1, o.zoom || G.zoom || 1);
         const look = poly.look || 'mail';
-        const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5, own = plane && look === 'mail' ? Math.max(wFloor, Math.min(poly.wmax || 11, rib * 2 * plane)) / plane : 0;
+        // (own: how wide it is by the plane's own measure. Not of the lines between tiles, each in an ink of its own: those the card draws by a law, flat-law.js, no wider than their px anywhere. They are straight, and have no step `h` as the line round a stone has)
+        const wFloor = poly.fine && look === 'mail' ? 0.06 : 0.5, ofTiles = plane > 0 && look === 'edge' && !!poly.color && !poly.h, own = plane && !ofTiles && (look === 'mail' || look === 'edge') ? Math.max(wFloor, Math.min(poly.wmax || 11, rib * 2 * plane)) / plane : 0;
+        side = own ? sideInPiece(own * plane, !!got.fine) : 0;
         // (across: how many px the plane's unit has across the stretch, which the chart may draw out along it. By a ball's rim a stretch that heads over it is as wide as ever and next to nothing long: laid so, the round ends of its pen stood there as a blob)
-        const widthAt = (kk, across) => (own ? own * across() : Math.max(look === 'edge' ? EDGE_FLOOR : wFloor, Math.min(wmax, rib * 2 * kk)));
+        const widthAt = (kk, across) => (own ? own * across() : Math.max(look === 'edge' ? EDGE_FLOOR : wFloor, Math.min(wmax, rib * 2 * (ofTiles ? across() : kk))));
         const spE = subE2.getPts(poly);
         const smE = spE.length;
-        const radE = subE2.getRad(spE);
+        const radE = subE2.getRad(spE), way = look === 'fill' ? wayRound(spE) : 0;
 
         for (const c of at) {
           if (offChart(p, c.p)) continue;
@@ -885,6 +949,11 @@ export function createEuclidDrawer(labelTracker) {
               const sPts = onBall(G, wE2);
               const d = tierBody(t);
               traceS2Fill(d, sPts, G);
+            } else if (inverted && own && inverted.k * own > OUTLINE_PX * wE2.reduce((least, q) => Math.min(least, q[0] * q[0] + q[1] * q[1]), Infinity)) {
+              // (a ribbon and, under it, the same with its dark edge; or the thin dark line round a stone, which is no more than that)
+              const isLine = look === 'edge', parts = stretchesInSight(wE2, open, inverted.k / (2 * inverted.past)), lay = (path, half) => { for (const it of parts) traceS2Fill(path, onBall(G, bandOutline(it.pts, half, it.open)), G, null, false); }, wide = tierWide(t);
+              if (!isLine) lay(wide.body, own / 2);
+              lay(wide.edge, 0.5 * (isLine ? own : own + Math.max(1.1 / plane, 0.34 * own)));
             } else {
               const sPts = onBall(G, wE2, !open);
               const runs = clipS2Runs(sPts, !open, 0);
@@ -923,10 +992,8 @@ export function createEuclidDrawer(labelTracker) {
             scK[j] = _proj[2];
           }
           if (look === 'fill') {
-            const d = tierBody(t);
-            for (let j = 0; j < smE; j++) {
-              if (j === 0) d.moveTo(scX[0], scY[0]); else d.lineTo(scX[j], scY[j]);
-            }
+            const d = tierBody(t), back = runsBack(way, T);
+            for (let j = 0; j < smE; j++) { const i = back ? smE - 1 - j : j; if (j) d.lineTo(scX[i], scY[i]); else d.moveTo(scX[i], scY[i]); }
           } else {
             const lastSeg = open ? smE - 1 : smE;
             let prevEntry = null, prevEnd = -1;
@@ -944,7 +1011,7 @@ export function createEuclidDrawer(labelTracker) {
         }
       }
 
-      paintCollarTiers(ctx, tiers.byCol, litEntries(o.collar, selC).has(f), edge, dark, !!got.fine);
+      paintCollarTiers(ctx, tiers.byCol, isLit, edge, dark, !!got.fine, dark || !plane ? 0 : o.dpr || 1, plane ? p.ground : '');
     }
   }
 
@@ -1046,15 +1113,23 @@ export function createEuclidDrawer(labelTracker) {
     const tInkE = transInk(dark, isFluid);
     const cInkE = isFluid ? glideInk(dark, true) : planeGlideInk(dark);
     // (unitPx: how many px the plane's unit has on the flat plane at zoom 1)
-    const most = markMost(W, H), mW = mirrorPen(isFluid, most), unitPx = G.scaleE / Math.max(1e-6, o.zoom || G.zoom || 1);
-    p.arrows = { spec: euclidArrowSpec(unitPx, 85), opts: markArrowOpts('E', G, G.scaleE, most), view: o.model?.st?.view || null };
+    // (what is chosen lies over the card's picture too, and is as wide there at every zoom: mW. The others have `pen` of it)
+    const most = markMost(W, H), mW = mirrorPen(isFluid, most), pen = p.mag || 1, unitPx = G.scaleE / Math.max(1e-6, o.zoom || G.zoom || 1);
     // (apart: how far apart the lines of a kind stand on the whole. They go out as they crowd, and by the step of each family alone the mirrors of ∗632 were a gray ring round infinity, with a hole in it)
     const round = p.chartId === RIEMANN_ID || p.chartId === PROJ_ID, [all, glides] = [linesShown, glidesShown].map((l) => (l || NONE).filter((l) => l && l.p && l.t)), apart = (of) => (round ? 0.6 * apartOf(of) : Infinity);
-    // (they narrow with the copies, as the card has them there: domain-cell.js, packMarks. Not the dashed ones, whose dashes would begin anew at every step)
-    const by = round ? { pen: mW, room: flatLineRoom(mW, unitPx, isFluid) } : null;
+    // (they narrow with the copies, as the card has them there: domain-cell.js, packMarks. The dashed ones do in a picture that the card is to have, with each dash and each arrowhead where that one has it. In one that this canvas keeps they are as wide everywhere)
+    const by = round ? { pen: pen * mW, room: flatLineRoom(mW, unitPx, isFluid), mag: pen } : null, asCard = round && p.mag > 0;
+    p.arrows = { spec: euclidArrowSpec(unitPx, 85), opts: asCard ? cardArrowOpts(G, most, p.mag) : markArrowOpts('E', G, G.scaleE, most), view: o.model?.st?.view || null };
     const mirrors = { paths: fourPaths(G, by), heads: null, mask: 0, apart: apart(all.filter((l) => l.mirror)) };
-    const crosses = { paths: fourPaths(G), heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
+    const crosses = { paths: fourPaths(G, asCard && by), fine: asCard ? fourPaths(G, { ...by, pen: DASH_PART * by.pen, room: DASH_PART * by.room }) : null, heads: new Path2D(), mask: 0, apart: apart([...all.filter((l) => !l.mirror && l.cross), ...glides]) };
     const slides = { paths: fourPaths(G, by), heads: new Path2D(), mask: 0, apart: apart(all.filter((l) => !l.mirror && !l.cross && l.trans)) };
+    /** The four paths of a dashed line. (At the edge of a ball or of the disc a place has none on the plane: it is asked a little farther in) */
+    const dashed = (l) => {
+      if (!asCard) return crosses.paths;
+      const { periodE } = euclidDashSpec(unitPx, false, most), placeAt = (x, y) => unprojectEuclid(G, x, y) || unprojectEuclid(G, x + 0.002 * (G.cx - x), y + 0.002 * (G.cy - y)), lapsAt = (x, y) => { const q = placeAt(x, y); return q ? euclidLineCoord(p.arrows.view, l, q.z[0], q.z[1]) / periodE : NaN; };
+      const out = by.pen, isSeen = (a, b, c, d) => Math.max(a, c) > -out && Math.min(a, c) < W + out && Math.max(b, d) > -out && Math.min(b, d) < H + out;
+      return crosses.paths.map((path, i) => inDashes(path, crosses.fine[i], lapsAt, isSeen));
+    };
     /** What is chosen, by how strong it is: the glows of lines that crowd would be one yellow ring at the edge of the projective disc, and a yellow spot at the ball's infinity. So they go out there as the others do, by the room that they have for their glow. */
     const chosen = new Map(), choose = (trace, much = 1) => { if (much > 0) { if (chosen.has(much)) chosen.get(much).push(trace); else chosen.set(much, [trace]); } };
     const chooseLine = (l, heads) => {
@@ -1067,12 +1142,11 @@ export function createEuclidDrawer(labelTracker) {
       return true;
     };
     // (a line into its kind's paths, or, chosen, into one of its own. Was any of it drawn?)
-    const lay = (l, kind) => {
-      if (isChosenLine(selK, l)) return chooseLine(l, kind.heads);
-      const drawn = traceLineInto(kind.paths, l.p, l.t, p, kind.heads, l.step > 0 ? Math.min(l.step, kind.apart) : 0);
+    const trace = (l, kind) => {
+      const drawn = traceLineInto(kind === crosses ? dashed(l) : kind.paths, l.p, l.t, p, kind.heads, l.step > 0 ? Math.min(l.step, kind.apart) : 0);
       kind.mask |= drawn;
       return drawn !== 0;
-    };
+    }, lay = (l, kind) => (isChosenLine(selK, l) ? chooseLine(l, kind.heads) : trace(l, kind));
     // (the first line drawn, as a sample of how the generators show: where the page asks for one over a Fluid)
     const sampled = isFluid && (!!o.onGeneratorDraw || !!o.wantGenResult);
     const mInk4 = sampled ? mirrorInk4(dark, true) : null, tInk4 = sampled ? transInk4(dark, true) : null;
@@ -1119,13 +1193,13 @@ export function createEuclidDrawer(labelTracker) {
       ctx.fill(slides.heads);
     }
     if (crosses.mask || glides.length) {
-      for (const g of glides) if (isChosenLine(selK, g, 'cross')) chooseLine(g, p.glDrewLines ? null : crosses.heads); else crosses.mask |= traceLineInto(crosses.paths, g.p, g.t, p, crosses.heads, g.step > 0 ? Math.min(g.step, crosses.apart) : 0);
+      for (const g of glides) if (isChosenLine(selK, g, 'cross')) chooseLine(g, p.glDrewLines ? null : crosses.heads); else trace(g, crosses);
       if (crosses.mask) {
         ctx.save();
-        ctx.setLineDash([(7 / 12) * DASH_LAP * most, (5 / 12) * DASH_LAP * most]);
+        if (!asCard) ctx.setLineDash([DASH_PART * DASH_LAP * most, (1 - DASH_PART) * DASH_LAP * most]);
         ctx.lineWidth = dashPen(isFluid, most);
         ctx.strokeStyle = cInkE;
-        strokeLineFades(ctx, crosses.paths, crosses.mask);
+        strokeLineFades(ctx, crosses.paths, crosses.mask); if (asCard) strokeLineFades(ctx, crosses.fine, crosses.mask);
         ctx.restore();
       }
       ctx.fillStyle = cInkE;
@@ -1146,12 +1220,17 @@ export function createEuclidDrawer(labelTracker) {
   // ---- Cone & Corner Marks
   function paintCones(ctx, p) {
     const { o, G, chartId, W, H, cx, cy, Rpx, dark, ground, ink, isFluid, over, colors, selC, conesShown, glDrewCones, markStats } = p;
+    // (where something is chosen the marks are laid once more over the card's, as large as at zoom 1 and over the glow of that one. So they are here: under a mark that a zoom has made larger nobody would see the glow)
+    if (p.mag && (selC.size || p.selK.size)) { paintCones(ctx, { ...p, selC: NOBODY, selK: NOBODY }); paintCones(ctx, { ...p, mag: 0 }); return; }
     const big = o.mark || null;
     const ords = o.orders || null;
     const markFrames = o.frames || (o.commas && o.commas.frames) || null;
     const mu = o.markUnit || null;
     const unitOf = (c) => (mu && mu[c.f]) || MARK_UNIT;
-    const kRef = markRefScale('E', G, G.scaleE), most = markMost(W, H), out = MARK_REACH * most;
+    const kRef = markRefScale('E', G, G.scaleE), most = markMost(W, H), { mag } = p;
+    // (the folding painter lays a mark on the plane itself, by the plane's own measure, and the chart makes it larger and smaller: by the corners of the inverted plane it has two to four times as many px as anywhere on the plane)
+    const share = mag ? (most * mag) / markRefScale('E', G, G.scaleE, true) : 0, inv = share && isInverted(G) ? invertedAt(G) : null, out = MARK_REACH * Math.max(most * (mag || 1), inv ? (share * inv.past * inv.past) / inv.k : 0);
+    const sizeOf = (k, c) => (share && !big ? markLocalRadius(k, 0, Math.min(unitOf(c), share), { most, maxR: Infinity }) : plainMarkSize(k, kRef, unitOf(c), big, most));
     const hiCol = markGlowInk(dark);
 
     // Iterate over projected visible instances of each cone `c`
@@ -1259,7 +1338,7 @@ export function createEuclidDrawer(labelTracker) {
       if (big && big.has(c.f)) { bigCones.push(c); continue; }
       const ord = ords ? ords[c.f] : (c.order || 0);
       eachConeScreen(c, (px, py, k, fade, down) => {
-        const rRes = plainMarkSize(k, kRef, unitOf(c), big, most);
+        const rRes = sizeOf(k, c);
         const coneFade = rRes.alpha * fade;
         if (!(coneFade > 0.01)) return;
         const rr = rRes.r;
@@ -1407,7 +1486,7 @@ export function createEuclidDrawer(labelTracker) {
   // what the light was made of that the print has on the whole, and it: a surface that is moved is the same one
   let farIs = null;
   function farLight(p, at = null) {
-    const { o, dark } = p, polys = (o.commas && o.commas.polys) || NONE, is = [o.print, o.model, (o.model && o.model._rev) || 0, dark, !!o.woven, String(o.colors), ...(o.collar || NONE), ...polys];
+    const { o, dark } = p, polys = (o.commas && o.commas.polys) || NONE, is = [o.print, o.model, (o.model && o.model._rev) || 0, dark, !!o.woven, String(o.colors), Math.round(pieceScale(o, p.G)), ...(o.collar || NONE), ...polys];
     if (farIs && is.length === farIs.is.length && is.every((v, i) => v === farIs.is[i])) return farIs.css;
     const { o: small, G, side } = smallOf(p, p.G, at), doc = globalThis.document, cv = doc ? doc.createElement('canvas') : null, g = cv && cv.getContext('2d', { willReadFrequently: true }), q = pictureOf(small, G);
     if (!g || !g.getImageData) return null;

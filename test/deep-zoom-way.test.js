@@ -565,9 +565,9 @@ function windowOver(pic, domain, chart, W, H) {
   const dev = deviceView(), base = hypZoomBase(dev, { tabletHigh: false, simRes: null, dyeRes: 2560 }, {}), win = newHypWin(), fills = [];
   let size = [2560, 2560, 192, 192];
   const rt = { isReady: () => true, pollReady: () => true, resizeGrid: (...s) => { size = s.slice(0, 4); return true; }, getDyeSize: () => size.slice(0, 2), getSimSize: () => size.slice(2), getFbos: () => ({ vel: {}, dye: {} }), setPassState: noop, clearFbo: noop };
-  const grid = { dyeRes: 2560, dyeW: 2560, dyeH: 2560, simW: 192, simH: 192 }, { st } = createZoomState(rt, { simRes: 192, dyeRes: 2560, minDwellS: 0.45, activeCutoff: 0.002 });
+  const grid = { dyeRes: 2560, dyeW: 2560, dyeH: 2560, simW: 192, simH: 192 }, { st, sideFor } = createZoomState(rt, { simRes: 192, dyeRes: 2560, minDwellS: 0.45, activeCutoff: 0.002 });
   const fill = (target, tex, w, h, isVel, res, from) => { if (!isVel) fills.push({ fresh: from.fresh, away: from.fresh ? 0 : maxWinTravel(from.shiftM, from) }); };
-  const sync = createHypSync({ rt, st, dev, base, win, grid, walls: createHypWalls({}, 40), anchorS: {}, maxTexSize: 4096, fill, grain: createInkGrain() });
+  const sync = createHypSync({ rt, st, sideFor, dev, base, win, grid, walls: createHypWalls({}, 40), anchorS: {}, maxTexSize: 4096, fill, grain: createInkGrain() });
   const plan = () => computeHypChildPlan(chart, { W, H, uhpAngle: pic.view.uhpAngle, zoom: pic.disc.zoom, G: pic.disc.hypGeom(), lies: st.active ? win.mode : null }), stands = () => picToDomMatrix(pic.m, domain).M;
   return {
     win, st, fills,

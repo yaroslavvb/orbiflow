@@ -5,7 +5,7 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import { QUAD_VS } from './gl-utils.js';
-import { GLSL_HDR, clampVelGLSL, WINDOW_FILM_GLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, WINDOW_FILM_GLSL, ownInkGLSL, COLOR_SYM_UNIFORMS_GLSL, COLOR_TURN_GLSL } from './fluid-shaders-common.js';
 import { INK_BLOCK_GLSL, INK_TILE, INK_TILE_LIST_GLSL, INK_FS_HEAD, inkLoopGLSL } from './fluid-gl-ink.js';
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, H_STREAM_COPY_GLSL } from './stream-ink.js';
 import { SHEETS_GLSL, SHEET_RANGE_GLSL } from './fluid-sheets.js';
@@ -330,7 +330,7 @@ uniform sampler2D uInk;
 uniform ivec2 uSize;
 out vec4 o;
 ` + WINDOW_FILM_GLSL + `
-void main() { vec2 uv = gl_FragCoord.xy / vec2(uSize); o = withFilm(texelFetch(uInk, ivec2(gl_FragCoord.xy), 0), uv, uv); }`;
+void main() { vec2 uv = gl_FragCoord.xy / vec2(uSize); o = withFilm(${ownInkGLSL('texelFetch(uInk, ivec2(gl_FragCoord.xy), 0)')}, uv, uv); }`;
 const {
   curl: HYP_ZOOM_CURL_FS, vorticity: HYP_ZOOM_VORTICITY_CASCADE_FS, div: HYP_ZOOM_DIV_FS, pressure: HYP_ZOOM_PRESSURE_FS,
   gradSub: HYP_ZOOM_GRAD_SUB_FS, advectVel: HYP_ZOOM_ADVECT_VEL_FS, advectDye: HYP_ZOOM_ADVECT_DYE_FS, macCormackDye: HYP_ZOOM_MACCORMACK_DYE_FS,

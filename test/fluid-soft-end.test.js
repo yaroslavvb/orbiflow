@@ -1089,7 +1089,7 @@ test('two fingers that slide the disc and pinch it at once: the sharp picture is
   } finally { resetFlags(); restore(); }
 });
 
-test('Riemann zoom strides compose to the previous radius and mixed turns leave the sheet', () => {
+test('Riemann zoom strides compose to the previous radius, and a turn in the same step is told beside them and changes none of them', () => {
   const Vi = [1, 0, 0, 0, 1, 0], V = defaultRiemannView('wallpaper');
   for (const device of ['phone', 'tablet', 'desktop']) {
     const { f, draws, size: [W, H], restore } = flatEngine(device);
@@ -1125,13 +1125,26 @@ test('Riemann zoom strides compose to the previous radius and mixed turns leave 
       const offRead = draws.find(d => !d.clip && d.u.uSheetStep);
       assert.ok(about(offRead.u) && offRead.u.uBall0[0] === W / 2 && offRead.u.uBall0[1] === H / 2, `${offRead.u.uZoomAbout} from ${offRead.u.uBall0}`);
       assert.equal(draw(0.15, V, -ox, -oy).steps, 1, 'pivot flip resets soft end');
-      const turned = mul(V, yaw(0.05));
-      assert.ok(!draw(0.08, turned, ox, oy).sheet, 'rotation with off-centre zoom is evaluated directly');
-      const mixed = draws.find(d => !d.clip && d.u.uZoomLogDelta === 0.08 && d.u.uTaps > 1);
-      assert.ok(mixed);
-      assert.ok(about(mixed.u));
+      const turned = mul(V, yaw(0.05)), of = (key) => draws.filter((d) => d.u[key] !== undefined);
+      // (two fingers whose middle goes: until Thu 31 Dec 2026 this was the one pass's, and each of its moments was folded into the piece anew)
+      for (const delta of [0.08, -0.08, 0.17]) {
+        draw(delta, turned, ox, oy); draw(delta, turned, ox, oy);
+        const both = draw(delta, turned, ox, oy), told = of('uSheetStep'), moments = both.passes === 2 ? both.effective : both.total / both.steps, R = euclidChartGeom('riemann', W, H, { subtype: 'wallpaper', zoom: 1.823 }).Rpx;
+        assert.ok(both.sheet > 0 && both.steps > 1 && told.length === (both.passes === 2 ? 3 : 2), `${device}, a zoom by ${delta} and a turn: from the sheet, ${shown(both)}`);
+        for (const { u } of told) {
+          assert.ok(about(u) && u.uZoomLogDelta === delta && Math.abs(Math.log1p(u.uSheetStep[0]) * moments - delta) < 1e-9 && Math.abs(u.uSheetStepLog * moments - delta) < 1e-9, `${device}, ${delta}: it grows as without a turn, ${u.uSheetStep}`);
+          const by = u.uBallTurn.map((v) => (v / R) * moments); assert.ok(Math.abs(Math.hypot(...by) - 0.05) < 1e-9 && Math.abs(Math.abs(by[0] * V[1] + by[1] * V[4] + by[2] * V[7]) - 0.05) < 1e-9, `${device}, ${delta}: and turns by the step's ${by}`);
+          assert.ok(Math.abs((u.uSheetMid ?? 0.5 * both.coveredSteps * moments) - 0.5 * both.coveredSteps * moments) < 1e-6, `${device}, ${delta}: the middle of the exposure ${u.uSheetMid} moments back`);
+        }
+      }
+      // (by less than a hundredth of a px at the ball's edge it is no turn, and by a twentieth it is one: a middle that hardly goes)
+      draw(0.08, mul(V, yaw(1e-4)), ox, oy); assert.ok(of('uSheetStep').length > 1 && of('uSheetStep').every(({ u }) => Math.hypot(...u.uBallTurn) > 0 && !(u.uSheetMid <= 0)), 'a turn of a twentieth of a px');
+      draw(0.08, mul(V, yaw(4e-6)), ox, oy); assert.ok(of('uSheetStep').length > 1 && of('uSheetStep').every(({ u }) => u.uBallTurn.every((v) => v === 0) && !u.uSheetMid), 'a turn of nothing');
       assert.ok(draw(0, turned).sheet > 0);
       assert.ok(draws.every(d => !d.u.uZoomLogDelta && !d.u.uSheetStepLog), 'no growth leaks into the next turn');
+      assert.ok(draw(0.08, V, ox, oy).sheet > 0 && of('uSheetStep').every(({ u }) => u.uBallTurn.every((v) => v === 0) && !u.uSheetMid), 'and no turn into the next zoom');
+      // (wider than the sheet is for, by either of the two)
+      for (const [delta, a] of [[0.08, 1.2], [1.2, 0.05]]) assert.ok(!draw(delta, mul(V, yaw(a)), ox, oy).sheet, `a zoom by ${delta} and a turn of ${a}: the one pass`);
     } finally { resetFlags(); restore(); }
   }
 });
@@ -1245,7 +1258,7 @@ test('Riemann\'s sphere turned over a standing plane: the sheet is painted once,
   // the exposure the rule asks: the turn of one step cut into the plan's moments, the soft end in strides, as light.
   // (a turn is told as it goes at the ball's edge, px, and its matrix as what that adds to a place: src/ball-near.js)
   const still = [1, 0, 0, 0, 1, 0], angleOf = (M, R) => Math.acos(Math.max(-1, Math.min(1, 1 + (M[0] + M[4] + M[8]) / (2 * R))));
-  const is = { bake: 'o = sheetStored(sheetLight(pSheet, ', span: 'o = sheetStored(sheetSpan(mid, up));', sum: 'uniform mat3 uSpanStride;', read: 'for (int j = 0; j < 96; j++)' };
+  const is = { bake: 'o = sheetStored(sheetLight(pSheet, ', span: 'o = sheetStored(sheetSpan(mid, 0.0, up));', sum: 'uniform mat3 uSpanStride;', read: 'for (int j = 0; j < 96; j++)' };
   const seen = { 1: 0, 2: 0 };
   for (const device of ['phone', 'tablet', 'desktop']) {
     const { f, draws, size: [W, H], restore } = flatEngine(device);

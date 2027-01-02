@@ -13,13 +13,13 @@ import { makeCamera, qAngle } from './render3d-camera.js';
 import { warnOnce } from './render3d-messages.js';
 
 /** Where a camera stands, before it is told. */
-const noView = () => ({ q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0, 0], lean: [0, 0], stood: 1 });
+const noView = () => ({ q: [0, 0, 0, 1], zl: 0, center: [0, 0, 0], radius: 1, put: [0, 0], lean: [0, 0] });
 /** The view `to` made that of `from`. */
 function keepView(to, from) {
   for (let i = 0; i < 4; i++) to.q[i] = from.q[i];
   for (let i = 0; i < 3; i++) to.center[i] = from.center[i];
-  for (let i = 0; i < 2; i++) { to.put[i] = from.put[i]; to.lean[i] = from.lean[i]; }     // (where a hand has put it in its pane, and two taps)
-  to.zl = from.zl; to.radius = from.radius; to.stood = from.stood;
+  for (let i = 0; i < 2; i++) { to.put[i] = from.put[i]; to.lean[i] = from.lean[i]; }     // (where a hand has put it in its pane, and how far aside for a place that it holds)
+  to.zl = from.zl; to.radius = from.radius;
 }
 /**
  * The frame on the canvas as it was drawn: its camera, the canvas's size, the content, when; since when neither has

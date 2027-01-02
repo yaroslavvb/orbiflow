@@ -98,7 +98,7 @@ const PINCH = (o, gesture) => [...document.querySelectorAll('button, input, canv
   window.addEventListener(ev.type, hear, true); e.dispatchEvent(ev); window.removeEventListener(ev.type, hear, true);
   return [e.id || `${String(e.className).split(' ')[0]} ${e.getAttribute('aria-label') || ''}`, ev.defaultPrevented, got.join(), !!e.closest('dialog')];
 });
-/** What of it went wrong, over all of a state. `front`: the canvas of the picture in front. (Safari's events come of a Mac's trackpad, and of two fingers on the glass of an iPad, which are the browser's over a card.) */
+/** What of it went wrong, over all of a state. `front`: the canvas of the picture in front. */
 const pinchedWrong = (front, lists) => Object.entries(lists).flatMap(([browser, list]) => list.flatMap(([on, taken, got, covers]) => (!taken ? [`${browser}, a pinch over ${on}: the browser has it`]
   : (covers ? got : !got.split(',').includes(front) && !/^(p2|c2|c3|zipc)$/.test(got)) ? [`${browser}, a pinch over ${on}: it goes to ${got || 'nothing'}`] : [])));
 
@@ -167,20 +167,128 @@ test('Escape puts the board of the drawings away, and what the star tells, where
   assert.deepEqual(wrong, []);
 });
 
-test('a pinch over the book and the (i) card, which lie over all of the page, is nobody\'s, and the page is not magnified; over the picture alone on the screen it is the picture\'s; and two fingers on the glass of an iPad are the browser\'s over a card, as on any page', async () => {
+/**
+ * Two fingers on glass that part, or that slide together, over each thing in sight that is no picture: [its name, what the pictures heard, is it over all of the page, how the page is scrolled, has a finger a use of its own on it]. As an iPad tells of them, whose
+ * browser has its own word for it, or as a phone does, which tells of each finger. (`far`: so many px to a side as they come down, and as they are lifted. `own`: so many of the two are the page's yet: 1 where the browser scrolls with the first one already, whose
+ * pointer it has cancelled for that)
+ */
+const ON_GLASS = (o, isIPad, far = [30, 60], slides = 0, own = 2) => [...document.querySelectorAll('button, input, .bar, dialog, output, [role=menu], [role=dialog]')].filter((e) => !e.closest('[hidden], [inert]') && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden').map((e) => {
+  const got = [], went = [], r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, KINDS = ['gesturestart', 'gesturechange', 'gestureend'], hear = (ev) => { if (ev.target.localName === 'canvas') got.push([ev.target.id, ev.type.slice(7), +ev.scale.toFixed(2)]); };
+  const by = Element.prototype.scrollBy; Element.prototype.scrollBy = function (to) { went.push([this.id || this.localName, to.top]); };
+  for (const type of KINDS) window.addEventListener(type, hear, true);
+  const send = (type, more) => { const ev = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { isTrusted: true, clientX: x, clientY: y, ...more }); e.dispatchEvent(ev); return ev.defaultPrevented; };
+  // (each of the two is on that thing: the page asks what its fingers came down on, for one that slides the picture goes on with it while another one rests on a key)
+  const pointers = (type) => { for (const pointerId of [8, 7].slice(0, own)) e.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: false, pointerId, pointerType: 'touch', clientX: x, clientY: y })); };
+  let taken = true; pointers('pointerdown');
+  for (let i = 0; i <= 6; i++) {
+    const d = far[0] + ((far[1] - far[0]) * i) / 6, down = y - (slides * i) / 6;
+    if (isIPad) taken = send(i ? 'gesturechange' : 'gesturestart', { scale: d / far[0], rotation: 3 * i, clientY: down }) && taken;
+    else send(i ? 'touchmove' : 'touchstart', { touches: [x - d, x + d].map((clientX, identifier) => ({ identifier, target: e, clientX, clientY: down })) });
+  }
+  if (isIPad) send('gestureend', { scale: far[1] / far[0], rotation: 18 }); else send('touchend', { touches: [] });
+  pointers('pointercancel');
+  for (const type of KINDS) window.removeEventListener(type, hear, true); Element.prototype.scrollBy = by;
+  return [e.id || `${String(e.className).split(' ')[0]} ${e.getAttribute('aria-label') || ''}`, got, !!e.closest('dialog'), went, getComputedStyle(e).touchAction === 'none' || e.type === 'range', taken];
+});
+test('two fingers on the glass of an iPad or a phone go by the same rule: over all that is no picture they are the picture\'s in front, from the size that it has as soon as they are a pinch, and over a slider, which a finger has a use for, the book and the (i) card nobody\'s; and two that slide scroll what is under them', { concurrency: true }, async (t) => {
+  const PLACES = { ...Object.fromEntries(['the page as it opens', 'the long one, with the settings of the Jets', 'Time + Color, its first tab', 'the scissors', 'the board of drawings', 'Unfold', 'Zip it up'].map((name) => [name, STATES[name]])), 'Unfold, with the tile open': [SURFACE, [click('#unf-open', 0, 20), run('o.unfold.to(0.6)', 20)]], 'the book': [CLOCKS, click('#famous-key', 0, 20)], 'the (i) card': [CLOCKS, click('#info-btn', 0, 20)] };
+  await Promise.all(Object.entries(PLACES).flatMap(([name, [address, opens]]) => ['ipad-chrome', 'pixel-10'].map((device) => t.test(`${name}, ${device}`, async () => {
+    const isIPad = device === 'ipad-chrome', front = /tab=surface/.test(address) ? (name === 'Zip it up' ? 'zipc' : 'c3') : 'c2', [apart, near, slid, beside] = await walk(address, [opens, ask(ON_GLASS, isIPad), rest(4), ask(ON_GLASS, isIPad, [60, 63]), rest(4), ask(ON_GLASS, isIPad, [60, 62], 90), rest(4), ask(ON_GLASS, isIPad, [60, 62], 90, 1)], device);
+    const wrong = apart.flatMap(([on, got, covers, , hasOwn, taken]) => {
+      const kinds = got.map(([id, type, scale]) => `${id} ${type} ${scale}`), first = got[0], last = got.at(-1);
+      if (isIPad && !taken) return [`${on}: the browser has it`];
+      if (covers || hasOwn) return got.length ? [`${on}: ${kinds.join(', ')}`] : [];
+      return got.length > 3 && first[1] === 'start' && first[2] === 1 && last[1] === 'end' && last[2] > 1.5 && last[2] < 2 && got.every(([id]) => id === front || /^(p2|c2|c3|zipc)$/.test(id)) ? [] : [`${on}: ${kinds.join(', ') || 'nothing'}`];
+    });
+    assert.ok(apart.length > 4, `${apart.length} places`); assert.deepEqual(wrong, []);
+    assert.deepEqual(near.filter(([, got]) => got.length), [], 'two fingers that part by a twentieth are no pinch yet'); assert.deepEqual(slid.filter(([, got]) => got.length), [], 'nor are two that slide together');
+    // (an iPad scrolls under two fingers by itself; a phone's browser counts them as a pinch, and where that may not magnify the page it scrolls nothing)
+    const moved = slid.filter(([, , , went]) => went.length); assert.equal(moved.length > 0, !isIPad, `${moved.length} places scroll`);
+    assert.ok(moved.every(([, , , went]) => went.reduce((sum, [, dy]) => sum + dy, 0) > 60), 'as far as the fingers go');
+    // (one finger scrolled the (i) card, a second came down beside it, and the card went twice as fast as the two: the browser went on, and the page scrolled as well)
+    assert.deepEqual(beside.filter(([, , , went]) => went.length).map(([on]) => on), [], 'a scroll that the browser has begun goes on with the second finger, and the page adds nothing to it');
+  }))));
+});
+
+test('a pinch over the book and the (i) card, which lie over all of the page, is nobody\'s, and the page is not magnified; over the picture alone on the screen it is the picture\'s; and on a page that is magnified it is the browser\'s wherever the hand is', async () => {
   for (const on of ['#famous-key', '#info-btn', '#full-btn']) {
     const [chrome, safari] = await walk(CLOCKS, [click(on, 0, 20), ask(PINCH), rest(4), ask(PINCH, 'gesturechange')]);
     assert.ok(Math.min(chrome.length, safari.length) > 4, `${on}: ${chrome.length} and ${safari.length} places`);
     assert.deepEqual(pinchedWrong('c2', { Chrome: chrome, Safari: safari }), [], on);
   }
-  const [glass] = await walk(CLOCKS, [click('#print-tc', 0, 20), ask(PINCH, 'gesturechange')], 'ipad-chrome'), onCard = glass.filter(([on]) => /tc-/.test(on));
-  assert.ok(onCard.length > 6, `${onCard.length} places`); assert.deepEqual(onCard.filter(([, taken]) => taken), []);
-  // (and the browser's is a wheel with the key Control held, its own zoom, as Command and + are; and a page that is magnified already, which nothing else would bring back. Over the picture both are the picture's, as ever)
-  const [held, magnified] = await walk(CLOCKS, [{ act: 'holdkey', key: 'Control' }, ask(PINCH), { act: 'letkey', key: 'Control' }, run('window.visualViewport.scale = 1.5', 0), ask(PINCH)]);
-  for (const [what, list] of [['with the key Control held', held], ['on a page that is magnified', magnified]]) {
-    const beside = list.filter(([on]) => !/^(c2|c3|p2|clocks|drawing|tc-over)$/.test(on));
-    assert.ok(beside.length > 10 && list.length > beside.length, `${beside.length} of ${list.length} places`); assert.deepEqual(beside.filter(([, taken]) => taken), [], what);
+  // (and the browser's is a wheel with the key Control held, its own zoom, as Command and + are. Over the picture that is the picture's, as ever)
+  const [held] = await walk(CLOCKS, [{ act: 'holdkey', key: 'Control' }, ask(PINCH), { act: 'letkey', key: 'Control' }]), beside = held.filter(([on]) => !/^(c2|c3|p2|clocks|drawing|tc-over)$/.test(on));
+  assert.ok(beside.length > 10 && held.length > beside.length, `${beside.length} of ${held.length} places`); assert.deepEqual(beside.filter(([, taken]) => taken), []);
+  // (a page that is magnified already nothing else would bring back: over the pictures too, which until Thu 31 Dec 2026 kept every pinch there. It says so of itself, for page.css, until it has its size again)
+  const size = (scale) => run(`window.visualViewport.scale = ${scale}; window.visualViewport.dispatchEvent(new Event('resize'))`, 1), mark = ask(() => document.documentElement.hasAttribute('data-magnified'));
+  for (const device of ['laptop', 'ipad-chrome']) {
+    const [before, on, chrome, safari, after, again] = await walk(CLOCKS, [mark, size(1.5), mark, ask(PINCH), rest(2), ask(PINCH, 'gesturechange'), size(1), mark, ask(PINCH)], device);
+    assert.deepEqual([before, on, after], [false, true, false], `${device}: the page says that it is magnified`);
+    for (const [who, list] of Object.entries({ Chrome: chrome, Safari: safari })) { assert.ok(list.some(([id]) => id === 'c2') && list.length > 10); assert.deepEqual(list.filter(([, taken]) => taken), [], `${device}, ${who}`); }
+    assert.ok(again.every(([, taken]) => taken), `${device}: and with its size again a pinch is the page's`);
   }
+});
+
+test('on a magnified page a picture lets go of its finger as a second one comes down, and hears nothing of the two; and one finger there is its own', async () => {
+  const HEAR = () => { window.heard = []; for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) document.getElementById('c2').addEventListener(type, (ev) => window.heard.push(`${type.slice(7)} ${ev.pointerId}`)); return 0; };
+  const FINGERS = (o, n) => {
+    const c = document.getElementById('c2'), r = c.getBoundingClientRect(), send = (type, pointerId, x) => c.dispatchEvent(Object.assign(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId, pointerType: 'touch', isPrimary: pointerId === 7, clientX: r.left + x, clientY: r.top + 200 }), { isTrusted: true }));
+    window.heard.length = 0; send('pointerdown', 7, 200); if (n > 1) send('pointerdown', 8, 260); for (let i = 1; i < 4; i++) { send('pointermove', 7, 200 + 9 * i); if (n > 1) send('pointermove', 8, 260 - 9 * i); }
+    if (n > 1) send('pointerup', 8, 230); send('pointerup', 7, 230); return window.heard.join(', ');
+  };
+  const [, two, one, larger] = await walk(CLOCKS, [run('window.visualViewport.scale = 1.5; window.visualViewport.dispatchEvent(new Event(\'resize\'))', 1), ask(HEAR), ask(FINGERS, 2), rest(4), ask(FINGERS, 1), rest(4), run('window.visualViewport.scale = 1; window.visualViewport.dispatchEvent(new Event(\'resize\'))', 1), ask(FINGERS, 2)], 'pixel-10');
+  assert.equal(two, 'down 7, cancel 7, cancel 8'); assert.equal(one, 'down 7, move 7, move 7, move 7, up 7'); assert.match(larger, /down 7, down 8, move 7, move 8/);
+});
+
+test('a key that opens its card when it is held long does not open it under a pinch, for it hears that its finger is gone', async () => {
+  // (one finger on that key and the other on the one beside it, for a second one on the key itself ends the hold)
+  const BEGIN = (o, far) => {
+    const on = ['print-pick', 'views-key'].map((id) => document.getElementById(id)), at = on.map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const touch = (type, d) => on[0].dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches: on.map((target, i) => ({ identifier: i, target, clientX: at[i][0] + (i ? d : -d), clientY: at[i][1] })) }));
+    on.forEach((e, i) => e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 7 + i, pointerType: 'touch', isPrimary: !i, clientX: at[i][0], clientY: at[i][1] })));
+    touch('touchstart', 0); for (let i = 1; i < 6; i++) touch('touchmove', (far * i) / 5);
+    return 0;
+  };
+  const up = ask(() => !!document.querySelector('#print-menu:not([hidden])'));
+  for (const [far, opens] of [[0, true], [40, false]]) { const [, is] = await walk(JETS, [ask(BEGIN, far), rest(3, 400), up], 'pixel-10'); assert.equal(is, opens, `two fingers that ${far ? 'part' : 'stand still'}, one of them on the key of the prints`); }
+});
+
+test('a finger that slides the picture goes on with it while another one rests on a key, as an iPad tells of the two and as a phone does', async () => {
+  // (the second finger comes down on the key at the i-th step 0. An iPad's browser tells each thing that has a finger on it of the pair, so the key hears of a pinch as the first one goes)
+  const OTHER = (o, isIPad, i) => {
+    const on = document.getElementById('print-pick'), r = on.getBoundingClientRect(), at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    const send = (type, more) => on.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), more));
+    if (!i) on.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 8, pointerType: 'touch', isPrimary: false, ...at }));
+    if (isIPad) send(i ? 'gesturechange' : 'gesturestart', { ...at, scale: 1 + 0.04 * i, rotation: 0 });
+    else send(i ? 'touchmove' : 'touchstart', { touches: [{ identifier: 7, target: document.getElementById('c2'), clientX: 150 + 8 * i, clientY: 500 }, { identifier: 8, target: on, ...at }] });
+    return 0;
+  };
+  const place = ask((o) => o.model().st.view.map((v) => +v.toFixed(9)));
+  for (const device of ['ipad-chrome', 'pixel-10']) {
+    const slide = (other) => [{ act: 'down', x: 0.3, y: 0.5, type: 'touch' }, ...Array.from({ length: 16 }, (_, i) => [{ act: 'move', x: 0.3 + 0.02 * (i + 1), y: 0.5, type: 'touch' }, ask(other && i > 3 ? OTHER : () => 0, device === 'ipad-chrome', i - 4)]), { act: 'up', x: 0.62, y: 0.5, type: 'touch' }, rest(40), place];
+    const [from, ...alone] = await walk(CLOCKS, [place, slide(false)], device), [, ...both] = await walk(CLOCKS, [place, slide(true)], device);
+    assert.ok(Math.abs(alone.at(-1)[2] - from[2]) > 0.5, `${device}: the picture goes with one finger`); assert.deepEqual(both.at(-1), alone.at(-1), device);
+  }
+});
+
+test('so it does where the finger on the key was there first, and trembles, and the iPad told the picture alone that there are two: the pattern and the open tile slide, and the shape and the patch turn, as under one finger', async () => {
+  // (the picture keeps that word to itself. The key hears only of what comes after it, and until Thu 31 Dec 2026 took the two for a slide of its own that had begun at the window's corner: it had the picture's finger let go, and the picture went by the two as by a trackpad's pinch.
+  //  The shape and the patch went by them in any case, as large as the two stood apart)
+  const TWO = (o, front, type, i) => {
+    const on = document.getElementById('info-btn'), a = on.getBoundingClientRect(), c = document.getElementById(front), b = c.getBoundingClientRect(), key = { clientX: a.left + a.width / 2, clientY: a.top + a.height / 2 };
+    const at = { clientX: (key.clientX + b.left + (0.3 + 0.02 * i) * b.width) / 2, clientY: (key.clientY + b.top + 0.5 * b.height) / 2, scale: 1 + 0.03 * i, rotation: 2 * i }, say = (e, kind, more, Kind = Event) => e.dispatchEvent(Object.assign(new Kind(kind, { bubbles: true, cancelable: true, ...more }), more));
+    if (type === 'pointerdown') say(on, type, { pointerId: 8, pointerType: 'touch', isPrimary: true, ...key }, PointerEvent); else { say(c, type, at); if (type === 'gesturechange') say(on, type, at); }
+    return 0;
+  };
+  const SHEET = (o) => [...o.model().st.view, o.state().zoom], STATES_OF = {
+    'the pattern': [CLOCKS, [], 'c2', SHEET], 'the open tile': ['k=3333&print=quotient&tab=surface&dec=0', [run('o.unfold.open()', 20), run('o.unfold.to(0.6)', 150)], 'c3', SHEET],
+    'the shape': [SURFACE, rest(30), 'c3', (o) => { const { az, el, roll, zoom, x, y } = o.stage.view; return [az, el, roll, zoom, x, y]; }], 'the patch': ['k=oo&print=clocks&tab=surface&dec=0', run('o.zip.open()', 90), 'zipc', (o) => { const { q, zoom, lean } = o.zip.state(); return [...q, zoom, ...(lean ?? [])]; }],
+  };
+  await Promise.all(Object.entries(STATES_OF).map(async ([name, [address, opens, front, READ]]) => {
+    const slide = (two) => [opens, ask(READ), two ? ask(TWO, front, 'pointerdown', 0) : rest(1), { act: 'down', x: 0.3, y: 0.5, type: 'touch' }, two ? ask(TWO, front, 'gesturestart', 0) : rest(1), ...Array.from({ length: 16 }, (_, i) => [{ act: 'move', x: 0.3 + 0.02 * (i + 1), y: 0.5, type: 'touch' }, two ? ask(TWO, front, 'gesturechange', i + 1) : rest(1)]), rest(12), { act: 'up', x: 0.62, y: 0.5, type: 'touch' }, rest(60), ask(READ)];
+    const [from, alone] = await walk(address, slide(false), 'ipad-chrome'), said = await walk(address, slide(true), 'ipad-chrome'), both = said.at(-1), off = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    assert.ok(off(alone, from) > 0.1, `${name} goes under one finger: ${alone}`); assert.ok(both.length === alone.length && off(both, alone) < 1e-6, `${name}: ${both.map((v) => v.toFixed(3))}, and under one finger ${alone.map((v) => v.toFixed(3))}`);
+  }));
 });
 
 /**
@@ -194,8 +302,8 @@ const PART = (o, how, front, on, [x, y], isBare) => {
   else { send('gesturestart', { scale: 1, rotation: 0 }); for (let i = 1; i <= 8; i++) send('gesturechange', { scale: 1 + 0.05 * i, rotation: 0 }); send('gestureend', { scale: 1.4, rotation: 0 }); }
   return 0;
 };
-/** How near each of the pictures is, and all that the address says of where they stand. */
-const STANDS_AT = (o) => [o.state().zoom, o.stage.view.zoom, o.zip.state().zoom ?? 0].map((z) => +(+z).toFixed(4)).concat(o.state().address);
+/** How near each of the pictures is, all that the address says of where they stand, and is that what the browser's bar has. */
+const STANDS_AT = (o) => [o.state().zoom, o.stage.view.zoom, o.zip.state().zoom ?? 0].map((z) => +(+z).toFixed(4)).concat(o.state().address, decodeURIComponent(location.hash).slice(1) === o.state().address.replace(/^[^#]*#/, ''));
 test('a whole pinch over a key is the one that the picture under it would have had, and beside the picture the one over its middle: as near, about the same place, as Chrome tells of two fingers and as Safari does; under the scissors, at the end of Unfold, where the Pattern stands in the Surface\'s pane, and over the patch of Zip it up', async () => {
   const CUT = ['k=oo&print=clocks&tab=pattern&dec=1', [], '#c2', 0, '#startover'];
   // (the canvas that has the hand there, which of the three numbers is its own, a key, and the place)
@@ -206,9 +314,19 @@ test('a whole pinch over a key is the one that the picture under it would have h
       const [from, , picture, anew, , key] = said.slice(6 * j, 6 * j + 6), what = `${name}, ${how}`;
       assert.deepEqual(anew, from, `${what}: the same view again`); assert.ok(picture[i] > 1.3 * from[i], `${what}: over the picture from ${from[i]} to ${picture[i]}`);
       if (i === 0) assert.equal(/&(v|pan)=/.test(picture[3]), place[1] > 0, `${what}: about its middle, or about the place on it: ${picture[3]}`);
-      assert.deepEqual(key, picture, `${what}: over ${on}`);
+      assert.deepEqual(key, picture, `${what}: over ${on}`); assert.equal(key[4], true, `${what}: the browser's bar has it once the picture rests`);
     });
   }));
+});
+
+test('and beside the picture a pinch brings the closed shape, and the patch, nearer about its own middle: not about that of its canvas, which goes on beneath the controls', async () => {
+  // (the page in Node has the controls under the picture: here they stand over the right of it, as in a wide window)
+  const CONTROLS = run(`const c = document.getElementById('c3').getBoundingClientRect(), box = { left: c.right - 400, right: c.right, top: c.top, bottom: c.bottom, width: 400, height: c.height, x: c.right - 400, y: c.top }; document.documentElement.classList.add('bleed'); document.querySelector('main.app').getBoundingClientRect = () => box; window.dispatchEvent(new Event('resize'));`, 20);
+  const SEEN = (o) => { const { zoom, x, y } = o.stage.view, zip = o.zip.state(); return { shift: o.stage.camera().shiftX, zoom: zip.open ? zip.zoom : zoom, aside: zip.open ? zip.lean ?? [0, 0] : [x, y] }; };
+  for (const [name, front, opens] of [['the closed shape', '#c3', []], ['the patch', '#zipc', run('o.zip.open()', 50)]]) for (const how of ['Chrome', 'Safari']) {
+    const [was, , is] = await walk('k=oo&print=clocks&tab=surface&dec=0', [CONTROLS, opens, ask(SEEN), ask(PART, how, front, '#tab-surface', [1.1, 0.1], false), rest(60), ask(SEEN)]);
+    assert.ok(was.shift < -0.1 && is.zoom > 1.3 * was.zoom && Math.hypot(...is.aside) < 1e-3, `${name}, ${how}: from ${JSON.stringify(was)} to ${JSON.stringify(is)}`);
+  }
 });
 
 test('Home and End go along the list that is up, and the picture stays as near as it is: 0 and Home are its own where no list has the keyboard', async () => {

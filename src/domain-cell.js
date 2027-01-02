@@ -11,7 +11,7 @@ import { atlasWeave } from './flat-weave.js';
 import { parseCssColor, rgbaOverGroundToLin, rimRgb } from './chain-gl-geom.js';
 import { parseHexRgb, rgbToLin, safeHexRgb } from './gl-math.js';
 import { filterMarksForOmit } from './gen-omit.js';
-import { FAR_TEXELS, SWOLLEN, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, atlasWoven, litBandsOf } from './domain-bake.js';
+import { FAR_TEXELS, SWOLLEN, computeHypBakeZoom, farTexels, resolveHypTargetRpx, resolveEuclidTargetScale, computeEuclidBakeMetrics, atlasWoven, litBandsOf } from './domain-bake.js';
 import { BAND_MOST, CUFF_MOST } from './domain-gl-shaders.js';
 import { UHP_ID, BAND_ID } from './chart-ids.js';
 import { LAW_MOST } from './flat-law.js';
@@ -104,6 +104,15 @@ export const atlasStretch = (Rpx, dpr, bakeSize, bakeZoom, domain = null) => Mat
 export const bearsTo = (one) => (one < 1 ? Math.max(1, 1.2 * one) : 1);
 /** So much of that way is done at a zoom at which it is stretched so far: past 1 the other painter draws (isCrisp). */
 export const worn = (stretch, zoom) => stretch / bearsTo(stretch / zoom);
+/** The radius of the disc that shows the middle of the picture as large as the chart does (the band's middle line is drawn as the middle of a disc of twice its unit is). */
+export const midRpx = (G) => (G.chartId === BAND_ID ? 2 * G.S : G.Rpx);
+/** Is it sharp enough for a hyperbolic picture in the chart G, or one so many times as `large`? (On the band the two painters have one width, and nothing to go over. The top of the half-plane is as large as one likes) */
+export const isSharpIn = (G, dpr, bakeSize, domain, large = 1) => {
+  const stretch = atlasStretch(midRpx(G) / large, dpr, bakeSize, computeHypBakeZoom(domain), domain);
+  return G.chartId !== UHP_ID && (straightId(G.chartId) ? stretch : worn(stretch, G.zoom / large)) <= 1;
+};
+/** Is the cell so large that it is too coarse at the cell's ends already at zoom 1, in any chart? physRpx: the disc's radius there, device px. */
+export const isTooLarge = (domain, bakeSize, physRpx) => farTexels(domain, bakeSize, physRpx) < FAR_TEXELS;
 
 /**
  * How wide the field's bands are: [how far from the atlas's width to the other painter's, how much of the field is seen,
