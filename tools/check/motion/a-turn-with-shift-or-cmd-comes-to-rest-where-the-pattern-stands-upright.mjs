@@ -1,4 +1,5 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
+import { decodePng } from '../../lib/png.mjs';
 import { ballAt } from '../helpers/ball-at.mjs';
 import { section, errors, ok, openBare, rest, waitFrames } from '../harness.mjs';
 import { markMost } from '../../../src/marks.js';
@@ -61,3 +62,41 @@ section('his notes of Sat 19 and Tue 22 Dec 2026: Shift and a drag, or Cmd and a
   }
   ok(errors.length === err0, 'and nothing is thrown', errors.slice(err0).join('; ').slice(0, 300));
 }, 14);
+
+// His note of Fri 1 Jan 2027, 15:39: "I want full featured controls in the unfolding shape menu. I think I'm missing the rotation around the third axis, like around the axis that's perpendicular to the screen". It is the same hand on what stands in space: the closed figure and one that Unfold
+// has part of the way open (src/gl3.js), and the patch of Zip it up (src/zipview-hand.js). What is asked here is the picture itself: is its outline that of before, turned as far as the hand went? test/figure-turn.test.js has every kind of figure, every place of Unfold's way and every pointer.
+/** What of the window, `r` px round a place of it, is not the ground: { n, so many of the screen's pixels;  is(u, v), is the one that is so far from their middle among them }. */
+const outlineOf = async (P, [x, y], r) => {
+  const clip = { x: Math.round(x - r), y: Math.round(y - r), width: 2 * r, height: 2 * r }, { width: w, height: h, rgba: d } = decodePng(await P.screenshot({ clip })), k = w / clip.width, by = new Map(), on = new Uint8Array(w * h);
+  for (let i = 0; i < d.length; i += 4 * 7) { const c = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; by.set(c, (by.get(c) || 0) + 1); }
+  const ground = [...by].sort((a, b) => b[1] - a[1])[0][0], g = [ground >> 16, (ground >> 8) & 255, ground & 255]; let n = 0, mx = 0, my = 0;
+  for (let j = 0, i = 0; j < h; j++) for (let l = 0; l < w; l++, i++) if (Math.hypot(l - w / 2, j - h / 2) < 0.97 * r * k && Math.max(...g.map((v, c) => Math.abs(d[4 * i + c] - v))) > 12) { on[i] = 1; n++; mx += l; my += j; }
+  mx = Math.round(mx / n); my = Math.round(my / n); return { n, w, is(u, v) { const x = mx + Math.round(u), y = my + Math.round(v); return x >= 0 && y >= 0 && x < w && y < h && on[y * w + x] === 1; } };
+};
+/** How much of the outline `is` is beside the outline `was` turned by so much anticlockwise about its middle, a part of it. */
+const beside = (was, is, by) => { const c = Math.cos(by), s = Math.sin(by), R = Math.ceil(0.75 * is.w); let off = 0; for (let v = -R; v <= R; v += 2) for (let u = -R; u <= R; u += 2) if (is.is(u, v) !== was.is(u * c - v * s, u * s + v * c)) off++; return (4 * off) / is.n; };
+section('his note of Fri 1 Jan 2027: Shift and a drag, or Cmd and a drag, turn what stands in space about the line of sight, as they turn the Pattern: the closed figure, one that Unfold has part of the way open, under the scissors, and the patch of Zip it up; it comes to rest upright, and the address has it', async () => {
+  const err0 = errors.length, DEG = Math.PI / 180, popped = [];
+  for (const [what, hash, key, hand, due] of [
+    ['his own view of it', 'k=oo&print=quotient&eye=0.059_0.563_1_1.012&put=-0.041_0.012&sv=double', 'Shift', 75, 75], ['the double torus, part of the way open', 'k=oo&print=quotient&unf=0.45', 'Meta', 91.3, 90], ['a plate, nearly flat', 'k=*632&print=quotient&unf=0.3', 'Shift', -130, -130],
+    ['a mug', 'k=o&sv=coffee_mug&eye=-0.32_0.2_0.75', 'Meta', -91.3, -90], ['a ball under Plain', 'k=23i&coat=plane', 'Shift', 181.3, 180], ['a pillow under the scissors', 'k=3333&print=quotient&dec=1', 'Meta', 91.3, 90], ['the patch of Zip it up', 'k=2223&print=quotient&zip=1', 'Shift', 91.3, 90],
+  ]) {
+    const { ctx, page: P } = await openBare(contextOf(pickDevices('laptop')[0]), `${hash}&tab=surface&marks=0`), zip = /zip=/.test(hash);
+    await rest(P); if (zip) await P.waitForFunction(() => { const z = window.orbiflow.zip.state(); return z.open && z.drawn && !z.busy && !document.getElementById('zip-stage').style.opacity; }, null, { timeout: 30000 }); await waitFrames(P, 10);
+    const { mid, r } = await P.evaluate((zip) => { const { stage } = window.orbiflow, b = document.getElementById(zip ? 'zipc' : 'c3').getBoundingClientRect(), cam = stage.camera(), { x, y } = zip ? { x: (b.height * cam.openAspect) / 2, y: b.height / 2 } : stage.project(cam.target); return { mid: [b.left + x, b.top + y], r: Math.round(0.4 * b.height) }; }, zip);
+    const words = () => P.evaluate(() => { const q = new URLSearchParams(location.hash.slice(1)); return { eye: (q.get('eye') || '').split('_').map(Number), patch: q.get('patch'), sel: window.orbiflow.state().sel.length, unf: q.get('unf') }; }), at = (deg) => [mid[0] + 0.8 * r * Math.cos(deg * DEG), mid[1] - 0.8 * r * Math.sin(deg * DEG)];
+    const pops = () => P.evaluate(() => window.orbiflow.fidelity.get().events.filter((e) => !(e.dtMs > 1000)).map((e) => e.channel || e.kind)), was = await outlineOf(P, mid, r), said = await words(), had = (await pops()).length;
+    await P.keyboard.down(key); await P.mouse.move(...at(20)); await P.mouse.down(); for (let i = 1, n = 36; i <= n; i++) { await P.mouse.move(...at(20 + (hand * i) / n)); await waitFrames(P, 1); }
+    await rest(P); await waitFrames(P, 20); await P.mouse.up(); await P.keyboard.up(key); await rest(P); await waitFrames(P, 20); await P.mouse.move(mid[0], mid[1] + 1.2 * r); await P.waitForTimeout(700);
+    popped.push(...(await pops()).slice(had).map((e) => `${what}: ${e}`)); const is = await outlineOf(P, mid, r), off = beside(was, is, due * DEG), still = beside(was, is, 0), now = await words(), [, , , roll = 0, rolled = 0] = now.eye, name = `${what}, ${key === 'Meta' ? 'Cmd' : key} and a drag by ${hand}°`;
+    ok(off < 0.03 && still > 3 * off, `${name}: the picture is the one of before, turned by ${due}°`, `(${(100 * off).toFixed(1)}% of its outline beside that, and ${(100 * still).toFixed(0)}% beside the one that had not turned)`);
+    const turned = ((roll - (said.eye[3] || 0)) / DEG + 540) % 360 - 180, one = Math.abs(((turned - due + 540) % 360) - 180) < 0.1, shut = !/unf=/.test(hash) || Math.abs(((rolled / DEG - due + 540) % 360) - 180) < 0.1;
+    ok((zip ? !!now.patch && !said.patch : one && shut) && now.sel === said.sel, `${name}: the address has that, and nothing is chosen`, JSON.stringify(now));
+    // (the key that puts the eye home puts it back)
+    await P.keyboard.press('0'); await rest(P); await P.waitForTimeout(900); const home = await words();
+    ok(zip ? !home.patch : !home.eye[0], `${name}: the key 0 brings it home`, JSON.stringify(home));
+    await ctx.close();
+  }
+  ok(!popped.length, 'and nothing pops, by the page\'s own meter', popped.join('; '));
+  ok(errors.length === err0, 'and nothing is thrown', errors.slice(err0).join('; ').slice(0, 300));
+}, 12);

@@ -64,7 +64,7 @@ export const squareOf = (box) => { const m = 0.96 * Math.min(box.width, box.heig
 /**
  * A figure in the Surface, on a page whose clock the section turns (helpers/stepped.mjs), moved evenly for some frames.
  *   how    'drag', so many css px a frame at the figure's silhouette; 'scroll', by two fingers (as fast); 'run', thrown at that speed, and the hand gone; 'zoom', by the wheel with a key; 'twist', two fingers that turn on a trackpad;
- *          'alt', taken along in its pane by a drag with Alt
+ *          'alt', taken along in its pane by a drag with Alt; 'round', turned in its picture by one with Shift
  * -> what offTheLight asks of it, and info: what the shutter said of the last picture;   home() puts the figure back where it stood
  */
 export async function movedSurface(page, how, px) {
@@ -79,6 +79,9 @@ export async function movedSurface(page, how, px) {
       const key = (type) => document.body.dispatchEvent(new KeyboardEvent(type, { key: 'Alt', altKey: type === 'keydown', bubbles: true }));
       key('keydown'); await D.frame(() => h.say('pointerdown', { altKey: true })); h.x -= 5 * by; h.y -= 4 * by; await D.frame(() => h.say('pointermove', { altKey: true })); await D.frames(12); key('keyup');
       for (let i = 0; i < 9; i++) await frame(go);
+    } else if (how === 'round') {
+      const c = S.camera(), { x, y } = S.project(c.target), r = 0.4 * box.height, one = px / (S.figurePx() / dense); let a = 0.4; const at = () => { h.x = box.left + x + r * Math.cos(a); h.y = box.top + y - r * Math.sin(a); };
+      at(); await D.frame(() => h.say('pointerdown', { shiftKey: true })); for (let i = 0; i < 16; i++) await frame(() => { a += one; at(); h.say('pointermove', { shiftKey: true }); });
     } else if (how === 'twist') {
       let turned = 0; const more = () => ({ rotation: (turned += (180 / Math.PI) * px / (S.figurePx() / dense)) });
       await D.frame(() => h.say('gesturestart')); for (let i = 0; i < 16; i++) await frame(() => h.say('gesturechange', more()));
@@ -98,20 +101,20 @@ export async function movedSurface(page, how, px) {
   };
 }
 
-/** A patch in Zip it up that a hand turns, `px` css px a frame at its fastest point: as movedSurface. (The sharp ones are the hand's own way back, with the page's shutter off) */
-export async function movedPatch(page, px) {
+/** A patch in Zip it up that a hand turns, or two fingers that twist on a trackpad (how: 'drag', 'twist'), `px` css px a frame at its fastest point: as movedSurface. (The sharp ones are the hand's own way back, with the page's shutter off) */
+export async function movedPatch(page, px, how = 'drag') {
   await page.evaluate(handOver);
-  const m = await page.evaluate(async (px) => {
-    const f = window.orbiflow, D = window.__step, h = window.__hand(document.getElementById('zipc'), 82), { box } = h, blur = () => f.zip.state().blur;
-    const go = (d) => D.frame(() => { h.x += 0.8 * d; h.y += 0.6 * d; h.say('pointermove'); }), said = [];
-    await D.frame(() => h.say('pointerdown')); await go(9); await D.frames(20); await go(10);
+  const m = await page.evaluate(async ([px, twist]) => {
+    const f = window.orbiflow, D = window.__step, h = window.__hand(document.getElementById('zipc'), 82), { box } = h, blur = () => f.zip.state().blur; let rotation = 0;
+    const go = (d) => D.frame(() => { if (twist) { h.say('gesturechange', { rotation: (rotation += d) }); return; } h.x += 0.8 * d; h.y += 0.6 * d; h.say('pointermove'); }), said = [];
+    await D.frame(() => h.say(twist ? 'gesturestart' : 'pointerdown')); await go(9); await D.frames(20); await go(10);
     const by = (10 * px) / blur().travel;
     await D.frames(20);
     for (let i = 0; i < 4; i++) { await go(by); const b = blur(); said.push({ step: b.travel, steps: b.steps, on: b.blurActive }); }
     window.__way = { go, hand: h.say, by, at: 0, gone: 19 + 4 * by };
     const [one, now] = said.slice(-2);
     return { box: { x: box.left, y: box.top, width: box.width, height: box.height }, step: now.step, before: one.step, steps: now.steps, on: now.on, said: said.map(({ step, steps, on }) => [Math.round(10 * step) / 10, on ? Math.round(100 * steps) / 100 : 0]) };
-  }, px);
+  }, [px, how === 'twist']);
   return {
     ...m, clip: squareOf(m.box), span: Math.min(m.box.width, m.box.height),
     back: (x) => page.evaluate(async (x) => {
@@ -120,6 +123,6 @@ export async function movedPatch(page, px) {
       await w.go((w.at - x) * w.by); w.at = x;
       return [...document.querySelectorAll('.zip-marks > *, #zip-labels > *')].filter((el) => el.style.visibility !== 'hidden' && el.style.display !== 'none').map((el) => { const r = el.getBoundingClientRect(); return [r.left - 2, r.top - 2, r.right + 2, r.bottom + 2]; });
     }, x),
-    home: () => page.evaluate(async () => { const w = window.__way; await w.go(w.at * w.by - w.gone); window.orbiflow.motion.set({ shutter: 2 }); w.hand('pointercancel'); await window.__step.frames(20); }),
+    home: () => page.evaluate(async () => { const w = window.__way; await w.go(w.at * w.by - w.gone); window.orbiflow.motion.set({ shutter: 2 }); w.hand('pointercancel'); w.hand('gestureend'); await window.__step.frames(20); }),
   };
 }

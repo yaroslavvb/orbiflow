@@ -196,6 +196,18 @@ test('a figure that is turned there and goes on its way: as it comes to lie flat
   }
 });
 
+test('while Unfold goes on by itself under the hand, from nearly shut to flat and back, the figure leaps nowhere, and it lies flat as it would', () => {
+  for (const sig of ['oo', '*632', '332', 'o']) {
+    const S = opening(sig, 0.95), plain = opening(sig, 0.95), { mid } = seen(S), more = { pointerType: 'mouse', shiftKey: true }; let a = 0.3, leap = 0, was = seen(S), stood = seen(plain); S.say('pointerdown', 1, round(mid, a, 240), more); S.frame();
+    /** The next picture: the hand 2.4 degrees on, and the slider at t. How far has the figure gone beside one that no hand turns? */
+    const on = (t) => { a += 2.4 * DEG; S.say('pointermove', 1, round(mid, a, 240), more); S.goes(t); plain.goes(t); const now = seen(S), stands = seen(plain); if (t > 0) leap = Math.max(leap, Math.abs(wrapTurn(turnOf(was, now).by - turnOf(stood, stands).by))); was = now; stood = stands; };
+    for (let i = 89; i >= 0; i--) on((0.95 * i) / 90); assert.ok(Math.abs(turnOf(seen(plain), seen(S)).by) < 1e-6, `${sig}: flat it lies ${deg(turnOf(seen(plain), seen(S)).by)} degrees beside that`);
+    for (let i = 0; i < 20; i++) S.frame(); S.goes(0.001); plain.goes(0.001); was = seen(S); stood = seen(plain); for (let i = 1; i <= 90; i++) on((0.95 * i) / 90);
+    // (near the flat tile what the hand has given it goes, and the hand goes on: the two together)
+    assert.ok(leap < 4.5 * DEG, `${sig}: ${deg(leap)} degrees in one picture`);
+  }
+});
+
 test('a stroke that begins on one side of the flat tile and ends on the other leaps nowhere: the Pattern\'s hand has it while that lies flat, and the figure\'s as it stands', () => {
   for (const sig of ['oo', '3333', '*632']) {
     const S = opening(sig, 0.3, { picks: true }), { stage, disc: { turnHand } } = S.parts, { mid } = seen(S), more = { pointerType: 'mouse', shiftKey: true }; let a = 0.3, was = seen(S), leap = 0;

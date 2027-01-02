@@ -8,27 +8,27 @@ import { handOver, movedPatch, movedSurface, offTheLight } from '../helpers/ligh
 // finding new cases?" The Pattern's shutters go by one rule (src/exposure.js): a step, with a soft end where the picture goes fast, and no
 // further back than it came. The Surface's was open for two even steps at any speed, that of Zip it up and of Unfold's sheet of paper for one, with
 // up to six css px between its copies, and the picture at the lift of a flick there stood, sharp. The class is every motion of what is shown in
-// space: closed, half open and in Zip it up; under a hand, by two fingers, run on from a hand, and brought nearer; slow and fast. Each is set
+// space: closed, half open and in Zip it up; under a hand, by two fingers, run on from a hand, turned in its picture, and brought nearer; slow and fast. Each is set
 // beside the light of sixteen sharp pages along the same way, most of them at the phone's size, which are soon read.
 section('his note of Sat 26 Dec 2026, 13:41 (the shape view "I don\'t get motion blur … why do I keep finding new cases?"): what turns in space is exposed by the page\'s one rule, whatever moves it', async () => {
   const far = [], long = [], said = [], torn = [];
   for (const [name, device, hash, moves] of [
-    ['3333', 'pixel-10', 'k=3333&print=pebbles', [['drag', 4], ['drag', 36], ['scroll', 12], ['run', 12], ['zoom', 4]]],
+    ['3333', 'pixel-10', 'k=3333&print=pebbles', [['drag', 4], ['drag', 36], ['scroll', 12], ['run', 12], ['zoom', 4], ['round', 14]]],
     ['3333 on the laptop', 'laptop', 'k=3333&print=pebbles', [['scroll', 24]]],
     ['∗×', 'pixel-10', 'k=*x&print=quotient&theme=light', [['drag', 12]]],
     ['o2 in one colour', 'pixel-10', 'k=o2&coat=plane', [['scroll', 5]]],
-    ['o3× half open', 'pixel-10', 'k=o3x&print=quotient&unf=0.25', [['drag', 20]]],
+    ['o3× half open', 'pixel-10', 'k=o3x&print=quotient&unf=0.25', [['drag', 20], ['round', 16]]],
     // (with the scissors on: the rims, the beads and what is seen through the gap go with the rest. Slowly: the number of a cut goes round it as the eye does, and in a quick turn it stands beside its place on every surface)
     ['o cut at its waist', 'pixel-10', 'k=o&e=1.41421_0.2&print=quotient&dec=1', [['drag', 6]]],
     // (nearly open it faces the eye, and a turn hardly moves it: it was drawn as one that goes as far as if it were shut, small and soft)
     ['ooo nearly open', 'pixel-10', 'k=ooo&print=pebbles&unf=0.4', [['drag', 60]]],
     // (a sheet has an edge, and by the normals alone nobody said which way the tips of it had gone: they stood in the smear as sharp shards, Sun 27 Dec 2026)
     ['fff half open', 'pixel-10', 'k=fff&print=pebbles&unf=0.3', [['twist', 30], ['alt', 30]]],
-    ['532 in Zip it up', 'pixel-10', 'k=532&print=pebbles&zip=99', [['drag', 4], ['drag', 30]]],
+    ['532 in Zip it up', 'pixel-10', 'k=532&print=pebbles&zip=99', [['drag', 4], ['drag', 30], ['twist', 16]]],
   ]) {
     const { ctx, page: P } = await stepped(`${hash}&tab=surface`, device);
     for (const [how, px] of moves) {
-      const m = /zip=/.test(hash) ? await movedPatch(P, px) : await movedSurface(P, how, px), r = await offTheLight(P, { ...m, N: 16 });
+      const m = /zip=/.test(hash) ? await movedPatch(P, px, how) : await movedSurface(P, how, px), r = await offTheLight(P, { ...m, N: 16 });
       await m.home();
       const is = `${name}, ${how} ${px}`, rule = exposureSteps(m.step, 2, m.before, m.span);
       said.push(`${is}: ${r.off} (sharp ${r.sharp}) at ${m.step.toFixed(0)} px`);
