@@ -4,13 +4,13 @@
 
 import { stampOf } from '../../release.js';
 import { createTaps } from '../../two-taps.js';
-import { PINCH_SLACK, placeOfPinch } from '../../figure-hold.js';
+import { createPair } from '../../figure-hold.js';
 import { DEG, ZL_MIN, ZL_MAX, SPIN_TAU } from './render3d-camera.js';
 
 const ARIA_LABEL = 'Fold in 3D. Drag or arrow keys to turn; scroll, pinch, double-tap, + or − to zoom; 0 or Home to reset.';
 
 /** The canvas of one pane (createRenderer's record) made ready for a hand, and listened to. */
-export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, gripBetween, hold, resetView, schedule, invalidate }) {
+export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarget, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, resetView, schedule, invalidate }) {
   const { canvas, labelLayer, cam, expo, input } = pane, taps = createTaps();
 
   function sensitivity() {
@@ -38,15 +38,10 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
   }
   function pinchState() {
     const it = input.pointers.values(), a = it.next().value, b = it.next().value;
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), ang: Math.atan2(b.y - a.y, b.x - a.x), t: performance.now(), vel: 0 };
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), ang: Math.atan2(b.y - a.y, b.x - a.x), t: performance.now(), vel: 0 };
   }
-  /** Two fingers zoom the picture: they hold what was between them as they came down, and once they are known to pinch it goes with them. (Two that slide together move nothing) */
-  function holdBetween(now, prev) {
-    const { first } = input, tells = Math.abs(Math.log(now.apart / first.apart)) > PINCH_SLACK;
-    if (first.goes) hold.goes(now.x - prev.x, now.y - prev.y);
-    else if (tells) { first.goes = true; gripBetween(placeOfPinch(first, now), now); }
-    else if (!first.held) { first.held = true; gripAt(first.x, first.y); }
-  }
+  /** Two fingers zoom the picture: they hold what was between them as they came down, and once they are known to pinch it goes with them. (Two that slide together move nothing)   id: the one that has moved */
+  function holdBetween(now, prev, id) { if (input.hands.goes()) hold.goes(now.x - prev.x, now.y - prev.y); else input.hands.moves(id, now); }
   function zoomBy(dl, now) {               // add dl to the log zoom target; elastic beyond the limits
     cam.wheelAt = now; cam.glide = null;
     if (pane.still) {                      // reduced motion: the zoom is set at once, and stops at its limits
@@ -63,7 +58,8 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     const p = input.pinch;
     input.pinching = false; input.pinch = null;
     if (!p) return;
-    const v = !pane.still && now - p.t < 80 ? Math.max(-3, Math.min(3, p.vel)) : 0;
+    // (none after two that have only slid: a browser tells of one after the other, and that they part between the two and close again was taken for their speed. An even slide made the patch 17 % larger as they lifted, until Thu 31 Dec 2026)
+    const v = !pane.still && input.hands.goes() && now - p.t < 80 ? Math.max(-3, Math.min(3, p.vel)) : 0;
     cam.zlVel = v; cam.zlRaw += 0.05 * v;
     cam.wheelAt = now - 200;               // release the elastic limit at once
     hold.lifts();
@@ -74,7 +70,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     // No preventDefault here: the browser's own mousedown default gives the canvas keyboard focus without
     // drawing a focus ring (a scripted focus() would draw one). Scrolling is already off through touch-action.
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
-    input.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    input.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
     const now = performance.now();
     if (input.pointers.size === 1) {
       stopMotion();
@@ -83,8 +79,8 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       canvas.style.cursor = 'grabbing';
     } else {
       input.tap = null; taps.forget(); input.hist.length = 0;
-      input.pinching = true; input.pinch = pinchState(); input.first = { ...input.pinch };
-      looksAt(input.first.x, input.first.y);
+      input.pinching = true; input.pinch = pinchState(); input.hands = createPair(input.pinch, { holds: gripAt, comes: comesBy, letsGo: () => hold.drop() });
+      looksAt(input.pinch.x, input.pinch.y);
     }
   }
   function onPointerMove(e) {
@@ -104,13 +100,13 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       }
     } else if (input.pointers.size === 2 && input.pinch) {
       const prev = input.pinch, cur = pinchState();
-      const dl = Math.log(cur.apart / prev.apart);
+      const dl = Math.log(cur.d / prev.d);
       let da = cur.ang - prev.ang;
       if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
       const dt = Math.max(1, cur.t - prev.t) / 1000;
       cur.vel = 0.6 * prev.vel + 0.4 * (dl / dt);
       input.pinch = cur;
-      holdBetween(cur, prev);
+      holdBetween(cur, prev, e.pointerId);
       zoomBy(dl, now);
       if (da) { rotateBy(0, 0, -da); pushHist(now, 0, 0, -da); }   // twist turns the picture about the line of sight
       zoomIs(zoomTarget()); cam.zlVel = 0; touchCamera();
@@ -123,7 +119,7 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
     try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     const now = performance.now();
     if (input.pointers.size === 1) {            // one finger of a pinch lifted: the other goes on turning
-      endPinch(now);
+      endPinch(now); input.pairLeft = now;
       input.hist.length = 0;
       pane.lastAdvance = now; schedule();
     } else if (input.pointers.size === 0) {
@@ -141,12 +137,14 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
       pane.lastAdvance = performance.now(); schedule();
     }
   }
+  /** A trackpad or a wheel zooms it about its cursor; or about its middle while a finger, or a button, is down and turns it, and where the cursor is beside the picture (isBeside: page-ui-input.js). */
+  function handZooms(e) { if (input.pointers.size || e.isBeside) hold.drop(); else gripAt(e.clientX, e.clientY); }
   function onWheel(e) {
     e.preventDefault();
     let d = e.deltaY;
     if (e.deltaMode === 1) d *= 30; else if (e.deltaMode === 2) d *= 300;
     d = Math.max(-240, Math.min(240, d));
-    if (d) gripAt(e.clientX, e.clientY);
+    if (d) handZooms(e);
     zoomBy(-d * (e.ctrlKey ? 0.011 : 0.0016), performance.now());   // ctrl+wheel = trackpad pinch in Chrome / Firefox
   }
   function onKeyDown(e) {
@@ -174,10 +172,11 @@ export function installHand(pane, { touchCamera, stopMotion, rotateBy, zoomTarge
   function onGestureStart(e) { e.preventDefault(); input.gesture = { scale: 1, rot: 0 }; stopMotion(); }
   function onGestureChange(e) {
     e.preventDefault();
-    if (input.pointers.size >= 2) return;        // touch pinch is already handled through pointer events
+    // (a pinch on the glass is heard by its pointers, and a finger that turns the patch while another one rests on a key is no pinch: gl3.js)
+    if (input.pointers.size >= 2 || [...input.pointers.values()].some((p) => p.touch)) return;
     const g = input.gesture || (input.gesture = { scale: 1, rot: 0 });
     const now = performance.now();
-    if (e.scale > 0 && e.scale !== 1) { gripAt(e.clientX, e.clientY); zoomBy(Math.log(e.scale / g.scale), now); g.scale = e.scale; }
+    if (e.scale > 0 && e.scale !== 1) { handZooms(e); zoomBy(Math.log(e.scale / g.scale), now); g.scale = e.scale; }
     if (Number.isFinite(e.rotation) && e.rotation !== 0) { rotateBy(0, 0, -(e.rotation - g.rot) * DEG); g.rot = e.rotation; invalidate(); }
   }
   function onGestureEnd(e) { e.preventDefault(); input.gesture = null; cam.wheelAt = performance.now() - 200; schedule(); }

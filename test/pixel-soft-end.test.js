@@ -143,12 +143,12 @@ test('it begins and is whole by what one sees: a picture that is zoomed into by 
 
 // ---- the step before
 
-/** Pictures by the px that the plane goes in each, and the ms after the one before: how many steps long the exposure of each is. `null`: a picture that stands. */
-const steps = (list, { hold = 0 } = {}) => over({ W: 1376, H: 864 }, waves, (p) => {
+/** Pictures by the px that the plane goes in each, and the ms after the one before: how many steps long the exposure of each is. `null`: a picture that stands; `hold`: so many under a hand that rests after them, and `then`: more pictures. */
+const steps = (list, { hold = 0, then = [] } = {}) => over({ W: 1376, H: 864 }, waves, (p) => {
   let x = 0, before = null; const view = { chart: 'plane', cx: 688, cy: 432, Rpx: 400, scaleE: 100 }, domain = { kind: 'E', walls: [], inv: [1, 0, 0, 1], e1: [1, 0], e2: [0, 1] }, pose = (s) => ({ kind: 'E', Vi: [1, 0, -s / 100, 0, 1, 0] }), draw = (shut) => +(p.draw({ domain, view, picToDom: pose(x), shut }).blurSteps ?? 1).toFixed(3);
-  const out = list.map((px) => { const [step, ms = 0] = [px].flat(); p.wait(ms); if (step === null) return draw(null); before = pose(x); x += step; return draw({ open: 2, exposed: 1, taps: 8, shutter: 2, before }); });
+  const go = (px) => { const [step, ms = 0] = [px].flat(); p.wait(ms); if (step === null) return draw(null); before = pose(x); x += step; return draw({ open: 2, exposed: 1, taps: 8, shutter: 2, before }); }, out = list.map(go);
   for (let i = 0; i < hold; i++) { const part = [0.85, 0.6][i]; out.push(draw({ open: 2 * part, exposed: part, taps: 8, shutter: 2, before })); }
-  return out;
+  return [...out, ...then.map(go)];
 });
 
 test('there is none after a rest or a turn-about, little after a short step or in a late picture, and a hand that stops holds what it had', () => {
@@ -160,10 +160,17 @@ test('there is none after a rest or a turn-about, little after a short step or i
   assert.deepEqual(steps([100, 100, -40]), [1, 2, 1], 'nor one that goes back over a part of the way');
   assert.deepEqual(steps([10, 40, 40]), [1, 1.25, 2], 'as long as the step before was');
   assert.deepEqual(steps([40, 120, 40]), [1, 1.333, 2], 'a picture that came two beats late');
-  // (the exposure fades over two pictures: fluid-shutter.js, heldExposure. It is no other step)
-  assert.deepEqual(steps([40, 40, 40], { hold: 2 }).slice(3), [1.7, 1.2], 'a hand that stops');
+  // (the last step fades over two pictures more, in which the picture stands: fluid-shutter.js, heldExposure. With the soft end it was a smear of 1.7 steps and of 1.2, that reached back past the rest)
+  assert.deepEqual(steps([40, 40, 40], { hold: 2 }).slice(2), [2, 0.85, 0.6], 'a hand that stops');
+  assert.deepEqual(steps([40, 40, 40], { hold: 1, then: [40, 40] }).slice(3), [0.85, 1, 2], 'and one that rests for a picture and goes on');
   assert.deepEqual(steps([40, 40, 40]).length, 3);
 });
+
+test('the same picture drawn again is as it was, and the one after it too: a snapshot asks for that', () => over({ W: 900, H: 640 }, waves, (p) => {
+  const motion = flatMotion('plane', { slide: [0.44, 0] }), told = (n) => ({ domain: motion.domain, view: motion.view(n), picToDom: motion.pose(n), shut: { open: 2, exposed: 1, taps: 8, shutter: 2, before: motion.before(n) } });
+  for (const n of [1, 2, 3]) p.draw(told(n)); const has = p.light(300, 200); p.print.redraw();
+  assert.equal(p.light(300, 200), has); near(p.print.stats().blurSteps, 2, 0.02, 'drawn again'); near(p.draw(told(4)).blurSteps, 2, 0.02, 'the one after it');
+}));
 
 test('after a picture under an open shutter in which nothing went there is none either, in any chart', () => {
   for (const [what, motion] of everyChart(44)) over(motion, waves, (p) => {
@@ -175,7 +182,7 @@ test('after a picture under an open shutter in which nothing went there is none 
 });
 
 test('nor is there one along a step on another kind of surface, where one is put in the place of another in the midst of a motion', () => {
-  const kinds = [hypMotion('disc', { k: 0, br: 40 / D / 2, bi: 0 }), flatMotion('riemann', { ball: [0, 40 / D, 0] }), ballMotion('peirce', { ball: [0, 40 / D, 0] })];
+  const kinds = [hypMotion('disc', { k: 0, br: 40 / D / 2, bi: 0 }), flatMotion('riemann', { ball: [0, 40 / D, 0] }), flatMotion('plane', { slide: [0.4, 0] }), ballMotion('peirce', { ball: [0, 40 / D, 0] })];
   for (const was of kinds) for (const now of kinds) if (was !== now) over({ W: 900, H: 640 }, waves, (p) => { near(takeSteps(p, was, { many: 2 }).blurSteps, 2, 0.02, was.chart); assert.equal(takeSteps(p, now, { many: 1 }).blurSteps, 1, `${now.chart} after ${was.chart}`); near(takeSteps(p, now, { from: 2, many: 1 }).blurSteps, 2, 0.02, now.chart); });
 });
 
@@ -229,7 +236,7 @@ test('an even hand has an even smear, however it curves: in the middle, beside i
 });
 
 test('where the step before was the faster one the end goes back at that one\'s pace, half as fast again as this step at the most, with no gap in it', () => {
-  const W = 1376, H = 864, line = (x) => (Math.abs(x - 688) < 3 ? 0.8 : 0.02);
+  const W = 1376, H = 864, line = (x) => (Math.abs(x - 688) < 0.5 ? 0.8 : 0.02);
   // (a hand that brakes: how far behind the line its light reaches, and how even that lies)
   for (const [was, now, far] of [[50, 40, 40 + 50], [80, 40, 40 + 60], [40, 40, 80]]) over({ W, H }, line, (p) => {
     const at = [0, was, 2 * was, 2 * was + now], view = { chart: 'plane', cx: 688, cy: 432, Rpx: 400, scaleE: 100 }, domain = { kind: 'E', walls: [], inv: [1, 0, 0, 1], e1: [1, 0], e2: [0, 1] }, pose = (x) => ({ kind: 'E', Vi: [1, 0, -x / 100, 0, 1, 0] });
@@ -266,6 +273,14 @@ test('a zoom has the soft end by its own law about the place under the hand; one
   const went = (x, y, u) => { const g = Math.exp(0.06 * u); return [at[0] + (x - at[0]) * g, at[1] + (y - at[1]) * g]; }, got = offItsMean(p, hypMotion('disc', { k: 0, br: 0, bi: 0 }), 0, { blurSteps: 2, shutN1: 9, shutN2: 10 }, waves, went);
   assert.ok(got.seen > 5 && got.goes > 14 && got.most < 0.01, `${(100 * got.most).toFixed(1)} % of white off the mean, of ${got.seen} places`);
 }));
+
+test('a zoom about a place aside is told as one about the chart\'s middle, with the slide beside it that brings the place back: it stands at every moment of the exposure, and not at the ends of the steps alone', () => {
+  const size = { W: 900, H: 640 }, hand = [640, 180], grown = 0.12, back = 1 - Math.exp(grown), slide = [(back * (hand[0] - 450)) / 100, (-back * (hand[1] - 320)) / 100], motion = flatMotion('plane', { slide }, size);
+  over(size, waves, (p) => {
+    const said = takeSteps(p, motion, { zoom: () => ({ zoomLogDelta: grown, zoomPx: 60, zoomOffsetX: 0, zoomOffsetY: 0 }) }), went = (x, y, u) => { const f = Math.exp(grown * u); return [hand[0] + f * (x - hand[0]), hand[1] + f * (y - hand[1])]; }, got = offItsMean(p, motion, 0, said, waves, went);
+    near(said.blurSteps, 2, 0.02, 'it has the soft end'); near(p.light(...hand), waves(...hand), 2e-3, 'the place under the hand stands'); assert.ok(got.seen > 5 && got.goes > 30 && got.most < 0.02, `${(100 * got.most).toFixed(1)} % of white off the mean, of ${got.seen} places`);
+  });
+});
 
 test('two fingers that slide zoom a little too, in and out by turns, and a hand that takes the whole picture along is told as a zoom by a hair: both keep their soft end', () => over({ W: 900, H: 640 }, waves, (p) => {
   const trembling = takeSteps(p, flatMotion('plane', { slide: [0.4, 0.1] }), { many: 6, zoom: (n) => ({ zoomLogDelta: n % 2 ? 1.5e-3 : -1.2e-3, zoomPx: 0.9, zoomOffsetX: 20 * n, zoomOffsetY: -90 }) });

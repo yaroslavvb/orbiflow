@@ -341,11 +341,40 @@ export function createFrameLoop(initialOpts = {}) {
   }
   const notOverdue = (k) => { clearTimeout(overdue.get(k)); overdue.delete(k); };
 
+  /**
+   * As later(), for what one sees change again and again while pictures move (the line at the top): it is done with the next picture, in the same task as the last of it, and goes over to the screen with it. later() has its turn in the beat without a picture, and there
+   * such a change is a frame of its own to the browser, in which nothing is new but that, and it goes to macOS as one (Chrome's own trace on the mini: 17 paintings of 17). On his laptop, on a panel of 120 Hz, macOS then kept the next picture back for a refresh. The line told
+   * of that loss, in red, was painted anew for the count, for the rate, for the color and once more as they went back, and so it went on by itself: from 01:28 to 01:39 on Fri 1 Jan 2027 some 1,270 pictures came a refresh late. Of those whose times were kept one by one nearly all stand nine or ten
+   * pictures apart or a multiple of that, which is how often the line was painted. (That this was what cost them is read off those times. His screen has to show it.)
+   * The picture may be drawn by another loop than this one, which then rests: the Swirls and Draw at rest have their own, and Zip it up. Each tells of its pictures by armFrameEnd.
+   */
+  const beside = new Map(), COMING_MS = 50;
+  let besideTimer = 0, toldAt = -Infinity;      // (toldAt: when a picture was last told of, whoever drew it)
+  const areComing = () => inTick || !!raf || now() - toldAt < COMING_MS;
+  function withPicture(key, fn) {
+    const k = String(key);
+    if (typeof fn !== 'function') return () => {};
+    if (!isMultiBeatPacing() || !areComing()) { notBeside(k); return later(k, fn); }
+    if (slackByKey.has(k)) cancelLater(k);      // (asked for before the clock went up)
+    beside.set(k, fn);
+    // (where no picture comes any more)
+    if (!besideTimer) besideTimer = setTimeout(layBeside, 250);
+    return () => cancelLater(k);
+  }
+  const letBeside = () => { clearTimeout(besideTimer); besideTimer = 0; };
+  function notBeside(k) { const waited = beside.delete(k); if (waited && !beside.size) letBeside(); return waited; }
+  function layBeside() {
+    if (!beside.size) return;
+    const all = [...beside.values()];
+    beside.clear(); letBeside();
+    for (const fn of all) { try { fn(0); } catch (err) { reportErr(err); } }
+  }
+
   function cancelLater(key) {
     const k = String(key);
     notOverdue(k);
-    const existing = slackByKey.get(k);
-    if (!existing) return false;
+    const waited = notBeside(k), existing = slackByKey.get(k);
+    if (!existing) return waited;
     slackByKey.delete(k);
     const idx = slackQueue.indexOf(existing);
     if (idx >= 0) slackQueue.splice(idx, 1);
@@ -356,9 +385,11 @@ export function createFrameLoop(initialOpts = {}) {
     return true;
   }
 
-  /** Arm the end-of-frame clock for frame `serial` and flush any slack waiting for the next frame. */
+  /** A picture is told of, as the last of its drawing: arm the end-of-frame clock for frame `serial`, do what goes over with it, and flush any slack waiting for the next frame. */
   function armFrameEnd(serial) {
     ensureFrameEnd().arm(serial);
+    toldAt = now();
+    if (!inTick) layBeside();      // (this loop's own pictures: at the end of tick)
     if (slackWaitingNextFrame && slackQueue.length > 0 && !isMultiBeatPacing()) {
       scheduleSlack();
     }
@@ -478,6 +509,7 @@ export function createFrameLoop(initialOpts = {}) {
     if (ctx.keepGoing || requested) {
       scheduleNextTick('continue');
     } else if (plan.resetCadence !== false) restPacer();
+    layBeside();      // (once it is known whether another picture follows: the line has the last count at the end of a motion)
 
     // If we turned away two spare slots, make progress on a pending rebuild
     // after the draw. Never force work onto continuous drawing with no
@@ -603,6 +635,7 @@ export function createFrameLoop(initialOpts = {}) {
 
   /** Release timers, pending frame, visibility listener, and MessageChannel (important in Node tests). */
   function close() {
+    beside.clear(); letBeside(); toldAt = -Infinity;
     paused = false;
     pausedWithPending = false;
     if (raf) { canFrame(raf); raf = 0; }
@@ -635,6 +668,7 @@ export function createFrameLoop(initialOpts = {}) {
     later,
     soon,
     afterPicture,
+    withPicture,
     cancelLater,
     armFrameEnd,
     setPacer,
@@ -669,6 +703,7 @@ export const request = (reason) => loop.request(reason);
 export const later = (keyOrFn, fnOrBudget, maybeBudget) => loop.later(keyOrFn, fnOrBudget, maybeBudget);
 export const afterPicture = (key, fn, budgetMs) => loop.afterPicture(key, fn, budgetMs);
 export const soon = (key, fn, withinMs, budgetMs, ownMs) => loop.soon(key, fn, withinMs, budgetMs, ownMs);
+export const withPicture = (key, fn) => loop.withPicture(key, fn);
 export const cancelLater = (key) => loop.cancelLater(key);
 /**
  * Whether the browser's frame of time `t` is a picture's turn, by the page's one pacer: for all that draws beside the

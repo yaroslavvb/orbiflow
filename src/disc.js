@@ -62,7 +62,7 @@ import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
 import { holeOfRing, isRingChart, ringHeld, ringKeptIn, ringRest, ringTurn, setRingRound } from './ring-chart.js';
 import { goesByLine } from './radial-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
-import { isHalfPlane } from './plan-pattern.js';
+import { isFill, isHalfPlane } from './plan-pattern.js';
 import { cusped, funnelled } from './tree.js';
 
 const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
@@ -233,7 +233,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (o.kind === 'S' || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, on: o.kind }); return; }
     const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
     const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !f.isRadial)
-      && (isProjected || (!alone && !(o.weave && o.weave.length) && o.print !== 'quotient' && o.print !== 'pants'));
+      && (isProjected || (!alone && !(o.weave && o.weave.length) && !isFill(o.print)));
     // (Once the folding painter is there its picture comes without its scene. What the strands' draws the same print with, from the zoom on at which the two change places, is told by the surface then: its funnels, its cusps, its marks. As nobody told of
     // it, the 2D canvas had the first such zoom of a visit for some pictures, on the joined tree of Mon 28 Dec 2026: 33 % of white in a cell of 23f's Pebbles)
     const folded = folds && !isProjected && P.get('folding').caps(), st = folded && !flat ? o.model?.st : null, hasMarks = folded && !f.marksOff, or = (list, is) => (list?.length || !is ? list : SOMETHING);
@@ -1851,6 +1851,9 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       f.funnels = funnels;
       usedGL = P.get('mesh').draw(o, f);
     }
+    // (it was to be folded, and chain-gl, by whose programs the folding painter lays its cell, has some of them to make for it yet: what a picture needs is told as it is drawn, tellChain. So that one has it in a moment, and the 2D canvas's stays as that one will have it,
+    //  also in the second go, with the scene, which is handed these options again: page-draw2-plane.js, paintWithScene. Until Thu 31 Dec 2026 a picture with bands of 11 px came between the two, where the marks are shown)
+    if (!usedGL && o.kind === 'H' && o.useDomainGL && !aside && !apart && painterComes()) o.folds = 'stands';
     const glInfo = usedGL ? (drew.domainInfo || (chainGL && chainGL.blurInfo ? chainGL.blurInfo() : null)) : null;
     const glDrewCones = !!(glInfo && glInfo.drewCones);
     const glDrewLines = !!(glInfo && (glInfo.drewLines || glInfo.drewOverlay));
@@ -2052,6 +2055,8 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
       dark, ground, ink, edge, isFluid, over, marksOff, lod, fastLod,
       sc, n, byF, collarByF: usedGL ? null : copiesByTile(o, sc), selC, selK, RIB,
       bands: !usedGL && o.folds ? foldedBands({ o, G, Rpx, zoom: D.zoom, dpr }) : null,
+      // (a wallpaper's zoom is a magnifying glass, for the group's marks and its mirrors too: chain-gl-layers.js, pen. Until Thu 31 Dec 2026 this canvas had them as large at every zoom, and at twice the size all of them doubled as the card's first picture came)
+      pen: !usedGL && !over && !isFluid && o.kind === 'E' && D.euclidSubtype === 'wallpaper' ? D.zoom : 1,
       conesShown, linesShown, segsShown, glidesShown, idealShown,
       funnels, showRungs,
       usedGL, isDomainGL: drew.renderPath === 'domain-gl', glWeave, glCommas, glDrewCones, glDrewLines, glDrewSegs, hasRingOrder,

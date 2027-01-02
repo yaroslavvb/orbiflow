@@ -47,7 +47,6 @@ export function visibleDisc(G, W, H) {
 export const HYP_CHILD_FEATHER = 0.085;
 const HYP_RIM_FEATHER = 0.04;
 export const HYP_WIN_OPAQUE = 0.88; // 1 - 2*(0.004 + 0.04) = 0.912, with 3% snap hysteresis
-const WIN_WHOLE = 0.912;
 /** How high on the hyperboloid the middle of a picture stands, over the middle of its disc, from where on its window lies on the rim's half-plane. */
 const RIM_FROM = 1.85;
 /**
@@ -193,19 +192,26 @@ function discWindow(g, W, H) {
   const win = { C: hypInv(Cinv), Cinv, wantHalfR, vCenter: 1 };
   if (!(g.zoom >= 1.25 && extX > 0 && extY > 0)) return win;
   const across = (ext) => Math.min(cap, Math.max(0.015, ext / HYP_WIN_OPAQUE));
-  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, whole: (sideOf) => wholeSide(g, crop, Cinv, discPxScale, sideOf) });
+  return Object.assign(win, { winMode: 0, winCenter: [0, 0], winHalf: [across(extX), across(extY)], feather: HYP_RIM_FEATHER, leaves: true });
 }
 
-/** What such a window tells of the pane's ends (`whole`, below) where its reach is cut to the pane's middle: the halves that it was planned with have all of the pane. */
-export const wholeBy = ([x, y]) => (sideOf) => sideOf((x * HYP_WIN_OPAQUE) / WIN_WHOLE, (y * HYP_WIN_OPAQUE) / WIN_WHOLE);
-/** How wide such a window would have to be to have all of the picture in the part of it that is whole, to the picture's ends, which its own halves leave out (fluid-zoom-core.js, createSide): `sideOf` of the halves by which it has a place. */
-function wholeSide(g, crop, Cinv, discPxScale, sideOf) {
+/**
+ * The side of a texel by which a window keeps what it has of the pane but for a twentieth of it, asked where a zoom rests (fluid-zoom-core.js, createSide): for one whose plan leaves the ends of the pane out (`leaves`: over a disc that stands aside, over the half-plane, or cut to the
+ * pane's middle). `sideOf` tells that side of a window with such halves, `held` is the one that it has, and `inkAt(x, y)` how many px of the screen a texel of the piece's own ink takes there. A place of the pane counts where that ink is soft, and a quarter coarser than the window's.
+ * For all of them the middle was a tenth coarser, and as fine as a link's the window gave up to a third of the pane to ink twice as coarse, in the one picture of the rest (3333 on the iPad, and ff on the Pixel 10; Thu 31 Dec 2026).
+ */
+const SOFT = 1.65, COARSER = 1.25, FEW = 4;
+export function sideToKeep(g, W, H, { Cinv, feather = HYP_CHILD_FEATHER }, dpr, inkAt, sideOf, held) {
+  const crop = g.chartId === UHP_ID ? { left: 0, right: W, top: 0, bottom: H } : visibleDisc(g, W, H);
+  if (!crop) return 0;
+  // (it is to have a place whole, and what lies within the middle of its fading edge it has now)
+  const whole = 1 - 2 * (0.004 + feather), most = (held * (whole + feather)) / whole;
   return sideOfView((s, t) => {
-    const q = unprojectHyp(g, crop.left + s * (crop.right - crop.left), crop.top + t * (crop.bottom - crop.top));
+    const x = crop.left + s * (crop.right - crop.left), y = crop.top + t * (crop.bottom - crop.top), ink = inkAt(x, y), q = ink > SOFT && unprojectHyp(g, x, y);
     if (!q) return 0;
-    const [u, v] = hypToDisc(apply3(Cinv, q.p)), k = Math.min(1, 4 * scaleMax(g, q.p) / discPxScale) / WIN_WHOLE;
-    return sideOf(k * Math.abs(u), k * Math.abs(v));
-  });
+    const [u, v] = hypToDisc(apply3(Cinv, q.p)), side = sideOf([Math.abs(u) / whole, Math.abs(v) / whole]), own = (2 * side * scaleMax(g, q.p) * dpr) / (1 - u * u - v * v);
+    return side <= most && ink > COARSER * own ? side : 0;
+  }, FEW);
 }
 
 /** The half-plane's picture as its window is measured: the chart itself, and past 16 times, where it has a camera of its own, the same picture in that camera's frame. */
@@ -435,10 +441,11 @@ export const SPHERE_WIN_OPAQUE = 0.84;
 const WORN_WIN_MOST = 0.5, ROOM = 0.095;
 /**
  * The place of the ball that lies so far across and down from the middle of what the picture shows of it, of the two sides of that part; `at`: where the map's own middle stands in the picture, CSS px. What lies past the rim is taken on it, or near it in a pane, where the rim
- * is seen from the side. A pane shows a part of the ball's picture beside the controls, and once a hand has brought it nearer about a place (ballInPane); a closed round figure reads the whole of one (`isWorn`; torus-print.js, overSheet).
+ * is seen from the side. A pane shows a part of the ball's picture beside the controls, and where a hand has taken the whole ball along in it (place-hand.js; ballInPane); a closed round figure reads the whole of one (`isWorn`; torus-print.js, overSheet).
  *
- * (Until Thu 31 Dec 2026 a pane's window lay about the map's own middle, wherever that was. A globe on his laptop that a hand had brought to 5 times about a place a third of its radius from the middle had it over 55 % of the picture, at 8 times over 30 %, and
- * elsewhere the ball's own ink was seen, at 12 and 19 px of the screen to a texel. The page told the middle, and said 2)
+ * (Until Thu 31 Dec 2026 a pane's window lay about the map's own middle, wherever that was. Beside the controls' card a strip along the right of the pane, a tenth of the picture, had the ball's own ink, at 8 times 19 px of the screen to a texel for 3. A wheel and two fingers
+ * leave the middle where it is, for they turn the ball under themselves; but a globe on his laptop at 5 times that a hand had put aside, by 1.3 of the radius that it opens with, had the window over 55 % of the picture, at 8 times and by 2.2 over 30 %, and 12 and 19 px to a texel
+ * elsewhere. The page told the middle, and said 2)
  */
 function placesIn(g, W, H, at, isWorn) {
   const G = at ? { ...g, cx: at[0], cy: at[1] } : g, { x, y, halfX, halfY } = (!isWorn && ballInPane(G, W, H)) || { x: W / 2, y: H / 2, halfX: W / 2, halfY: H / 2 };
@@ -449,12 +456,15 @@ function placesIn(g, W, H, at, isWorn) {
 const BORDER = Object.freeze([-0.5, -0.25, 0, 0.25, 0.5].flatMap((i, k, all) => all.map((j) => [i, j])).filter((at) => at.some((v) => Math.abs(v) === 0.5)));
 const SIDES = Object.freeze(BORDER.filter((at) => at.includes(0)));
 /** How far these places of what is seen reach from its middle L, across (e1) and up (e2), whichever is more, on the stereographic picture about that. */
-const reaches = (on, places, L, e1, e2) => places.reduce((far, at) => { const p = on(...at); return Math.max(far, Math.abs(dot3(p, e1)) / (1 + dot3(p, L)), Math.abs(dot3(p, e2)) / (1 + dot3(p, L))); }, 0);
+const reaches = (on, places, L, e1, e2) => Math.max(...places.map((at) => { const p = on(...at), c = 1 + dot3(p, L); return c > 1e-9 ? Math.max(Math.abs(dot3(p, e1)), Math.abs(dot3(p, e2))) / c : Infinity; }));
 
-/** Stereographic half-extent and world-space tangent basis for a spherical chart. `at`: where the map's own middle stands in the picture, CSS px (none: in the middle); `isWorn`: a closed figure reads the picture, and all of it. */
+/**
+ * Stereographic half-extent and world-space tangent basis for a spherical chart. `at`: where the map's own middle stands in the picture, CSS px (none: in the middle); `isWorn`: a closed figure reads the picture, and all of it. `gateHalfR`: the side by which a window comes and goes (fluid-ppt.js, ballWindowGain): `wantHalfR`, and on a sheet,
+ * which a hand slides, the most that any place of it asks for, so that no slide brings a window or takes one away.
+ */
 export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peircePan = null, view = null, Gs = null, at = null, isWorn = false } = {}) {
   const g = Gs || sphereChartGeom(chart, W, H, peircePan, zoom), sheet = sheetOf(g.chartId), eps = 1e-3;
-  const inverse = screenToWorld(view), on = sheet ? (i) => sheet.toBall(-g.ox + i, -g.oy) : placesIn(g, W, H, at, isWorn);
+  const inverse = screenToWorld(view), on = sheet ? (i, j) => sheet.toBall((i * W) / g.S - g.ox, (-j * H) / g.S - g.oy) : placesIn(g, W, H, at, isWorn);
   const Lscr = on(0, 0), px = on(eps, 0), d1 = [px[0] - Lscr[0], px[1] - Lscr[1], px[2] - Lscr[2]], along = dot3(d1, Lscr);
   // (the pane's own way across, brought into the ball's face there: where the middle lies past the rim both places are the same one of it)
   const d1p = [0, 1, 2].map((k) => d1[k] - along * Lscr[k]), e1Scr = norm3(Math.hypot(...d1p) > 1e-9 ? d1p : [0, 1, 2].map((k) => (k ? 0 : 1) - Lscr[0] * Lscr[k]));
@@ -473,14 +483,15 @@ export function computeSphereChildPlan(chart, { W = 800, H = 600, zoom = 1, peir
     e1[2], e2[2], L[2],
   ];
 
-  // Use Peirce's pole/bulk conformal scale (1/sqrt(2)) for child-window framing so the child grid
-  // covers the full viewport everywhere and never jumps octaves when panning past the 4 branch corners.
-  const far = sheet ? (0.5 * Math.max(W, H)) / Math.max(10, 2 * g.S * sheet.evenScale) : reaches(on, isWorn ? BORDER : SIDES, Lscr, e1Scr, e2Scr);
+  // (`most`: as far as the picture reaches where a sheet is smallest, in the middle of the ball's two faces, by its even scale. Until Thu 31 Dec 2026 a sheet's window had that side at every place, so that it did not leap as a hand slid the sheet past a corner of Peirce's square. But at half of the places the picture shows
+  //  three quarters as much of the ball there, or less: near by they had 3.2 px of the screen to a texel for 2.4. Now it goes from place to place as the window is laid anew, a little each time: fluid-sphere-zoom-gl.js, syncWindow. By a corner it stays at half of the most: a fifth of it is all that is seen there, and
+  //  most of the ink in so small a window has come in over its side, from the ball's own cube. The picture was a fifth softer so than with the large window)
+  const seen = reaches(on, isWorn ? BORDER : SIDES, Lscr, e1Scr, e2Scr), most = sheet ? (0.5 * Math.max(W, H)) / Math.max(10, 2 * g.S * sheet.evenScale) : seen, far = Math.max(most / 2, Math.min(most, seen));
   // (whole as far as that. Until Thu 31 Dec 2026 a pane's window went only .04 past it: at two zooms of three a strip along the left and the right side of the picture was the ball's own ink, or half of it, up to a seventh of the way in)
   let wantHalfR = Math.max(far / SPHERE_WIN_OPAQUE, isWorn ? far + ROOM : 0);
   // (a figure reads its picture along both sides of a seam, and the two may lie far from one another in it: over a part of that a window ends in a line across the figure)
   const holds = !isWorn || wantHalfR <= WORN_WIN_MOST;
-  wantHalfR = Math.max(0.015, Math.min(0.92, wantHalfR));
+  const within = (half) => Math.max(0.015, Math.min(0.92, half)); wantHalfR = within(wantHalfR);
   // (originScale: px to a radian of the ball in the middle of what is seen)
-  return { B, lookDir: L, e1, e2, wantHalfR, holds, originScale: sheet ? g.S * sheet.scaleAt(Lscr) : sphereScaleAt(g, Lscr), Gs: g };
+  return { B, lookDir: L, e1, e2, wantHalfR, gateHalfR: sheet ? within(most / SPHERE_WIN_OPAQUE) : wantHalfR, holds, originScale: sheet ? g.S * sheet.scaleAt(Lscr) : sphereScaleAt(g, Lscr), Gs: g };
 }

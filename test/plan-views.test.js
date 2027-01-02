@@ -30,6 +30,11 @@ const DRAWN = {
   scrolls: 'scrolls', clocks: 'scrolls', weave: 'woven', kagome: 'woven', waves: 'waves', draw: 'strokes',
   // (with the first day of the Waves, Wed 30 Dec 2026)
   fields: 'fields',
+  // (with the first day of the Pinwheels, Fri 1 Jan 2027)
+  wheels: 'strands',
+  // (and the Checkerboard, the same day)
+  checker: 'strands',
+  triskele: 'strands',
 };
 /** The prints it does not, each with what its picture is laid out by: the reason it has no radial view yet. None since that day. */
 const NOT_DRAWN = {};

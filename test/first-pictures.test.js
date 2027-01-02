@@ -13,9 +13,11 @@ import { readFileSync } from 'node:fs';
 import { apply, dist } from '../src/hyp.js';
 import { chartGeom, project, projectInto, scalesAt, unproject } from '../src/chart.js';
 import { BAND_ID, UHP_ID } from '../src/chart-ids.js';
-import { euclidChartGeom, invertedAt, projectEuclidInto, riemannConeRadius } from '../src/euclid-chart.js';
+import { euclidChartGeom, euclidScaleAt, invertedAt, projectEuclidInto, riemannConeRadius, unprojectEuclid } from '../src/euclid-chart.js';
 import { figureOutline } from '../src/chain-gl-geom.js';
 import { figuresFor, sizesFor } from '../src/commas.js';
+import { packMarks } from '../src/domain-cell.js';
+import { flatMarksOf } from '../src/flat-marks.js';
 import { foldPoint, picToDomMatrix, buildFluidDomain } from '../src/fluid-domain.js';
 import { resolveHypTargetRpx } from '../src/domain-bake.js';
 import { foldedBands, foldsAs } from '../src/canvas-bands.js';
@@ -23,7 +25,9 @@ import { DOMAIN_H_FS } from '../src/domain-gl-shaders.js';
 import { GROUND_FS } from '../src/chain-gl-shaders.js';
 import { listEnd } from '../src/euclid-far.js';
 import { collars, rims, scene } from '../src/pattern.js';
-import { conesByFeature, collarPlaces } from '../src/paint-2d.js';
+import { DASH_LAP, dashPen, euclidLineCoord, glowInk, glowOver, markGlowInk, markMost, mirrorInk, mirrorPen, planeGlideInk, screenScaleAt } from '../src/marks.js';
+import { smoothstep } from '../src/gl-math.js';
+import { GLOW_WIDE, conesByFeature, collarPlaces } from '../src/paint-2d.js';
 import { printOf, voronoiOutlineOf } from '../src/prints.js';
 import { mirrorCorners } from '../src/scene-by-feature.js';
 import { rimsMapToCollar, startsOf } from '../src/page-scene.js';
@@ -32,7 +36,7 @@ import { WEAVE } from '../src/flat-weave.js';
 import { looseWeave } from '../src/page-weave.js';
 import * as rim from '../src/chain-gl-rim.js';
 import { linChanToSrgb, parseHexRgb, rgbToLin } from '../src/gl-math.js';
-import { Path, draw, pane, surface } from './support/pane-2d.js';
+import { Path, draw, pane, strands, surface } from './support/pane-2d.js';
 import { shader } from './_glsl-card.js';
 import { glsl } from './_glsl-lines.js';
 
@@ -58,7 +62,7 @@ function first(t, sig, chart, print, { zoom = 1, folds = false, far = 5, marks =
   const got = draw(P, S, chart, { collar: strandsOf(S, print), print, marks, colors: Array.from({ length: S.n }, (_, i) => INKS[i % INKS.length]), sceneR: far, ...(folds && { folds: 'stands' }), ...more }, zoom);
   const laid = { fills: [...got.fills], strokes: [...got.strokes] };
   P.end();
-  return { S, G: S.m.kind === 'H' ? chartGeom(chart, W, H, 0, zoom) : null, ...laid, made: got.made };
+  return { S, D: P.D, G: S.m.kind === 'H' ? chartGeom(chart, W, H, 0, zoom) : null, ...laid, made: got.made };
 }
 const NEAR = 4, boxOf = (row) => row.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)], [Infinity, -Infinity, Infinity, -Infinity]);
 /** The way from a place to the nearest of the outlines [{ row, box }…], px, where that is no more than NEAR; else Infinity, or more than that. */
@@ -276,6 +280,80 @@ test('the dark edge of the Weave grows with a ball and with the projective disc 
     const kept = beyond(chart, 8, { woven: true, gap: 0.5, print: 'kagome' }) - beyond(chart, 1, { woven: true, gap: 0.5, print: 'kagome' });
     assert.ok(kept < eight - one - 2, `${chart}: the Kagome of 442, which the canvas keeps, has its half px`);
   }
+});
+
+test('a wallpaper\'s marks and mirrors are as large in the first picture as the card has them: a zoom is a magnifying glass for them, and toward the corners of the inverted plane a mark grows with the chart', (t) => {
+  // (the page opens with the marks shown. Until Thu 31 Dec 2026 a mark had 7.5 px here at every zoom, and at twice the size 15 on the card, at eight times 60)
+  let asked = 0;
+  for (const sig of ['2*22', '*632']) for (const chart of ['plane', 'riemann', 'proj', 'inverted']) for (const [zoom, W, H] of [[1, SIDE, SIDE], [2, SIDE, SIDE], [chart === 'plane' ? 0.7 : 8, SIDE, SIDE], [1, 443, 771]]) {
+    const G = euclidChartGeom(chart, W, H, { zoom, subtype: 'wallpaper' }), far = chart === 'inverted' ? riemannConeRadius(G) : 5, { D, strokes, S } = first(t, sig, chart, 'chain', { zoom, W, H, far, marks: true, collar: [] }), most = markMost(W, H), largest = Object.values(D.marks().big).sort((a, b) => b.r - a.r)[0];
+    let mark, line;
+    if (chart === 'plane') { const card = strands(S, G, W, H, { cones: S.sc.cones, zoom }); mark = Math.max(...card.marks.map((row) => row[2])); line = 2 * Math.max(...card.lines.map((row) => row[3])); }
+    else {
+      const marks = packMarks(flatMarksOf(S.m, buildFluidDomain(S.m)), G, { cssScale: G.scaleE / zoom, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }), share = Array.from({ length: marks.points }, (_, i) => marks.pt[4 * i + 3]), at = [0, 0, 0];
+      // (how many px the plane's unit has where the canvas's largest mark lies)
+      mark = largest ? Math.max(...share) * Math.max(...S.sc.cones.map(({ p }) => { projectEuclidInto(G, p, at); return Math.hypot(at[0] - largest.x, at[1] - largest.y) < 0.5 ? at[2] : 0; })) : 0; line = Math.min(marks.pen[1], marks.pen[0] * (chart === 'inverted' ? invertedAt(G).past ** 2 / invertedAt(G).k : euclidScaleAt(G, [0, 0, 1])));
+    }
+    const got = largest?.r || 0, wide = Math.max(...strokes.filter(({ ink }) => ink === mirrorInk(true)).map(({ width }) => width)), said = `${sig}, ${chart} at ${zoom} on ${W} by ${H}`;
+    if (mark > 0) { asked++; assert.ok(Math.abs(got / mark - 1) < 0.12, `${said}: the largest mark has ${got.toFixed(1)} px, and the card's ${mark.toFixed(1)}`); }
+    assert.ok(Math.abs(wide / line - 1) < 0.2, `${said}: a mirror is ${wide.toFixed(1)} px wide, and the card's ${line.toFixed(1)}`);
+    assert.ok(!(mark > 0) || zoom <= 1 || chart === 'inverted' || got > 1.5 * most, `${said}: larger than at zoom 1`);
+  }
+  assert.ok(asked > 22, `${asked} pictures with a point in them`);
+  // (the Kagome on the round charts this canvas keeps, and its marks are as they were)
+  const [one, two] = [1, 2].map((zoom) => Math.max(...Object.values(first(t, '442', 'riemann', 'chain', { zoom, marks: true, collar: [], woven: true, gap: 0.5, print: 'kagome', weave: [{ color: INKS[0], over: [], lines: [{ p: [0, 0], t: [1, 0], half: 0.05 }] }] }).D.marks().big).map(({ r }) => r)));
+  assert.ok(Math.abs(two / one - 1) < 0.01, `the Kagome of 442: ${one.toFixed(1)} px, and ${two.toFixed(1)} at twice the size`);
+});
+
+test('nor are its dashed lines wider than the card has them where the copies are small, and each dash and arrowhead lies where that has it: at eight times the first picture of 22× on the inverted plane was a brown net, and as it opens the projective disc had a ring of dashes by its rim', (t) => {
+  const SIZES = [[1, SIDE, SIDE], [2, SIDE, SIDE], [8, SIDE, SIDE], [1, 443, 771]], INK = planeGlideInk(true), PART = 7 / 12;
+  for (const sig of ['22×', '4*2']) for (const chart of ['riemann', 'proj', 'inverted']) for (const [zoom, W, H] of SIZES) {
+    const G = euclidChartGeom(chart, W, H, { zoom, subtype: 'wallpaper' }), far = chart === 'inverted' ? riemannConeRadius(G) : 5, { strokes, fills, S } = first(t, sig, chart, 'chain', { zoom, W, H, far, marks: true, collar: [] }), said = `${sig}, ${chart} at ${zoom} on ${W} by ${H}`;
+    const { pen: [room, pen, lap, apart], arrow } = packMarks(flatMarksOf(S.m, buildFluidDomain(S.m)), G, { cssScale: G.scaleE / zoom, groundSrgb: [0, 0, 0], groundLin: [0, 0, 0] }), unitAt = (x, y) => (x > 0 && x < W && y > 0 && y < H ? screenScaleAt('E', G, x, y, G.scaleE) : 0);
+    // (the way of each line of the group, for a dash is told by how many laps along its own its ends are)
+    const ways = [...S.sc.lines.filter((l) => l.cross), ...S.sc.glides], view = S.m.st.view, off = ([a, b], l) => { const n = Math.hypot(...l.t), d = [a[0] - l.p[0], a[1] - l.p[1], b[0] - l.p[0], b[1] - l.p[1]]; return Math.max(Math.abs(d[0] * l.t[1] - d[1] * l.t[0]), Math.abs(d[2] * l.t[1] - d[3] * l.t[0])) / n; };
+    // (near by a line is thousands of px long: what is not in the picture, by a piece of 20 px, is not laid)
+    const out = pen + 21, beyond = strokes.filter(({ ink, row }) => ink === INK && (row.every(([x]) => x < -out) || row.every(([x]) => x > W + out) || row.every(([, y]) => y < -out) || row.every(([, y]) => y > H + out))); assert.equal(beyond.length, 0, `${said}: ${beyond.length} dashes beyond the picture`);
+    let dashes = 0, whole = 0, heads = 0;
+    for (const { row, width, ink } of strokes) if (ink === INK) for (let i = 1; i < row.length; i++) {
+      const [a, b] = [row[i - 1], row[i]], long = Math.hypot(b[0] - a[0], b[1] - a[1]), k = unitAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), due = Math.min(pen, room * k), at = [a, b].map(([x, y]) => unprojectEuclid(G, x, y)?.z); if (!(due > 0.3) || !(long > 1) || !at[0] || !at[1]) continue;
+      const line = ways.reduce((best, l) => (off(at, l) < off(at, best) ? l : best)), [from, to] = at.map(([x, y]) => euclidLineCoord(view, line, x, y) / lap).sort((x, y) => x - y), fits = (much) => Math.abs(width / (much * due) - 1) < 0.2, px = long / (to - from), isWhole = px < 4.5 && fits(PART); (isWhole ? whole++ : dashes++);
+      // (laps of under 3 px are a whole line, with as much ink. A line comes in stretches of 30 px and more, each with one width, and by the edge the scale changes under them)
+      assert.ok(isWhole || (px > 2 && fits(1)), `${said}: a dashed line is ${width.toFixed(2)} px wide where the card's is ${due.toFixed(2)}, with a lap of ${px.toFixed(1)}`);
+      // (to two px and a half, or a tenth of a lap)
+      const by = Math.max(0.1, (2.5 * (to - from)) / long); if (!isWhole) assert.ok(to - Math.floor(from + by) < PART + by, `${said}: a dash goes from ${from.toFixed(2)} to ${to.toFixed(2)} laps, and the card's from a whole one on, ${PART.toFixed(2)} long`);
+    }
+    // (an arrowhead of the size r has 0.343 r r px; and all of a line's go at once as they crowd)
+    for (const { row, ink } of fills) if (ink === INK) { const [x, y] = [0, 1].map((c) => row.reduce((sum, q) => sum + q[c] / row.length, 0)), k = unitAt(x, y), due = arrow * k * smoothstep(24, 40, apart * k); if (!(due > 0.5)) continue; heads++; const r = Math.sqrt(Math.abs(area(row)) / 0.3432); assert.ok(Math.abs(r / due - 1) < 0.1, `${said}: an arrowhead of ${r.toFixed(1)} px, and the card's ${due.toFixed(1)}`); }
+    assert.ok(dashes && (whole || chart !== 'inverted') && (heads || zoom === 8), `${said}: ${dashes} dashes, ${whole} whole stretches, ${heads} arrowheads`);
+  }
+  // (and in a picture that this canvas keeps they are as wide everywhere, as they were)
+  const { strokes } = first(t, '22×', 'riemann', 'chain', { zoom: 2, marks: true, collar: [], woven: true, gap: 0.5, print: 'kagome', weave: [{ color: INKS[0], over: [], lines: [{ p: [0, 0], t: [1, 0], half: 0.05 }] }] }), kept = strokes.filter(({ ink }) => ink === INK), most = markMost(SIDE, SIDE);
+  assert.ok(kept.length); assert.deepEqual([...new Set(kept.map(({ width, dash }) => [width, dash[0] + dash[1]].map((px) => px.toFixed(3)).join()))], [[dashPen(false, most), DASH_LAP * most].map((px) => px.toFixed(3)).join()], 'the Kagome of 22×');
+});
+
+test('what is chosen is seen in the first picture as it stays: a band\'s glow has one tone however often its width steps, and a mark\'s lies over the marks that a zoom has made larger', (t) => {
+  // (found by a second reader, Thu 31 Dec 2026: since a band has many widths along its way the clear glow of a chosen one lay twice wherever two met, a necklace of bright lenses; and at twice the size a chosen mark's glow lay under the mark)
+  const sel = { cones: new Set([0]), cuts: new Set() }, isClear = (ink) => /^rgba/.test(ink), YELLOW = [glowInk(true), glowOver(true, GROUND)];
+  for (const [sig, chart, zoom] of [['433', 'klein', 1], ['433', 'disc', 2], ['4*3', 'klein', 1], ['442', 'riemann', 1], ['442', 'riemann', 2], ['*632', 'proj', 1], ['442', 'inverted', 1], ['433', 'log', 1], ['433', 'uhp', 1]]) {
+    const far = chart === 'inverted' ? 9 : 5, { strokes } = first(t, sig, chart, 'chain', { zoom, sel, far, folds: (sig === '433' || sig === '4*3') && (chart === 'klein' || chart === 'disc') }), lit = strokes.filter(({ ink }) => YELLOW.includes(ink)), widths = [...new Set(lit.map(({ width }) => +width.toFixed(3)))].sort((x, y) => x - y);
+    assert.ok(widths.length > 6, `${sig}, ${chart} at ${zoom}: its glow has ${widths.length} widths`); assert.ok(lit.every(({ ink, alpha }) => !isClear(ink) && alpha === 1), `${sig}, ${chart} at ${zoom}: the glow is in clear ink`);
+    // (and it goes by steps that nobody sees: half a px to either side, or two of them)
+    if (chart === 'klein') { const step = Math.max(...widths.slice(1).map((w, i) => w - widths[i])); assert.ok(step < 2, `${sig}, ${chart} at ${zoom}: a step of ${step.toFixed(2)} px`); }
+  }
+  // (a picture that this canvas keeps has it as it was)
+  assert.ok(first(t, '22∞', 'ring', 'chain', { sel }).strokes.some(({ ink }) => ink === glowInk(true)));
+  let seen = 0, asOne = 0;
+  for (const sig of ['442', '632', '2222']) for (const [chart, zoom] of [['plane', 1], ['plane', 2], ['plane', 0.7], ['riemann', 2], ['proj', 2], ['inverted', 1]]) {
+    const { strokes, fills } = first(t, sig, chart, 'chain', { zoom, sel, marks: true, collar: [], far: chart === 'inverted' ? 9 : 5 }), size = (row) => { const [a, b, c, d] = boxOf(row); return Math.max(b - a, d - c); }, at = (row) => { const [a, b, c, d] = boxOf(row); return [(a + b) / 2, (c + d) / 2]; }, glows = strokes.filter(({ ink }) => ink === markGlowInk(true));
+    for (const { row, n, width } of glows) { const [x, y] = at(row), own = size(row) + width; seen++;
+      // (over the card's picture it is as large at every zoom)
+      if (chart === 'plane') { if (zoom === 1) asOne = own; assert.ok(Math.abs(own - asOne) < 0.1, `${sig}, the plane at ${zoom}: a glow of ${own.toFixed(1)} px, and of ${asOne.toFixed(1)} at 1`); }
+      for (const f of fills) if (f.n > n) { const [u, v] = at(f.row); assert.ok(Math.hypot(u - x, v - y) > 2 || size(f.row) < own, `${sig}, ${chart} at ${zoom}: a mark of ${size(f.row).toFixed(1)} px lies over the glow of ${own.toFixed(1)}`); } }
+  }
+  assert.ok(seen > 40, `${seen} glows`);
+  // (a chosen line of the flat plane is the strands' there, as wide as its zoom makes the others)
+  for (const zoom of [1, 2]) { const { strokes } = first(t, '*442', 'plane', 'chain', { zoom, sel: { cones: new Set(), cuts: new Set(['mirror']) }, marks: true, collar: [] }), pen = zoom * mirrorPen(false, markMost(SIDE, SIDE)), wide = strokes.filter(({ ink }) => ink === glowInk(true)).map(({ width }) => width); assert.ok(wide.length && wide.every((w) => Math.abs(w - pen - zoom * GLOW_WIDE) < 0.01), `*442 at ${zoom}: ${wide[0]}`); }
 });
 
 test('the first picture has the card\'s ground: the tiles\' own mean where a print is laid by tiles, and by the disc\'s rim the light of the copies that the list leaves out', (t) => {

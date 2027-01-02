@@ -252,13 +252,12 @@ export function meanInk(sheets, kPx, { ribbon, zWmax, edgeRgb }, ribbonWmax) {
     for (const piece of sheet.pieces) fills(piece.ink, piece.flip, piece.area);
     // (and what runs up its cusps, from where the sheet ends: so small there are no lines there)
     for (const { strips } of sheet.cusps) for (const { from, to, ink, flip } of strips) fills(ink, flip, (to - from) * ARM_LONG);
-    for (const { a, b, len, look, ink } of sheet.lines) {
+    for (const { a, b, len, look, ink, flip } of sheet.lines) {
       const { look: kind, rib, wmax } = sheet.looks[look], w0 = 2 * (rib || ribbon) * kPx, thin = kind === 'edge', w = Math.min(ribbonWmax({ wmax }, zWmax), Math.max(thin ? 0.8 : 0.5, w0));
       // (a line along the tile's outline is laid a second time by the tile beyond it: half of what the two come to is this one's)
       const faint = seen * (thin ? Math.min(1, Math.max(0.2, w0) / 0.8) : 1), c = (len * w * faint * (onOutline(sheet.hull, a, b) ? 1 - faint / 2 : 1)) / kPx;
-      const rgb = parseHexRgb(sheet.inks[ink].hex), q = thin ? rimRgb(rgb, edgeRgb) : rgb;
       cover += c;
-      for (let i = 0; i < 3; i++) over[i] += c * q[i];
+      for (const k of [ink, flip ?? ink]) { const rgb = parseHexRgb(sheet.inks[k].hex), q = thin ? rimRgb(rgb, edgeRgb) : rgb; for (let i = 0; i < 3; i++) over[i] += (c * q[i]) / 2; }
     }
   }
   const under = area > 0 ? Math.exp(-cover / area) : 0;

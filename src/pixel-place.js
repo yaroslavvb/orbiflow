@@ -285,8 +285,19 @@ vec4 sampleShutAt(vec2 posAt, out float valid) {
 //   setup     in main(), before the taps: where the pixel is on the surface, how far it went from there in the step, and how far in the one before
 //   at        in the loop: where it stands at the moment m, after so much of the one and so much of the other
 //   place     in the loop: its place on the screen then (posAt), and whether that is on the picture (ok)
-const blurShader = ({ uniforms, setup, at, place }) => `${BLUR_HEAD}
+//   straight  { where, step, before }, of a chart on which a pixel's way is a straight line on the screen: where that is so, and how far it goes there in the step, and in the one before. Such a chart has a loop of its own, for the others' branches
+//             in the one that they share were a quarter of a pass (on an M4, seven moments of the iPad's picture: 2.2 ms, and 1.6 without; Fri 1 Jan 2027)
+const blurShader = ({ uniforms, setup, at, place, straight = null }) => `${BLUR_HEAD}
 ${uniforms}
+// (what the picture shows at posAt at the moment m: as light, as much as that weighs, and how much there is in all)
+void look(vec2 posAt, vec4 m, float ok, vec3 baseCol, inout vec3 accLin, inout float wSum) {
+  posAt = mix(uPivot, posAt, m.z);
+  float v;
+  vec4 s = ok > 0.5 ? sampleShutAt(posAt, v) : vec4(0.0);
+  if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += m.w * lightIn(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += m.w; }
+  // (what a zoom brought in past the rim: the pixel's own water stands for it. Left out, it left the bright line of the rim alone in the mean)
+  else if (uGrown != 0.0 && ok > 0.5 && v > 0.5) { accLin += m.w * lightIn(baseCol); wSum += m.w; }
+}
 void main() {
   vec2 pos = vec2(gl_FragCoord.x * uInvPxScale.x, uSize.y - gl_FragCoord.y * uInvPxScale.y);
   vec4 base = texture(uShutTex, vec2(pos.x / uSize.x, 1.0 - pos.y / uSize.y));
@@ -296,19 +307,17 @@ void main() {
 ${setup}
   vec3 accLin = vec3(0.0);
   float wSum = 0.0;
-  for (int j = 0; j < 16; j++) {
+${straight ? `  if (${straight.where}) {
+    vec2 step_ = ${straight.step}, before_ = ${straight.before};
+    for (int j = 0; j < 16; j++) { if (j >= taps) break; vec4 m = uTap[j]; look(pos + m.x * step_ + m.y * before_, m, 1.0, baseCol, accLin, wSum); }
+  } else ` : '  '}for (int j = 0; j < 16; j++) {
     if (j >= taps) break;
     vec4 m = uTap[j];
 ${at}
     vec2 posAt;
     float ok = 1.0;
 ${place}
-    posAt = mix(uPivot, posAt, m.z);
-    float v;
-    vec4 s = ok > 0.5 ? sampleShutAt(posAt, v) : vec4(0.0);
-    if (ok > 0.5 && v > 0.5 && s.a > 0.02) { accLin += m.w * lightIn(s.a < 0.996 ? (s.rgb / s.a) : s.rgb); wSum += m.w; }
-    // (what a zoom brought in past the rim: the pixel's own water stands for it. Left out, it left the bright line of the rim alone in the mean)
-    else if (uGrown != 0.0 && ok > 0.5 && v > 0.5) { accLin += m.w * lightIn(baseCol); wSum += m.w; }
+    look(posAt, m, ok, baseCol, accLin, wSum);
   }
   vec3 acc = wSum > 0.0 ? lightOut(accLin / wSum) : baseCol;
   o = vec4(acc * base.a, base.a);
@@ -378,10 +387,9 @@ vec2 planeOld(vec2 w) { return vec2(uOldVi0.x * w.x + uOldVi0.y * w.y + uOldVi0.
     wp = vec2(uEuclidParam.x * atan(d.x, d.y), uEuclidParam.x * log(r / uEuclidParam.y));
   }
   vec2 wpPrev = planeWas(wp), went = wpPrev - wp, before = planeOld(wp) - wpPrev;`,
+  straight: { where: 'uEuclidChart == 0', step: 'vec2(went.x, -went.y) * uScaleE', before: 'vec2(before.x, -before.y) * uScaleE' },
   at: `    vec2 wpAt = wp + m.x * went + m.y * before;`,
-  place: `    if (uEuclidChart == 0) {
-      posAt = uCenter + vec2(wpAt.x, -wpAt.y) * uScaleE;
-    } else if (uEuclidChart == 1) {
+  place: `    if (uEuclidChart == 1) {
       vec2 wN = wpAt / max(1e-3, uEuclidParam.x);
       vec2 u = wN * inversesqrt(1.0 + dot(wN, wN));
       posAt = uCenter + vec2(u.x, -u.y) * uRpx;

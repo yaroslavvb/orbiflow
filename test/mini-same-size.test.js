@@ -283,6 +283,8 @@ test('a named way of Play goes on along the same copy of its line, in the other 
   }), goes = new Map(views.map((view) => [view, goesHere(view.app)]));
   assert.deepEqual(farOff(views, 0.02, (view) => { const again = mini(view.link); again.step(1); return apartWays(goesHere(again), goes.get(view)); }), none(views), 'its own link');
   assert.deepEqual(farOff(views, 0.02, (view) => apartWays(goesThere(goesFrom(view.words)), goes.get(view))), none(views), '"Full"');
+  // (and the list there has that name lit, but for Spin, which a hand has taken off the middle of the view: play-carry.js, dirNow)
+  assert.deepEqual(views.filter(({ id, words }) => (goesFrom(words).ctrl.getPath().dir === id) !== (id !== 'spin')).map(String), [], 'the name');
   assert.deepEqual(farOff(views, 0.02, ({ sig, id }) => {
     const rig = createPlayRig(sig), { m, ctrl, run } = rig, [far, to, turn] = byHand(), { G } = surface(sig);
     ctrl.setPath({ rate: 1, dir: id }, true); ctrl.goOn(true); run(20);
@@ -319,7 +321,7 @@ const idsOf = (sig) => surface(sig).paths.map(({ id }) => id).filter((id) => id 
 function stroke(S, px, stays) { const to = 6 * roll(), [x, y] = [Math.cos(to), Math.sin(to)]; along(S, line([W / 2, H / 2], [W / 2 + px * x, H / 2 + px * y], 8), { type: 'mouse', stay: stays ? 20 : 0 })(); return [x, -y]; }
 
 const by = (sigs, more, how) => sigs.flatMap((sig) => idsOf(sig).map((id) => ({ words: `k=${sig}&dir=${id}${more}`, how, toString: () => `${sig} ${id}${more}, ${how}` })));
-// (a flick turns Play into its own way, and the path keeps the name that it had: play-swipe.js)
+// (a flick turns Play into its own way, and the path says the angle of that: play-swipe.js, and play-carry.js, dirNow. Until Thu 31 Dec 2026 it kept the name that it had)
 test('M goes on the way that Play goes: after a flick, where nobody has aimed it, on Riemann\'s sphere and past 16 times', () => {
   const views = [
     ...by(['*632', '442', '*532', '*642', '3333', '23i', '*22i', '22i', 'ii'], '', 'a flick'), ...by(['*642', '*532'], '', 'the flick itself'), ...by(['442', '*632', 'xx'], '&chart=riemann', 'a stroke'), ...by(['*642', '23i'], '&z=30&pan=14_-6', 'a stroke'), ...by(['3333'], '&chart=band&z=30', 'a stroke'),

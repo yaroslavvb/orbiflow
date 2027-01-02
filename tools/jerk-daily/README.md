@@ -490,6 +490,9 @@ The headline at the top is the day in one line, for example
   pressure alone and missing timestamps do not qualify. A sample cannot establish
   what was on the display between readings.
   A late WebKit start can overlap a counted skip. Never add them.
+  From the build of Fri 1 Jan 2027 on, a picture of an iPad, an iPhone or Safari is late where it
+  missed its refresh, and no longer from a third of its time on. Their skips fall on that day by the
+  rule alone. This page does not know it, and calls them better.
   The frame clock lists retained runs, the longest counted gap and any
   corresponding draw and callback timing. During a recording with several
   actions these clocks cover the whole recording. The longest browser
@@ -785,7 +788,7 @@ boots the agents out and removes them and what `install.sh` staged, and leaves t
 ## Where the data lives
 
 The data root is `~/drive.unsynced/artifacts/orbiflow-jerk-daily/` (`config.json` → `data`). It is private: never in
-git, never in Dropbox. It was copied from the old root (`~/drive.unsynced/artifacts/jerk-daily/`, left as it was): the
+git, never in Dropbox. It was copied from the old root (`~/drive.unsynced/artifacts/jerk-daily/`, which is gone since Fri 1 Jan 2027: it held nothing that is not here): the
 store with its cursor, `sync.json`, `history.json`, `cells.json` and `days/`. So the first sync here reads on from the
 copied cursor, and asks the worker for nothing it already gave.
 

@@ -21,6 +21,7 @@ import { ZOOM_MAX } from './chart-common.js';
 import { ballWords, ballFrom, sizeOf } from './ball-words.js';
 import { mat3ToQuat, quatToMat3, fine, homeTokenSphere, turnToken } from './sphere.js';
 import { handOf, handToken } from './open-hand.js';
+import { isSeen } from './figure-hold.js';
 import { clamp } from './gl-math.js';
 import { JETS_NOZZLE, nozzleOf } from './nozzle.js';
 import { JETS_VISCOSITY } from './viscosity.js';
@@ -99,7 +100,7 @@ export function ballOf(token) {
 }
 
 /** How far aside a figure or a patch stands for a place of it that a hand has held (figure-hold.js), and the zoom at which nothing of that is left: said where there is as much of it as a word tells. (A pinch that ends where it began leaves a hair of it) */
-const leansBy = (lean) => (lean?.length === 3 && Math.hypot(lean[0], lean[1]) > 5e-4 ? lean : []);
+const leansBy = (lean) => (lean?.length === 3 && isSeen(lean) ? lean : []);
 /**
  * How the patch of Zip it up stands before the eye (zipview.js, view), as the address has it (`patch`): its turn by four numbers, how near it is, and behind those how far aside it stands (leansBy), in the measure of `put`. '' where it
  * stands as it opens. (`eye` is the shape's, which stands under it and is there again once it shuts. Until Wed 30 Dec 2026 no address had the patch's own: a link to one that a hand had turned, or a reload, opened it from the front again)

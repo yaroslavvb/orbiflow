@@ -78,7 +78,7 @@ import { wheelUnit, wheelZoom } from './wheel-kind.js';
 import { createWheelReader } from './wheel-route.js';
 import { asksForPlace, createPlaceHand, placePx, placeUnit } from './place-hand.js';
 import { ALL_ROOM, GAP, roomUnderKey } from './key-room.js';
-import { NOT_ASIDE, PINCH_SLACK, asZoomed, asideAt, createFigureHold, offMiddle, placeOfPinch } from './figure-hold.js';
+import { NOT_ASIDE, PINCH_SLACK, TWIST_SLACK, asZoomed, asideAt, createFigureHold, createPair, offMiddle } from './figure-hold.js';
 import { leftAt as leftOfEnd } from './rim.js';
 import { createApproach, createTaps, GIVES } from './two-taps.js';
 import { classifyGpu, readGlRenderer, detectGovernorDevice } from './governor.js';
@@ -843,7 +843,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   let wRemH = 0, wRemV = 0, wRemRo = 0, wRemZm = 0, wLeadH = 0, wLeadV = 0, wLeadRo = 0, wLeadZm = 0;
   // (and of the way that two fingers take the place with them that they hold, px)
   let wRemAt = [0, 0], wLeadAt = [0, 0];
-  const wayLeft = () => Math.abs(wRemAt[0]) + Math.abs(wRemAt[1]) + Math.abs(wLeadAt[0]) + Math.abs(wLeadAt[1]);
+  const wayLeft = () => Math.abs(wRemAt[0]) + Math.abs(wRemAt[1]) + Math.abs(wLeadAt[0]) + Math.abs(wLeadAt[1]), turnLeft = () => Math.abs(wRemH) + Math.abs(wRemV) + Math.abs(wLeadH) + Math.abs(wLeadV);
   // (wheeling: is any of it on its way, or the way nearer after two taps, which no other hand stops)
   const wStop = () => { wRemH = wRemV = wRemRo = wRemZm = wLeadH = wLeadV = wLeadRo = wLeadZm = 0; wRemAt = [0, 0]; wLeadAt = [0, 0]; wheeling = nearer.isOn(); wPrev = 0; };
   const clock = createStepClock(16.6667);
@@ -867,7 +867,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       sH += wRemH + wLeadH; sV += wRemV + wLeadV; sRo += wRemRo + wLeadRo; sZm += wRemZm + wLeadZm; sAt = sAt.map((v, i) => v + wRemAt[i] + wLeadAt[i]);
       wStop();
     }
-    turner.turn(sH, sV, at); turner.roll(sRo);
+    turner.turn(sH, sV, at); if (sH || sV) hold.turns();
+    turner.roll(sRo);
     if (sZm && !screenFixed()) zoomTo(zoom * Math.exp(sZm));
     if (sAt[0] || sAt[1]) hold.goes(...sAt);
     if (nearer.isOn()) stepNearer(dt);
@@ -899,10 +900,12 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     pane: () => { const { width, height } = getRect(); return [width, height, placeUnit(...paneEnds())]; },
     // (kind: whose mesh is there? Of one on its way to lie open there is none: it is bent on the card alone)
     stands: () => ({ zoom, aside, kind: placeShare() < 1 ? 'opens' : laidPose, frame: frameNow(), by: [turner.q, place, meshLaid, radius, rectW, rectH, openW, keyRoom, placeShare()] }),
-    isAtWork: () => wheeling || nearer.isOn() || !!run?.turn || pts.size > 1,
+    isAtWork: () => wheeling || nearer.isOn() || !!run?.turn || pts.size > 1, isTurning: () => turnLeft() > 1e-3,
   });
   /** The figure's middle goes aside by as much as keeps the place where the hand has it. (One that Unfold holds half open goes aside there as it would closed, and shows a part of that: or it would stand far out of the pane once it is) */
   function keepHold() { if (screenFixed() || !(placeUnit(...paneEnds()) > 0)) hold.drop(); else hold.keep(leansBy); }
+  /** A hand that is at no place of the figure, or turns it, lets go of the one that is held. (But for the one that two taps have on its way nearer, 0.3 s: that is held under a key and a trackpad as it was before the others) */
+  const letsGo = () => { if (!nearer.isOn()) hold.drop(); };
   /** The place of the window, in the pane. */
   const inPane = (x, y) => { const { left, top } = getRect(); return [x - left, y - top]; };
   /** How far along that line of sight from the eye the closed figure is first met. */
@@ -2088,7 +2091,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   S.turnsItself = () => itself;
   S.zoomBy = (factor) => {
     if (!Number.isFinite(factor) || !(factor > 0) || screenFixed()) return;
-    wRemZm += Math.log(factor); hold.drop();                                 // (a key is at no place of it, and brings it nearer about its middle)
+    wRemZm += Math.log(factor); letsGo();                                    // (a key is at no place of it, and brings it nearer about its middle)
     if (!run?.goes) run = null;
     kick();
   };
@@ -2140,20 +2143,16 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   // all but at rest (slower than CATCH_SPEED px a ms, with less than CATCH_LEFT px of its way still to be played out):
   // a tap/click on a figure that looks still chooses normally. None where motion is to be reduced.
   const pts = new Map();
-  const TURN = SPIN_TURN, TWIST_SLACK = 0.12, TWIST_APART = 48, PINCH_SLACK_TWIST = 0.08;
+  const TURN = SPIN_TURN, TWIST_APART = 48, PINCH_SLACK_TWIST = 0.08;
   const stepTail = (speed, dt, tau, key) => stepCoastingTail(run, speed, dt, tau, key, RUN_END);
   const calm = calmMotion();
   // (homed: the eye has been put home by itself since the last picture;  itself: S.turnsItself)
   let homed = false, itself = false;
   let moved = 0, crossed = false, lastDeadPt = null, pinch0 = 0, downAt = null, run = null, trail = [], caught = false, pinchD = 0, pinchA = null, twistGone = 0, twistOn = false, pinchGone = 0, pinchOn = false, many = false, twin = null, twinGo = null;
-  // (pair0: the middle between two fingers, px of the window, and how far apart they were, as the second came down: placeOfPinch;  gripped: have a finger and a pencil been asked what they hold)
-  let pair0 = null, gripped = false;
-  const pairNow = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y) }; };
-  /** Two fingers begin to pinch the figure, or to turn its picture: they have hold of what was between them, and that comes between them again. */
-  function gripBetween() {
-    const now = pairNow(), [x, y] = placeOfPinch(pair0, now, twistGone);
-    if (hold.take(...inPane(x, y))) { wRemAt = [now.x - x, now.y - y]; wLeadAt = [0, 0]; }
-  }
+  // (hands: what the two fingers that are down have hold of, figure-hold.js, createPair;  gripped: have a finger and a pencil been asked)
+  let hands = null, gripped = false;
+  const pairNow = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x) }; };
+  const handsAt = (now) => createPair(now, { holds: (x, y) => hold.take(...inPane(x, y)), comes(x, y) { wRemAt = [x, y]; wLeadAt = [0, 0]; }, letsGo: () => hold.drop() });
   let madeX = 0, madeY = 0;                                                    // (how far a mouse or a pen has turned the figure since the last frame, px)
   stopMotion = () => { run = null; twinGo = null; nearer.clear(); hold.drop(); wStop(); placeHand.drop(); if (onIdle) onIdle(); };
   // (two taps on one place, as over the Pattern: pattern-gestures.js, tap. takesBack: undoes what the first of them has chosen)
@@ -2203,10 +2202,10 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (pts.size === 2) {
       many = true;
       const ids = [...pts.keys()], a = pts.get(ids[0]), b = pts.get(ids[1]);
-      pinchD = Math.hypot(a.x - b.x, a.y - b.y); pinch0 = pinchD / zoom; pinchA = null; pair0 = pairNow(); gripped = false;
+      const down = pairNow(); pinchD = down.d; pinch0 = pinchD / zoom; pinchA = null; hands = handsAt(down); gripped = false;
       twistGone = 0; twistOn = false; pinchGone = 0; pinchOn = false; trail = []; twinGo = null;
       if (a.soft && b.soft) {
-        hold.looks(...inPane(pair0.x, pair0.y));
+        hold.looks(...inPane(down.x, down.y));
         twin = { ids, tracker: createTwinTracker() };
         twin.tracker.mark(a.x, a.y, b.x, b.y, performance.now());
       } else {
@@ -2228,8 +2227,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
         return;
       }
       if (screenFixed()) { crossed = false; lastDeadPt = null; trail = []; return; }
+      // (it turns under the hand, and holds no other place. But of two that let go in a flick one is down for a moment longer, and goes on as it lifts: what they had between them is held for the run that comes. Else a flick of a twist ran on about the
+      //  figure's middle, and one that pinched as well threw it a pane's width away)
+      if (!twinGo || performance.now() - twinGo.at >= TWIN_LIFT) hold.drop();
       if (!crossed) {
-        crossed = true; hold.drop();                                         // (it turns under the hand, and holds no other place)
+        crossed = true;
         trail = lastDeadPt ? [lastDeadPt] : [];
       }
       const t = performance.now();
@@ -2246,8 +2248,8 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
       if (screenFixed()) { pinchD = d; pinch0 = d / zoom; pinchA = null; return; }
       if (a.soft && b.soft) {
         // (what they hold goes with the place between them, a half of the way of each)
-        const holds = pinchOn || twistOn;
-        if (holds && hold.isOn()) wRemAt = [wRemAt[0] + dx / 2, wRemAt[1] + dy / 2];
+        const goes = hands.goes();
+        if (goes && hold.isOn()) wRemAt = [wRemAt[0] + dx / 2, wRemAt[1] + dy / 2];
         // (how the two fingers stand to one another, clockwise on the screen; not read while they are close together)
         const ang = d > TWIST_APART ? Math.atan2(b.y - a.y, b.x - a.x) : null;
         if (ang !== null && pinchA !== null) {
@@ -2271,11 +2273,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
           }
         }
         pinchD = d;
-        if (!holds && (pinchOn || twistOn)) gripBetween();
         if (twin && twin.ids.includes(ev.pointerId)) {
           const pa = pts.get(twin.ids[0]), pb = pts.get(twin.ids[1]);
           if (pa && pb) twin.tracker.mark(pa.x, pa.y, pb.x, pb.y, performance.now(), ev.pointerId);
         }
+        if (!goes) hands.moves(ev.pointerId, pairNow(), { begun: pinchOn || twistOn, turns: twistOn });
         kick();
       } else {
         // (a finger and a pencil, or a mouse: at once, as those go. They hold what is between them, too)
@@ -2376,7 +2378,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     // (of two fingers one is left: it turns on from where it is, and its speed is measured from here. It was measured from where the other had come down, and a slip of a px at the lift threw the figure by 30 degrees.
     // Of three two are left: they pinch on from where they are)
     if (pts.size === 1) { trail = []; crossed = false; lastDeadPt = null; return; }
-    if (pts.size === 2) { pair0 = pairNow(); pinchD = pair0.apart; pinch0 = pinchD / zoom; pinchA = null; return; }
+    if (pts.size === 2) { const left = pairNow(); hands = handsAt(left); pinchD = left.d; pinch0 = pinchD / zoom; pinchA = null; return; }
     if (pts.size !== 0) return;
     const pair = twinGo; twinGo = null;
     const pairRun = !!(many && pair && performance.now() - pair.at < TWIN_LIFT);
@@ -2406,11 +2408,11 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (!run?.goes || !/^(zoom|none)$/.test(does)) run = null;
     if (does === 'none' || screenFixed()) return;
     if (does === 'zoom') {
-      // (round a place of it that a hand holds an eye on its way home would swing the figure aside)
-      if (run) hold.drop(); else hold.grip(...inPane(ev.clientX, ev.clientY));
+      // (round a place of it that a hand holds an eye on its way home would swing the figure aside, and so would a finger, or a button, that turns it meanwhile.  isBeside: the pointer is over the bar or a card: page-ui-input.js)
+      if (run || pts.size || ev.isBeside) letsGo(); else hold.grip(...inPane(ev.clientX, ev.clientY));
       wRemZm += asked.mouse ? wheelZoom(ev) : asked.pinched(ev, dy) ? -dy * 0.012 : Math.max(-0.28, Math.min(0.28, -dy * 0.0025));
     } else {
-      hold.drop();                                                           // (two fingers that slide on a trackpad turn it, as one on the glass does)
+      letsGo();                                                              // (two fingers that slide on a trackpad turn it, as one on the glass does)
       wRemH -= dx * 0.0045;
       wRemV -= dy * 0.0045;
     }
@@ -2440,12 +2442,13 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
   }, { passive: false });
   canvas.addEventListener('gesturechange', (ev) => {
     ev.preventDefault();
-    if (pts.size >= 2 || placeHand.on()) return;
+    // (a finger that turns the figure while another one rests on a key or a card is a pointer too: until Thu 31 Dec 2026 an iPad made the figure larger and smaller under it, as the two went apart and nearer)
+    if (pts.size >= 2 || placeHand.on() || [...pts.values()].some((p) => p.soft)) return;
     if (!gest.read(ev)) return;
     const { dZm, dRo } = gest;
     if ((!dZm && !dRo) || screenFixed()) return;
     const t = performance.now(), s = stampOf(ev);
-    hold.grip(...inPane(ev.clientX, ev.clientY));
+    if (pts.size || ev.isBeside) letsGo(); else hold.grip(...inPane(ev.clientX, ev.clientY));
     if (dZm) { gest.zoomed(dZm, t, s); wRemZm += dZm; }
     if (dRo) { gest.turned(dRo, t, s); wRemRo -= dRo; }
     run = null;
@@ -2473,7 +2476,7 @@ export function createStage3(canvas, labelLayer, { onTap = () => {}, onChange = 
     if (run?.goes && /^Arrow/.test(ev.key)) run = null;
     if (ev.key === 'ArrowLeft') turner.turn(-step, 0, t); else if (ev.key === 'ArrowRight') turner.turn(step, 0, t); else if (ev.key === 'ArrowUp') turner.turn(0, step, t); else if (ev.key === 'ArrowDown') turner.turn(0, -step, t);
     else if (ev.key === '+' || ev.key === '=') zoomTo(zoom * 1.12); else if (ev.key === '-' || ev.key === '_') zoomTo(zoom / 1.12); else if (ev.key === '0' || ev.key === 'Home') S.view = home; else return;
-    viewSet = true; jumps++; hold.drop();
+    viewSet = true; jumps++; letsGo();
     ev.preventDefault(); ev.stopPropagation(); request();
   });
   // One thing made, one program begun, or, once none is being linked, one finished; behind it a fence, which is looked at, and not

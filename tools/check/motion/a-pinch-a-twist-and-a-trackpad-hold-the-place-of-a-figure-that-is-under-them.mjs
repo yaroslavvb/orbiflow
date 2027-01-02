@@ -16,7 +16,7 @@ const VIEWS = [
 const DEVICES = ['pixel-10', 'ipad-chrome', 'laptop'], STEPS = 20, BY = 1.7;
 
 section('two fingers on the glass and on a trackpad hold the place of a figure that is under them, as they pinch it and as they turn it, on the Surface and in Zip it up', async () => {
-  const err0 = errors.length, seen = [], other = [], popped = [], smeared = [], sharp = [], home = [];
+  const err0 = errors.length, seen = [], other = [], popped = [], smeared = [], sharp = [], home = [], hurried = [];
   for (const [n, id] of DEVICES.entries()) {
     const device = { ...pick(id)[0], ...(id === 'pixel-10' ? {} : { dpr: 1 }) }, { ctx, page } = await steppedByHand('k=3333&print=quotient&marks=0&dec=0&theme=dark', device), TURN = 0.7;
     await page.evaluate(wholeHand); await page.evaluate(twoTaps); const hand = await handsOn(page);
@@ -51,10 +51,19 @@ section('two fingers on the glass and on a trackpad hold the place of a figure t
       const b = await page.evaluate((a) => window.__taps.blur(...a), ['moving', ['sharp0', 'sharp1', 'sharp2'], spot, [Math.log(zooms[14] / zooms[13]), Math.log(zooms[13] / zooms[12])]]), says = `${name}: ${b.off.toFixed(2)} off the mean of ${1 + b.soft} steps, a sharp one ${b.own.toFixed(2)}`;
       smeared.push(says); if (!(b.off < 0.25 * b.own)) sharp.push(says);
     }
+    // (as hands do it: a swift slide, of whose two fingers the browser tells one after the other, and a flick whose second finger lifts before the first. A turn of the picture alone takes a place round the figure's middle as it takes its px; the last finger turns the figure by some degrees as well, and that is not reckoned here)
+    if (id === 'ipad-chrome') for (const hash of ['k=ooo&tab=surface&print=quotient', 'k=532&tab=surface&print=pebbles&zip=99']) {
+      const stands = () => page.evaluate(() => { const O = window.orbiflow, zip = O.zip.state(), box = document.getElementById('stage3').getBoundingClientRect(), v = O.stage.view, [x, y] = zip.open ? zip.lean ?? [0, 0] : [v.x, v.y], u = 0.47 * Math.min(box.width, box.height), mid = O.stage.project(O.stage.camera().target); return { x: x * u, y: y * u, roll: v.roll, zoom: zip.open ? zip.zoom : v.zoom, mid: [box.left + mid.x, box.top + mid.y] }; });
+      await standAt(page, `${hash}&dec=0&marks=0&theme=dark`, {}); const { mid } = await stands(), far = 180; await hand.fingers((k) => pairAt([mid[0] - 90 + far * k, mid[1] - 40], 75), 10, { rest: 4 }); const slid = await stands();
+      hurried.push([`a slide by ${far} px ${/zip/.test(hash) ? 'over the patch' : 'over ooo'} takes it ${Math.hypot(slid.x, slid.y).toFixed(1)} px along, at ${slid.zoom.toFixed(2)} times`, Math.hypot(slid.x, slid.y) < 1 && Math.abs(slid.zoom - 1) < 0.02]); if (/zip/.test(hash)) continue;
+      const v = [150, 20], at = [mid[0] + v[0], mid[1] + v[1]]; await hand.flick((k) => pairAt(at, 80, 0.9 * k), 9, 2); const is = await stands(), co = Math.cos(is.roll), si = Math.sin(is.roll), off = Math.hypot(is.x + co * v[0] + si * v[1] - v[0], is.y - si * v[0] + co * v[1] - v[1]);
+      hurried.push([`a flick of a twist turns it by ${Math.round((Math.abs(is.roll) * 180) / Math.PI)} degrees, ${off.toFixed(1)} px from the fingers`, off < 30 && Math.abs(is.roll) > 1]);
+    }
     await ctx.close();
   }
   ok(!other.length, 'what stood between the fingers, or under the cursor, stands there afterwards, larger, and turned with them: by the pixels round it', `(${(other.length ? other : seen).join('; ')})`);
   ok(home.length > 3 && home.every(([, is]) => is), 'made smaller again from there it stands where it stood', `(${home.map(([s]) => s).join('; ')})`);
+  ok(hurried.length === 3 && hurried.every(([, is]) => is), 'a swift slide of two fingers takes nothing along, and a flick whose fingers lift one after the other keeps the place through its run', `(${hurried.map(([s]) => s).join('; ')})`);
   ok(!popped.length, 'and nothing pops, by the page\'s own meter', popped.join('; '));
   ok(smeared.length > 0 && !sharp.length, 'a picture in the middle of the way is the mean of the sharp ones that it went through: about the hand, and not about the figure\'s middle (off it, % of white)', `(${(sharp.length ? sharp : smeared).join('; ')})`);
   ok(errors.length === err0, 'no error was logged', errors.slice(err0, err0 + 3).join(' | '));

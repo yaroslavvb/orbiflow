@@ -3,10 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { NOT_ASIDE, asZoomed, asideAt, createFigureHold, heldAt, offMiddle, placeOfPinch, takesHold } from '../src/figure-hold.js';
+import { NOT_ASIDE, asZoomed, asideAt, createFigureHold, createPair, heldAt, offMiddle, placeOfPinch, takesHold } from '../src/figure-hold.js';
 import { EYE0 } from '../src/gl3.js';
 import { makeModel } from '../src/model.js';
 import { fullAddress, lookOf, patchToken } from '../src/page-address.js';
+import { cameraBetween } from '../src/vendor/zipper/render3d-shutter.js';
 import { viewOf as viewAt } from '../src/turn.js';
 import { ALONG, NEARER, TURNED, apart, fingers, patch, placesOn, rests, surface, two } from './_held-figure.js';
 import { turned } from './_figure-hand.js';
@@ -48,7 +49,8 @@ test('made smaller again the figure is where it stood: by the same place without
       for (const z of [stood, 0.9 * stood, 0.5]) if (z <= stood) assert.deepEqual(asideAt(heldAt(hold, z, off), z).map((v) => v + 0), [0, 0]);
     }
   }
-  for (const [part, list] of Object.entries(slips)) assert.ok(list.every((v) => Math.abs(v - part ** 2) < 1e-9), `${part} of the way back: ${list.slice(0, 3)}`);
+  // (a twentieth over the first quarter of the way back, three quarters over the first three)
+  for (const [part, much] of [[0.25, 0.0508], [0.5, 0.3125], [0.75, 0.7383]]) assert.ok(slips[part].length === 300 && slips[part].every((v) => Math.abs(v - much) < 1e-4), `${part} of the way back: ${slips[part].slice(0, 3)}`);
 });
 
 test('what two fingers have carried it along by goes with the way back as far as that has room, and no figure flies; the rest stays, and is gone where it is half as large', () => {
@@ -63,9 +65,19 @@ test('what two fingers have carried it along by goes with the way back as far as
   const slid = heldAt(takesHold(NOT_ASIDE, 1, p), 1.03, p, [1, 0]); assert.ok(Math.abs(far(slid.carried) - 0.97) < 1e-9 && far(slid.lean) < 0.08, `${slid.lean}, ${slid.carried}`);
 });
 
-test('two fingers of which one rests have hold of what was between them as they came down, and so have two that slip a little; two that have slid farther hold what is between them now', () => {
-  const was = { x: 100, y: 200, apart: 80 }, at = (x, y, apart, turn) => placeOfPinch(was, { x: 100 + x, y: 200 + y, apart }, turn);
-  assert.deepEqual(at(2, 0, 84), [100, 200]); assert.deepEqual(at(9, -12, 84), [100, 200]); assert.deepEqual(at(40, 0, 80, 1.1), [100, 200], 'one goes round the other'); assert.ok(Math.abs(apart(at(120, 50, 84), [220, 250]) - 2) < 1e-9);
+test('two fingers of which one rests have hold of what was between them as they came down, and so have two that slip a little; two that have slid farther hold what is between them now; and two that only slide hold nothing', () => {
+  const was = { x: 100, y: 200, d: 80 }, at = (x, y, d, turn) => placeOfPinch(was, { x: 100 + x, y: 200 + y, d }, turn);
+  assert.deepEqual(at(2, 0, 84), [100, 200]); assert.deepEqual(at(9, -12, 84), [100, 200]); assert.deepEqual(at(40, 0, 80, 1.1), [100, 200], 'one goes round the other'); assert.ok(Math.abs(apart(at(120, 50, 120), [220, 250]) - 20) < 1e-9);
+  assert.equal(at(0, 0, 83), null, 'not parted as yet, nor turned'); assert.equal(at(0, 0, 80, 0.1), null); assert.equal(at(120, 50, 84), null, 'parted by a little as they slid'); assert.equal(at(-60, 90, 80, 0.2), null, 'and turned by a little');
+  // (a browser tells of one and then of the other: the first of the two words finds them farther apart than they ever were)
+  const tells = (steps, turns) => {
+    let A = [60, 200], B = [140, 200]; const said = [], pair = createPair({ ...was, a: 0 }, { holds: (...at) => said.push(`holds ${at.map(Math.round)}`), comes: (...by) => said.push(`comes ${by.map(Math.round)}`), letsGo: () => said.push('lets go') });
+    for (const [da, db] of steps) for (const [id, by] of [[1, da], [2, db]]) { if (!by || pair.goes()) continue; if (id === 1) A = plus(A, by); else B = plus(B, by); const [x, y] = [0, 1].map((i) => (A[i] + B[i]) / 2); pair.moves(id, { x, y, d: apart(A, B), a: Math.atan2(B[1] - A[1], B[0] - A[0]) }, { turns }); } return said.join('; ');
+  }, times = (n, step) => Array(n).fill(step);
+  assert.equal(tells(times(12, [[20, 0], [20, 0]])), 'holds 100,200; lets go', 'an even slide'); assert.equal(tells(times(12, [[0, 20], [0, 20]]), true), 'holds 100,200; lets go'); assert.equal(tells(times(2, [[5, 0], [5, 0]])), 'holds 100,200');
+  assert.equal(tells([[[-3, 0], [3, 0]]]), 'holds 100,200; comes 0,0'); assert.equal(tells([[null, [6, 0]], [null, [6, 0]]]), 'holds 100,200; comes 6,0', 'one rests');
+  // (a pinch at the end of a long slide: what is between them as they stop)
+  assert.equal(tells([...times(15, [[20, 0], [20, 0]]), ...times(3, [[-3, 0], [3, 0]])]), 'holds 100,200; lets go; holds 400,200; comes 0,0'); assert.match(tells([...times(14, [[20, 0], [20, 0]]), ...times(3, [[-3, 0], [3, 0]])]), /^holds 100,200; lets go; holds 37\d,200; comes [3-9],0$/);
 });
 
 test('the hold itself: a wheel that goes on from one place looks for it once, and after a rest too; it goes no farther than the pane; and after a finger\'s two taps a cursor that has not moved is at no place', () => {
@@ -144,6 +156,80 @@ test('about its middle, as before: by the keys, from beside the round frame that
     withA(make, [{}], (F) => { const at = [mid[0] - 90, mid[1] + 20]; fingers(F, (k) => two(at, 120 * 0.55 ** k), 40, () => { if (F.zoom() < 0.995) assert.ok(far(F.aside()) < 0.01, `${name}, at ${F.zoom()} times: ${F.aside()}`); }); rests(F); assert.ok(F.zoom() < 0.6 && far(F.aside()) === 0, `${name}, smaller: ${F.zoom()}, ${F.aside()}`); });
     withA(make, [{}], (F) => { const at = [mid[0] - 60, mid[1]], e = 80; fingers(F, (k) => two([at[0] + 160 * k, at[1] - 60 * k], e + (Math.round(40 * k) % 2)), 40); rests(F); assert.ok(Math.abs(F.zoom() - 1) < 0.03 && far(F.aside()) < 0.02, `${name}, a slide of two: ${F.zoom()}, ${F.aside()}`); });
   }
+});
+
+test('two fingers that have slid a long way, and stop and pinch there, hold what is between them there', () => {
+  for (const make of [(o) => surface('ooo', o), patch]) withA(make, [{ size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 7).on[1], from = [at[0] + 320, at[1] + 60], p = F.under(at); fingers(F, (k) => { const s = Math.min(1, 1.5 * k), u = Math.max(0, 3 * k - 2); return two([from[0] + (at[0] - from[0]) * s, from[1] + (at[1] - from[1]) * s], 75 * 1.8 ** u); }, 45); stops(F);
+    assert.ok(F.zoom() > 1.7 && apart(F.shows(p), at) < 20, `${make === patch ? 'the patch' : 'ooo'}: ${apart(F.shows(p), at).toFixed(1)} px from the hand at ${F.zoom().toFixed(2)} times`);
+  });
+});
+
+test('two fingers that have slid over the edge of the pane, and pinch there, take hold without a leap', () => {
+  // (the place that they took hold of beside the pane leapt to its edge, by 56 px in a picture)
+  for (const make of [(o) => surface('ooo', o), patch]) withA(make, [{ size: PANES['a phone'] }], (F) => {
+    for (let i = 0; i < 5; i++) { if (F.S) F.S.zoomBy(1.2); else F.say('keydown', 0, [250, 400], { key: '+' }); stops(F); }
+    const from = [F.corner[0] + F.size[0] - 60, F.corner[1] + F.size[1] / 2]; let was = F.aside(), most = 0; const each = () => { const now = F.aside(); most = Math.max(most, F.unit * apart(now, was)); was = now; };
+    fingers(F, (k) => two([from[0] + 120 * Math.min(1, 2 * k), from[1]], 50 * 1.6 ** Math.max(0, 2 * k - 1), Math.PI / 2), 30, each); rests(F, each); assert.ok(F.zoom() > 3 && far(F.aside()) > 0.1 && most < 20, `${make === patch ? 'the patch' : 'ooo'}: ${most.toFixed(1)} px in a picture`);
+  });
+});
+
+/** Two fingers that slide by `far` px along the direction a, `d` px apart along b, in pictures of `step` px each: as a browser tells of them, one after the other. sways: and part by so much and turn by so many radians meanwhile, now this way and now that. */
+const slides = (F, at, { far = 240, step, d, a, b = 0, sways = 0 }) => fingers(F, (k) => two([at[0] + far * k * Math.cos(a), at[1] + far * k * Math.sin(a)], (d / 2) * (1 + sways * Math.sin(3 * k)), b + sways * Math.sin(4 * k)), Math.round(far / step), () => {}, { rest: 2 });
+test('two fingers that slide together take nothing along, however fast, and not by the little either that a hand parts them and turns them meanwhile; and a key after them is about the middle', () => {
+  // (a browser tells of one finger and then of the other, and between the two of a slide of 6 px in a picture they stand farther apart by more than a pinch begins with: the figure went along with the whole of it, 240 px, till a second reader tried it)
+  for (const make of [(o) => surface('ooo', o), patch]) for (const step of [3, 6, 16, 40]) for (const d of [110, 220]) for (const a of [0, 0.8, Math.PI / 2]) for (const sways of step === 16 ? [0, 0.05] : [0]) withA(make, [{ size: PANES['an iPad'] }], (F) => {
+    const s = `${make === patch ? 'the patch' : 'ooo'}, ${step} px in a picture, ${d} px apart, along ${a}, swaying by ${sways}`; slides(F, [500, 420], { step, d, a, sways }); rests(F); F.wait(400);
+    assert.ok(far(F.aside()) * F.unit < (sways ? 14 : 0.01) && Math.abs(F.zoom() - 1) < (sways || 1e-4), `${s}: ${far(F.aside()) * F.unit} px, ${F.zoom()} times`); if (sways) return;
+    for (let i = 0; i < 2; i++) { if (F.S) F.S.zoomBy(1.2); else F.say('keydown', 0, [500, 420], { key: '+' }); rests(F); } assert.ok(F.zoom() > 1.4 && far(F.aside()) === 0, `${s}, and then a key: ${F.aside()} at ${F.zoom()} times`);
+  });
+  // (and where a hand has brought it nearer and taken it along they leave it so: the patch zooms at each word that a browser tells, out and in again)
+  for (const make of [(o) => surface('ooo', o), patch]) withA(make, [{ size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 7).on[3]; fingers(F, (k) => two([at[0] + 90 * k, at[1]], 70 * 1.5 ** k), 24); stops(F); const was = F.aside(), z = F.zoom(); for (let i = 0; i < 3; i++) { slides(F, [500, 420], { step: 14, d: 120, a: 0.4 }); stops(F); }
+    assert.ok(far(was) > 0.1 && far(plus(F.aside(), was.map((v) => -v))) * F.unit < 0.3 && Math.abs(F.zoom() - z) < 1e-3, `${make === patch ? 'the patch' : 'ooo'}: ${was} to ${F.aside()} at ${F.zoom()} times`);
+  });
+  // (and after two that have been in and out again)
+  for (const make of [(o) => surface('ooo', o), patch]) withA(make, [{}], (F) => { const at = placesOn(F, 5).on[1]; NEARER['two fingers'](F, at, () => {}); for (let i = 0; i < 2; i++) { if (F.S) F.S.zoomBy(1.2); else F.say('keydown', 0, at, { key: '+' }); rests(F); } assert.ok(F.zoom() > 1.3 && far(F.aside()) < 1e-3, `${F.aside()} at ${F.zoom()} times`); });
+});
+
+test('the key + after a pinch goes on about the place that was held, as after two taps, and does not take the way of the hand itself again', () => {
+  // (a pinch to 1.15 times that had gone along by 60 px, and four presses: the figure stood 760 px aside for 210, and nearly out of the pane)
+  for (const make of [(o) => surface('ooo', o), patch]) for (const [go, turn] of [[[60, 0], 0], [[-40, 50], 0], [[0, 0], 0.44]]) { if (make === patch && turn) continue;
+    const [alone, gone] = [[[0, 0], 0], [go, turn]].map(([[x, y], a]) => withA(make, [{ size: PANES['an iPad'] }], (F) => {
+      const at = placesOn(F, 7).on[1]; fingers(F, (k) => two([at[0] + x * k, at[1] + y * k], 80 * 1.15 ** k, a * k), 24); stops(F); const is = [F.aside().map((v) => v * F.unit)]; for (let i = 0; i < 4; i++) { if (F.S) F.S.zoomBy(1.2); else F.say('keydown', 0, at, { key: '+' }); stops(F); } assert.ok(F.zoom() > 2.3); return [...is, F.aside().map((v) => v * F.unit)];
+    })), less = (a, b) => plus(a, b.map((v) => -v)), more = far(less(less(gone[1], alone[1]), less(gone[0], alone[0])));
+    assert.ok(turn ? far(gone[1]) < far(alone[1]) + far(gone[0]) : more < 4, `${make === patch ? 'the patch' : 'ooo'}, along by ${go}, turned by ${turn}: ${gone[1].map(Math.round)} px aside for ${alone[1].map(Math.round)}, and ${gone[0].map(Math.round)} for ${alone[0].map(Math.round)} before the key`);
+  }
+});
+
+test('a flick whose fingers lift one after the other: the last one is down for a moment longer, and goes on, and what the two had between them is held through the run all the same', () => {
+  // (the hold went with the first px of the last finger: a twist ran on about the figure's middle, 270 px from the hand, and one that pinched as well threw the figure 1,000 px away)
+  const FLICKS = { 'a pinch': (at, k) => two(at, 60 * 1.5 ** k), 'a twist': (at, k) => two(at, 80, 0.8 * k), 'both': (at, k) => two(at, 60 * 1.45 ** k, 0.7 * k) };
+  for (const [sig, pane] of [['ooo', 'an iPad'], ['532', 'a phone']]) for (const [name, put] of Object.entries(FLICKS)) for (const late of [1, 2, 3]) withA(surface, [sig, { size: PANES[pane] }], (F) => {
+    const at = placesOn(F, 5).on[1], p = F.under(at), q = F.S.camera().q; let was = F.aside(), wentBy = 0, most = 0, brakes = 0; const next = () => { F.frame(); const now = F.aside(), by = F.unit * apart(now, was); brakes = Math.max(brakes, wentBy - by); most = Math.max(most, by); wentBy = by; was = now; };
+    put(at, 0).forEach((xy, i) => F.say('pointerdown', i + 1, xy)); next(); for (let i = 1; i <= 9; i++) { put(at, i / 9).forEach((xy, n) => F.say('pointermove', n + 1, xy)); next(); }
+    F.wait(3); F.say('pointerup', 2, put(at, 1)[1]); for (let i = 1; i <= late; i++) { F.say('pointermove', 1, put(at, 1 + (0.6 * i) / 9)[0]); next(); } F.wait(2); F.say('pointerup', 1, put(at, 1 + (0.6 * late) / 9)[0]); const z = F.zoom(); let n = 0; while (F.moves() && n++ < 240) next();
+    const s = `${sig}, ${name}, the last one ${late} pictures later`; assert.ok(name === 'a twist' ? turned(q, F.S.camera().q) > 60 : F.zoom() > 1.4 * z, `${s}: it runs on`);
+    assert.ok(apart(F.shows(p), at) < 0.5 && brakes < 0.35 * most, `${s}: ${apart(F.shows(p), at).toFixed(1)} px from the hand, and slower by ${brakes.toFixed(1)} px from one picture to the next, of ${most.toFixed(1)}`);
+  });
+});
+
+test('and so has the patch, which the last finger turns by its few px and does not throw', () => {
+  // (two pictures of its way threw the patch round by 60 degrees, before the holds too)
+  for (const late of [0, 1, 2, 3]) withA(patch, [{ size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 5).on[1], p = F.under(at), put = (k) => two(at, 70 * 1.6 ** k), { q } = F.R.getView(); put(0).forEach((xy, i) => F.say('pointerdown', i + 1, xy)); F.frame(); for (let i = 1; i <= 9; i++) { put(i / 9).forEach((xy, n) => F.say('pointermove', n + 1, xy)); F.frame(); }
+    F.wait(3); F.say('pointerup', 2, put(1)[1]); for (let i = 1; i <= late; i++) { F.say('pointermove', 1, put(1 + (0.7 * i) / 9)[0]); F.frame(); } F.wait(2); F.say('pointerup', 1, put(1 + (0.7 * late) / 9)[0]); for (let i = 0; i < 90; i++) F.frame();
+    const by = turned(q, F.R.getView().q); assert.ok(F.zoom() > 1.7 && by < 8 && (late < 2 || by > 2) && apart(F.shows(p), at) < 0.5, `the last one ${late} pictures later: turned by ${by.toFixed(1)} degrees, ${apart(F.shows(p), at).toFixed(1)} px from the hand at ${F.zoom().toFixed(2)} times`);
+  });
+});
+
+test('while a finger, or a button, turns the figure a wheel, a trackpad and Safari\'s pinch bring it nearer about its middle, as before; but beside a finger Safari\'s word is of that one and of another that rests on a key, and nothing comes of it', () => {
+  // (held at the cursor it swung about that as it was turned, and stood 225 to 477 px aside for good.  Until later on Thu 31 Dec 2026 the figure was larger by as much as the two went apart)
+  const asks = { 'a wheel': (F, P, i) => { if (i % 5 === 0) F.say('wheel', 0, P, { deltaX: 0, deltaY: -120, deltaMode: 0, wheelDeltaY: 120 }); }, 'a trackpad': (F, P) => F.say('wheel', 0, P, { deltaX: 0, deltaY: -3, deltaMode: 0, ctrlKey: true }), 'Cmd and a wheel': (F, P) => F.say('wheel', 0, P, { deltaX: 0, deltaY: -12, deltaMode: 0, metaKey: true }), 'Safari': (F, P, i) => { if (!i) F.say('gesturestart', 0, P, { scale: 1, rotation: 0 }); F.say('gesturechange', 0, P, { scale: 1.02 + i / 20, rotation: 0 }); } };
+  for (const make of [(o) => surface('ooo', o), patch]) for (const pointerType of ['mouse', 'touch']) for (const [name, ask] of Object.entries(asks)) withA(make, [{}], (F) => {
+    const P = placesOn(F, 5).on[1].slice(); F.say('pointerdown', 1, P, { pointerType }); for (let i = 0; i < 26; i++) { P[0] += 5; F.say('pointermove', 1, P, { pointerType }); if (i > 5) ask(F, P, i - 6); F.frame(); } F.wait(300); F.say('pointerup', 1, P, { pointerType }); stops(F);
+    const s = `${make === patch ? 'the patch' : 'ooo'}, ${pointerType}, ${name}`, isGlass = pointerType === 'touch' && name === 'Safari'; assert.ok((make === patch && name === 'a wheel') || (isGlass ? F.zoom() === 1 : F.zoom() > 1.3), `${s}: ${F.zoom()} times`); assert.equal(far(F.aside()), 0, `${s}: ${F.aside().map((v) => v * F.unit)} px`);
+  });
 });
 
 test('from another place the way back is home all the same, without a leap: by a pinch, a wheel, a cursor that goes on as its wheel turns, and by the keys', () => {
@@ -245,13 +331,29 @@ test('a figure that is framed anew under a hand, for a step of Zip it up, or for
   });
 });
 
-test('a finger that turns the figure, and a second that comes to pinch it: the place that is between them then stays there, and the rest of the turn is made about it', () => {
-  withA(surface, ['ooo'], (F) => {
-    const at = placesOn(F, 5).on[1], P = [at[0] - 140, at[1]]; F.say('pointerdown', 1, P); F.frame(); for (let i = 0; i < 10; i++) { P[0] += 8; F.say('pointermove', 1, P); F.frame(); }
-    const b = [at[0] + 60, at[1]]; F.say('pointerdown', 2, b); F.frame(); let p = null, most = 0;
-    for (let i = 1; i <= 24; i++) { b[0] += 4; P[0] -= 4; const held = F.aside().some(Boolean); F.say('pointermove', 1, P); F.say('pointermove', 2, b); if (!p && !held) { const now = F.under(at); F.frame(); if (F.aside().some(Boolean)) p = now; } else { F.frame(); most = Math.max(most, apart(F.shows(p), at)); } }
-    for (let i = 0; i < 40; i++) F.frame(); assert.ok(p && F.zoom() > 1.8 && most < 1.5 && apart(F.shows(p), at) < 1.5, `${F.zoom()} times, ${most.toFixed(2)} px`);
-  });
+test('a finger that turns the figure, and a second that comes to pinch it, or a trackpad that slides and pinches at once: the rest of the turn goes about its middle, as it began, what is under the hand by then stays there, and as small again it stands where it stood', () => {
+  // (the place that was under the hand as it took hold was held through the rest of the turn, and took the figure aside for good: by 39 px after a slide on a trackpad, and by 118 after a swift one)
+  const PINCHED = {
+    'two fingers': (F, at) => {
+      const P = [at[0] - 60 - 10 * 9, at[1]], b = [at[0] + 60, at[1]]; F.say('pointerdown', 1, P); F.frame(); for (let i = 0; i < 10; i++) { P[0] += 9; F.say('pointermove', 1, P); F.frame(); } F.say('pointerdown', 2, b); F.frame();
+      return (way) => { b[0] += 4 * way; P[0] -= 4 * way; F.say('pointermove', 1, P); F.say('pointermove', 2, b); };
+    },
+    'a trackpad': (F, at) => {
+      F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 14; i++) { F.say('wheel', 0, at, { deltaX: 20, deltaY: 6, deltaMode: 0 }); F.frame(); }
+      return (way) => F.say('wheel', 0, at, { deltaX: 0, deltaY: (-way * Math.log(2.6)) / 24 / 0.012, deltaMode: 0, ctrlKey: true });
+    },
+  };
+  // (a place well inside what is seen of it once the turn is through: the rim of a handle comes before what is seen beside it, from nearer)
+  const isInside = (F, at) => { const p = F.under(at); return [[-20, 0], [20, 0], [0, -20], [0, 20]].every((by) => { const q = F.under(plus(at, by)); return q && far(plus(p, q.map((v) => -v))) < 0.2; }); };
+  for (const sig of ['ooo', '2222']) for (const [name, turnedBy] of Object.entries(PINCHED)) {
+    const pane = [sig, { size: PANES['an iPad'] }], at = withA(surface, pane, (F) => { turnedBy(F, [700, 480]); rests(F); return placesOn(F, 7).on.find((xy) => isInside(F, xy)); });
+    withA(surface, pane, (F) => {
+      // (it is held from the picture on in which the turn is through, some ten after the pinch began: one of those that were under the hand by then)
+      const pinch = turnedBy(F, at), { q } = F.S.camera(), were = []; for (let i = 1; i <= 24; i++) { pinch(1); F.frame(); if (i > 6 && i < 16) were.push(F.under(at)); }
+      for (let i = 0; i < 30; i++) F.frame(); const on = turned(q, F.S.camera().q), larger = F.zoom(), off = Math.min(...were.map((p) => (p ? apart(F.shows(p), at) : Infinity))); for (let i = 0; i < 24; i++) { pinch(-1); F.frame(); } for (let i = 0; i < 40; i++) F.frame();
+      assert.ok(on > 5 && larger > 2.4 && off < 1.5 && Math.abs(F.zoom() - 1) < 0.02 && F.unit * far(F.aside()) < 2, `${sig}, ${name} at ${at}: turned on by ${on.toFixed(1)} degrees, ${larger.toFixed(2)} times, the place ${off.toFixed(2)} px from the hand, and at ${F.zoom().toFixed(2)} times ${(F.unit * far(F.aside())).toFixed(1)} px aside`);
+    });
+  }
 });
 
 /** What an address says of this view, and what a page opened from it takes for the eye. */
@@ -286,6 +388,56 @@ test('a figure that Unfold holds half open goes by its share, as two taps have i
     let was = stage.aside()?.at ?? [0, 0], most = 0; for (let i = 1; i <= 70; i++) { if (i <= 30) put(i / 30).forEach((p, k) => S.say('pointermove', k + 1, p)); all(); const now = stage.aside()?.at ?? [0, 0]; most = Math.max(most, apart(now, was)); was = now; }
     const { zoom, x, y } = stage.view; assert.ok(Math.abs(zoom - 2) < 1e-3 && Math.abs(x * unit + by[0]) < 0.35 * 110 && Math.abs(y * unit + by[1]) < 0.35 * 120 && most < 12, `${name}: ${zoom} times, ${Math.round(x * unit)}, ${Math.round(y * unit)} px aside, ${most.toFixed(1)} px in a picture`);
   }
+});
+
+test('two that have pinched it and go on together take it along softly, and what is seen by its eye is told where it stands: Unfold\'s sheet, the shutter of the patch, the address of one whose picture is upright again', () => {
+  // (each of these was taken out of the source by a second reader, and no test said so)
+  withA(surface, ['ooo', { size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 5).on[1], steps = []; fingers(F, (k) => two(at, 60 * 1.6 ** k), 20, () => {}, { lift: false }); let was = F.aside(); for (let i = 1; i <= 24; i++) { two([at[0] + 9 * Math.min(i, 12), at[1]], 96).forEach((xy, n) => F.say('pointermove', n + 1, xy)); F.frame(); const now = F.aside(); steps.push(F.unit * (now[0] - was[0])); was = now; }
+    const turns = Math.max(...steps.map((v, i) => Math.abs(v - (steps[i - 1] ?? 0)))); assert.ok(Math.abs(steps.reduce((a, b) => a + b, 0) - 108) < 1 && steps[0] < 3 && turns < 4, `it goes ${steps.map((v) => v.toFixed(1))}`);
+    const { target, place } = F.S.camera(), mid = F.shows(target); assert.ok(far(place) > 0.2 && apart(mid, [F.corner[0] + F.size[0] / 2 + place[0] * F.unit, F.corner[1] + F.size[1] / 2 + place[1] * F.unit]) < 0.01, `the eye that it lends has it at ${place}`);
+  });
+  // (round by two fingers at one place, and back at another)
+  withA(surface, ['ooo'], (F) => { const { on } = placesOn(F, 7); assert.ok(F.S.isHome()); pinches(F, on[1], 1, 0.8); pinches(F, on[5], 1, -0.8); const { zoom, roll } = F.S.view; assert.ok(zoom === 1 && Math.abs(roll) < 1e-3 && far(F.aside()) > 0.1 && !F.S.isHome(), `turned by ${roll} at ${zoom} times, ${F.aside()} aside, at home: ${F.S.isHome()}`); });
+  const cam = (lean, zl) => ({ q: [0, 0, 0, 1], zl, center: [0, 0, 0], radius: 1, put: [0, 0], lean }), out = cam([0, 0], 0); cameraBetween(cam([0.1, 0], 0), cam([0.5, -0.4], 0.4), 0.5, out); assert.ok(apart(out.lean, [0.3, -0.2]) < 1e-9, `half way it stands ${out.lean} aside`);
+});
+
+test('what two fingers have slipped by before they are known to pinch comes between them softly, and the page is told of each picture in which the patch goes along under them', () => {
+  // (they go along by 4 px a picture as they part by 2, and have slipped by 20 as that is known. Of the patch no test had said either)
+  for (const [make, args] of [[surface, ['ooo', { size: PANES['an iPad'] }]], [patch, [{ size: PANES['an iPad'] }]]]) withA(make, args, (F) => {
+    const at = placesOn(F, 5).on[1], p = F.under(at), put = (i, type) => two([at[0] + 4 * i, at[1]], 100 + i).forEach((xy, n) => F.say(type, n + 1, xy)), steps = []; let was = F.shows(p);
+    put(0, 'pointerdown'); F.frame(); for (let i = 1; i <= 40; i++) { put(Math.min(i, 12), 'pointermove'); F.frame(); const now = F.shows(p); steps.push(apart(now, was)); was = now; }
+    assert.ok(Math.max(...steps) < 12 && Math.abs(was[0] - at[0] - 48) < 0.5 && Math.abs(was[1] - at[1]) < 0.5, `${make === surface ? 'the Surface' : 'the patch'}: it goes ${steps.slice(0, 24).map((v) => v.toFixed(1))}, and stands ${was.slice(0, 2).map((v, i) => (v - at[i]).toFixed(1))} px on`);
+  });
+  withA(patch, [{ size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 5).on[1]; fingers(F, (k) => two(at, 80 * 1.5 ** k), 12, () => {}, { rest: 6, lift: false }); const before = F.told(), z = F.zoom();
+    for (let i = 1; i <= 10; i++) { two([at[0] + 3 * i, at[1]], 120).forEach((xy, n) => F.say('pointermove', n + 1, xy)); F.frame(); } assert.ok(Math.abs(F.zoom() - z) < 1e-9 && F.told() - before >= 9, `it is told of ${F.told() - before} pictures of 10, ${z} to ${F.zoom()} times`);
+  });
+});
+
+test('a trackpad that pinches it, and goes on at once to turn it, turns it about its middle: what was held is let go of', () => {
+  withA(surface, ['ooo', { size: PANES['an iPad'] }], (F) => {
+    const at = placesOn(F, 5).on[1]; F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 12; i++) { F.say('wheel', 0, at, { deltaX: 0, deltaY: -5, deltaMode: 0, ctrlKey: true }); F.frame(); } const was = F.aside(), { q } = F.S.camera(), z = F.zoom();
+    for (let i = 0; i < 20; i++) { F.say('wheel', 0, at, { deltaX: 6.5, deltaY: 2.5, deltaMode: 0 }); F.frame(); } rests(F); const is = F.aside(), beside = (F.unit * Math.abs(was[0] * is[1] - was[1] * is[0])) / far(was);
+    // (the rest of the zoom takes it farther aside on its own way, and the turn does not take it off that)
+    assert.ok(turned(q, F.S.camera().q) > 20 && F.zoom() > 1.1 * z && far(was) > 0.1 && beside < 0.5, `it goes ${beside.toFixed(1)} px off its way`);
+  });
+});
+
+test('a view that is set while the zoom of a hand still runs, by the target, a key or a link, stands as it was set: what was held is let go of', () => {
+  // (with the hold going on the target would leave the figure 44 px aside, for good, and no test said so)
+  const HANDS = {
+    'a wheel': (F, at) => { F.say('pointermove', 9, at, { pointerType: 'mouse' }); for (let i = 0; i < 3; i++) F.say('wheel', 0, at, { deltaX: 0, deltaY: F.S ? -120 : -20, deltaMode: 0, wheelDeltaY: 120, ctrlKey: !F.S }); F.frame(); F.frame(); },
+    'a flick of a pinch': (F, at) => fingers(F, (k) => two(at, 50 * 2 ** k), 7, () => {}, { rest: 0 }),
+    'two taps': (F, at) => { for (const gap of [110, 0]) { F.say('pointerdown', 1, at); F.wait(45); F.say('pointerup', 1, at); F.wait(gap); } F.frame(); F.frame(); },
+  }, LINK = { zoom: 1.7, lean: [0.2, 0.1, 1] }, SET = {
+    'the target': [(F) => { F.S.view = EYE0; }, 1, [0, 0]], 'a key': [(F) => F.say('keydown', 0, [0, 0], { key: '0' }), 1, [0, 0]],
+    'a link': [(F) => { if (F.S) F.S.view = { ...EYE0, x: 0.2, y: 0.1, ...LINK }; else F.R.setView({ ...F.R.getView(), ...LINK }); }, 1.7, [0.2, 0.1]],
+  };
+  for (const [make, args] of [[surface, ['ooo', { size: PANES['an iPad'] }]], [patch, [{}]]]) for (const [name, hand] of Object.entries(HANDS)) for (const [by, [set, zoom, aside]] of Object.entries(SET)) if (make === surface || by !== 'the target') withA(make, args, (F) => {
+    hand(F, placesOn(F, 5).on[1]); const was = F.zoom(); F.frame(); assert.ok(F.moves() && F.zoom() > was && far(F.aside()) > 1e-3, `${name} still runs`);
+    set(F); for (let i = 0; i < 60; i++) F.frame(); assert.ok(Math.abs(F.zoom() - zoom) < 1e-9 && apart(F.aside(), aside) < 1e-9 && far(F.own()) < 1e-9, `${make === surface ? 'the Surface' : 'the patch'}, ${name}, then ${by}: ${F.zoom()} times, ${F.aside()} aside, ${F.own()}`);
+  });
 });
 
 test('where little motion is asked for it holds as well, and at rest no picture is asked for', () => {

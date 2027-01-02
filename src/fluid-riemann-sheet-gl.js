@@ -10,7 +10,7 @@ import { readMaxTexSize } from './device-profile.js';
 import { beginScaledOut, finishScaledOut } from './fluid-display-chart-shut.js';
 import { countPasses } from './fluid-display-metrics.js';
 
-defineFlag('fluid.riemannSheet', true, { desc: 'On Riemann\'s sphere of a flat pattern, expose a frame in which only the sphere turned from one sharp picture of it (a sheet) and not by folding every moment into the piece' });
+defineFlag('fluid.riemannSheet', true, { desc: 'On Riemann\'s sphere of a flat pattern, expose a frame in which the sphere alone turned or grew from one sharp picture of it (a sheet) and not by folding every moment into the piece' });
 
 /**
  * The sheet: its four programs, and its targets where they are made. null while the card is still at one of the four: the one
@@ -80,6 +80,8 @@ const sheetShutterTapsOut = { cTaps: 0, cNoJit: false, n1: 0, n: 0, nodes: 0, fe
 const sheetReachOut = [0, 0, 0, 0];
 const sheetGrowOut = [0, 0, 0, 0];
 const sheetSeenOut = [0, 0, 0, 0, 0, 0];
+/** No turn. */
+const STANDS = Object.freeze([0, 0, 0]);
 
 // Look back along rays from the zoom pivot. For an expanding disc, the source
 // may be outside the screen but never beyond the disc itself; for a shrinking
@@ -107,42 +109,41 @@ const sheetLayoutOut = { ox: 0, oy: 0, x0: 0, y0: 0, w: 0, h: 0, ax0: 0, ay0: 0,
 // ---- a frame from the sheet
 
 // How the sphere went over the step, written again at each frame that asks for a sheet: a zoom about a point (radial, its
-// log; px, py the point in the picture) or a turn (its axis as long as its angle); the part of either from one moment to
-// the next (part), and its log or its angle over the whole exposure; in two passes or in one; and the size of the sphere.
-const T = { radial: 0, px: 0, py: 0, turn: [0, 0, 0], kx: 1, ky: 1, rCss: 0, two: false, part: 0, whole: 0, canSheet: false };
+// log; px, py the point in the picture), a turn (its axis as long as its angle), or both at once, as two fingers make them;
+// the part of either from one moment to the next (part), and its log and its angle over the whole exposure (grown,
+// turned); in two passes or in one; and the size of the sphere.
+const T = { radial: 0, px: 0, py: 0, turn: STANDS, kx: 1, ky: 1, rCss: 0, two: false, part: 0, grown: 0, turned: 0, canSheet: false };
 
 function turnOfFrame(frame, S) {
   const { W, H, wPx, hPx, Rpx, Ge, before, nTaps } = frame;
   const { fbOpenE, openAll, chartTravelPx, cReachPx, cTaps } = S;
-  const turn = turnFrom(before.riemannView, Ge.riemannView), th = Math.hypot(...turn), radial = before.zoomLogDelta || 0;
-  const kx = wPx / W, ky = hPx / H, rCss = Ge.Rpx || Rpx;
+  const kx = wPx / W, ky = hPx / H, rCss = Ge.Rpx || Rpx, radial = before.zoomLogDelta || 0;
+  // (beside a zoom a turn of a hundredth of a pixel is none)
+  const went = turnFrom(before.riemannView, Ge.riemannView), th = Math.hypot(...went), turns = !radial || th * rCss * kx >= 0.01;
   // (the sheet's own count, beside the one pass's for this frame, which is the plan's by device and level. In
   //  one pass the moments share the whole exposure. In two a step of the picture is sN strides of sN1 moments,
   //  and the exposure the strides that carry light and one more: riemann-sheet.js, sheetSpanWeights)
   const { cTaps: sTaps, n1: sN1, n: sN, nodes: sNodes } = sheetShutterTaps(cReachPx, chartTravelPx, nTaps, cTaps, sheetShutterTapsOut);
   const two = sNodes > 0;
   const part = two ? fbOpenE / (sN * sN1) : openAll / sTaps;
-  const whole = (radial || th) * (two ? part * sN1 * (sNodes + 1) : openAll);
-  T.radial = radial; T.px = Ge.cx - (radial ? before.zoomOffsetX || 0 : 0); T.py = Ge.cy - (radial ? before.zoomOffsetY || 0 : 0); T.turn = turn;
-  T.kx = kx; T.ky = ky; T.rCss = rCss; T.two = two; T.part = part; T.whole = whole;
-  // Rotation and radial scaling do not commute. Mixed steps take
-  // the one pass, which evaluates both at each sample. (A turn of a hundredth of a pixel is none.)
-  T.canSheet = (!radial || th * rCss * kx < 0.01) && Math.abs(whole) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX;
+  const open = two ? part * sN1 * (sNodes + 1) : openAll;
+  T.radial = radial; T.px = Ge.cx - (radial ? before.zoomOffsetX || 0 : 0); T.py = Ge.cy - (radial ? before.zoomOffsetY || 0 : 0); T.turn = turns ? went : STANDS;
+  T.kx = kx; T.ky = ky; T.rCss = rCss; T.two = two; T.part = part; T.grown = radial * open; T.turned = turns ? th * open : 0;
+  T.canSheet = Math.max(Math.abs(T.grown), T.turned) <= SHEET_MAX_TURN && rCss * kx >= SHEET_MIN_RADIUS_PX;
 }
 
 // Where a picture of wPx x hPx of its own pixels, kx and ky to a CSS pixel, lies in the sheet: null where it does not fit.
 function layOutSheet(frame, sheet, kx, ky, wPx, hPx) {
   const { W, H, Ge } = frame;
-  const { radial, px, py, turn, rCss, two, part, whole } = T;
+  const { radial, px, py, turn, rCss, two, part, grown, turned } = T;
   const th = Math.hypot(...turn), axis = th > 0 ? turn.map((v) => v / th) : [0, 0, 1], seen = sheetSeen(Ge.cx, Ge.cy, rCss, W, H, sheetSeenOut);
   // (how far from its pixel a moment of this exposure can stand, towards each side: a drag reaches to one; and
-  //  how far from its middle a moment of a short exposure stands, either way)
-  const reach = radial ? zoomReach(whole, Ge.cx, Ge.cy, rCss, W, H, kx, ky, sheetReachOut, px, py)
-    : sheetReach(axis, whole, rCss * kx, rCss * ky, sheetReachOut, seen);
-  const halfSpan = (sheetShutterTapsOut.n1 - 1) * Math.abs(part * (radial || th));
+  //  how far from its middle a moment of a short exposure stands, either way. By the zoom, and by the turn after it)
+  const reach = zoomReach(grown, Ge.cx, Ge.cy, rCss, W, H, kx, ky, sheetReachOut, px, py), byTurn = sheetReach(axis, turned, rCss * kx, rCss * ky, sheetGrowOut, seen);
+  for (let i = 0; i < 4; i++) reach[i] += byTurn[i];
+  const halfSpan = (by) => (sheetShutterTapsOut.n1 - 1) * Math.abs(part * by);
   const far = Math.max(kx, ky) * Math.min(rCss + Math.hypot(Ge.cx - px, Ge.cy - py), Math.hypot(Math.max(Math.abs(px), Math.abs(W - px)), Math.max(Math.abs(py), Math.abs(H - py))));
-  const grow = !two ? 0 : 1 + (radial ? (far + Math.max(...reach)) * Math.expm1(halfSpan)
-    : Math.max(...sheetReach(axis, halfSpan, rCss * kx, rCss * ky, sheetGrowOut, seen)));
+  const grow = !two ? 0 : 1 + (far + Math.max(...reach)) * Math.expm1(halfSpan(radial)) + Math.max(...sheetReach(axis, halfSpan(th), rCss * kx, rCss * ky, sheetGrowOut, seen));
   // (the reader's places are the ball's own, CSS px from its anchor: ball-near.js)
   const [ax, ay] = ballOf(Ge).at;
   return sheetLayout(wPx, hPx, Ge.cx * kx, (H - Ge.cy) * ky, rCss * kx, rCss * ky, reach, grow, sheet.w, sheet.h, [ax * kx, (H - ay) * ky, kx, ky], sheetLayoutOut);
@@ -170,7 +171,7 @@ function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
     if (u.uSheetStepLog != null) gl.uniform1f(u.uSheetStepLog, part * radial);
     if (u.uSheetStep != null) gl.uniformMatrix3fv(u.uSheetStep, false, wayOf(1));
     if (u.uSheetOff != null) gl.uniform2f(u.uSheetOff, L.ox, L.oy);
-    if (u.uSheetMid != null) gl.uniform1f(u.uSheetMid, (0.5 * openAll) / part);
+    if (u.uSheetMid != null) gl.uniform1f(u.uSheetMid, T.turned > 0 ? (0.5 * openAll) / part : 0);
     if (u.uSpanN != null) gl.uniform1i(u.uSpanN, Math.max(1, sN1));
     return u;
   };
@@ -207,7 +208,7 @@ function drawFromSheet(ctx, S, sheetP, sheet, L, rMin, bindShut) {
 }
 
 /**
- * Where the sphere turned (or grew about a point) and the plane under it stood, the frame's sharp picture is painted once, as
+ * Where the sphere turned, or grew about a point, or both, and the plane under it stood, the frame's sharp picture is painted once, as
  * the screen shows it and as far past the screen's sides as the frame reaches, and the moments are read from it along the
  * turn, in one pass or in two. `S` is the exposure, `bindShut` its binding (fluid-display-chart-shut.js). Gives whether the
  * frame is drawn.

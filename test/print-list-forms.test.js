@@ -1,7 +1,8 @@
 // The list of prints in its two forms (src/page-print-menu.js). His notes: Sun 20 Dec 2026, 11:41, "hide the less-used
 // patterns behind the long press"; Tue 22 Dec, 11:56 (n-1222-115648), at the M5 with the Jets and the Clocks: "the extra
 // JETS controls should only appear on long press. On the regular press, I just have the jets, scrolls. Actually, maybe
-// just jets, clocks, weave, and fan"; and 12:14 (n-1222-121435): "rename the fan to Quotient."
+// just jets, clocks, weave, and fan"; and 12:14 (n-1222-121435): "rename the fan to Quotient." And of the Waves, typed Thu
+// 31 Dec, 11:16: "Yes, add it to the short list of layers as well."
 //
 // A press on the key is the short list, a hold, the right button or an arrow key the long one. The list is made here of
 // the template's own lines, in their order, and asked on a surface of each kind.
@@ -18,7 +19,7 @@ const template = fs.readFileSync(new URL('../src/page.template.html', import.met
 /** The template's lines: [the print, is it the long list's alone, does it stand in the pair]. */
 const PAIR = /<div class="print-pair"[^>]*>([\s\S]*?)<\/div>/.exec(template)[1];
 const LINES = [...template.matchAll(/<button class="print-opt"[^>]*data-print="([a-z]+)"([^>]*)>/g)].map(([, id, rest]) => [id, /data-more="1"/.test(rest), PAIR.includes(`data-print="${id}"`)]);
-const SHORT = ['jets', 'clocks', 'weave', 'quotient'];
+const SHORT = ['jets', 'fields', 'clocks', 'weave', 'quotient', 'triskele'];
 
 // ---- a page as large as the list needs one
 function el(id = '', className = '') {
@@ -80,14 +81,14 @@ function page(sig, print = 'jets', coat = '') {
   };
 }
 
-test('which lines are the short list\'s is written on them: Jets, Clocks, Weave and Quotient', () => {
+test('which lines are the short list\'s is written on them: Jets, Waves, Clocks, Weave, Quotient and Triskele', () => {
   assert.deepEqual(LINES.filter(([, more]) => !more).map(([id]) => id), SHORT);
-  assert.deepEqual(LINES.map(([id]) => id), ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'pants', 'draw'], 'the long list, in its order');
+  assert.deepEqual(LINES.map(([id]) => id), ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'wheels', 'checker', 'triskele', 'pants', 'draw'], 'the long list, in its order');
   assert.match(template, /<div class="print-rows" id="print-rows" hidden>\s*<div class="print-visc" id="print-nozzle"/, 'the settings stand in one block of the list, not there until the long one opens');
 });
 
-test('a press is the short list, with no settings under it: the four, and the print in front where that is another', () => {
-  for (const sig of ['3333', '*642', '237', '532', '*532', '2222', '*632', '22i', 'oo']) for (const print of ['jets', 'clocks', 'weave', 'quotient']) {
+test('a press is the short list, with no settings under it: the six, and the print in front where that is another', () => {
+  for (const sig of ['3333', '*642', '237', '532', '*532', '2222', '*632', '22i', 'oo']) for (const print of SHORT) {
     const p = page(sig, print);
     assert.ok(p.press());
     assert.deepEqual(p.up(), SHORT, `${sig} in ${print}`);
@@ -96,13 +97,23 @@ test('a press is the short list, with no settings under it: the four, and the pr
     assert.equal(p.menu.dataset.all, undefined);
   }
   // (the print in front keeps its place in the list's order; the Kagome weave is under the Weave)
-  const more = { fields: 'jets fields clocks weave quotient', chain: 'jets chain clocks weave quotient', scrolls: 'jets scrolls clocks weave quotient', pebbles: 'jets clocks weave pebbles quotient', pants: 'jets clocks weave quotient pants', draw: 'jets clocks weave quotient draw', kagome: 'jets clocks weave quotient', pinwheels: 'jets clocks weave quotient pinwheels' };
+  const more = { chain: 'jets fields chain clocks weave quotient triskele', scrolls: 'jets fields scrolls clocks weave quotient triskele', pebbles: 'jets fields clocks weave pebbles quotient triskele', pants: 'jets fields clocks weave quotient triskele pants', draw: 'jets fields clocks weave quotient triskele draw', kagome: 'jets fields clocks weave quotient triskele', pinwheels: 'jets fields clocks weave quotient triskele pinwheels', wheels: 'jets fields clocks weave quotient wheels triskele' };
   for (const [print, want] of Object.entries(more)) { const p = page('3333', print); p.press(); assert.equal(p.up().join(' '), want, print); }
   // (the Shape of the Surface: Plain is a line of the long list, and of the short one while it is on)
   const o = page('oo', 'quotient', 'quotient'); o.press();
   assert.deepEqual(o.up(), SHORT, 'a painted Shape');
   const bare = page('oo', 'quotient', 'plane'); bare.press();
-  assert.deepEqual([bare.up().join(' '), bare.ticked()], ['jets clocks weave quotient plane', 'plane']);
+  assert.deepEqual([bare.up().join(' '), bare.ticked()], ['jets fields clocks weave quotient triskele plane', 'plane']);
+});
+
+test('where the short list stands two to a row an odd one has its first line over both, and an even one and the long list have none so', () => {
+  const wide = (p) => p.menu.querySelectorAll('.print-opt').filter((b) => b.dataset.wide === '1').map((b) => b.dataset.print).join();
+  for (const [sig, print, want] of [['3333', 'jets', ''], ['3333', 'weave', ''], ['3333', 'pebbles', 'jets'], ['7.', 'clocks', ''], ['7.', 'wheels', 'jets'], ['oo', 'draw', 'jets']]) {
+    const p = page(sig, print); p.press();
+    assert.deepEqual([p.up().length % 2, wide(p)], [want ? 1 : 0, want], `${sig} in ${print}`);
+    p.press(); p.arrow(); assert.equal(wide(p), '', `${sig} in ${print}, the long one`);
+  }
+  assert.match(fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8'), /^#print-menu:not\(\[data-all="1"\]\) \.print-opt\[data-wide="1"\] \{ grid-column: 1 \/ -1; \}$/m, 'by the list\'s own name: a rule of less weight lost to those of a phone on its side and of a rosette (a reader\'s find, Thu 31 Dec 2026)');
 });
 
 test('a hold, the right button and an arrow key are the long list: every print the surface has, and the settings under them', async () => {
@@ -122,7 +133,7 @@ test('the short list grows into the long one under a hold, once told and once co
   const p = page('3333', 'jets');
   p.press(); assert.deepEqual(p.up(), SHORT);
   await p.hold();
-  assert.equal(p.up().length, LINES.length);
+  assert.equal(p.up().length, LINES.length - 1, '(all but the Checkerboard, which 3333 has not)');
   assert.deepEqual(p.events.filter((e) => e === 'print-menu open').length, 1, 'one list was opened, not two');
   await new Promise((r) => setTimeout(r, 420));             // (the hold's own click was not sent here: it is let go by itself)
   p.press(); assert.equal(p.menu.hidden, true, 'a press on the key of an open list puts it away');
@@ -137,28 +148,40 @@ test('a line the short list leaves out is away and not hidden: hidden says that 
   assert.match(fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8'), /^\.print-opt\[data-away="1"\] \{ display: none; \}$/m, 'and out of sight');
 });
 
-test('a list with nothing to choose is none: where the short one would be the print in front alone, a press is the long one', () => {
-  for (const sig of ['(13).', '*7.']) {
-    const p = page(sig, 'scrolls');
-    p.press();
-    assert.deepEqual([p.up(), p.ticked(), p.menu.dataset.all], [['scrolls', 'draw'], 'scrolls', '1'], sig);
-  }
-  const p = page('7.', 'jets'); p.press();
-  assert.deepEqual([p.up(), p.menu.dataset.all], [['jets', 'clocks'], undefined], 'a rosette the fluid runs on has two of the four');
+// (as a card over the picture the list keeps a finger to itself, and so it did as a drawer of a phone's page, in which it has nothing to scroll: Chrome hears `contain` there too, and the page stood still under a finger on the list. The views' drawer had it right)
+test('what is a card over the picture on a large screen and a drawer of the page on a phone lets a finger scroll that page', () => {
+  const rules = [...fs.readFileSync(new URL('../src/page.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, says]) => [on.trim(), says]);
+  const drawers = rules.filter(([, says]) => /position: static/.test(says)).filter(([on]) => rules.some(([base, says]) => on.endsWith(' ' + base) && /overscroll-behavior: contain/.test(says)));
+  assert.deepEqual(drawers.map(([on]) => on.split(' ').at(-1)).sort(), ['.print-menu', '.views-note']);
+  for (const [on, says] of drawers) assert.match(says, /overscroll-behavior: auto/, on);
 });
 
-test('the arrow keys walk what is in sight: the four of the short list; the lines and the settings of the long one', () => {
+test('a list with nothing to choose is none: where the short one would be the print in front alone, a press is the long one', () => {
+  for (const sig of ['(13).', '*7.']) {
+    const p = page(sig, 'triskele');
+    p.press();
+    assert.deepEqual([p.up(), p.ticked(), p.menu.dataset.all], [['scrolls', 'wheels', 'triskele', 'draw'], 'triskele', '1'], sig);
+    const q = page(sig, 'scrolls');
+    q.press();
+    assert.deepEqual([q.up(), q.ticked(), q.menu.dataset.all], [['scrolls', 'triskele'], 'scrolls', undefined], `${sig}: with another in front there are two to choose from`);
+  }
+  const p = page('7.', 'jets'); p.press();
+  assert.deepEqual([p.up(), p.menu.dataset.all], [['jets', 'fields', 'clocks', 'triskele'], undefined], 'a rosette the fluid runs on has four of the six');
+});
+
+test('the arrow keys walk what is in sight: the six of the short list; the lines and the settings of the long one', () => {
   const p = page('3333', 'jets');
   p.press();
   assert.equal(doc.activeElement.dataset.print, 'jets');
-  assert.deepEqual(p.walk(5), ['clocks', 'weave', 'quotient', 'jets', 'clocks'], 'no stop at a line that is not there');
+  assert.deepEqual(p.walk(7), ['fields', 'clocks', 'weave', 'quotient', 'triskele', 'jets', 'fields'], 'no stop at a line that is not there');
   p.tab(); assert.equal(p.menu.hidden, true, 'Tab leaves the short list: it has nothing under its lines');
   p.arrow();
-  assert.deepEqual(p.walk(LINES.length + 3), [...LINES.map(([id]) => id).slice(1), 'nozzle-range', 'visc-range', 'wells-range', 'jets']);
+  const ids = LINES.map(([id]) => id).filter((id) => id !== 'checker');   // (which 3333 has not)
+  assert.deepEqual(p.walk(ids.length + 3), [...ids.slice(1), 'nozzle-range', 'visc-range', 'wells-range', 'jets']);
   assert.deepEqual([1, 2, 3].map(() => { p.tab(); return doc.activeElement.id; }), ['nozzle-range', 'visc-range', 'wells-range'], 'and Tab goes from the lines to the settings, and through them');
   const waves = page('3333', 'fields');
   waves.arrow(); assert.equal(doc.activeElement.dataset.print, 'fields');
-  assert.deepEqual(waves.walk(LINES.length + 3), [...LINES.map(([id]) => id).slice(2), 'equation-range', 'fsize-range', 'fshape-range', 'jets', 'fields'], 'and so through those of the Waves');
+  assert.deepEqual(waves.walk(ids.length + 3), [...ids.slice(2), 'equation-range', 'fsize-range', 'fshape-range', 'jets', 'fields'], 'and so through those of the Waves');
 });
 
 // His ask, typed Mon 28 Dec 2026, about 16:54: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it." (What the row does: nozzle-row.test.js.)

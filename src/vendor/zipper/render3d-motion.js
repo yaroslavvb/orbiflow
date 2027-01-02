@@ -5,6 +5,7 @@ import { openCanvasBounds } from '../../open-space.js';
 import { placePx, placeUnit } from '../../place-hand.js';
 import { createApproach, GIVES } from '../../two-taps.js';
 import { NOT_ASIDE, asZoomed, asideAt, createFigureHold, offMiddle } from '../../figure-hold.js';
+import { TWIN_LIFT } from '../../release.js';
 import { meetsFirst } from '../../gl3-pick.js';
 import { smooth } from './geo/vec.js';
 import {
@@ -147,8 +148,8 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   /** A hand at the place (x, y) of the window takes hold of it (`take`: hold.take, hold.grip). */
   function holds(take, x, y) { heldBy = cam.q.slice(); comes = [0, 0]; take(...inPane(x, y)); }
   const gripAt = (x, y) => holds(hold.grip, x, y), looksAt = (x, y) => hold.looks(...inPane(x, y));
-  /** Two fingers, whose middle is at `now` of the window, have hold of what is at (x, y): that comes between them. */
-  function gripBetween([x, y], now) { gripAt(x, y); comes = [now.x - x, now.y - y]; }
+  /** What two fingers have hold of is to come so far, css px, between them. */
+  function comesBy(x, y) { comes = [x, y]; }
   /** The frame that the picture is seen in: its middle, how far the eye is from that at a zoom of 1, and how large a length of 1 is seen from 1 away. */
   function frameNow() {
     matricesOf(cam, eyeNow);
@@ -163,8 +164,10 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
   }
   /** The picture's middle goes aside by as much as keeps the place where the hand has it. */
   function keepHold() {
-    // (turned by a hand it holds no other place. A pinch turns it and back again between two pictures: turning.js)
-    if (qAngle(cam.q, heldBy) > 1e-6 || !(placeUnit(...clear()) > 0)) { hold.drop(); return; }
+    // (turned by a hand it holds no other place. A pinch turns it and back again between two pictures: turning.js. And of two fingers that let go in a flick the last goes on for a moment, and turns it by that: what they had is held through the run)
+    if (qAngle(cam.q, heldBy) > 1e-6) { if (performance.now() - (input.pairLeft ?? -Infinity) < TWIN_LIFT) heldBy = cam.q.slice(); else hold.drop(); }
+    if (!(placeUnit(...clear()) > 0)) hold.drop();
+    if (!hold.isOn()) return;
     hold.keep(leansBy); touchCamera();
   }
   /** What stands at (x, y) of the pane: of the surface, and where there is none, between its pieces, the place in the plane of the middle. null: neither, and it comes nearer about its middle. */
@@ -299,6 +302,6 @@ export function createCameraMotion(pane, { schedule, invalidate, settleLabels })
 
   return {
     touchCamera, matricesOf, updateMatrices, frameMatrices, rotateBy, zoomTarget, isAnimating, followMotionPreference, advance,
-    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, gripBetween, hold, clear,
+    setFrame, stopMotion, getView, setView, putBy, resetView, zoomIs, comeNearer, looksAt, gripAt, comesBy, hold, clear,
   };
 }

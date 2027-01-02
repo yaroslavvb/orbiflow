@@ -240,8 +240,11 @@ test('euclid-3views adaptive grid upgrades and child plan helpers', () => {
   const pCenter = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 6, peircePan: [0, 0] });
   const pCornerA = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 6, peircePan: [0.9, 0.9] });
   const pCornerB = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 6, peircePan: [1.8, 0.0] });
-  assert.ok(Math.abs(pCenter.wantHalfR - pCornerA.wantHalfR) < 1e-12 && Math.abs(pCenter.wantHalfR - pCornerB.wantHalfR) < 1e-12,
-    `Peirce wantHalfR stays pan-invariant across branch corners (${pCenter.wantHalfR}, ${pCornerA.wantHalfR}, ${pCornerB.wantHalfR})`);
+  // (by which a window comes and goes: so no slide brings one. Its side was that at every place until Thu 31 Dec 2026, up to four times what a corner asks for: test/ball-window.test.js)
+  assert.ok(Math.abs(pCenter.gateHalfR - pCornerA.gateHalfR) < 1e-12 && Math.abs(pCenter.gateHalfR - pCornerB.gateHalfR) < 1e-12,
+    `Peirce gateHalfR stays pan-invariant across branch corners (${pCenter.gateHalfR}, ${pCornerA.gateHalfR}, ${pCornerB.gateHalfR})`);
+  for (const at of [pCenter, pCornerA, pCornerB]) assert.ok(at.wantHalfR <= at.gateHalfR + 1e-12, `and no place asks for more (${at.wantHalfR})`);
+  assert.ok(Math.abs(pCornerB.wantHalfR - 0.5 * pCornerB.gateHalfR) < 1e-9 && pCornerA.wantHalfR < 0.8 * pCenter.wantHalfR, `by a corner, where the sheet is large, a window is small, and stays at half of the most (${pCornerB.wantHalfR})`);
   const pZ4m = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 4, peircePan: [0, 0] });
   const pZ8m = computeSphereChildPlan('peirce', { W: 412, H: 915, zoom: 8, peircePan: [0, 0] });
   assert.ok(pZ4m.wantHalfR > pCenter.wantHalfR && pCenter.wantHalfR > pZ8m.wantHalfR, 'Peirce wantHalfR shrinks monotonically once below 0.92 cap on tall phones');

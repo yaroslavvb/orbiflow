@@ -17,7 +17,7 @@ import { buildFluidDomain, tcSigOf } from '/src/fluid-domain.js';
 import { tcClear, tcParse, tcSet } from '/src/tc-store.js';
 import { makeModel, parseSignature } from '/src/model.js';
 import { buildJets, jetPackets, setJetLook, JET_ENGINE } from '/src/jets.js';
-import { defaultRiemannView, euclidChartGeom } from '/src/euclid-chart.js';
+import { defaultRiemannView, euclidChartGeom, FLAT_BALL } from '/src/euclid-chart.js';
 import { sphereChartGeom, sphereScaleAt, unprojectSphere } from '/src/sphere-chart.js';
 import { isSphereDiscChart } from '/src/chart-kinds.js';
 import { softEnd, radialTravelPx, zoomPivotHolds } from '/src/exposure.js';
@@ -70,7 +70,8 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
 /**
  * `views`: [signature, chart, 'drag' or 'turn', [css px a frame, …], zoom, spot]. For 'zoom' on the Riemann sphere or either
  * hyperbolic disc use signed percentages per frame instead (+15 moves from zoom / 1.15 to zoom). An optional seventh item
- * adds a horizontal slide in hyperbolic units per zoom step. The eighth item sets the pivot relative to the final centre,
+ * adds a horizontal slide in hyperbolic units per zoom step; on Riemann's sphere and the inverted plane, which it turns, in the picture's
+ * radii (0.47 of the pane's shorter side at a zoom of 1). The eighth item sets the pivot relative to the final centre,
  * in final disc radii, Y down. A ninth, [x, y] in CSS px, Y down, is how far that pivot came in each step, as the point
  * between two fingers does: the step that ends u steps back was made about the pivot less u times that, and the sharp
  * pictures follow each step about its own. One row for each pace gives the passes the shutter took, its length
@@ -83,7 +84,9 @@ function jetsOn(sig, chart, zoom, { size: [W, H], dpr, dark, gpu, flags = null }
 export async function movingAgainstSharp(o) {
   const { size: [W, H], touch } = o, R = 0.47 * Math.min(W, H), out = [], kept = [];
   for (const [sig, chart, way, paces, zoom = 1, spot = null, pan = 0, pivot = null, drift = null] of o.views) {
-    const J = jetsOn(sig, chart, zoom, o), K = J.domain.kind, flat = K === 'E' && chart !== 'riemann', V0 = chart === 'riemann' ? defaultRiemannView(J.subtype) : null;
+    const J = jetsOn(sig, chart, zoom, o), K = J.domain.kind, ball = chart === 'riemann' || chart === 'inverted', flat = K === 'E' && !ball, V0 = ball ? defaultRiemannView(J.subtype, chart) : null;
+    // (the inverted plane is what lies round infinity on a ball so many times as large)
+    const wide = chart === 'inverted' ? FLAT_BALL : 1;
     const zooming = way === 'zoom', warmPace = zooming ? paces[0] : 60;
     // At ±20% a step the smallest radius through two steps is R·zoom / 1.2². With the spot at most
     // 0.35 radii off axis the whole half-radius square stays inside it, clear of the moving rim.
@@ -123,12 +126,12 @@ export async function movingAgainstSharp(o) {
         const factor = Math.exp(-u * Math.log1p(px / 100));
         return {
           picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] },
-          riemannView: pan ? mul(turnY(u * pan), V0) : V0,
+          riemannView: pan ? mul(turnY((u * pan) / wide), V0) : V0,
           zooming: true, zoom: zoom * factor, scaleE: J.scaleE * factor,
           ...(pivot && { cx: centreOf(u, px)[0], cy: centreOf(u, px)[1] }),
         };
       }
-      if (!flat) return { picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] }, riemannView: mul(turnY((-u * px) / (R * zoom)), V0) };
+      if (!flat) return { picToDom: { kind: 'E', Vi: [1, 0, mid, 0, 1, mid] }, riemannView: mul(turnY((-u * px) / (R * zoom * wide)), V0) };
       const a = way === 'turn' ? (u * px) / (0.35 * Math.min(W, H)) : 0;
       return { picToDom: { kind: 'E', Vi: [Math.cos(a), Math.sin(a), mid + (way === 'turn' ? 0 : (u * px) / J.scaleE), -Math.sin(a), Math.cos(a), mid] } };
     };
@@ -181,7 +184,7 @@ export async function movingAgainstSharp(o) {
         const [x, y] = pivot || [0, 0];
         const corner = Math.hypot(W / 2 + Math.abs(x) * R * zoom, H / 2 + Math.abs(y) * R * zoom);
         const panPx = K === 'H' ? panTravel * radius : Math.abs(pan) * radius;
-        return Math.abs(Math.log1p(px / 100)) * Math.min(radius * (1 + Math.hypot(x, y)), corner) + panPx;
+        return Math.abs(Math.log1p(px / 100)) * Math.min(radius * (wide + Math.hypot(x, y)), corner) + panPx;
       };
       const stepPx = zooming ? zoomStep(0) : st.stepPx || st.tentTravel || px;
       const row = { name, plan: [st.n0, st.n1, st.n2].filter((x) => x > 1).join(' x '), moments: st.total || 0, reads: st.reads || st.total || 0, passes: st.passes || 1, sheet: st.sheet || 0, steps: st.steps || 1, rule: drift && !zoomPivotHolds(drift[0], drift[1], Math.log1p(px / 100)) ? 1 : 1 + softEnd(stepPx, 2, zooming ? zoomStep(1) : Infinity, Math.min(W, H)),

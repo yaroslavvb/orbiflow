@@ -3,9 +3,9 @@
 // On the hyperbolic plane a mirror, a glide or a slide is as wide as its pen wherever a copy of the surface has the room for it, and no wider than so much of a copy beyond (marks.js, lineRoom): it shrinks toward the rim with all that is round it.
 // The card asks that at every pixel (chain-gl-shaders.js, LINE_FS). A canvas strokes a path in one width, so here a line is laid into several, a path to each step of the width, an eighth of an octave apart: a tenth of a px at the widest, which nobody sees.
 //
-//   steppedPath(G, { pen, room, flat, few })   what a painter lays its lines into as into a Path2D: moveTo, lineTo, quadraticCurveTo, arc
+//   steppedPath(G, { pen, room, flat, few, mag })   what a painter lays its lines into as into a Path2D: moveTo, lineTo, quadraticCurveTo, arc
 //     .stroke(ctx)                               all of it, in the ink that is set
-//   G: the chart (its scale is asked at the px: marks.js, screenScaleAt); pen: the widest, px; room: the widest on the surface, the plane's unit (Infinity: as wide as the pen everywhere); flat: on the flat plane's round charts (marks.js, flatLineRoom); few: in fewer steps
+//   G: the chart (its scale is asked at the px: marks.js, screenScaleAt); pen: the widest, px; room: the widest on the surface, the plane's unit (Infinity: as wide as the pen everywhere); flat: on the flat plane's round charts (marks.js, flatLineRoom); few: in fewer steps; mag: how many times as wide as at zoom 1 the pen is
 
 import { screenScaleAt } from './marks.js';
 import { BAND_ID, DISC_ID, UHP_ID } from './chart-ids.js';
@@ -25,8 +25,8 @@ function scaleOf(G, flat) {
   return (x, y) => screenScaleAt('H', G, x, y);
 }
 
-export function steppedPath(G, { pen, room = Infinity, flat = false, few = false }) {
-  const STEP = few ? FEW : STEPS, FINEST = few ? FEW * FEW_HALVES : STEPS * HALVES, paths = [], narrows = room < Infinity, piece = flat ? FLAT_PIECE : PIECE, full = pen / room, scale = scaleOf(G, flat);
+export function steppedPath(G, { pen, room = Infinity, flat = false, few = false, mag = 1 }) {
+  const STEP = few ? FEW : STEPS, FINEST = few ? FEW * FEW_HALVES : Math.round(STEPS * (HALVES + Math.log2(mag))), paths = [], narrows = room < Infinity, piece = flat ? FLAT_PIECE : PIECE, full = pen / room, scale = scaleOf(G, flat);
   let x0 = 0, y0 = 0, at = -1, x1 = NaN, y1 = NaN;
   // (full: from so many px to the unit on it is as wide as its pen)
   const stepAt = (x, y) => { const k = scale(x, y); return k >= full ? 0 : k > 0 ? Math.min(FINEST, Math.round(STEP * Math.log2(full / k))) : FINEST; };

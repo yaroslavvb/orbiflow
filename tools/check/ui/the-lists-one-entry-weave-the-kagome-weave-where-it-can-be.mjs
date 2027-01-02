@@ -1,4 +1,4 @@
-import { MENU_LABELS, menuLabelsOn } from '../helpers/print-menu.mjs';
+import { menuLabelsOn } from '../helpers/print-menu.mjs';
 import {
   section, ok, waitFrames, openBare, open, openPrints, state, pickPrint, pickWeave, checkedPrint, rest, pick, inked, setRange,
 } from '../harness.mjs';
@@ -29,7 +29,7 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
     });
   };
   // (every line of it, and one ticked. `pants`: has the surface pairs of pants to show? Since Sat 19 Dec 2026 their line is not there where it has none, as on a wallpaper: noPrintOn, print-on.js)
-  const one = (l, pants = true) => l.names === menuLabelsOn(pants).join('|') && l.ticked === 'weave' && l.gray === 0;
+  const one = (l, pants = true, mirrors = false) => l.names === menuLabelsOn(pants, mirrors).join('|') && l.ticked === 'weave' && l.gray === 0;
   const to = async (sig) => { await pick(M, sig); await M.waitForFunction((sig) => window.orbiflow.state().sig === sig && !window.orbiflow.state().moving, sig); await rest(M); return state(M); };
   const chain = async () => { await pickPrint(M, 'chain'); await M.waitForFunction(() => window.orbiflow.state().print === 'chain' && !window.orbiflow.state().moving); };
   const note = () => M.evaluate(() => { const i = document.querySelector('#status i'); return i ? i.textContent : ''; });
@@ -59,7 +59,7 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
   ok(s5.print === 'kagome' && s5.kagomeOk && /&print=kagome(&|$)/.test(s5.address) && one(l5) && closedOut, '33333 picked next is in the Kagome weave, and a click outside closes the list', `(${s5.print}; ${s5.address.slice(-24)})`);
   const s22f = await to('22f'), s632 = await to('*632'), l632 = await readList();
   await M.keyboard.press('Escape');
-  ok(s22f.print === 'weave' && !s22f.kagomeOk && s632.print === 'weave' && s632.kagomeReason === 'euclidean' && one(l632, false), '22f and the wallpaper ∗632, where no Kagome weave is drawn, are in the Weave', `(22f: ${s22f.print}, ${s22f.kagomeReason}; ∗632: ${s632.print}, ${s632.kagomeReason}; its list: ${l632.names}, ticked: ${l632.ticked})`);
+  ok(s22f.print === 'weave' && !s22f.kagomeOk && s632.print === 'weave' && s632.kagomeReason === 'euclidean' && one(l632, false, true), '22f and the wallpaper ∗632, where no Kagome weave is drawn, are in the Weave', `(22f: ${s22f.print}, ${s22f.kagomeReason}; ∗632: ${s632.print}, ${s632.kagomeReason}; its list: ${l632.names}, ticked: ${l632.ticked})`);
 
   // (the entry pressed from another print)
   const back3333 = (await to('3333')).print;
@@ -124,7 +124,7 @@ section('the list\'s one entry "Weave": the Kagome weave where it can be drawn, 
     await P.waitForFunction(() => window.orbiflow.state().print === 'kagome' && !window.orbiflow.state().moving, null, { timeout: 15000 }).catch(() => null);
     await rest(P);
     const ps = await state(P);
-    ok(g.names === MENU_LABELS.join('|') && g.least >= 40 && g.inside && ps.print === 'kagome' && (await checkedPrint(P)) === 'weave' && (await inked(P, 'c2')) > 6, 'on a phone the list has the same seven entries, each tall enough to tap and all on the screen, and "Weave" on 2345 is the Kagome weave', `(${g.names}; the least ${Math.round(g.least)} px tall; ${ps.print})`);
+    ok(g.names === menuLabelsOn(true).join('|') && g.least >= 40 && g.inside && ps.print === 'kagome' && (await checkedPrint(P)) === 'weave' && (await inked(P, 'c2')) > 6, 'on a phone the list has the same seven entries, each tall enough to tap and all on the screen, and "Weave" on 2345 is the Kagome weave', `(${g.names}; the least ${Math.round(g.least)} px tall; ${ps.print})`);
     await pc.close();
   }
 }, 12);

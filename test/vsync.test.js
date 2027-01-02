@@ -1768,7 +1768,7 @@ test('mr-01 canary: 8 ms and 12 ms stalls held across a refresh increment webkit
   }
 });
 
-test('hitches count a late start once across streams and later display evidence', () => {
+test('a late start is told once across streams and is no hitch: later display evidence makes one of it', () => {
   for (const direct of [true, false]) {
     const mon = createSyncMonitor({ late: true, targetHz: 60 });
     const { t, s } = run(mon, 1000, 24);
@@ -1786,18 +1786,18 @@ test('hitches count a late start once across streams and later display evidence'
     const lateSerial = direct ? s + 1 : s;
     assert.equal(mon.stats().webkitBegunLate, 1);
     assert.equal(mon.skips(), 0);
-    assert.equal(mon.hitches(), 1);
-    assert.match(syncTitle(mon.stats()), /1 hitch, 0 skips.*1 late WebKit start/);
+    assert.equal(mon.hitches(), 0, 'its picture had half of the refresh left');
+    assert.match(syncTitle(mon.stats()), /0 hitches, 0 skips.*1 late WebKit start/);
     run(mon, t + 2 * T, 3);
     const after = mon.windowMax(before);
-    assert.equal(after.hitches, 1);
+    assert.deepEqual([after.hitches, after.webkitBegunLate], [0, 1]);
     assert.equal(mon.missedSerial(lateSerial), true);
     assert.equal(mon.missedSerial(lateSerial), false);
-    assert.equal(mon.windowMax(after).hitches, 0, 'the delay already counted before the checkpoint');
+    assert.equal(mon.windowMax(after).hitches, 1, 'the screen says that it had no new picture there');
     assert.equal(mon.stats().hitches, 1);
     assert.equal(syncMark(mon.stats()).skips, '1 skip');
     assert.equal(mon.missedSerial(lateSerial - 1), true);
-    assert.equal(mon.windowMax(after).hitches, 1, 'fresh evidence on an older draw counts on arrival');
+    assert.equal(mon.windowMax(after).hitches, 2, 'fresh evidence on an older draw counts on arrival');
     assert.equal(mon.windowMax(before).hitches, 2);
     assert.equal(mon.cursor().hitches, 2);
     assert.equal(mon.runStats().hitches, 2);
@@ -1810,13 +1810,91 @@ test('a late handover and a skip on the same serial are one hitch in either orde
     const mon = createSyncMonitor({ late: true });
     const { t, s } = run(mon, 1000, 24);
     if (missedFirst) assert.equal(mon.missedSerial(s), true);
-    mon.handed(t + T + 7.5, missedFirst ? 0.8 : 8);
+    mon.handed(t + T + 7.5, missedFirst ? 0.8 : 10);      // (17.5 ms after the refresh that it was for: the next one has gone by)
     const st = mon.stats();
     assert.equal(st.hitches, 1);
     assert.equal(st.webkitBegunLate, 1);
     assert.equal(st.skips, 1);
     assert.match(syncTitle(st), /Hitches count affected frames once.*1 late WebKit start.*1 skip in/);
   }
+});
+
+test('a picture is in time in WebKit until the next refresh, and in Chrome for a third of a picture\'s time', () => {
+  // His iPad in Low Power Mode, Thu 31 Dec 2026: "56 fps · 823 hitches", with every picture there and 16.7 ms after the last. Each was handed over 5.4 to 8.6 ms after its frame, and the page had Chrome's limit, 5.3 ms, for both.
+  // (The refresh itself is the limit by WebKit's own source and by recordings of his iPad's screen: src/vsync.js, inTimeMs.)
+  const lost = ({ late, hz, div, begun = 0, ms }) => {
+    const mon = createSyncMonitor({ late, targetHz: 60 }), P = 1000 / hz;
+    for (let i = 0; i < 40; i++) {
+      const due = 1000 + i * P * div, over = due + (div - 1) * P + (i === 30 ? begun : 0);      // (the frame that takes the last picture: at 60 Hz the next one's own, at 120 the one between)
+      if (div === 2) { mon.clock(due); mon.frame('pattern', due, hz, div); }
+      mon.clock(over);
+      if (i || div === 2) mon.handed(over, i === 30 ? ms : 2);
+      if (div === 1) mon.frame('pattern', over, hz, div);
+    }
+    const { lostPictures, hitches } = mon.stats();
+    return [+lostPictures.toFixed(2), hitches];
+  };
+  for (const ms of [5.4, 8.6, 13, 16.5]) assert.deepEqual(lost({ late: true, hz: 60, div: 1, ms }), [0, 0], `WebKit at 60 Hz, ${ms} ms`);
+  for (const ms of [17, 25, 33]) assert.deepEqual(lost({ late: true, hz: 60, div: 1, ms }), [1, 1], `WebKit at 60 Hz, ${ms} ms`);
+  assert.deepEqual(lost({ late: true, hz: 60, div: 1, ms: 40 }), [2, 1], 'two refreshes went by');
+  // (told from the refresh that the frame was for: one that was begun 7 ms late has so much less time)
+  assert.deepEqual(lost({ late: true, hz: 60, div: 1, begun: 7, ms: 9 }), [0, 0]);
+  assert.deepEqual(lost({ late: true, hz: 60, div: 1, begun: 7, ms: 10.5 }), [1, 1]);
+  for (const ms of [5.4, 8.2]) assert.deepEqual(lost({ late: true, hz: 120, div: 2, ms }), [0, 0], `WebKit at 120 Hz, ${ms} ms`);
+  for (const ms of [8.5, 15]) assert.deepEqual(lost({ late: true, hz: 120, div: 2, ms }), [0.5, 1], `WebKit at 120 Hz, ${ms} ms: one refresh of two`);
+  for (const [hz, div, one] of [[60, 1, 1], [120, 2, 0.5]]) {
+    assert.deepEqual(lost({ late: false, hz, div, ms: 5.2 }), [0, 0], `Chrome at ${hz} Hz`);
+    assert.deepEqual(lost({ late: false, hz, div, ms: 5.5 }), [one, 1], `Chrome at ${hz} Hz`);
+  }
+});
+
+test('the time that a hand-over has in WebKit is a refresh of the clock there is: of thirty a second, in whole ms, and of a screen that is told only afterwards', () => {
+  // A phone that saves its battery: thirty beats a second, and a pacer that knows no rate under 60. After three seconds the meter knows it (clock-rate.js), and a hand-over has 33 ms.
+  const phone = (ms) => {
+    const mon = createSyncMonitor({ late: true, targetHz: 60, maxClockHz: 120, slowScreens: false }), P = 1000 / 30;
+    for (let i = 0; i < 150; i++) {
+      const t = 1000 + i * P;
+      mon.cardThrough('print', i, t + 0.1); mon.clock(t);
+      if (i) mon.handed(t, i % 20 === 10 && i > 100 ? ms : 2);
+      if (i === 100) mon.reset();
+      const s = mon.frame('pattern', t, 60, 1);
+      mon.cardGiven('print', i + 1, t + 4); mon.ended(s, t + 4);
+    }
+    return [mon.stats().fpsFull, mon.stats().lostPictures];
+  };
+  assert.deepEqual([phone(20), phone(30), phone(36)], [[30, 0], [30, 0], [30, 2]]);
+  // Safari's clock gives whole ms: 17 may have been 16.1
+  const whole = (ms) => {
+    const mon = createSyncMonitor({ late: true, targetHz: 60 });
+    for (let i = 0; i < 60; i++) { const t = Math.round(1000 + i * T); mon.clock(t); if (i) mon.handed(t, i === 40 ? ms : 3); mon.frame('pattern', t, 60, 1); }
+    return mon.stats().lostPictures;
+  };
+  assert.deepEqual([17, 18].map(whole), [0, 1]);
+  // A screen of 100 Hz in Safari, which only beats with nothing drawn can tell, and so after the motion. Counted again the motion has what a page that knew it from the first has: one frame in forty begun 8 ms late and handed over in 4, past the next refresh by more than the clock's own ms, another on time and handed over in 9, before it, and a third that is only begun late
+  const motion = (mon, from) => {
+    for (let k = 0; k < 480; k++) {
+      const t = from + 10 * k + (k % 40 === 21 ? 8 : k % 40 === 7 ? 6 : 0);
+      mon.clock(t);
+      if (k) mon.handed(t, k % 40 === 21 ? 4 : k % 40 === 33 ? 9 : 2);
+      if (k % 2 === 0) mon.frame('pattern', t, 100, 2);
+    }
+    mon.rest('pattern');
+    return from + 4800;
+  }, empty = (mon, from) => { for (let k = 1; k < 16; k++) mon.clock(from + 10 * k); }, make = () => createSyncMonitor({ late: true, targetHz: 60, maxClockHz: 240, slowScreens: false });
+  const after = make(), before = make();
+  empty(after, motion(after, 5000));
+  before.clock(1000); before.frame('pattern', 1000, 100, 2); before.rest('pattern'); empty(before, 1000); before.reset(); motion(before, 5000);
+  const [told, knew] = [after, before].map((mon) => mon.stats());
+  assert.deepEqual([knew.fpsFull, knew.lostPictures, knew.hitches, knew.webkitBegunLate > 20], [50, 6, 12, true]);
+  assert.deepEqual([told.fpsFull, told.lostPictures, told.hitches], [50, 6, 12]);
+  // And it is one limit, told from the refresh, for the runs of late frames that the governor's levels go by, for the first pictures of a motion, and in the note
+  const one = (at, begun, ms) => {
+    const mon = createSyncMonitor({ late: true, targetHz: 60 });
+    for (let k = 0; k < 40; k++) { const t = 1000.2 + k * T + (k === at ? begun : 0); mon.clock(t); if (k) mon.handed(t, k === at ? ms : 2.1); mon.frame('pattern', t, 60, 1); }
+    const st = mon.stats();
+    return [st.skipRuns, st.onsetSkips, +st.lateAfterMs.toFixed(2)];
+  };
+  assert.deepEqual([one(30, 5, 13), one(30, 5, 9), one(2, 5, 13), one(2, 5, 9)], [[1, 0, 16.67], [0, 0, 16.67], [0, 1, 16.67], [0, 0, 16.67]]);
 });
 
 test('hitches track affected draws across partial losses, long gaps, ring reuse and reset', () => {

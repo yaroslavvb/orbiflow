@@ -38,9 +38,10 @@ function stepBetween(V, B, [x, y]) {
 const STOOD = Object.freeze([1, 0, 0, 0, 1, 0]);
 
 /**
- * The step of the surface in its chart, from the pose `bef` to the picture's own: what the blur's program is told of it, and how far it goes on the screen, CSS px: `px` by the scale that the moments have been counted by, `far` where the picture
+ * The step of the surface in its chart, from the pose `bef` to the picture's own: what the blur's program is told of it, and how far it goes on the screen, CSS px: `px` by the scale that the moments have been counted by, `far()` where the picture
  * in the window goes the farthest, as the pane measures it (chain-gl-geom.js) and the soft end is asked by. (`px` is by the chart's own middle. In the band the edges go up to seven times as far. And of a disc that is zoomed into the middle may stand
- * out of the window: by the rim at 15 times it goes five times as far as anything that one sees, and by that a slow hand would have twice the smear that the rule gives it, from 5 px a picture on.)
+ * out of the window: by the rim at 15 times it goes five times as far as anything that one sees, and by that a slow hand would have twice the smear that the rule gives it, from 5 px a picture on. It is read off some fifty places, so it is worked out
+ * where it is asked for.)
  *   H  { S }          the step as a matrix: where what stood at a place then stands now
  *   E  { six, turn }  the same of the plane, by two rows, told from the place that the chart is; and of Riemann's sphere, a vector (radians)
  *   S  { back, slid } the ball's, by the rows of its inverse; and the sheet's slide
@@ -49,12 +50,12 @@ const STOOD = Object.freeze([1, 0, 0, 0, 1, 0]);
 function surfaceStep({ W, H, domain, picToDom, view }, bef) {
   if (domain.kind === 'H') {
     const G = view.geom, Q = picToDom.M, from = { M: bef.M || Q }, S = mul3(inv3(Q, new Float32Array(9)), from.M, new Float32Array(9));
-    if (G.deep) { const { far } = deepStepPx(G.deep, W, H, S); return { S, from, px: far, far }; }
+    if (G.deep) { const { far } = deepStepPx(G.deep, W, H, S); return { S, from, px: far, far: () => far }; }
     // (on a tube's ring a step along the waist turns the picture, and the rim goes the farthest)
     const long = Math.acosh(Math.max(1, S[8])) + Math.abs(Math.atan2(S[3] - S[1], S[0] + S[4])), isHalf = G.chartId === UHP_ID, isBand = G.chartId === BAND_ID;
     const px = long * (isRingGeom(G) ? G.rn * G.Rpx : isHalf || isBand || isStripGeom(G) ? G.S : G.Rpx);
-    const seen = (isHalf ? uhpMaxTravelPx : isBand ? bandMaxTravelPx : discMaxTravelPx)(G, W, H, genLog(so21StepToPSU(S), 1), 1);
-    return { S, from, px, far: isHalf ? Math.max(px, seen) : seen };
+    const far = () => { const seen = (isHalf ? uhpMaxTravelPx : isBand ? bandMaxTravelPx : discMaxTravelPx)(G, W, H, genLog(so21StepToPSU(S), 1), 1); return isHalf ? Math.max(px, seen) : seen; };
+    return { S, from, px, far };
   }
   if (domain.kind === 'E') {
     const Ge = view.euclidGeom, near = nearIn(Ge), Vi = picToDom.Vi, Vb = bef.Vi || Vi, rvPrev = near && (bef.riemannView || Ge.riemannView);
@@ -67,13 +68,13 @@ function surfaceStep({ W, H, domain, picToDom, view }, bef) {
     const px = Math.max(dPan + turned * wide, ofBall);
     // (a picture that ends at a rim goes no farther in a turn than that does)
     const far = Ge?.chartId === RING_ID ? Math.max(px, ringSpinStepPx((dPan / scE) / Ge.ringKappa, Ge.ringMid, Ge.ringKappa)) : near || Ge?.chartId === PROJ_ID ? Math.max(dPan + turned * Math.min(wide, Ge.Rpx), ofBall) : px;
-    return { six: near ? by(near.w0) : own, own, turn: near ? turnFrom(rvPrev, Ge.riemannView) : null, from: { Vi: Vb, riemannView: rvPrev }, px, far };
+    return { six: near ? by(near.w0) : own, own, turn: near ? turnFrom(rvPrev, Ge.riemannView) : null, from: { Vi: Vb, riemannView: rvPrev }, px, far: () => far };
   }
   const Gs = view.sphereGeom, V = picToDom.view, from = { view: bef.view || V, peircePan: bef.peircePan || [Gs.ox, Gs.oy] };
   // (the slide is brought back by whole periods, and the frame in which that happened is told from it by the nearest one)
   const slid = sheetStep(Gs.chartId, from.peircePan, [Gs.ox, Gs.oy]), back = mul3(from.view, toColMajor3(V, new Float32Array(9)), new Float32Array(9));
   const px = Math.max(turnAngle(V, from.view) * (Gs.chartId === GLOBE_ID ? Gs.Rpx : (Gs.chartId === PROJDISC_ID || Gs.chartId === LAMBERT_ID ? 0.5 * Gs.Rpx : Gs.S)), Math.hypot(slid[0], slid[1]) * Gs.S);
-  return { back, slid, from, px, far: px };
+  return { back, slid, from, px, far: () => px };
 }
 
 /** The pose a step before `from`, that the step `was` had made this one of: in the copy of the surface that `from` is told in. */
@@ -92,13 +93,13 @@ function poseBefore(from, was) {
  * the place that it left where it was, about the chart's middle or the point under the hand (fluid-shutter.js, zoomTravelPx).
  */
 export function stepOf(args, bef) {
-  const { W, H, view, domain } = args, way = surfaceStep(args, bef), zoomPx = bef.zoomPx || 0;
+  const { W, H, view, domain } = args, way = surfaceStep(args, bef), far = way.far(), zoomPx = bef.zoomPx || 0;
   // (past 16 times that is told from the pane's middle)
   const G = view.geom || view.euclidGeom || view.sphereGeom || {}, cx = G.deep ? 0.5 * W : G.cx ?? view.cx ?? 0.5 * W, cy = G.deep ? 0.5 * H : G.chartId === UHP_ID && domain.kind === 'H' ? G.y0 - G.S : G.cy ?? view.cy ?? 0.5 * H;
   // (none under a tenth of a pixel in the farthest corner: the last pictures of a pinch that runs out zoom by a hundred-millionth, which a card cannot tell from none)
   const grown = Math.abs(bef.zoomLogDelta) > 1e-4 ? bef.zoomLogDelta : 0;
   // (with no zoom any place does. A chart that is zoomed into has its middle so far off that a card may lose the picture's own digits beside it: mix(x, y, 1.0) is x + (y - x) to some)
-  return { kind: domain.kind, ...way, bef, zoomPx, grown, pivot: grown ? [cx - (bef.zoomOffsetX || 0), cy - (bef.zoomOffsetY || 0)] : [0, 0], goes: way.px + zoomPx, most: way.far + zoomPx };
+  return { kind: domain.kind, ...way, far, bef, zoomPx, grown, pivot: grown ? [cx - (bef.zoomOffsetX || 0), cy - (bef.zoomOffsetY || 0)] : [0, 0], goes: way.px + zoomPx, most: far + zoomPx };
 }
 
 /** A soft end goes back by up to so many times this step's own pace, where the step before was the faster one (as the Jets': fluid-display-hyp-shut.js, previousFlowTravel). */
@@ -125,7 +126,7 @@ function zoomBefore(step, was, [mx, my]) {
  * is read off a few places. So of the two the one counts that tells the evener hand, and only what both call a way back is one. (By the middle alone the smear of an even hand by a rim was now one step long and now two.)
  */
 function longerBefore(step, was, real) {
-  if (!(step.px > 0 && step.far > 0) || ['px', 'far'].every((by) => real[by] < Math.max(step[by], was[by]))) return 0;
+  if (!(step.px > 0 && step.far > 0) || (real.px < Math.max(step.px, was.px) && real.far() < Math.max(step.far, was.far))) return 0;
   const middle = was.px / step.px, seen = was.far / step.far;
   return Math.abs(Math.log(middle)) < Math.abs(Math.log(seen)) ? middle : seen;
 }
@@ -140,8 +141,8 @@ function longerBefore(step, was, real) {
  */
 export function softTail(args, step, was, part, shutter) {
   const px = step.most * part, span = Math.min(args.W, args.H);
-  // (a step on another kind of surface is no way that this picture came)
-  if (was?.kind !== step.kind || !(softEnd(px, shutter, Infinity, span) > 0)) return NO_END;
+  // (a step on another kind of surface is no way that this picture came, nor is one of a flat picture on its ball where this is none)
+  if (was?.kind !== step.kind || !was.turn !== !step.turn || !(softEnd(px, shutter, Infinity, span) > 0)) return NO_END;
   const zoomed = zoomBefore(step, was, [0.5 * args.W, 0.5 * args.H]), isZoom = Math.max(step.zoomPx, was.zoomPx) > ZOOM_COUNTS * step.most;
   if (isZoom && !(zoomed > 0)) return NO_END;
   const real = surfaceStep(args, poseBefore(step.from, was)), longer = longerBefore(step, was, real), soft = softEnd(px, shutter, longer * step.far + zoomed, span);

@@ -165,11 +165,21 @@ test('the pace by itself: a lag that is known only between two looks counts for 
 test('a card that is watched while pictures are being lost: what is counted is what would be without it, and of a late card more is known', () => {
   // (page-meter.js, watchCard; and WebKit begins every beat 0 to 5 ms late and each ninth by 7)
   const begun = (b) => (b % 9 === 8 ? 7 : (b * 2.7) % 5);
-  for (const hz of [60, 120]) for (const card of [(i) => (i % 150 === 60 ? 45 : 3), () => 20, threes(22, 5)]) {
+  for (const hz of [60, 120]) for (const card of [(i) => (i % 150 === 60 ? 45 : 3), () => 20, threes(hz === 60 ? 40 : 22, 5)]) {
     const [is, was] = [true, false].map((watches) => play({ hz, seconds: 6, script: () => 2, card, begun, watches })), [now, then] = [is, was].map((r) => r.m.runStats().cardLate);
     assert.deepEqual([is.lost, is.hitches, is.runs], [was.lost, was.hitches, was.runs], `${card} at ${hz} Hz`);
     assert.ok(is.lost >= 2 && now >= then, `${card} at ${hz} Hz: ${now} times, ${then} without`);
   }
+});
+
+test('a picture that the card is through with before it is due has cost nothing, however much longer it took than the one before', () => {
+  // (it goes over in the frame after its own and is shown at the refresh after that: 33 ms at 60 Hz, which is an iPad's clock in Low Power Mode, and 16.7 at 120. Until Fri 1 Jan 2027 it was the growth alone that counted, by halves of a picture at 60 Hz, and a
+  // picture that the page had begun 5 ms later than the one before, for a hand-over of 7 ms, was one)
+  const of = (o) => { const { m } = play({ seconds: 6, watches: false, ...o }); return [m.stats().lostPictures, m.runStats().cardLate]; };
+  for (const [hz, heavy] of [[60, 25], [60, 13], [120, 9]]) for (const every of [3, 7, 40]) assert.deepEqual(of({ hz, script: () => 2, card: (i) => (i % every === 1 ? heavy : 3) }), [0, 0], `one in ${every} of ${heavy} ms at ${hz} Hz`);
+  for (const [hz, heavy, one] of [[60, 40, 1], [120, 20, 0.5]]) { const [lost, times] = of({ hz, watches: true, script: () => 2, card: (i) => (i % 20 === 1 ? heavy : 3) }); assert.ok(lost >= 8 * one && lost <= 18 * one && times >= 8, `one in 20 of ${heavy} ms at ${hz} Hz: ${lost} lost, late ${times} times`); }
+  // and a page that now and then begins a picture later, with a quick card
+  for (const hz of [60, 120]) assert.deepEqual(of({ hz, script: (i) => (i % 12 === 5 ? 9 : 2), card: () => 3 }), [0, 0], `begun 7 ms later at ${hz} Hz`);
 });
 
 test('how often the card was late, for a governor: each time once, however much it cost, and never a script\'s, a stop\'s or WebKit\'s own', () => {
@@ -191,6 +201,18 @@ test('how often the card was late, for a governor: each time once, however much 
   assert.equal(times({ card: threes(22, 5), trust: true }), 0);
   const chrome = said({ card: () => 9, late: false });
   assert.deepEqual([chrome.cardLate, 'cardSeen' in chrome, chrome.atWork], [0, false, 0]);
+});
+
+test('the pace by itself: a lag that is only known better has paid for nothing, and owes nothing', () => {
+  // (the looks at the first picture lie 26 ms apart, and those at the second within them, near their later end. That is no fall of the lag: the third, a refresh later than the second, costs one refresh, and not one and two thirds)
+  const p = createCardPace(), step = 1000 / 60, rule = { step, due: 2 * step - 2, lostAt: () => 0 }, told = [];
+  [[8, 34], [32, 33.5], [48.5, 50]].forEach(([atWork, through], s) => {
+    const place = 1000 + s * step;
+    p.given('a', s + 1, s, place, place + 5);
+    p.through('a', s, place + atWork, rule);
+    told.push(...p.through('a', s + 1, place + through, rule));
+  });
+  assert.deepEqual(told.map(({ s, ms }) => [s, +ms.toFixed(2)]), [[2, 16.67]]);
 });
 
 test('the pace by itself: what was seen of a card with a picture, and whether a longer lag was the card\'s or only begun late', () => {

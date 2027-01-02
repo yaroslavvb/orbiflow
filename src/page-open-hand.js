@@ -405,8 +405,10 @@ export function createPageOpenHand({ page, ask, parts, dom: { $, stage3El } }) {
   }, { capture: true, passive: false });
   // (one that began here is told to its end, wherever the picture is by then: the page would wait for it for ever)
   const pinch = (ev) => {
+    // (two fingers over a key of the stage are told to the picture by the page, as it makes them out: page-ui-input.js, pinchesBesidePicture. What the browser tells the key itself is not heard as well, or the tile would leap to the size that the fingers had come to before they were a pinch)
+    if (ev.target !== canvas) return;
     // (an iPad tells of two fingers by their pointers too, and those are heard: with both a hand was left that never lifted)
-    if (ev.type === 'gesturestart') { if (ev.target !== canvas || !free() || mine.size || old.size) return; pinches = true; touched(); }
+    if (ev.type === 'gesturestart') { if (!free() || mine.size || old.size) return; pinches = true; touched(); }
     if (!pinches) return;
     onSheet(() => disc.gesture(ev));
     if (ev.type === 'gestureend') { pinches = disc.hasHand(); lifted(); }

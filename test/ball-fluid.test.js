@@ -79,7 +79,7 @@ test('at rest: every pixel shows the place that is there, by the picture itself 
 test('a turning ball, and a zoom: the sheet holds the picture, and its readers take every moment where that spot stands now, in one pass and in two', () => {
   const e = engine(), was = { one: 0, two: 0 };
   try {
-    for (const Z of ZOOMS) for (const how of [{ px: 9 }, { px: 24 }, { px: 130 }, { log: 0.03 }, { log: -0.11 }, { log: 0.11 }]) {
+    for (const Z of ZOOMS) for (const how of [{ px: 9 }, { px: 24 }, { px: 130 }, { log: 0.03 }, { log: -0.11 }, { log: 0.11 }, { px: 2, log: 0.01 }, { px: 9, log: 0.03 }, { px: 24, log: -0.11 }, { px: 30, log: 0.11 }, { px: 130, log: 0.06 }]) {
       const v = viewOf(Z, Z === 1 ? 60 : 400, 1), { before, stood } = stepOf(v, how), draws = e.draw(v, before), label = `${JSON.stringify(how)} at ${Z}`, seen = [], painted = [];
       const place = (u, uv) => ({ x: u.uBall0[0] + (uv[0] - u.uSheetMap[0]) / u.uSheetMap[2], y: u.uBall0[1] - (uv[1] - u.uSheetMap[1]) / u.uSheetMap[3] });
       const bake = program(draws, 'bake', {}); assert.ok(bake, `${label}: from the sheet`);

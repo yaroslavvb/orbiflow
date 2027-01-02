@@ -91,7 +91,7 @@ import { geoWorker as geoWorkerReal } from '../src/geo-worker-client.js';
 import { MOTIFS, isMotif as isMotifReal } from '../src/motifs.js';
 import { isFlow, usesScrollLayout as usesScrollLayoutReal } from '../src/print-kinds.js';
 import { CELL_PRINTS } from '../src/prints.js';
-import { isRingOrder } from '../src/marks.js';
+import { NO_INK, isRingOrder } from '../src/marks.js';
 import { startsOf } from '../src/page-scene.js';
 import { linesOfChosen, mirrorCorners, ordersOf, ordersWith } from '../src/scene-by-feature.js';
 import { allBut } from '../src/gen-omit.js';
@@ -1287,6 +1287,8 @@ function drawSphere(f) {
     sel,
     names: feats.map((x) => (!spherePlan.named ? null : x.name)),
     dark: isDark(), motion, rest,
+    // (a mirror of a ball is dashed. Under the Checkerboard it is the border of two tiles already, which the dashes only fray)
+    ...(f.print.kind === 'checker' ? { mirrorInk: NO_INK } : null),
     fluid: base.fluidOn, marks, zoom: patZoom,
     ...(omitGen ? { omitGen } : null),
     onGeneratorDraw: (f.fluidyPrint || f.scrollLayout) && marksOn() ? onGeneratorDraw : null,

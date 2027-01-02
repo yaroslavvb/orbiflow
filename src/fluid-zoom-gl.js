@@ -344,14 +344,15 @@ export function createFluidZoomGL(gl, { velFmt, dyeFmt, scalarFmt, dev = deviceV
       if (!st.active) st.stateAge = Math.min(10, st.stateAge + dt);
       // (one that is shut holds no side: until Thu 31 Dec 2026 the next one began with that of the last, and on an iPad, where by that side it was no finer than the piece's ink, none came: 442 brought to eight times had 4.5 px of the screen to a texel of ink, and as a link opens it 2.7)
       // (at a rest it is no wider for the ends of the pane than so that it is shown whole, with 1.6 times the piece's texels: targetBlend below)
-      const own = parentDyeRes / inkPart, need = needSpan && (() => Math.max(wantSpan, Math.min(needSpan(), gainOf(domain, own, 1) / 1.6)));
-      const snapped = squareAbout(camX, camY, sideFor(snapSpan, wantSpan, sameDomain && st.active ? span : 0, view, need), SIM_RES);
+      const isOpen = sameDomain && st.active, own = parentDyeRes / inkPart, need = needSpan && (() => Math.max(wantSpan, Math.min(needSpan(), gainOf(domain, own, 1) / 1.6)));
+      const snapped = squareAbout(camX, camY, sideFor(snapSpan, wantSpan, isOpen ? span : 0, view, need), SIM_RES);
       const gain = gainOf(domain, own, snapped.span);
       const gate = askGate(domain, sameDomain, gain, zoom, dt, forceFadeOut);
       if (gate !== 'active') return gate === 'fading';
 
-      const prevSpan = span, octaveChanged = sameDomain && Math.abs(snapped.span - prevSpan) > 1e-7;
-      const slid = sameDomain && !octaveChanged;
+      // (one that opens begins with the piece's ink, which is what the picture shows. Its own stood still for as long as it was shut)
+      const prevSpan = span, octaveChanged = isOpen && Math.abs(snapped.span - prevSpan) > 1e-7;
+      const slid = isOpen && !octaveChanged;
       from.shiftX = slid ? Math.round((snapped.originX - originX) / snapped.simDx) : 0;
       from.shiftY = slid ? Math.round((snapped.originY - originY) / snapped.simDx) : 0;
       from.fresh = !slid || Math.abs(from.shiftX) >= SIM_RES || Math.abs(from.shiftY) >= SIM_RES || (st.isOld && !st.unseen);     // (or its ink rested while it was shut)

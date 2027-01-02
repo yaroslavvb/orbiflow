@@ -71,8 +71,8 @@ export function installFilm(ctx) {
   let shown = 0, hasRested = false, isInkOld = false;
   /** The window of finer ink that a piece of this kind has, if it is made. */
   const windowNow = () => ({ E: ctx.zoomGL, H: ctx.hypZoomGL, S: ctx.sphereZoomGL })[ctx.currentDomain?.kind] || null;
-  /** Is there one that shows its own ink all the same, for it cannot show the film? That is fed from the piece's. */
-  const isFed = (window) => !!window && window.isReady() && !window.isUnseen();
+  /** Is there one that shows its own ink all the same, for it cannot show the film, or not yet? That is fed from the piece's, from the picture on in which it opens: so that has to be new before. */
+  const isFed = (window) => !!window && !window.isUnseen();
   /** What a window's own ink begins from. */
   function pieceNow() {
     const { simTime } = ctx, ball = ctx.currentDomain?.kind === 'S' ? ctx.sphereGL : null;

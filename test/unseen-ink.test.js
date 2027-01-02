@@ -73,12 +73,14 @@ function open([sig, text, chart, zoom], device = LAPTOP, { refuses = null } = {}
   let now = 1000; Object.defineProperty(performance, 'now', { value: () => now, configurable: true, writable: true });                 // (the time is the test's own: on a busy machine a pause between two frames is a rest)
   const { gl, draws } = recordingGL(), was = Object.fromEntries(['document', 'window', 'screen'].map((k) => [k, globalThis[k]])), card = passesOn(gl, draws);
   if (refuses) { const status = gl.getProgramParameter; gl.getProgramParameter = (p, k) => (k === gl.LINK_STATUS && p.fs === refuses ? false : status(p, k)); }
-  const canvas = { width: 0, height: 0, style: {}, setAttribute() {}, getAttribute: () => null, addEventListener() {}, getContext: () => gl, parentElement: { insertBefore() {} } };
+  const heard = {}, canvas = { width: 0, height: 0, style: {}, setAttribute() {}, getAttribute: () => null, addEventListener(what, fn) { (heard[what] ??= []).push(fn); }, getContext: () => gl, parentElement: { insertBefore() {} } };
   globalThis.document = { createElement: () => canvas }; globalThis.screen = { width: device.W, height: device.H };
   globalThis.window = { innerWidth: device.W, innerHeight: device.H, devicePixelRatio: device.dpr, matchMedia: (q) => ({ matches: /coarse/.test(q) && !!device.coarse }), addEventListener() {}, removeEventListener() {} };
   const param = gl.getParameter, own = new Map([[gl.RENDERER, device.name], [gl.MAX_DRAW_BUFFERS, 8], [gl.MAX_COLOR_ATTACHMENTS, 8]]); gl.getParameter = (k) => own.get(k) ?? param(k);
   const f = createFluidGL(canvas, {});
   f.setVisible(true); f.setTuning({ ...JET_ENGINE, multiscale: false });
+  // (stars are afloat, as in the page: on a flat and on a hyperbolic piece the eye is given a picture of its own, the ink with them over it, and that is an ink which nobody sees as well)
+  f.setSpecks({ n: 12 });
   const e = {
     f, gl, card, sig, text, chart, zoom, tier: 0, W: device.W, H: device.H, on: true, films: false, clock: 0, gain: 0, most: 1, shift: [0, 0], count: { ms: 0, steps: 0, childMs: 0, childSteps: 0 },
     /** Another piece, as an address or a press on a chip puts one on (`of`: of that surface), or a slider, which takes the ink there is along (`kept`). */
@@ -118,6 +120,8 @@ function open([sig, text, chart, zoom], device = LAPTOP, { refuses = null } = {}
     },
     /** One dab of a hand. */
     dab(x = 0.1) { const at = (s) => (e.d.kind === 'S' ? { p: [Math.sin(s), 0.3, Math.cos(s)] } : e.d.kind === 'E' ? { p: [s, 0.1, 1] } : { p: [s, 0.1, Math.hypot(1, s, 0.1)] }); for (const p of strokeSplats(e.m, e.d, at(x), at(x + 0.02), [0.5, 0.25, 0.125], { chart: e.chart, zoom: e.zoom, maxSteps: 1 })) f.queueSplat(p); },
+    /** The browser takes the drawing context away. */
+    lose() { for (const fn of heard.webglcontextlost) fn({ preventDefault() {} }); },
     isWindowed: () => !!f.getFidelityMetrics().childActive,
     end() { f.dispose?.(); delete performance.now; tcClear(); resetFlags(); for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
   };
@@ -139,6 +143,8 @@ const ALL = [LAPTOP, TABLET, PHONE], VIEWS = [
   [['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 1], ALL], [['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3], ALL], [['*642', 'c2.0.0.1_t2.0.0.r1', 'uhp', 3], ALL], [['*642', 'c2.0.0.1_t2.0.0.r1', 'klein', 3], ALL], [['22222', 'c2.1.0.1.0_t2.r0.0.r0.0', 'band', 1], ALL], [['iii', 'c2.1.1_t2.r0.0', 'uhp', 1], ALL],
   [['432', 't2.r0.0', 'globe', 3], [LAPTOP]], [['432', 't2.r0.0', 'stereo', 2], [TABLET]], [['432', 'c2.1.0_t2.r0.0', 'peirce', 4], [PHONE]], [['226', 't2.r0.r0', 'globe', 1], [LAPTOP]],
 ];
+/** So many steps and frames, and their passes. */
+function plays(e, n) { const all = []; for (let k = 0; k < n; k++) all.push(...e.step(), ...e.frame()); return all; }
 /** What a visitor does while the film goes on, in fifty pictures: his hand moves the picture and zooms it, the card gets another level, the pane is made narrower, and the piece goes to another chart and back. */
 function visit(e, each) {
   const { chart, zoom, W } = e, go = (n, at = () => {}) => { for (let k = 0; k < n; k++) { at(k); each(e.step()); each(e.frame()); } };
@@ -157,7 +163,7 @@ test('while all of the film is there no pass fills, lays or carries an ink that 
       try { const all = []; let open = 0; visit(e, (passes) => { all.push(...passes); open += e.isWindowed(); }); return { own: all.filter(isOwn), others: all.filter((x) => !isOwn(x)), count: e.count, open }; } finally { e.end(); }
     });
     // (as it is while some of the fluid's own ink is seen: it is laid and carried in each of the 50 steps, and that of the window in each that this stands in)
-    assert.ok(tally(most.own)['own laid'] >= 50 && tally(most.own)['own carried'] >= 50 && (!most.open || tally(most.own)['window carried'] > 0), `${at}, nine tenths of the film: ${JSON.stringify(tally(most.own))}`);
+    assert.ok(tally(most.own)['own laid'] >= 50 && tally(most.own)['own carried'] >= 50 && (view[0] === '432' || view[0] === '226' || tally(most.own)['own lit'] >= 50) && (!most.open || tally(most.own)['window carried'] > 0), `${at}, nine tenths of the film: ${JSON.stringify(tally(most.own))}`);
     assert.deepEqual(tally(whole.own), {}, `${at}: nobody sees these`);
     // (the flow, whose pressure and whose way of carrying the ink go by the window; the film; and what is drawn on the screen. With the same numbers, but for how much there is of the film)
     assert.deepEqual([namesOf(whole.others), whole.open], [namesOf(most.others), most.open], `${at}: the other passes`);
@@ -265,8 +271,12 @@ test('another surface that comes on a clean ground, with a zoom\'s window open, 
     try {
       assert.deepEqual(tally([...e.step(), ...e.frame()].filter(isOwn)), {}, from.join(' '));
       for (const sig of [to, back]) {
-        e.films = false; e.put('', null, false, sig);
-        const has = {}; for (let k = 0; k < 40; k++) for (const [name, n] of Object.entries(tally([...e.step(), ...e.frame()].filter(isOwn)))) has[name] = (has[name] || 0) + n;
+        const since = e.card.at, all = [];
+        e.films = false; all.push(...e.put('', null, false, sig));
+        for (let k = 0; k < 40; k++) all.push(...e.step(), ...e.frame());
+        const has = tally(all.filter(isOwn));
+        // (nothing of the film that was shown before it comes into its ink)
+        assert.deepEqual([namesOf(all.filter((x) => /^film/.test(x.name))), staleIn(all, since)], [[], []], `${from.join(' ')}, and then ${sig}`);
         assert.ok(e.isWindowed() && has['own laid'] >= 40 && has['own carried'] >= 40 && has['window filled'] > 0 && has['window laid'] >= 20 && has['window carried'] >= 20, `${from.join(' ')}, and then ${sig}: ${JSON.stringify(has)}`);
       }
     } finally { e.end(); }
@@ -297,23 +307,75 @@ test('the meter of the law of "Time + Color" reads an ink that is shown: under a
   } finally { e.end(); }
 });
 
-test('where the card has no room for the finer pictures of a film that it is to have again, what the last frame had is not lost with it: the piece\'s ink is that, and the window, which has moved, is filled from it in that same frame', () => {
-  // (a card that was late and has cooled down goes from the level 1 back to the full one, whose pictures are of that size. `fits`: what the window itself asks for it gets)
-  for (const [view, ...size] of [[['2222', 'c2.0.0.1_t2.0.0.r0', 'plane', 9], 1024, 2048], [['*442', 'c2.1.0.0_t2.r0.0.0', 'inverted', 1.75], 1024, 1024], [['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3], 1600, 1600]]) {
+test('where the card has no room for the finer pictures of a film that it is to have again, what the last frame had is not lost with it: the piece\'s ink is that, and the window, which has moved, is filled from it in that same frame; and so is one that has no room for the film\'s two in a frame of its own', () => {
+  // (a card that was late and has cooled down goes from the level 1 back to the full one, whose pictures are of that size. `fits`: what the window itself asks for it gets. The first two views have none)
+  for (const [view, ...size] of [[['*442', 't4.r1.r0.r0', 'plane', 1], 1600, 1600], [['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 1], 640, 640], [['2222', 'c2.0.0.1_t2.0.0.r0', 'plane', 9], 1024, 2048], [['*442', 'c2.1.0.0_t2.r0.0.0', 'inverted', 1.75], 1024, 1024], [['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3], 1600, 1600]]) {
     const e = open(view), at = nameOf(view, LAPTOP);
     try {
       e.tier = 1; e.solve(); e.step(); e.frame();
       const shown = e.card.at, fits = e.gl.texImage2D;
       e.gl.texImage2D = (...a) => { if (a[3] === size[0] && a[4] === size[1]) throw new Error('no room'); return fits(...a); };
-      e.tier = 0; e.zoom *= 1.5; e.shift = [0.05, 0.02];
+      e.tier = 0; if (view[3] > 1) e.zoom *= 1.5; e.shift = [0.05, 0.02];
       const frame = e.frame(), made = frame.find((x) => x.name === 'film show'), into = frame.filter((x) => x.name === 'window filled');
       e.gl.texImage2D = fits;
       assert.ok(e.f.turnStats().stuck, `${at}: ${e.f.turnStats().shownSides?.join()}`);
       assert.deepEqual([made?.told.uGain, made?.reads.uBlown.by, made?.reads.uBlown.at], [1, 'film layer', shown], `${at}: what was shown is the piece's ink`);
-      assert.deepEqual(staleIn(frame, shown - 1), [], at);
-      assert.ok(e.isWindowed() && into.length >= 2 && into.every((x) => x.told.uForceInit === 1) && into.some((x) => x.reads.uParent.by === 'film show'), `${at}: the window is filled from it, ${JSON.stringify(tally(frame))}`);
+      // (the ink that rests goes over to the finer grid as it is, and is made new there)
+      assert.deepEqual(staleIn(frame.filter((x) => x.name !== 'REMAP_FS'), shown - 1), [], at);
+      const isWindowed = e.isWindowed();
+      assert.deepEqual([isWindowed, into.length > 0], [view[3] > 1, view[3] > 1], at);
+      if (isWindowed) assert.ok(into.length >= 2 && into.every((x) => x.told.uForceInit === 1) && into.some((x) => x.reads.uParent.by === 'film show'), `${at}: the window is filled from it, ${JSON.stringify(tally(frame))}`);
       const after = tally([...e.step(), ...e.frame()]);
-      assert.ok(after['own carried'] > 0 && after['window carried'] > 0, `${at}: and both go on, ${JSON.stringify(after)}`);
+      assert.ok(after['own carried'] > 0 && (!isWindowed || after['window carried'] > 0), `${at}: and both go on, ${JSON.stringify(after)}`);
+    } finally { e.end(); }
+  }
+  // (the disc's window has the film's two inks brought over to its own frame, on two pictures more: 1536 a side here. It has its own ink on show for want of them, and the piece the film)
+  const e = open(['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3]);
+  try {
+    plays(e, 30); assert.ok(e.isWindowed());
+    const fits = e.gl.texImage2D, since = e.card.at;
+    e.gl.texImage2D = (...a) => { if (a[3] === 1536 && a[4] === 1536) throw new Error('no room'); return fits(...a); };
+    e.solve(8); const all = plays(e, 4); e.gl.texImage2D = fits;
+    assert.ok(e.isWindowed() && all.some((x) => x.name === 'film show') && !all.some((x) => x.name === 'film window'), JSON.stringify(tally(all)));
+    assert.ok(since < e.card.at - 20 && !staleIn(all, e.card.at - 9).length, staleIn(all, e.card.at - 9).join('; '));
+  } finally { e.end(); }
+});
+
+test('a window that was shut while its ink rested has nothing old in it as it opens again after the film has gone, in the octave that it had or in another', () => {
+  for (const [view, back] of [[['2222', 'c2.0.0.1_t2.0.0.r0', 'plane', 9], 1], [['2222', 'c2.0.0.1_t2.0.0.r0', 'plane', 9], 2.2], [['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3], 1], [['432', 't2.r0.0', 'globe', 3], 2.2]]) {
+    const e = open(view).solve(8), at = `${nameOf(view, LAPTOP)}, and back at ${back} times that`;
+    try {
+      if (view[0] !== '432') { e.most = e.gain = 0.9; plays(e, 3); e.most = 1; plays(e, 8); }
+      assert.ok(e.isWindowed(), at);
+      e.zoom = 0.5; plays(e, 130);
+      assert.ok(!e.isWindowed(), `${at}: it is shut`);
+      const since = e.card.at; e.films = false; const all = plays(e, 2); e.zoom = back * view[3]; all.push(...plays(e, 20));
+      assert.ok(e.isWindowed() && tally(all)['window carried'] > 0, `${at}: it is open again`);
+      assert.deepEqual([...new Set(staleIn(all, since))], [], at);
+    } finally { e.end(); }
+  }
+});
+
+test('where the clock skips so far that a film has no picture of its ink to go on from, and goes on all the same, it goes on from what was shown last, and not from the ink that rests', () => {
+  for (const view of [['*442', 'c2.1.0.0_t2.r0.0.0', 'inverted', 1.75], ['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3], ['432', 't2.r0.0', 'globe', 3]]) {
+    const e = open(view).solve(12), at = nameOf(view, LAPTOP);
+    try {
+      const since = e.card.at - 1, all = [...e.step(0.4), ...e.frame(), ...plays(e, 23)], begins = all.filter((x) => /^film grow/.test(x.name) && Object.values(x.reads).some(({ by }) => by === 'film layer'));
+      assert.deepEqual([e.f.turnStats().ready, tally(all.filter(isOwn)), staleIn(all, since)], [true, {}, []], at);
+      assert.ok(begins.length > 0, `${at}: ${JSON.stringify(tally(all.filter((x) => /^film (grow|keep)/.test(x.name))))}`);
+    } finally { e.end(); }
+  }
+});
+
+test('a drawing context that the browser takes away takes the ink with it, and all that had rested: whatever is asked for before it comes back finds nothing there to make new', () => {
+  // (a ball has no cube any more by then. Until this was so, another surface that was typed meanwhile threw, and never came; and so did the print itself, put on again after it had made way for one under which the context went. Found by the second reader, Thu 31 Dec 2026)
+  for (const view of [['432', 't2.r0.0', 'globe', 3], ['*442', 'c2.1.0.0_t2.r0.0.0', 'inverted', 1.75], ['*642', 'c2.0.0.1_t2.0.0.r1', 'disc', 3]]) for (const [then, go] of [['its print makes way for another', (e) => { e.on = e.films = false; e.gain = 0; e.tell(); }], ['another surface', (e) => { e.films = false; e.put('', null, false, '2222'); e.tell(); }], ['another assignment', (e) => { e.films = false; e.put(''); e.tell(); }]]) {
+    const e = open(view).solve(), at = `${nameOf(view, LAPTOP)}: ${then}`;
+    try {
+      assert.deepEqual(tally([...e.step(), ...e.frame()].filter(isOwn)), {}, `${at}: it has rested`);
+      e.lose();
+      assert.doesNotThrow(() => go(e), at);
+      assert.deepEqual(e.card.take(), [], `${at}: and nothing is drawn on a context that is gone`);
     } finally { e.end(); }
   }
 });
