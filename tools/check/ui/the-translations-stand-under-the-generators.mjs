@@ -66,3 +66,72 @@ section('n-1231-210050, his note of Thu 31 Dec 2026, 21:00, at 4∗2 in the Wave
   }
   ok(errors.length === err0, 'no page error on the way', errors.slice(err0, err0 + 3).join(' | '));
 }, 30);
+
+const FLAT = ['o', '2222', '442', '333', '632', '**', '*x', 'xx', '*2222', '22*', '22x', '2*22', '*442', '4*2', '*333', '3*3', '*632', 'ii', 'ix', 'i*', '*ii', '22i', '2*i', '*22i'];
+/** The card at a tab, by itself: how much of it is under its foot, where its line stands at both ends of that, what a press on its first gray key has the line say, and whether the last thing in it comes clear of the foot. */
+const footOf = (tab) => {
+  const O = window.orbiflow, pop = document.getElementById('tc-pop'); O.tcCard(false); O.tcCard(tab);
+  const note = () => document.getElementById('tc-note'), isIn = () => { const a = pop.getBoundingClientRect(), b = note().getBoundingClientRect(); return b.top >= a.top && b.bottom <= Math.min(a.bottom, innerHeight); }, more = pop.scrollHeight - pop.clientHeight, top = isIn(), fades = pop.dataset.goesOn === '1';
+  pop.scrollTop = more; const last = document.getElementById('tc-panel').lastElementChild.getBoundingClientRect().bottom - pop.querySelector('.tc-foot').getBoundingClientRect().top, end = isIn(); pop.scrollTop = 0;
+  const gray = pop.querySelector('[data-none="1"]'), why = gray?.title; gray?.click();
+  return { tab, more, top, end, fades, last, why, said: gray ? note().textContent : null, seen: isIn() };
+};
+section('n-1231-210050: the foot of Time + Color stands at the card\'s edge. With the rows of the translations his phone has no room for all of a wallpaper\'s card, and its line is all that comes of a press on a gray key: it is in sight on every wallpaper and strip, and on surfaces with more generators; what goes on under it fades there, and the last thing in the card comes clear of it', async () => {
+  const err0 = errors.length;
+  for (const device of pickDevices('pixel-10,pixel-10-frame,ipad-frame')) {
+    const { ctx, page: P } = await openBare(contextOf(device), 'k=442&print=clocks'), bad = [], seen = { looks: 0, slide: 0, said: 0 };
+    await rest(P);
+    for (const sig of device.viewport.width > 700 ? ['2222&tc=t12.r0.r0.r0', '*2222&tc=t12.r1.0.r1.0', '*2223&tc=t12.r0.0.r0.0'] : [...FLAT, '*2223', '*22222', '3*4', 'oo', '*532']) {
+      await P.evaluate((s) => { window.orbiflow.tcCard(false); location.hash = `#k=${s}&print=clocks`; }, sig);
+      await P.waitForFunction((s) => window.orbiflow.state().address.includes(`k=${s.split('&')[0]}&`) && !window.orbiflow.state().settling && !window.orbiflow.tc().info.wait, sig, { timeout: 15000 }).catch(() => bad.push(`${sig}: not there`));
+      for (const tab of device.viewport.width > 700 ? ['time'] : ['color', 'time', 'coupled']) {
+        const c = await P.evaluate(footOf, tab); seen.looks++; if (c.more > 10) seen.slide++; if (c.why) seen.said++;
+        if (!c.top || !c.end || !c.seen || (c.why && c.said !== c.why + '.') || c.fades !== c.more > 10 || c.last > 0.5) bad.push(`${sig}: ${JSON.stringify(c)}`);
+      }
+    }
+    ok(!bad.length && seen.slide > (device.viewport.width > 700 ? 1 : 30) && (seen.said > 20 || device.viewport.width > 700), `${device.name}: the card's line is in sight as the card opens, slid to its end, and after a press on a gray key, whose reason it says`, `${JSON.stringify(seen)} ${bad.slice(0, 4).join('; ')}`);
+    if (device.viewport.width > 700) {
+      // (the iPad's keyboard: what it comes to is not left under the foot)
+      await P.evaluate(() => { location.hash = '#k=2222&print=clocks&tc=t12.r0.r0.r0'; }); await waitFrames(P, 8); await P.evaluate(() => { window.orbiflow.tcCard(false); window.orbiflow.tcCard('time'); }); await P.focus('#tc-tab-time');
+      const stops = [];
+      for (let i = 0; i < 30; i++) { await P.keyboard.press('Tab'); const at = await P.evaluate(() => { const e = document.activeElement, foot = document.querySelector('.tc-foot'); return !document.getElementById('tc-pop').contains(e) || foot.contains(e) ? null : [e.dataset.act, e.dataset.gen ?? '', Math.round(foot.getBoundingClientRect().top - e.getBoundingClientRect().bottom)]; }); if (!at) break; stops.push(at); }
+      ok(stops.length > 9 && stops.every(([, , over]) => over >= 0), `${device.name}: the Tab key goes down the rows and each key that it comes to stands over the foot`, stops.map((x) => x.join(' ')).join(', '));
+    }
+    await ctx.close();
+  }
+  ok(errors.length === err0, 'no page error on the way', errors.slice(err0, err0 + 3).join(' | '));
+}, 30);
+
+/** Each row's permutation that is on, and how much of its chip is past the ends of the strip that it stands in; and how far the card is slid. */
+const strips = (P) => P.evaluate(() => ({
+  slid: document.getElementById('tc-pop').scrollTop, text: window.orbiflow.tc().text, note: document.getElementById('tc-note').textContent,
+  rows: [...document.querySelectorAll('#tc-pop .tc-perm-strip')].map((s) => { const on = s.querySelector('[aria-checked="true"]'), a = s.getBoundingClientRect(), b = on.getBoundingClientRect(); return [on.dataset.val, Math.round(Math.max(0, a.left - b.left, b.right - a.right))]; }),
+}));
+section('n-1231-210050: with any permutation each row of Time + Color shows the one that it has, the translations\' as the generators\': at a link, after a press on another row, and when the tab comes back; and the card does not slide from under the finger for it', async () => {
+  const err0 = errors.length;
+  for (const device of pickDevices('laptop,pixel-10')) {
+    const { ctx, page: P } = await openBare(contextOf(device), 'k=442&print=clocks&tc=p5.34210.34201'), press = device.touch ? 'tap' : 'click', seen = [], all = (c) => c.rows.length === 4 && c.rows.every(([, past]) => past <= 1);
+    await rest(P);
+    await P[press]('#print-tc'); await waitFrames(P, 6); await P[press]('#tc-tab-color'); await waitFrames(P, 4);
+    seen.push(['at a link', await strips(P)]);
+    // (by hand: a chip far along the first strip, and one of the second)
+    for (const [gen, at] of [[0, -3], [1, 5], [1, -2]]) {
+      const val = await P.evaluate(([gen, at]) => { const chips = [...document.querySelectorAll(`.tc-perm-strip[data-gen="${gen}"] .tc-pchip`)], chip = chips.at(at); chip.parentElement.scrollLeft = chip.offsetLeft - chip.parentElement.offsetLeft - 40; document.getElementById('tc-pop').scrollTop = 0; return chip.dataset.val; }, [gen, at]);
+      await P[press](`.tc-perm-strip[data-gen="${gen}"] [data-val="${val}"]`); await waitFrames(P, 5);
+      const c = await strips(P); seen.push([`row ${gen} = ${val}`, c]);
+      ok(c.rows[gen][0] === val && !/Translation/.test(c.note), `${device.name}: a press on ${val} in row ${gen} puts that on, and the card's line names no translation`, JSON.stringify(c));
+    }
+    await P[press]('#tc-tab-time'); await waitFrames(P, 4); await P[press]('#tc-tab-color'); await waitFrames(P, 4);
+    seen.push(['the tab again', await strips(P)]);
+    ok(seen.every(([, c]) => all(c)) && new Set(seen.map(([, c]) => c.text)).size > 2, `${device.name}: the permutation that each of the four rows has is in sight every time`, seen.map(([what, c]) => `${what}: ${c.rows.map(([val, past]) => val + (past > 1 ? ` ${past} px out` : '')).join(' ')}`).join('; '));
+    await ctx.close();
+  }
+  // (a mirror of ∗3222 that follows the first one stands under the edge of the card on his phone. Until Sat 2 Jan 2027 the card went up for it, and the strip that was pressed with it)
+  const { ctx, page: T } = await openBare(contextOf(pickDevices('pixel-10')[0]), 'k=*3222&print=clocks&tc=p3.012.012.012.102');
+  await rest(T); await T.tap('#print-tc'); await waitFrames(T, 6); await T.tap('#tc-tab-color'); await waitFrames(T, 4);
+  const was = await strips(T); await T.tap('.tc-perm-strip[data-gen="0"] [data-val="2.1.0"]'); await waitFrames(T, 5);
+  const now = await strips(T);
+  ok(now.slid === was.slid && was.rows[3][0] === '1.0.2' && now.rows[3][0] === '0.1.2' && / follow, to fit the group/.test(now.note), 'on the phone the card stands still under the finger, though a row that is under its edge follows; the line says which', JSON.stringify([was, now]));
+  await ctx.close();
+  ok(errors.length === err0, 'no page error on the way', errors.slice(err0, err0 + 3).join(' | '));
+}, 15);

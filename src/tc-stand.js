@@ -2,6 +2,7 @@
 // sheet at its foot, as tall as the tallest of its tabs.
 
 import { placeUnderBar, putAt } from './float-place.js';
+import { marksRest } from './print-menu-place.js';
 import { noColoring, stepsOpen } from './tc-open.js';
 
 /** Does the word for what a generator is lack room beside its keys: is it cut short, or on three lines? Or, where it stands under the name (page.css, .tc-gen-stack), are the keys wider than what that leaves? */
@@ -90,5 +91,8 @@ export function createTcStand({ pop, isOpen, view, tabs, front, html }) {
     pop.style.maxHeight = Math.max(120, Math.floor(p.room)) + 'px';
   }
 
-  return { stand, lockSheetHeight, free };
+  // (where the card goes on under its foot it fades there: asked after each write, in each new place, and as it slides)
+  const marked = (does) => () => { does(); marksRest(pop); };
+  pop.addEventListener('scroll', () => marksRest(pop), { passive: true });
+  return { stand: marked(stand), lockSheetHeight: marked(lockSheetHeight), free };
 }

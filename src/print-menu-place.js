@@ -57,7 +57,7 @@ export function tightenPrintMenu(menu, key, inPage) {
 
 /**
  * Does the open list go on below its foot, by more than the edge of its last row? It fades there then (page.css, data-goes-on): with the scissors on the phone's ended between two rows, evenly, and the settings below seemed to be gone,
- * until Wed 30 Dec 2026.
+ * until Wed 30 Dec 2026. (The card of Time + Color asks it as well: its foot stands, and the box of "Any permutation" can be just under that, tc-stand.js)
  */
 export function marksRest(menu) {
   if (menu.scrollHeight - menu.scrollTop - menu.clientHeight > 10) menu.dataset.goesOn = '1'; else delete menu.dataset.goesOn;
