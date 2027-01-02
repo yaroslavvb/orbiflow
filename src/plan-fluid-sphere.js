@@ -183,8 +183,9 @@ export function stepIters(dev, s) {
 }
 
 /**
- * How the dye is carried in this step: 'semilag', one pass, or 'maccormack', the sharper two. The caller's word, else a
- * phone lowered, moving, playing or on a large group, the large dye, or a fast turn under the surrogate take one pass.
+ * How the dye is carried in this step: 'semilag', one pass that reads it sharp, or 'maccormack', there and back with what
+ * the plain reading lost put back (the page's own fluid names the first in every step). The caller's word, else a phone
+ * lowered, moving, playing or on a large group, the large dye, or a fast turn under the surrogate take one pass.
  * `dev` is the step's view; `SIM_RES` and `DYE_RES` are the engine's sides of a face in this step.
  */
 export function dyeAdvection(dev, s) {
@@ -421,7 +422,7 @@ export const LEVERS = Object.freeze({
       surrogateOn: [false, true],
       disableTier0Surrogate: [false, true],
     },
-    odd: 'three of the four arms need !dyeAdvect, and through the page the caller always names a method (the inventory, F1317, F1318): there this is dyeAdvect === \'semilag\'. The rule "768 means semilag" is written again in the caller (fluid-gl-step.js:608), which is the copy that acts',
+    odd: 'three of the four arms need !dyeAdvect, and through the page the caller always names a method (the inventory, F1317, F1318): there this is dyeAdvect === \'semilag\', which the caller (sphereAdvect, plan-fluid-step.js) asks in every step since Fri 1 Jan 2027',
   },
   velSyncSkip: {
     from: 'src/fluid-sphere-gl.js:1320',

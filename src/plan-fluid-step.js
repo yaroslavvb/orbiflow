@@ -543,6 +543,6 @@ export const LEVERS = Object.freeze({
       tierNow: [0, 1, 2, 3],
       childDyeAdvect: ['maccormack', 'semilag'],
     },
-    odd: 'the reader: it overrides a forced advection too; and on any touch device it gives the cheaper one whatever else holds, so the device arm of forceChildSemilag (847) decides nothing for this window',
+    odd: 'the reader: it overrides a forced advection too. And what it is handed is the one pass in every step since Fri 1 Jan 2027 (parentStep), so but for a forced knob none of its arms decides anything for this window',
   },
 });
