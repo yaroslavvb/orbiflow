@@ -328,7 +328,7 @@ export function toneOf(look, dark, ink) {
 export function pictureOf(set, dark) {
   const { piece: { beats, step, size, of }, inks, look, K, families, seen, sides, used, wave, extra } = set, own = K / beats, backs = seen / sides, eight = (make) => Array.from({ length: 8 }, (_, i) => make(i));
   // (the deeper the Pool's floor the stronger its light; and a net has its tint the sooner the more there are, for each has the less of the light, and at any Depth alike)
-  const strong = look === 4 ? (extra[0] / equationOf('pool').shape.value) ** 0.8 : 1;
+  const strong = look === 4 ? (extra[0] / equationOf('pool').shape.value) ** 0.6 : 1;
   const list = Array.from({ length: 16 }, (_, tile) => tile).filter((tile) => (used >> tile) & 1).map((tile) => [tile, tile % families % own, Math.floor(tile / families) % backs]);
   return {
     uLook: look, uWave: wave, uPiece: size, uExtra: look === 4 ? [extra[0], POOL[dark ? 'dark' : 'light'].much * strong] : [extra?.[0] ?? 0, extra?.[1] ?? 0], uGoldless: of > 3 ? 1 : 0, uEven: evenTone(set, dark), uMean: look === 1 ? [0, 1, 2].map((e) => meanOf(inksSeen(set).map(({ a }) => a[e]))) : look === 4 ? [(3.2 * Math.sqrt(0.5 * list.length)) / strong, 0, 0] : [0, 0, 0],

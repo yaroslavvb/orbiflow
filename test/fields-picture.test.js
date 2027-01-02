@@ -135,7 +135,7 @@ const LOOKS = [
   function nets({ set, fields, phase, field, slope, dark, spread }) {
     const { beats } = set.piece, [deep] = set.extra, SUN = 0.34, { deep: low, pale, tint, still, much: strong } = POOL[dark ? 'dark' : 'light'], hue = [0, 0];
     // (how strong the light is, by how far all of it is spread; and light and shade come to nothing in the mean, or a little less)
-    const [squares, adds, takes] = spread.map((v) => v / spread[3]), far = Math.sqrt(squares - (adds - takes) ** 2), high = strong * (deep / 0.45) ** 0.8 / far, shade = (adds + 0.1 * far) / takes;
+    const [squares, adds, takes] = spread.map((v) => v / spread[3]), far = Math.sqrt(squares - (adds - takes) ** 2), high = strong * (deep / 0.45) ** 0.6 / far, shade = (adds + 0.1 * far) / takes;
     let light = 0, much = 0;
     for (const { tile, isBack, inks: its } of fields) {
       const a = field(tile), e = slope(tile), over = ([x, y]) => [x, isBack ? -y : y];
@@ -149,7 +149,7 @@ const LOOKS = [
         }
         const bend = (x, y) => deep * times(up, over([x, y]))[0], x = 1 + bend(a[0], a[1]), y = 1 + bend(a[2], a[3]), z = bend(e[0], e[1]), soft = SUN * Math.sqrt(x * x + y * y + 2 * z * z + SUN * SUN), D = Math.abs(x * y - z * z) / soft, w = 0.02 / soft;
         // (how much more light there is than on the floor of still water, or how much less; and the net's tint, in its lines)
-        const more = (1 + SUN * SUN) * (Math.asinh(D + w) - Math.asinh(D - w)) / (2 * soft * w) - 1, its_ = high * (more > 0 ? more ** 2 / (more + 1) : shade * more), line = Math.max(0, 3.2 * Math.sqrt(fields.length / 2) * its_ / (deep / 0.45) ** 0.8), h = line ** 3 / (line ** 2 + 6.25), [, p, q] = intoLab(swatchOf(set.inks[ink % set.inks.length])), all = Math.min(1, tint / Math.hypot(p, q));
+        const more = (1 + SUN * SUN) * (Math.asinh(D + w) - Math.asinh(D - w)) / (2 * soft * w) - 1, its_ = high * (more > 0 ? more ** 2 / (more + 1) : shade * more), line = Math.max(0, 3.2 * Math.sqrt(fields.length / 2) * its_ / (deep / 0.45) ** 0.6), h = line ** 2 * Math.min(0.2, 0.06 * line), [, p, q] = intoLab(swatchOf(set.inks[ink % set.inks.length])), all = Math.min(1, tint / Math.hypot(p, q));
         light += its_; much += h; [p, q].forEach((v, k) => { hue[k] += h * all * v; });
       }
     }
