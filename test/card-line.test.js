@@ -11,10 +11,10 @@ import { createCardLine } from '../src/card-line.js';
 import { formatCardWaits } from '../src/skip-log-format.js';
 import { throughCollector, visit } from './support/visual-report.js';
 
-/** The line on a clock of its own, and a context whose draws it hears. go(ms): so much later, with what was put off until then. picture(draws): one picture's work. */
-function lineOn({ from = 100 } = {}) {
+/** The line on a clock of its own, and a context whose draws it hears. go(ms): so much later, with what was put off until then. picture(draws): one picture's work. `rested()`: for how long no loop of the page has waited for one, ms. */
+function lineOn({ from = 100, rested = () => 0 } = {}) {
   let at = from, due = [];
-  const line = createCardLine({ now: () => at, later: (fn, ms) => { due.push({ fn, at: at + ms }); return due.length; } }), drawn = [];
+  const line = createCardLine({ now: () => at, rested, later: (fn, ms) => { due.push({ fn, at: at + ms }); return due.length; } }), drawn = [];
   globalThis.WebGL2RenderingContext = class { drawArrays(...a) { drawn.push(['arrays', ...a]); } drawElements(...a) { drawn.push(['elements', ...a]); } drawArraysInstanced(...a) { drawn.push(['many', ...a]); } drawElementsInstanced(...a) { drawn.push(['manyElements', ...a]); } };
   const gl = new WebGL2RenderingContext();
   line.hears(gl);
@@ -120,18 +120,19 @@ test('no rest is a picture that takes the page long, nor a card that a fence say
   go(101); assert.equal(line.isClear(), true);
 });
 
-test('from a press to the third picture after it nothing is asked that can wait, and then not before the card is free, or a quarter of a second has gone by', () => {
-  for (const [behind, at] of [[0, 4], [30, 4 + 15]]) {
+test('from a press to the third picture after it nothing is asked that can wait, and then not before the card is free, or a quarter of a second has gone by since the first', () => {
+  // (`beats`: of the screen, to a picture: at 120 Hz nothing is drawn in every second one. `draws`: none where the print is painted on a 2D canvas, and then nobody counts its pictures)
+  for (const [behind, beats, draws, at] of [[0, 1, 3, 4], [30, 1, 3, 1 + 15], [0, 2, 3, 3.5], [0, 1, 0, 1 + 15]]) {
     const { line, go, picture, card } = withFences(), asked = [];
     let n = 0;
     line.everyTime(() => asked.push(['each', n]));
-    const next = (inIt) => { go(17); n++; picture(3, inIt); };
+    const next = (inIt) => { n = Math.floor(n) + 1; go(17 / beats); picture(draws, inIt); if (beats > 1) { n += 0.5; go(17 / beats); picture(0); } };
     for (let i = 0; i < 3; i++) next();
     asked.length = n = 0; card.behind = behind;
     line.hush(); line.early(() => asked.push(['early', n])); line.whenFree(() => asked.push(['free', n]), 10);
     assert.deepEqual([asked, line.isHushed(), line.isClear()], [[], true, false], 'not in the press either');
     for (let i = 0; i < 24; i++) next(() => { if (n === 2) line.early(() => asked.push(['later', n])); });
-    assert.deepEqual([asked.find(([what]) => what === 'each'), asked.find(([what]) => what === 'early'), asked.find(([what]) => what === 'later')].map(([, k]) => k), [at, at, at], `a card that is ${behind} ms behind`);
+    assert.deepEqual([asked.find(([what]) => what === 'each'), asked.find(([what]) => what === 'early'), asked.find(([what]) => what === 'later')].map(([, k]) => k), [at, at, at], `a card that is ${behind} ms behind, ${beats} beats to a picture, ${draws} draws`);
     assert.deepEqual([line.isHushed(), asked.filter(([what]) => what !== 'each').length], [false, 3], 'each once');
   }
 });
@@ -154,6 +155,17 @@ test('while what the press brings waits for its programs all is asked as ever, a
   isComing = false; asked.length = n = 0; for (let i = 0; i < 3; i++) next(); assert.deepEqual(asked, [1, 2, 3]);
   // (and the pictures of a hand that comes a second later are no first ones)
   go(1000); asked.length = 0; n = 0; next(); assert.deepEqual(asked, [1]);
+});
+
+// On a phone somebody went from the Surface to the Pattern, to another surface, to the Commas and to the Scrolls, all of them at rest: each press one picture, .2 to .4 s apart. The quiet of the first press lasted for all of them, and behind it the card was taken to be at work for twice as long as
+// two of them lay apart. So the Scrolls' programs, long there, were asked for after 0.9 s, and their picture came so much later (test/rooms-page.test.js, which found it, Thu 31 Dec 2026).
+test('on a page at rest the time between two pictures says nothing of the card, and a press from which no picture follows another keeps nobody quiet for long', () => {
+  let since = 0, at = 0;
+  const { line, gl, go, picture } = lineOn({ rested: () => at - since }), wait = (ms) => { at += ms; go(ms); }, one = () => { since = at; picture(3); };
+  one(); wait(17); line.hush(); one();
+  for (const ms of [170, 430, 430]) { wait(ms); one(); gl.drawArrays(4, 0, 3); wait(33); assert.equal(line.isClear(), false); wait(2); assert.deepEqual([line.isHushed(), line.isClear()], [false, true], `a picture ${ms} ms after the one before`); }
+  // (while the page waits for a picture that the card keeps it from, the same gap tells how far that is behind)
+  const late = lineOn(); late.picture(3); late.go(430); late.picture(3); late.go(700); assert.equal(late.line.isClear(), false); late.go(161); assert.equal(late.line.isClear(), true);
 });
 
 test('what each picture is to ask first is asked first, but not while the card is away; one that throws takes none of the others with it', (t) => {
