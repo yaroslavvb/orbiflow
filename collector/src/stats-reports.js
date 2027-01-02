@@ -2024,7 +2024,7 @@ export function buildAgentReport({
         maxPopScore: 'Peak score including near misses. Only the pops counter establishes how many pops were reported. Compare a sample with its own thresh and kind. Layout distances in CSS pixels and pixel differences have different units.',
         tierChanges: 'Count of quality/tier, render-res, dye-res, child-zoom, or DRS transitions recorded during the episode.',
         fidPpt: 'Physical screen pixels per fluid/atlas texel. Grades also account for hysteresis, sampled blur and motion exposure.',
-        pptRule: 'By which rule fidPpt and the grades were told. 2, since 31 Dec 2026: by the ink that is seen, so a film of a time reversal under a zoom counts by the edges that are drawn, and on a ball the ink on top counts. An episode without the field is of rule 1, which called crisp films under a zoom soft or blurry. Never compare soft or blurry shares across the two.',
+        pptRule: 'By which rule fidPpt and the grades were told. 2, since January 2027: by the ink that is seen, so a film of a time reversal under a zoom counts by the edges that are drawn, and on a ball the ink on top counts. An episode without the field is of rule 1, which called crisp films under a zoom soft or blurry. Never compare soft or blurry shares across the two.',
         simPpt: 'Physical screen pixels per coarse velocity/advection texel.',
         ghostMax: 'Modelled scrolling ghosting risk (>=0.40 moderate, >=0.70 severe). It estimates what could be visible.',
         ghostFrames: 'Samples crossing the risk threshold among ghostSamples for this window. Missing counts are unknown. ghostLostDetail flags incomplete evidence.',
