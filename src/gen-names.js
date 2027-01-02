@@ -76,7 +76,7 @@ export function namedPlaces(m) {
           k: ci,
           order: ord,
           label,
-          title: ord === Infinity ? `Ideal mirror corner ${label}` : `Mirror corner ${label}`,
+          title: `${TITLES[ord === Infinity ? 'ideal-corner' : 'corner']} ${label}`,
           color: feat.color || null,
         });
       }
