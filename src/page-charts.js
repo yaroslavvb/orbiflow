@@ -303,12 +303,16 @@ export function createPageCharts({ page, ask, parts }) {
     parts.meters.resetFidelityZoom(page.view.patZoom || 1);
     const chart = named(kind), changed = chart !== now();
     const keepGo = quiet ? null : parts.play.askedHere();
+    // (where Unfold has the Pattern about its tile, a chart that the stage does not unfold onto has it as it stood before)
+    const unfolds = changed && !!parts.guests.unfNow();
+    if (unfolds && !unfoldsOnto(chart)) parts.openHand.leadBack();
     const stood = { tilt: aimTilt(), sure: !!page.view.m && aims() && aim.top && !aim.loose };
     // (the view that the surface opens in is no choice: gone back to it, the page opens each surface in its own again. Nor is the disc that a print brings which a radial view does not draw: page-print.js)
     if (hyp && !radialRefused(now())) page.choice.chartHis = chart === defaultHypChart(page.view.m) ? null : chart;
     take(chart, changed, stood);
     // (its zoom first: what lies open under a hand stayed as near as the plane had been when the ring was taken, and shrank at the hand's next motion)
     if (changed) { disc.setViewOffset(0, 0); if (isKind('E') || (isKind('S') && (page.layout.mainTab === 'pattern' || print.torusMode === 'tiled'))) keepZoomWithin(); parts.openHand.chartTaken(); }
+    if (unfolds && unfoldsOnto(chart)) parts.openHand.stand();
     parts.views.syncChartUI();
     parts.play.syncGo();
     if (hyp && isKind('H') && parts.guests.unfNow()) parts.guests.unfNow().setChart(page.view.chartKind);

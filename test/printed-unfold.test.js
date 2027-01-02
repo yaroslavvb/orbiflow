@@ -147,7 +147,9 @@ test('from any view the open tile only slides to its place in the pattern, and f
     assert.ok(Math.hypot(from[2], from[5]) < 1e-9, sig + ': the tile opens in the middle');
     assert.ok(matDiff(to, shape.view) < 1e-9, sig + ': and ends where the pattern has it');
     // (where the page looks at the pattern from behind, another tile stands for it, so that nothing is turned over: that is the pattern's own view, or a mirror image of it)
-    assert.ok(matDiff(mul(m.st.view, shape.home), shape.view) < 1e-6 * shape.view[8] || shape.copies.count > 1 && placed(shape, mul(inv(mul(m.st.view, shape.home)), shape.view)), `${sig} at view ${i}: no motion of the group`);
+    // (farther than seven and a half off the list of the copies has no longer all of them: there it is asked for by a walk, two tests on)
+    const g = mul(inv(mul(m.st.view, shape.home)), shape.view);
+    assert.ok(matDiff(mul(m.st.view, shape.home), shape.view) < 1e-6 * shape.view[8] || shape.copies.count > 1 && (placed(shape, g) || g[8] > Math.cosh(7.5)), `${sig} at view ${i}: no motion of the group`);
     for (const tile of [0, 0.4, 0.8, 0.85, 0.9, 0.95, 1]) {
       assert.ok(Math.abs(wrapPi(turnIn(shape.camera(tile)) - shape.turn)) < 1e-6, `${sig} at view ${i}, tile ${tile}: turned on the way`);
     }
@@ -190,7 +192,8 @@ test('the copy the picture ends on is one of the pattern’s own, near its middl
       // (g carries the tile's own place to the one taken: a motion of the group, so Pattern's walk has the root's tile there)
       const walk = tilesNear(root.geo, Math.acosh(Math.max(1, g[8])) + 1.6, { from: { y: root.st.root, par: 0, M: I3 } });
       assert.ok(walk.some((t) => t.y === root.st.root && !t.par && matDiff(t.M, g) < 1e-5 * g[8]), sig + ': no motion of the group');
-      assert.ok(shape.view[8] < Math.cosh(2.1), `${sig}: slid by ${Math.acosh(shape.view[8])}`);
+      // (the sheet that oo and ooo are made of lies about their first pair of pants, 1.2 and 1.9 from where they open)
+      assert.ok(shape.view[8] < Math.cosh(sig === 'ooo' ? 4 : sig === 'oo' ? 2.9 : 1.3), `${sig}: slid by ${Math.acosh(shape.view[8])}`);
     }
   }
 });

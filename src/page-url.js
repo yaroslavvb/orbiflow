@@ -13,6 +13,7 @@
 
 import { encode, endTokens, viewToken } from './model.js';
 import { PRINTS } from './print-kinds.js';
+import { firstEye } from './printed-shapes.js';
 import { layoutToken } from './figure-layout.js';
 import { defaultEuclidChart, euclidChartOf } from './euclid-chart.js';
 import { tcAddressText, tcTextIn } from './fluid-domain.js';
@@ -29,8 +30,9 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   const print = page.print;
   const { viewOf, activeSphereChart, activeEuclidChart, marksOn, marksDefault } = ask;
 
-  // (and what an address without an eye stands for: the figure as no hand has turned it, on whichever side its print has its ink: gl3.js, homeAt)
+  // (and what an address without an eye stands for: the figure as no hand has turned it, on whichever side its print has its ink: gl3.js, homeAt. Once Unfold is up a page that opens there knows nothing of that side, for the print is its own)
   const EYE0 = { az: -0.32, el: 0.2, zoom: 1, roll: 0 };
+  const firstOf = (m) => ({ ...EYE0, ...firstEye(m) });
   let fresh = { key: '', v: '', g: '' };
   /** A surface opened with no address: how it stands now (`v`, its view as it opened) is what a bare address would show. */
   function noteFresh(v) { fresh = { key: encode(page.view.m), v, g: layoutToken(page.figure.L, endTokens(page.view.m).of) }; }
@@ -41,7 +43,8 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
   }
   function fullAddress() {
     parts.cuts.ensureLayoutFresh();
-    const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed(), hand = parts.guests.unfNow() ? parts.openHand.part() : null, tc = tcAddressText(page.view.m), plan = tc ? parts.timeColor.planNow() : null;   // (first: what is said below is what the last plan has)
+    const toplineOnNow = typeof document !== 'undefined' ? !document.documentElement.classList.contains('no-topline') : true, stands = parts.disc.placed(), hand = parts.guests.unfNow() ? parts.openHand.part() : null, led = parts.guests.unfNow() ? parts.openHand.asOpened() : null, tc = tcAddressText(page.view.m), plan = tc ? parts.timeColor.planNow() : null;   // (first: what is said below is what the last plan has)
+    const homeEye = { ...EYE0, ...(parts.stage.home ?? firstEye(page.view.m)) };
     return buildFullAddress({
       m: page.view.m, viewOf, fresh, L: page.figure.L, chartKind: page.view.chartKind, sphereChart: activeSphereChart(), activeEuclidChart: activeEuclidChart(), opensIn: defaultEuclidChart,
       print, marksOn: marksOn(), marksDefault: marksDefault(),
@@ -50,14 +53,14 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
       deepZoom: stands.deep,
       deepView: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.view : null,
       deepPerm: page.view.m && page.view.m.kind === 'H' && page.view.m.st ? page.view.m.st.colorPerm : null,
-      riemannView: page.view.riemannView, stageView: parts.stage.isHome?.() ? EYE0 : parts.stage.view, eye0: EYE0, sv: parts.surfaceViews.addressId(page.layout.mainTab),
+      riemannView: page.view.riemannView, stageView: parts.stage.isHome?.() ? homeEye : parts.stage.view, eye0: parts.guests.unfNow() ? firstOf(page.view.m) : homeEye, sv: parts.surfaceViews.addressId(page.layout.mainTab),
       // (with the scissors on, a figure that comes apart in its two colours wears no print either way: Plain is what it goes back to. And from the end of Unfold it comes with the next picture)
       unpainted: print.torusMode === 'plane' || (print.unpainted && (print.torusMode === 'tiled' || (page.layout.decomposing && page.layout.mainTab === 'surface'))), sel: page.choice.sel, over: page.choice.over, mainTab: page.layout.mainTab, defaultTabOf: parts.layout.defaultTabOf,
       // (where Unfold has laid open the shape that the scissors cut, a page is to open with them for that. Else its own opens, whose copies come another way round: until Fri 25 Dec 2026 a tile of ∗22222 that a hand had slid stood 200 px off in a link)
       decomposing: page.layout.decomposing || (!!parts.guests.unfNow() && parts.body.isScissors()), aboutToken: parts.about?.about ? parts.about.about.token() : '', toyAsked: page.layout.toyAsked, toy: page.layout.toy, full: !!parts.chrome?.isFull(),
       guestKind: parts.guests.guestKinds.kind(),
       zipPos: parts.guests.zipNow() ? parts.guests.zipNow().pos() : null, zipView: parts.guests.zipNow()?.view() ?? null,
-      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, hand, copy: tcCopyWord(hand ? hand.stood : tcStanding(page.view.m.st), plan, !!tc),
+      unfPos: parts.guests.unfNow() ? parts.guests.unfNow().posAnew() : null, unfSide: parts.guests.unfNow() ? parts.loop.torusPrint.sideWord() : '', hand, led, copy: tcCopyWord((led ?? hand)?.stood ?? tcStanding(page.view.m.st), plan, !!tc),
       playPath: pathTold(stands.deep), centreAt: parts.places.keptPlace()?.id ?? null, isPlayingGo: parts.play.isOn(),
       printPaused: parts.play.isPrintPaused(),
       printTime: print.kind === 'clocks' ? parts.copies.clocksView.pausedAt() : print.kind === 'draw' ? parts.copies.drawView.pausedAt() : parts.fluid.getWaveTime(),
@@ -151,7 +154,7 @@ export function createPageUrl({ page, ask, parts, dom: { framed } }) {
     if (previous && !page.figure.addrQuiet) parts.meters.getSkipLog()?.onAddressChange('#' + undrawn(previous));
     if (framed) { try { window.parent.postMessage({ type: 'ss-hash', hash: '#' + a.replace(/[^A-Za-z0-9_.=&/-]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')) }, '*'); } catch { /* ignore */ } }
   }
-  function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: EYE0, flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf, paneSize: ask.paneSize }); }
+  function lookOf(hash, model) { return parseLookOf(hash, model, { prints: PRINTS, eye0: firstOf(model), flatChartOf: euclidChartOf, defaultTabOf: parts.layout.defaultTabOf, paneSize: ask.paneSize }); }
   function openLook(model, hash) {
     bar = inBar();
     const said = lookOf(hash, model), its = said.named ? whoseIn(hash) : null, waits = its?.aside?.words;

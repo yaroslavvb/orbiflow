@@ -332,7 +332,7 @@ test('what the picture shows stays where another piece comes under it: from none
 // The page itself hands the ink over (fluid-loop-domain.js): under a slider once in some ten pictures, by the place that the slider holds (slider-hold.js), and at a cut at once. Each of the two was built and held by itself, the one without
 // sheets and the other without a slider or a cut (read as the lanes were joined, Mon 28 Dec 2026).
 test('under a Length and a Twist, and through a cut, every place that stays where it was has the ink that it had, from the sheet that it was on', () => {
-  const none = () => false, all = () => true, stand = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : () => null) }), rnd = dice(37), held = [1.1, 0.7, Math.hypot(1, 1.1, 0.7)];
+  const none = () => false, all = () => true, stand = (own = {}) => new Proxy(own, { get: (o, k) => (k in o ? o[k] : () => null) }), rnd = dice(38), held = [1.1, 0.7, Math.hypot(1, 1.1, 0.7)];
   let slid = 0, cut = 0, away = 0; const sheets = new Set();
   for (const [sig, law] of [['oo', 't3.1.0.0.0'], ['oo', 'c2.0.0.1.0_t3.1.0.0.0'], ['ooo', 't2.1.0.0.0.0.0.0'], ['o33', 't4.0.1.0'], ['oof', 't3.1.0.0.0']]) {
     const m = makeModel(sig); tcClear(); tcSet({ ...tcParse(law), sig: tcSigOf(m) });
@@ -661,7 +661,7 @@ test('the finer window lays the copies of a splat by their sheets, each told to 
 });
 
 test('where a print stands still under a zoom, what sharpens it goes by the flow of the sheet that each place of the picture is on', () => {
-  const rnd = dice(23), stood = new Set();
+  const rnd = dice(24), stood = new Set();
   for (const [sig, law] of [['oo', 't3.1.0.0.0'], ['ooo', 'c2.0.1.0.0.0.0.0_t2.1.0.0.0.0.0.0'], ['oi', 't8.1.0']]) {
     const on = new Set(), what = `${sig} ${law}`; let far = 0;
     for (let view = 0; view < 4; view++) {

@@ -407,8 +407,8 @@ test('his note of 18:40: at 238 the half-plane turns the picture by a few degree
 });
 
 test('the half-plane as the book\'s surfaces open: the lead turns the picture by less than 12 degrees and its line stands less than 0.45 aside; it never costs more than the shortest line\'s; a wider look is made only where the lines before it cost more than its bar', () => {
-  // (those of these that need more: 23∞ and o∞ turn by 14 and 22 degrees; on ooooooo no line passes nearer than 1.9)
-  const bars = { '23∞': [16, 0.45], 'o∞': [25, 0.45], 'ooooooo': [12, 2] };
+  // (those of these that need more: 23∞ and o∞ turn by 14 and 22 degrees; on ooooooo, seen from the middle of its tile, no line passes nearer than 1.3, and that one turns by 24)
+  const bars = { '23∞': [16, 0.45], 'o∞': [25, 0.45], 'ooooooo': [25, 1.4] };
   const looks = [0, 0, 0, 0];
   for (const t of ['237', '245', '2,3,13', '642', '433', '23∞', '24∞', '25∞', '26∞', '33∞', '2∞∞', '3∞∞', '∞∞∞', '222∞', 'o∞', '2223', '3333', '22222', 'o33', 'o2', 'oo', '*3*', '4*3', '23x', 'ooooooo']) {
     const m = model(t), A = defaultUhpAngle(m), up = [Math.sin(A), Math.cos(A), 0], kept = new Map(), tiles = scene(m, 3.6, { cache: false }).tiles || [];

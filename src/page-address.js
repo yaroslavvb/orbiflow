@@ -235,7 +235,7 @@ export const fullOf = (hash, search = '') => {
 export const withoutFull = (search) => String(search || '').replace(/^\?/, '').split('&').filter((w) => w && !/^full(=|$)/.test(w)).reduce((all, w) => all + (all ? '&' : '?') + w, '');
 
 /** What is chosen, which picture is in front, and which of the page's panels are up. */
-function panelWords({ m, sel, over, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, zipView, unfPos }, slid) {
+function panelWords({ m, sel, over, mainTab, defaultTabOf, decomposing, aboutToken, toyAsked, toy, full, guestKind, zipPos, zipView, unfPos, unfSide }, slid) {
   const words = [];
   if (sel.length) words.push('s=' + chosenWords(m, sel) + (sel.length === 2 ? '~'.repeat(over || 0) : ''));   // (~: the loop about the two goes another way than the first, ~~ the one after that: carve.js, Two ways)
   if (mainTab !== defaultTabOf(m)) words.push('tab=' + mainTab);           // (a bare address has the pattern in front; of a bad orbifold, the surface)
@@ -253,6 +253,7 @@ function panelWords({ m, sel, over, mainTab, defaultTabOf, decomposing, aboutTok
     const at = r3(unfPos);
     // (and beside a hand's word the place is told to its last digit, as the Lengths are. How far a hand may take the picture goes by what lies open there: in three places a picture that stood at that wall was brought in by 34 px)
     words.push('unf=' + (slid || (at === '1' && unfPos < 1) ? unfPos : at));
+    if (unfSide) words.push('side=' + unfSide);                            // (and which side of the figure was cut, where the eye has gone round to the other one since: torus-print.js, sideWord)
     if (slid) words.push('hand=' + slid);                                  // (and what a hand has done with the picture that lies open: open-hand.js)
   }
   return words;
@@ -290,9 +291,10 @@ const KAPPA = { H: 1, E: 0, S: -1 };
  * does not know the hand's word opens the same way as without a hand. (own: with what the hand has put aside of it, page-open-hand.js. Until Fri 25 Dec 2026 a link that was made at 29 times had the Pattern at 1)
  */
 function asBefore(state) {
-  const { m, hand } = state;
-  if (!hand) return state;
-  const { view, root, perm } = hand, { zoom, off, deep = null } = hand.own ?? hand;
+  const { m, hand, led } = state, before = led ?? hand;
+  if (!before) return state;
+  // (led: Unfold itself has the Pattern about the middle of its tile, and nobody has moved it: page-open-hand.js, lead. A page opened there does the same)
+  const { view, root, perm } = before, { zoom, off, deep = null } = hand ? hand.own ?? hand : { zoom: state.patZoom, off: state.viewOffset };
   return { ...state, m: { ...m, st: { ...m.st, view, root, colorPerm: perm } }, patZoom: zoom, viewOffset: off, deepZoom: deep, deepView: view, deepPerm: perm };
 }
 
@@ -365,6 +367,7 @@ export function lookOf(hash, model, opts) {
     zip: q.has('zip') && /^\d+(\.\d+)?$/.test(q.get('zip')) ? Number(q.get('zip')) : null,
     patch: patchStands(q.get('patch')),
     unf: q.has('unf') && q.get('unf') !== '' && Number.isFinite(Number(q.get('unf'))) ? clamp(Number(q.get('unf')), 0, 1) : null,
+    side: /^(?:front|back)$/.test(q.get('side') || '') ? q.get('side') : '',
     hand: handOf(q.get('hand'), KAPPA[model.kind]),
     go: q.get('play') === '1',
     printPaused,

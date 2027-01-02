@@ -29,7 +29,7 @@ after(() => { if (dir) fs.rmSync(dir, { recursive: true, force: true }); });
 const LISTEN = `const { stage } = o, tell = stage.setTorusUnfold; stage.setTorusUnfold = (f) => { globalThis.__told = f; return tell(f); }; if (o.unfold.state().open) o.unfold.to(o.unfold.state().j);`;
 /** Its address, how the Pattern stands, and where the open tile and each of its copies lie. */
 const SAYS = `const f = globalThis.__told, s = f && f.shape, { st } = o.model(), few = (g) => (g ? [g[0], g[2], g[3], g[5]].map((v) => +v.toFixed(4)) : 0);
-return JSON.stringify({ address: String(o.state().address).replace(/^#/, ''), perm: st.colorPerm ?? null, root: st.root ?? null, tile: f?.tile ?? null, by: f?.hand ? [...f.hand.by] : null, goes: s?.goes ? [...s.goes] : null, copies: s?.copies && f.tile ? Array.from({ length: Math.min(300, s.copies.count) }, (_, i) => few(s.copies.at(i, f.tile))) : null });`;
+return JSON.stringify({ address: String(o.state().address).replace(/^#/, ''), behind: s?.behind ?? null, perm: st.colorPerm ?? null, root: st.root ?? null, tile: f?.tile ?? null, by: f?.hand ? [...f.hand.by] : null, goes: s?.goes ? [...s.goes] : null, copies: s?.copies && f.tile ? Array.from({ length: Math.min(300, s.copies.count) }, (_, i) => few(s.copies.at(i, f.tile))) : null });`;
 const rest = (n) => Array.from({ length: n }, () => ({ act: 'rest' })), run = (js) => ({ act: 'run', js: `${js}; return '';` }), says = { act: 'run', js: SAYS };
 /** A mouse drags by dx, dy px of the pane, and holds still before it lifts. */
 const drag = (dx, dy, x = 0.45, y = 0.48) => [{ act: 'down', x, y, type: 'mouse' }, ...Array.from({ length: 10 }, (_, k) => ({ act: 'move', x: x + (dx * (k + 1)) / 17050, y: y + (dy * (k + 1)) / 10260, type: 'mouse' })), ...rest(10), { act: 'up', x: x + dx / 1705, y: y + dy / 1026, type: 'mouse' }];
@@ -149,8 +149,30 @@ test('where Unfold has laid open the shape that the scissors cut, a link opens t
 
 test('the copies are as far on their way in a link as he has them, though he has slid the Pattern at the end of Unfold since', async () => {
   // (the farther that has to go at the end, the longer is the way laid out as Unfold opens)
-  const [s] = await walk('k=ooo&print=scrolls&tab=surface&unf=0.62', run('o.unfold.to(1)'), rest(60), drag(260, -60), rest(60), run('o.unfold.to(0.75)'), rest(60), drag(60, 20), rest(60), says);
+  const [s] = await walk('k=ooo&print=scrolls&tab=surface&unf=0.62', run('o.unfold.to(1)'), rest(60), drag(260, -60), rest(60), drag(260, -60), rest(60), run('o.unfold.to(0.75)'), rest(60), drag(60, 20), rest(60), says);
   assert.ok(s.by && Math.acosh(s.goes[8]) > 1.5 && s.tile === 0.5, `${s.goes}`);
   assert.notEqual(word(s, 'unf'), '0.75');
   await opensAgain(s, 'ooo');
+});
+
+// (src/torus-print.js, sideWord; src/page-open-hand.js, lead. The side that the eye sees as the way sets out is the one that opens, and where the Pattern stands as its surface opens it is stood about the middle of that tile)
+test('a link to a surface that was opened from behind has the same side open, also once the eye has gone round to the other one; and it says nowhere that Unfold itself has the Pattern about its tile', async () => {
+  const turn = (az, el) => run(`o.stage.view = { ...o.stage.view, az: ${az}, el: ${el} }`);
+  for (const [sig, print, ...charts] of [['ooo', 'quotient', 'klein', 'disc'], ['oo', 'chain', 'uhp', 'disc']]) {
+    const [shut, open, there, round, slid, end, home] = await walk(`k=${sig}&print=${print}&tab=surface&eye=2.8_0.3_1`, rest(60), says, run('o.unfold.open(0.7)'), rest(60), says, charts.map((chart) => [run(`o.setChart('${chart}')`), rest(40)]), says, turn(-0.3, 0.2), rest(60), says, drag(160, -50), rest(60), says, { act: 'key', key: '0' }, rest(90), run('o.unfold.to(1)'), rest(60), drag(160, -50), rest(60), { act: 'key', key: '0' }, rest(90), says,
+      run('o.unfold.to(0)'), rest(30), run('o.unfold.close()'), rest(60), says), what = `${sig} in the ${print}`;
+    // (that side is made ahead as well, and the Pattern stays where it is for as long as nothing is to open)
+    for (const s of [shut, home]) assert.deepEqual([word(s, 'v'), word(s, 'side')], [null, null], `${what}: ${s.address}`);
+    assert.equal(word(end, 'v'), null, `${what}: ${end.address}`);
+    // (Unfold does not open onto the half-plane, which has the Pattern as the surface opens: back on the disc it stands about the tile again)
+    assert.equal(there.address, open.address, what);
+    assert.ok(open.behind && round.behind && slid.behind, `${what}: its back is what was cut, for the eye saw that`);
+    assert.deepEqual([open, round].map((s) => [word(s, 'v'), word(s, 'side')]), [[null, null], [null, 'back']], `${what}: ${round.address}`);
+    // (in the middle of the picture, where Reload brings it at the end as well; and the Pattern at home again once the figure is shut)
+    for (const s of [open, there, round, end]) assert.ok(Math.hypot(s.goes[2], s.goes[5]) < 1e-5, `${what}: the tile ends ${Math.hypot(s.goes[2], s.goes[5])} aside`);
+    await opensAgain(open, what); await opensAgain(slid, `${what}, turned round and slid`);
+  }
+  // (and on another surface, whose way ends on the Pattern as that opens)
+  const [far] = await walk('k=532&print=chain&tab=surface&eye=2.8_0.3_1', rest(60), run('o.unfold.open(0.7)'), rest(60), says);
+  assert.ok(far.behind && word(far, 'v') === null && Math.hypot(far.goes[2], far.goes[5]) > 0.1, far.address); await opensAgain(far, '532 from behind');
 });

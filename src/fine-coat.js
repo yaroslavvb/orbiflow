@@ -11,7 +11,8 @@
 //     renew(why)     it has been painted once more, and is as it was by all that one can say, but for what is chosen under the scissors: those that are worn stay, and are painted over one after another, and the stage is told of all of them at once.
 //                    why, and so when: ONCE_MORE.  false: they are to go after all, for a hand has it painted from picture to picture
 //     again()        the same print, but the figure may be another: seen to at the next rest
-//     of(key, open)  what the stage is told of it (torus-print.js, updateRoll), for the closed figure `key` or the one that opens: null while it is read off the one picture
+//     of(key, open)  what the stage is told of it (torus-print.js, updateRoll), for the closed figure `key`, or for the one that opens, whose mesh is `open`: null while it is read off the one picture. (A figure opens on either of its two sides:
+//                    what was told of the one says nothing of the other)
 //     drop()         none are wanted: the card has its room back
 //   }
 //     subject()      the figure as it stands: null where none is to be read so; else { model, key, mesh, made(), open(), side, handed }. key: what the
@@ -167,7 +168,7 @@ export function createFineCoat({ stage, page, busy, subject, paint, tell, inSigh
   }
   return {
     behind, renew, again,
-    of: (key, open) => (!on || !isIts(key) ? null : open ? (set.key === key ? set.open : null) : set.closed),
+    of: (key, open = null) => (!on || !isIts(key) ? null : open ? (set.key === key && set.opened === open ? set.open : null) : set.closed),
     drop() { clearTimeout(timer); timer = 0; still = REST; old = ''; lit = false; steps = set = null; takeOff(); stage.setFine?.(0, null); },
     /** For the checks: how many pictures there are and are painted, and how many of the screen's pixels one of theirs has, with them and with the one alone. */
     state: () => ({ on, pictures: set?.closed?.pictures.length ?? 0, painted: set?.painted ?? 0, opens: !!set?.open, blur: set?.blur ?? null, one: set?.one ?? null }),

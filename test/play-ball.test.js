@@ -294,7 +294,7 @@ test('a hand turns the ball under Play, and then he presses Reload, or chooses a
   const nobody = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : nobody), apply: () => nobody });
   const homeOf = ({ m, ctrl }) => createPagePlaces({
     page: { view: { m, chartKind: 'disc' }, pane: {}, hand: {}, choice: { centreAt: null }, layout: {} }, dom: { $: () => null }, ask: { hasPattern: () => true, onBand: () => false, activeEuclidChart: () => 'plane', zoomTold: () => 1 },
-    parts: { disc: nobody, fluid: nobody, meters: nobody, loop: nobody, charts: nobody, cuts: nobody, words: nobody, url: { address() {}, touch() {} }, pane: { pane: null, paneBuild() {}, panePush() {}, settleAll() {} }, aim: { uhpAngleFor: () => 0, aim: {}, aimNow() {}, aimedDisc: () => false }, camera: { standAnew() {} }, timeColor: { tcCardBase: () => null }, play: ctrl },
+    parts: { disc: nobody, fluid: nobody, meters: nobody, loop: nobody, charts: nobody, cuts: nobody, words: nobody, print: { lent: () => false }, url: { address() {}, touch() {} }, pane: { pane: null, paneBuild() {}, panePush() {}, settleAll() {} }, aim: { uhpAngleFor: () => 0, aim: {}, aimNow() {}, aimedDisc: () => false }, camera: { standAnew() {} }, timeColor: { tcCardBase: () => null }, play: ctrl },
   });
   let ways = 0, changed = 0;
   for (const sig of ['332', '432', '*532', '223', '1', 'x']) for (const goes of [true, false]) for (const swiped of [false, true]) {

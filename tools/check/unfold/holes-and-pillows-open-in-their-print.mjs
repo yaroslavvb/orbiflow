@@ -55,8 +55,8 @@ section('ooo and the hyperbolic pillows unfold in the print they wear, by copies
       ok(apart(seen[0.5], seen[then]) > 4 && out[2] <= 1 && out[3] > 1 && out[4] > out[3] && out[5] > out[4] && out[10] === out[4], `${sig} on ${device}: copies of the tile come one after another`, JSON.stringify([apart(seen[0.5], seen[then]), ...out]));
       // (where they are all out the pattern itself takes the picture over from the tile and its copies: a tile that wore another part of it, or lay askew, would jump there)
       ok(apart(seen[just], seen[then]) < 1.2, `${sig} on ${device}: the copies, all landed, are the pattern that takes over from them`, String(apart(seen[just], seen[then])));
-      await page.evaluate(() => window.orbiflow.unfold.close());
-      await waitFrames(page, 5);
+      // (from the end of Unfold over to the Pattern, which comes to the front as it stands there. Shut otherwise, Unfold has it where its surface opens again: src/page-open-hand.js, lead)
+      await to(1);
       await page.click('#tab-pattern');
       await waitFrames(page, 5);
       await page.evaluate(() => window.orbiflow.waitShaders());      // (on a first visit the 2D canvas draws the pattern until its painter's programs are made, with other edges)

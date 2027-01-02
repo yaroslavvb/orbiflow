@@ -14,11 +14,11 @@ import { SPARK_SHADERS } from '../src/fluid-gl.js';
 import * as STEP_TEXTS from '../src/fluid-shaders-sim.js';
 import { buildFluidDomain, picToDomMatrix } from '../src/fluid-domain.js';
 import { buildJets, jetPackets } from '../src/jets.js';
-import { cutsOf, makeModel, parseSignature, refresh, setLen } from '../src/model.js';
+import { cutsOf, makeModel, parseSignature, refresh, setLen, shift } from '../src/model.js';
 import { goesOver } from '../src/fluid-loop-domain.js';
 import { coatInk } from '../src/plan-surface.js';
 import { coatPlace } from '../src/coat-place.js';
-import { inv, mul } from '../src/hyp.js';
+import { inv, mul, rot, tx } from '../src/hyp.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { isPainted } from '../src/skin-sheet.js';
 import { skinParts, skinPrint } from '../src/skin-print.js';
@@ -30,9 +30,10 @@ const paints = (draws) => draws.filter((d) => d.u.uDark !== undefined && d.u.uDy
 /** How much of a window of finer ink a picture shows. */
 const windowOf = (draws) => Math.max(...paints(draws).map((d) => d.u.uHypChildParams?.[1] || 0));
 
-/** The Jets of `sig` as the page's loop runs them. frame(zoom, more): a step and its picture. */
-function jetsOn(sig, { device = 'desktop', gpuClass } = {}) {
-  const m = makeModel(parseSignature(sig)), piece = buildFluidDomain(m), set = buildJets(m, piece), e = flatEngine(device, undefined, gpuClass), [W, H] = e.size, picToDom = picToDomMatrix(m, piece);
+/** The Jets of `sig` as the page's loop runs them, where its Pattern opens or slid from there by `slid`. frame(zoom, more): a step and its picture. */
+function jetsOn(sig, { device = 'desktop', gpuClass, slid = null } = {}) {
+  const m = makeModel(parseSignature(sig)); if (slid) shift(m, slid);
+  const piece = buildFluidDomain(m), set = buildJets(m, piece), e = flatEngine(device, undefined, gpuClass), [W, H] = e.size, picToDom = picToDomMatrix(m, piece);
   let t = 0;
   resetFlags(); setFlags({ 'fluid.bloom': false });
   e.f.setDomain(piece, { preserve: false, burst: false, chart: 'disc' }); e.f.setSpecks({ n: 8, size: 0.01 });
@@ -77,10 +78,11 @@ test('a figure that wears the ink has the grid that it asks for in the next pict
 });
 
 test('the Pattern has its own ink again once its window is as good as whole, and until then the finer one: no picture is of round spots on the coarser grid. On a lower level of the quality it goes at once', () => {
-  const J = jetsOn('oo'), own = jetsOn('oo');
+  // (about the middle of the fluid's piece)
+  const slid = mul(rot(Math.PI / 2), mul(tx(0.64), rot(-Math.PI / 2))), J = jetsOn('oo', { slid }), own = jetsOn('oo', { slid });
   try {
     J.frames(20, 1.29, { worn: WORN });
-    // (in front, as it opens, it has no window, and its picture stays as the figure had it)
+    // (in front it has no window there, and its picture stays as the figure had it)
     for (let i = 0; i < 200; i++) { const { draws, grid } = J.frame(1); assert.ok(grid === 1408 && draws.some((d) => ends(d, INK.INK_H_RIBBON_FS)), `picture ${i}: on ${grid} cells`); }
     let went = 0;
     for (let i = 0; i < 200; i++) { const { grid, window } = J.frame(2.4); if (grid !== 1408 && !went) { went = i; assert.ok(window > 0.95, `the ink goes under ${window} of the window`); } }

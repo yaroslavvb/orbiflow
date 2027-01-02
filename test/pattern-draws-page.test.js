@@ -143,9 +143,9 @@ test('a pull that is over on a phone: the shape is given its picture once more w
 
 // (the Quotient, in which the Surface opens, the Pants, and the Swirls and the Scrolls that a closed figure works out for itself: skin-print.js, skin-scrolls.js)
 test('in a print that the shape wears as a rule the Pattern is not drawn on a phone under a slider, but once in a pull to say whether that moved anything in sight; and beside the small pane it is, once', async () => {
-  // (`far`: the target on the card of a cut that moved with nothing of it in sight is lit. That goes by what the Pattern shows, page-cuts.js, hint)
+  // (`far`: the target on the card of a cut that moved with nothing of it in sight is lit. That goes by what the Pattern shows, page-cuts.js, hint; of ooo, from over its first handle, the second one's is out of sight)
   const FAR = () => JSON.stringify(['far', document.querySelectorAll('#cards .card .show[data-far="1"]').length]), far = inPage(FAR);
-  for (const [k, print, id, from, to, lit] of [[CUT, 'quotient', 'len1', 1.2, 2, 0], [CUT, 'clocks', 'tw1', 0.1, 0.3, 0], ['k=oo', 'quotient', 'len2', 2, 3, 0], ['k=ooo', 'pants', 'len2', 2, 3, 1]]) {
+  for (const [k, print, id, from, to, lit] of [[CUT, 'quotient', 'len1', 1.2, 2, 0], [CUT, 'clocks', 'tw1', 0.1, 0.3, 0], ['k=oo', 'quotient', 'len2', 2, 3, 0], ['k=ooo&v=0_-1.5707963268_0.5554884231_1.5707963268', 'pants', 'len2', 2, 3, 1]]) {
     const pulled = pull(id, from, to), [[lines], [, is]] = await walk('pixel-10', `${k}&print=${print}`, [pulled, says, far]), often = lines.map((l) => l.names.length);
     assert.ok(often.length > 8 && often.reduce((a, b) => a + b) <= 1, `${k}, ${print}, on a phone: ${often}`);
     assert.equal(is, lit, `${k}, ${print}: the targets that are lit`);

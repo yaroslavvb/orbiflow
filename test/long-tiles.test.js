@@ -2,11 +2,11 @@
 // marks, the Jets and the fluid's piece are made from, and the picture's own tile found from a tree that stands far off. The cut that these begin with is one that oooo offers as it opens.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cutsOf, decode, doCut, encode, featuresOf, makeModel, pan, setLen, settle } from '../src/model.js';
+import { cutsOf, decode, doCut, encode, featuresOf, makeModel, pan, setLen, settle, shift } from '../src/model.js';
 import { cuttablePieces } from '../src/pants-cuts.js';
 import { landmarks } from '../src/carve.js';
 import { geometry, reroot } from '../src/tree.js';
-import { I3, ORIGIN, apply, dist, inv, matDiff, mdot, mul } from '../src/hyp.js';
+import { I3, ORIGIN, apply, dist, inv, matDiff, mdot, mul, tx } from '../src/hyp.js';
 import { hexagon } from '../src/pants.js';
 import { TileSet } from '../src/tile-set.js';
 import { tileHere, locate } from '../src/tile-locate.js';
@@ -143,7 +143,9 @@ test('the walks of the Jets and of the fluid\'s piece end as well', () => {
 
 test('the tile in the middle of the picture is found from a tree that stands far off, and the tree is stood there without moving the picture', () => {
   // (as after a cut, whose first new pants may lie 7 from the middle. By the frames of the hexagons, whose origins lie up to 4 off them, each step of the way cost five digits)
-  const m = longCut(), { st, geo } = m, here = tileHere(geo), was = mul(here.M, geo.C[here.y]);
+  // (a little aside from where it opens, which is on the very line between two tiles: there either of them is the one in the middle)
+  const m = longCut(); shift(m, tx(0.1));
+  const { st, geo } = m, here = tileHere(geo), was = mul(here.M, geo.C[here.y]);
   const far = tilesNear(geo, 6.9).filter((t) => !t.par && Math.abs(t.M[8]) > 600).map((t) => ({ ...t, Mc: t.Mc || mul(t.M, geo.C[t.y]) }));
   assert.ok(far.length > 20, `${far.length} tiles so far off`);
   for (const t of far.filter((_, i) => i % Math.ceil(far.length / 40) === 0)) {

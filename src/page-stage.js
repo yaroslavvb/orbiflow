@@ -51,7 +51,8 @@ export function createPageStage({ page, parts, dom: { $ } }) {
       if (k !== page.figure.eyeSeen) { const first = page.figure.eyeSeen === null; page.figure.eyeSeen = k; if (!first) { parts.url.touch(); if (!parts.stage.turnsItself?.()) parts.meters.getSkipLog()?.recordAction('surface-turn'); } }
     },
     onFrame: (at, pace) => parts.meters.recordFrame('surface', at, pace),
-    onIdle: () => parts.meters.endStreak('surface'),
+    // (and turned round it opens on its other side, which is made ahead as well, once the figure rests)
+    onIdle: () => { parts.meters.endStreak('surface'); if (parts.loop?.torusPrint?.looksRound()) parts.print.makeOpening(); },
     onStill: (at) => parts.meters.syncMon.idle(at),
     pacer: parts.pacer,
     loop,

@@ -23,7 +23,7 @@ import { tcGet, tcSet, tcClear, tcFresh, tcStep } from './tc-store.js';
 import { tcEachAsked, tcStandOn } from './tc-kernel.js';
 import { AIM } from './page-views.js';
 import { setRadialParam, startRadialParams } from './radial-chart.js';
-import { printedShape } from './printed-shapes.js';
+import { firstEye, printedShape } from './printed-shapes.js';
 import { isPainted } from './skin-sheet.js';
 import { DISC_ID, UHP_ID, KLEIN_ID, BAND_ID } from './chart-ids.js';
 
@@ -330,8 +330,8 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // the figure, and the words and cards beside it
     page.figure.L = (look && look.g && layoutFrom(viewOf(), look.g, endTokens(page.view.m).end)) || build(viewOf()); page.figure.now3 = page.figure.L;
     if (!look) parts.url.noteFresh(tokOpen);
-    // (an address with no eye means the one that its own print opens to: page-draw3.js, standToInk. So the last one's is not home any more)
-    if (look) { stage.homeAt?.(null); stage.view = { ...look.eye }; } else stage.another();
+    // (an address with no eye means the one that the figure opens to, in its own print: page-draw3.js, standToInk. So the last one's is not home any more)
+    if (look) { stage.homeAt?.(firstEye(model)); stage.view = { ...look.eye }; } else stage.another();
     parts.loop.setDraw3First(true);
     writeCards(keepField);
     if (look && look.s) { page.choice.sel = chosenOf(page.view.m, look.s); page.choice.over = look.over; parts.cuts.refreshPreview(); }
@@ -340,6 +340,7 @@ export function createPageLoad({ page, ask, parts, dom: { $ } }) {
     // what an address opened over it, and what was going goes on
     if (look && look.zip !== null) parts.guests.zipUp(look.zip, true, look.patch); else if (parts.guests.zipNow()) parts.guests.hushed(() => parts.guests.zipNow().close({ focus: false }));
     // (and the card that it has open over Unfold says what lies open: it was written before that did, about-html.js, unfoldedOn)
+    if (look) parts.loop.torusPrint.sideIs(look.side);
     if (look && look.unf !== null && parts.guests.unfoldUp(look.unf, true)) { parts.about?.about?.refresh(); if (look.hand) parts.openHand.put({ ...look.hand, zoom: nearerBy(look), by: deepMotionTold(disc.placed().deep, look.hand.by, true) }); } else if (parts.guests.unfNow()) parts.guests.hushed(() => parts.guests.unfNow().close({ focus: false, now: true }));
     // (page-url.js: where nobody had chosen that print the Surface and the scissors bring their own again from here on)
     if (look?.whose) page.choice.printExplicit = look.whose.chosen;

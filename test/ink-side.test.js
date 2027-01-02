@@ -12,6 +12,7 @@ import { clockAt } from '../src/clocks.js';
 import { discsOf, foldedItems, startPlace, starterDrawing } from '../src/draw-model.js';
 import { build } from '../src/figure-layout.js';
 import { EYE0 } from '../src/gl3.js';
+import { firstEye } from '../src/printed-shapes.js';
 import { eyeTo, inkSeen } from '../src/ink-side.js';
 import { cutsOf, piecesOf } from '../src/model.js';
 import { createPageDraw3 } from '../src/page-draw3.js';
@@ -44,6 +45,8 @@ test('a closed figure that shows next to nothing of its ink from where it opens 
   }
 });
 
+// (oo opens to an eye of its own: printed-shapes.js, firstEye)
+const FIRST = { ...EYE0, ...firstEye(figureOf('oo').model) };
 /** The page's Surface with a figure on it (surface-drawn.test.js), and a print that has its ink where `ink()` says. eye(): where it stands; turn(): one turn of the loop -> how far the eye went in it, in degrees; hands: what the page's record says that a hand did */
 function openSurface(t, { sig, kind }) {
   const clock = fakeClock({ now: 1000 }).install(['timers', 'performance', 'frames']), heard = new Map(), gl = createProxyMockGl(), figure = figureOf(sig), inks = inksOf(figure), asked = { n: 0 }, hands = [];
@@ -68,7 +71,7 @@ function openSurface(t, { sig, kind }) {
   };
   const fire = (type, own) => { for (const f of heard.get(type) || []) f({ type, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, timeStamp: clock.now(), preventDefault() {}, stopPropagation() {}, ...own }); };
   const put = (k) => { page.print.kind = k; page.pane.dirty3 = true; }, isAt = (eye) => DEG * qangle(stage.q, viewOf(eye.az, eye.el)) < 0.01;
-  return { page, stage, figure, inks, hands, turn, turns: (n) => Array.from({ length: n }, () => turn()), fire, put, asked, shows, isAt, home: (k) => eyeTo(figure.shape, inks[k], EYE0) };
+  return { page, stage, figure, inks, hands, turn, turns: (n) => Array.from({ length: n }, () => turn()), fire, put, asked, shows, isAt, home: (k) => eyeTo(figure.shape, inks[k], sig === 'oo' ? FIRST : EYE0) };
 }
 
 test('it opens there with its first picture, and stands round to it, and back, by and by, as the print changes; a print of the same side asks for no step', (t) => {
@@ -77,7 +80,7 @@ test('it opens there with its first picture, and stands round to it, and back, b
   assert.ok(F.isAt(there), `the first picture is seen from ${JSON.stringify(F.stage.view)}`);
   F.put('chain');
   const back = F.turns(70), all = back.reduce((a, b) => a + b, 0);
-  assert.ok(F.isAt(EYE0), 'the other prints are seen from where they were');
+  assert.ok(F.isAt(FIRST), 'the other prints are seen from where they were');
   assert.ok(all > 100 && Math.max(...back) < 0.05 * all && back.filter((d) => d > 1e-3).length > 40 && stands(back.slice(-10)), `${all.toFixed(0)} degrees, ${Math.max(...back).toFixed(1)} of them in one picture, in ${back.filter((d) => d > 1e-3).length}`);
   F.put('clocks'); F.turns(70);
   assert.ok(F.isAt(there), 'and there again');
@@ -87,7 +90,7 @@ test('it opens there with its first picture, and stands round to it, and back, b
   // (a page that is loaded again has that eye from its address, to the thousandth)
   F.stage.view = { az: +there.az.toFixed(3), el: +there.el.toFixed(3), zoom: 1, roll: 0 }; F.turns(2);
   F.put('chain'); F.turns(70);
-  assert.ok(F.isAt(EYE0));
+  assert.ok(F.isAt(FIRST));
   assert.deepEqual(F.hands, [], 'and no hand is said to have turned it');
 });
 
@@ -96,7 +99,7 @@ test('whatever ends that way, and is no hand on the figure, leaves the eye at it
   const F = openSurface(t, { sig: 'oo', kind: 'chain' });
   F.turns(3); F.put('clocks'); assert.ok(F.turns(12).some((d) => d > 1));
   F.stage.stop(); assert.ok(F.isAt(F.home('clocks')), 'the tab, or another surface');
-  F.put('chain'); F.turns(70); assert.ok(F.isAt(EYE0), 'and it goes home with the next print');
+  F.put('chain'); F.turns(70); assert.ok(F.isAt(FIRST), 'and it goes home with the next print');
   // (a key that brings it nearer meanwhile does so, and it goes on)
   F.put('clocks'); F.turns(12); F.stage.zoomBy(1.3); F.turns(90);
   assert.ok(F.isAt(F.home('clocks')) && Math.abs(F.stage.view.zoom - 1.3) < 1e-6, JSON.stringify(F.stage.view));
@@ -117,11 +120,11 @@ test('a drawing that is another by the time the figure comes into sight again is
   F.turns(3); assert.ok(F.isAt(first));
   // (the first place of the tile, going out from its middle and round, whose drawing is seen from another side alone)
   const places = [0.4, 0.8, 1.2, 1.6].flatMap((r) => [0, 1, 2, 3, 4, 5].map((k) => { const a = (k * Math.PI) / 3; return [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)]; }));
-  const drawn = (c) => ({ ...F.inks.draw, discs: [{ c, r: 0.6 }] }), c = places.find((q) => inkSeen(shape, drawn(q), first) < 0.01 && inkSeen(shape, drawn(q), eyeTo(shape, drawn(q), EYE0) ?? EYE0) > 0.04);
+  const drawn = (c) => ({ ...F.inks.draw, discs: [{ c, r: 0.6 }] }), c = places.find((q) => inkSeen(shape, drawn(q), first) < 0.01 && inkSeen(shape, drawn(q), eyeTo(shape, drawn(q), FIRST) ?? FIRST) > 0.04);
   assert.ok(c, 'there is such a place'); F.inks.draw.discs = drawn(c).discs;
   assert.ok(stands(F.turns(20)), 'a stroke of the pencil turns nothing');
   F.shows.on = false; F.turns(2); F.shows.on = true; F.turn();
-  assert.ok(!F.isAt(first) && F.isAt(F.home('draw') ?? EYE0) && inkSeen(shape, F.inks.draw, F.stage.view) > 0.04, JSON.stringify(F.stage.view));
+  assert.ok(!F.isAt(first) && F.isAt(F.home('draw') ?? FIRST) && inkSeen(shape, F.inks.draw, F.stage.view) > 0.04, JSON.stringify(F.stage.view));
   assert.ok(stands(F.turns(5)));
 });
 
@@ -131,7 +134,7 @@ test('a figure that a hand has turned stays as it stands, in every print; so doe
   F.fire('pointerdown', at(400)); for (let i = 1; i <= 8; i++) F.turn(() => F.fire('pointermove', at(400 + 5 * i))); F.turns(12); F.fire('pointerup', at(440)); F.turns(120);
   const his = F.stage.q;
   F.put('clocks');
-  assert.ok(stands(F.turns(60)) && qangle(F.stage.q, his) < 1e-6 && !F.isAt(EYE0), 'his own view');
+  assert.ok(stands(F.turns(60)) && qangle(F.stage.q, his) < 1e-6 && !F.isAt(FIRST), 'his own view');
   const n = F.asked.n;
   for (let i = 0; i < 20; i++) { F.page.pane.dirty3 = true; F.turn(); }
   assert.equal(F.asked.n, n, 'a figure that is drawn anew in the same print is not asked again');

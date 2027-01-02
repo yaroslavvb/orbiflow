@@ -1,0 +1,244 @@
+// open-side.test.js — which side of its closed figure a surface opens on, and where the picture is in the middle as it ends (src/open-unfold.js, src/torus-print.js, src/page-open-hand.js, src/tree.js).
+//
+// His notes of Fri 1 Jan 2027. At 14:04, of ooo, which he had turned round: "I'm unfolding the OOO right now, and the cut happens on the side away from the camera, which is not what I wanted. And the second thing, it would be nicer if
+// after doing the cut, things are symmetric." At 14:07, of oo: "I kind of like the ending position where things are symmetrical so the black line, the equator, ends up directly in the center."
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openSheet as sheetOn } from './_open-hand-helpers.js';
+import { CELL, opening } from './_open-helpers.js';
+import { standing } from '../src/gl3-printed.js';
+import { PLANES, apply, mul } from '../src/three-planes.js';
+import { unitPt } from '../src/hyp.js';
+import { whole } from '../src/in-steps.js';
+import { makeModel, opensAmid, parseSignature, recentre, standsAsItOpens, viewToken } from '../src/model.js';
+import { openSheet } from '../src/open-sheet.js';
+import { paperOf } from '../src/open-shape.js';
+import { makeOpen, openOf, openShape } from '../src/open-unfold.js';
+import { printedUnfold, turnIn } from '../src/printed-unfold.js';
+import { firstEye } from '../src/printed-shapes.js';
+import { HOME_EYE } from '../src/round-plate.js';
+import { loop } from '../src/loop.js';
+import { axesOf, azElRollOf, fromAxes, viewOf } from '../src/turn.js';
+
+const model = (name) => makeModel(parseSignature(name)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => v.map((x) => x / Math.hypot(...v));
+/** One of every kind that is a front and a back: handles, pillows, spikes, a cross-cap, mirrors beside other things, a funnel, a cusp; bent, round and flat, a strip and a rosette. */
+const TWO = ['oo', 'ooo', 'oooo', '3333', '237', '22222', 'o2', 'o33', 'oi', 'xxx', '**xx', '23*', '22*i', 'of', 'fff', '23i', '532', '22', 'x', '2x', '632', '2222', '22*', '22x', 'xx', '3.', 'ii', 'i*', '22i'];
+/** And of those that are one leaf: plates and hats. */
+const ONE = ['*642', '*532', '*333', '3*3', '4*3', '2*2', '*5.'];
+/** Fourteen ways to look at a figure, in its own frame: along its axes, and through the corners of a cube, each a little off. */
+const WAYS = [[0, 0, 1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1], [1, 1, 1], [-1, 1, 1], [1, -1, 1], [-1, -1, 1], [1, 1, -1], [-1, 1, -1], [1, -1, -1], [-1, -1, -1]].map(([x, y, z]) => unit([x + 0.07, y + 0.05, z + 0.03]));
+
+test('from either side every figure with a front and a back is cut on the half that is looked at, into as many petals', () => {
+  for (const name of TWO) {
+    const w = printedUnfold(model(name), CELL), sides = [false, true].map((behind) => whole(openSheet(paperOf(w, behind))));
+    assert.ok(sides[0].petals > 1 && sides[1].petals === sides[0].petals, `${name}: ${sides.map((O) => O.petals)} petals`);
+    sides.forEach((O, k) => {
+      const X = O.closed, tall = X.reduce((m, v, i) => (i % 3 === 2 ? Math.max(m, Math.abs(v)) : m), 0);
+      let all = 0, near = 0;
+      for (const b of O.border) if (b.side >= 0) b.points.slice(1).forEach((q, i) => { const p = b.points[i], l = Math.hypot(...[0, 1, 2].map((d) => X[3 * q + d] - X[3 * p + d])); all += l; if (X[3 * p + 2] + X[3 * q + 2] > -0.02 * tall) near += l; });
+      // (what goes round a handle's waist, and along the line of a cross-cap, is half of it behind)
+      assert.ok(near > 0.75 * all, `${name}, ${k ? 'from behind' : 'from the front'}: ${((100 * near) / all).toFixed(0)} % of its cut`);
+    });
+  }
+  for (const name of ONE) { const m = model(name); whole(makeOpen(m, 1, true)); assert.ok(openOf(m, 1, true) && openOf(m, 1, true) === openOf(m, 1), `${name} is one leaf, and has the one opening from wherever it is seen`); }
+});
+
+/** The mesh of a figure as it stands in the stage's world. */
+const standsIn = (s) => { const { pos } = s.mesh.at(1), { r, u, e } = standing(s); return Float64Array.from(pos, (_, i) => { const k = i % 3, j = i - k; return r[k] * pos[j] + u[k] * pos[j + 1] + e[k] * pos[j + 2]; }); };
+/** A mesh as the eye with the axes r, u and e sees it, in a picture of N by N: where its corners stand there, how near to the eye the foremost of it is in each px, and how deep all of it goes. */
+function seenBy(at, tri, { r, u, e }, N) {
+  const X = Float64Array.from(at), n = at.length / 3, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) { const p = [at[3 * i], at[3 * i + 1], at[3 * i + 2]]; [dot(p, r), dot(p, u), dot(p, e)].forEach((v, k) => { X[3 * i + k] = v; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }); }
+  const s = (N - 2) / Math.max(hi[0] - lo[0], hi[1] - lo[1]), near = new Float64Array(N * N).fill(-Infinity);
+  for (let i = 0; i < n; i++) { X[3 * i] = 1 + (X[3 * i] - lo[0]) * s; X[3 * i + 1] = 1 + (X[3 * i + 1] - lo[1]) * s; }
+  for (let t = 0; t < tri.length; t += 3) {
+    const [a, b, c] = [3 * tri[t], 3 * tri[t + 1], 3 * tri[t + 2]], all = (X[b] - X[a]) * (X[c + 1] - X[a + 1]) - (X[b + 1] - X[a + 1]) * (X[c] - X[a]);
+    if (!(Math.abs(all) > 1e-9)) continue;
+    const from = (k) => Math.ceil(Math.min(X[a + k], X[b + k], X[c + k]) - 0.5), to = (k) => Math.floor(Math.max(X[a + k], X[b + k], X[c + k]) - 0.5);
+    for (let y = from(1); y <= to(1); y++) for (let x = from(0); x <= to(0); x++) {
+      const p = x + 0.5, q = y + 0.5, f = ((X[b] - p) * (X[c + 1] - q) - (X[b + 1] - q) * (X[c] - p)) / all, g = ((X[c] - p) * (X[a + 1] - q) - (X[c + 1] - q) * (X[a] - p)) / all, h = 1 - f - g;
+      if (f > -1e-9 && g > -1e-9 && h > -1e-9) near[y * N + x] = Math.max(near[y * N + x], f * X[a + 2] + g * X[b + 2] + h * X[c + 2]);
+    }
+  }
+  return { X, near, deep: Math.max(hi[2] - lo[2], hi[0] - lo[0]) };
+}
+/** So much of some lines on a mesh is in sight of that eye, by what of them no triangle hides. */
+function inSight(at, tri, lines, eye, N = 90) {
+  const { X, near, deep } = seenBy(at, tri, eye, N), hides = 0.035 * deep;
+  let all = 0, seen = 0;
+  for (const [a, b] of lines) {
+    const mid = [0, 1, 2].map((k) => (X[3 * a + k] + X[3 * b + k]) / 2), l = Math.hypot(...[0, 1, 2].map((k) => at[3 * b + k] - at[3 * a + k])), x = Math.floor(mid[0]), y = Math.floor(mid[1]);
+    let before = Infinity;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const z = near[(y + j) * N + x + i]; if (z > -Infinity) before = Math.min(before, z); }
+    all += l; if (!(before > mid[2] + hides)) seen += l;
+  }
+  return seen / all;
+}
+
+// (On the page before, ooo from behind showed its eye 18 % of the cut, and the three slits at its handles were all that there was to see of it.)
+test('from wherever it is looked at, the side of a figure that the eye sees is the one that opens: of its cut more is in sight than of the one on the other side', () => {
+  for (const name of ['oo', 'ooo', '3333', 'o33', 'xxx', '532', '632', '2222']) {
+    const m = model(name), w = printedUnfold(m, CELL), side = [false, true].map((behind) => {
+      whole(makeOpen(m, 1, behind));
+      const s = openShape(m, w, true, 1, null, behind), { e } = standing(s), { border } = openOf(m, 1, behind).sheet;
+      return { s, front: e, at: standsIn(s), cut: border.filter((b) => b.side >= 0).flatMap((b) => b.points.slice(1).map((q, i) => [b.points[i], q])) };
+    }), A = standing(side[0].s);
+    for (const [k, way] of WAYS.entries()) {
+      const e = unit([0, 1, 2].map((d) => way[0] * A.r[d] + way[1] * A.u[d] + way[2] * A.e[d])), r = unit(cross(Math.abs(e[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0], e)), eye = { r, u: cross(e, r), e };
+      const S = sheetOn(name, { kind: 'quotient', t: 0.5, eye: azElRollOf(fromAxes(eye.r, eye.u, eye.e)) }), { shape } = S.told, [own, other] = (shape.behind ? [side[1], side[0]] : side).map((x) => inSight(x.at, x.s.tri, x.cut, eye));
+      const why = `${name}, way ${k}: it opens ${shape.behind ? 'from behind' : 'from the front'}, with ${(100 * own).toFixed(0)} % of the cut in sight, and the other one has ${(100 * other).toFixed(0)} %`;
+      assert.ok(shape.opens && dot(standing(shape).e, e) > 0, why);
+      assert.ok(own > other - 0.1 && own > 0.25, why);
+      if (dot(side[0].front, e) ** 2 > 0.25) assert.ok(own > 0.6 && own > other + 0.25, why);
+    }
+  }
+});
+
+test('the side is chosen while the figure stands shut, and stays while any of it is open, wherever a hand turns it meanwhile', () => {
+  for (const name of ['ooo', '532', '632']) {
+    const S = sheetOn(name, { kind: 'quotient', t: 0.5, eye: { az: 2.8, el: 0.3 } }), { stage } = S.parts, side = () => S.told.shape.behind;
+    assert.equal(side(), true, `${name}: from behind`);
+    stage.view = { ...stage.view, az: -0.32, el: 0.2 };
+    for (const [t, tile] of [[0.5, 0], [0.1, 0], [0, 0], [0, 0.5], [0, 0], [0.9, 0]]) { S.way(t, tile); S.frames(3, S.wake); assert.equal(side(), true, `${name}: at ${t}, ${tile} with the eye in front of it`); }
+    // (shut it is seen from the front, and that side is made and opens)
+    S.way(1, 0); S.frames(3, S.wake); S.parts.print.makeOpening(true); S.way(0.6, 0); S.frames(3, S.wake);
+    assert.equal(side(), false, `${name}: shut, and opened once more`);
+    // (and where there was no time to make it the way sets out with it all the same)
+    S.way(1, 0); stage.view = { ...stage.view, az: 2.8, el: 0.3 }; S.way(0.97, 0);
+    assert.equal(side(), true, `${name}: turned round and opened in one picture`);
+  }
+});
+
+/** The triangles of a mesh as one number, in whatever order they come. */
+const trianglesOf = (tri) => { let h = 0; for (let i = 0; i < tri.length; i += 3) { const [a, b, c] = [tri[i], tri[i + 1], tri[i + 2]]; h = (h + (a + b + c) * 7919 + a * b + b * c + c * a) % 1e9; } return h; };
+
+// (A figure at rest is read off several sharp pictures, and where each of its corners lies in them is told for the mesh that it is drawn from. The two sides open as two meshes. In the first page that had them the one was read where the corners of
+// the other lay: 3333 in the Pebbles stood there in slivers from the moment that it had been turned round until the way set out)
+test('turned round with Unfold up, a figure is read where its own corners lie in every picture, and stays as sharp as it was', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { afterPicture } = loop, turns = new Map(); loop.afterPicture = (key, fn) => { turns.set(key, fn); }; t.after(() => { loop.afterPicture = afterPicture; });
+  // (frames, with the page's timers and its spare time)
+  const go = (S, n, each = () => {}) => { for (let i = 0; i < n; i++) { S.frames(1); t.mock.timers.tick(17); for (const [key, fn] of [...turns]) { turns.delete(key); if (fn(4) && !turns.has(key)) turns.set(key, fn); } each(); } };
+  for (const name of ['oo', '3333']) {
+    const S = sheetOn(name, { kind: 'pebbles', t: 1, apart: true, eye: { az: -0.32, el: 0.2 } }), { stage, print } = S.parts, seen = { soft: 0, torn: 0 };
+    const look = () => { const { fine, shape } = S.told; if (!fine) seen.soft++; else if (trianglesOf(fine.tri) !== trianglesOf(shape.mesh.at(1).tri)) seen.torn++; };
+    S.wake(); go(S, 200); assert.ok(S.print.fine().opens && S.told.fine, `${name}: at rest it has its sharp pictures, and so has what is to open`);
+    for (const az of [2.8, -0.32]) { stage.view = { ...stage.view, az }; print.makeOpening(); go(S, 120, look); assert.ok(S.print.behind === az > 0 && S.print.fine().opens, `${name}, seen from ${az}`); }
+    assert.deepEqual(seen, { soft: 0, torn: 0 }, name);
+    S.way(0.97, 0); go(S, 2, look); assert.ok(S.told.shape.opens && !seen.torn, `${name}: and as it sets out`);
+  }
+});
+
+// (Where the Pattern was not moved for the other side, nothing else had it painted again: the one tile was read off the picture of the other)
+test('and it is read off a picture of that side which stands there, in a print that runs too, and wherever the Pattern stands', () => {
+  const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6 * (1 + Math.abs(b[i])));
+  for (const [name, more] of [['oo', {}], ['oo', { ready: slid }], ['oo', { kind: 'jets', ready: slid }], ['23i', {}], ['of', {}], ['ooo', { late: true, ready: slid }]]) {
+    const S = sheetOn(name, { t: 1, eye: { az: -0.32, el: 0.2 }, ...more }), { stage, print } = S.parts, why = `${name} ${JSON.stringify(more)}`; let views = [];
+    // (a picture that comes late is of the view that it was painted in, a picture or two before)
+    const painted = () => { views = [S.said.view, ...views].slice(0, more.late ? 4 : 1); }, look = (k) => { const { shape } = S.told; assert.ok(views.some((v) => same(v, shape.from)), `${why}, picture ${k}: the ${shape.behind ? 'back' : 'front'} is read off another picture`); };
+    S.wake(); S.frames(4, painted); painted();
+    for (const az of [2.8, -0.32]) {
+      const had = S.told.shape.behind;
+      stage.view = { ...stage.view, az }; print.makeOpening(true); assert.equal(S.told.shape.behind, had, `${why}: turned round, and no picture of that side as yet`);
+      for (let k = 1; k < 9; k++) { S.frames(1); painted(); look(k); }
+      assert.ok(S.told.shape.opens && S.told.shape.behind === az > 0, `${why}: seen from ${az}`);
+    }
+  }
+});
+
+/** How far the middle of the open tile is from that of the picture at a place of the way, and how the tile is turned there. */
+const middleIn = (S) => { const { camera } = S.picture().f, p = apply(camera, [0, 0, 1]); return { far: Math.hypot(p[0], p[1]) / (S.m.kind === 'E' ? Math.hypot(camera[0], camera[3]) : 1), turn: S.m.kind === 'H' ? turnIn(camera) : S.m.kind === 'E' ? Math.atan2(camera[3], camera[0]) : Math.atan2(camera[3] - camera[1], camera[0] + camera[4]) }; };
+const apartBy = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+/** The Pattern of a hyperbolic surface, slid by a hand. */
+const slid = (m) => { m.st.view = mul(PLANES[1].frame([0, 0, 1], unitPt([0.3, 0.2, 1])), m.st.view); };
+/** Surfaces of handles, cross-caps and plain mirrors: their Patterns open on the middle of the tile. */
+const AMID = ['oo', 'ooo', 'oooo', 'oox', 'xxxx', 'o**', '**xx', '****'];
+
+// (On the page before, the last stretch took the middle of ooo 1.4 of the plane's units aside, a third of the disc, and that of oo 0.64; and from behind it would have been 2.4 and 1.8.)
+test('of a surface that opens on the middle of its tile what is in the middle there is in the middle all the way on, and as upright; from behind it is the mirror image; and the Pattern is home again once the figure is shut', () => {
+  for (const name of AMID) {
+    assert.ok(opensAmid(model(name)), name);
+    const turns = [];
+    for (const eye of [{ az: -0.32, el: 0.2 }, { az: 2.8, el: 0.3 }]) {
+      const S = sheetOn(name, { kind: 'quotient', eye }), was = [];
+      for (const tile of [0, 0.3, 0.7, 0.9, 0.999]) { S.way(0, tile); S.frames(2, S.wake); was.push(middleIn(S)); }
+      const why = `${name} from ${eye.az}: ${was.map(({ far, turn }) => `${far.toFixed(3)} at ${((180 * turn) / Math.PI).toFixed(0)}`)}`;
+      assert.ok(was.every(({ far, turn }) => far < 1e-6 && apartBy(turn, was[0].turn) < 1e-6), why);
+      turns.push(was[0].turn);
+      // the Pattern itself stands there at the end
+      const { goes } = S.told.shape; S.toEnd(); S.frames(2, S.wake);
+      assert.ok(Math.hypot(goes[2], goes[5]) < 1e-6, why);
+      S.fromEnd(0.4); S.frames(2, S.wake); S.way(0.5, 0); S.frames(2, S.wake); S.way(1, 0); S.frames(2, S.wake);
+      S.putAway();
+      const isHome = () => standsAsItOpens(S.m) && viewToken(S.m) === viewToken(model(name));
+      assert.ok(isHome(), `${name} from ${eye.az}: shut, the Pattern is where it was`);
+      // (and there it stays while nothing is to open, though what would open is made ahead for every side that the eye sees: the tab of the Pattern and the address would have it elsewhere)
+      for (const az of [2.8, -0.32]) { S.parts.stage.view = { ...S.parts.stage.view, az }; S.parts.print.makeOpening(true); assert.ok(isHome(), `${name}, seen from ${az} with Unfold away`); }
+    }
+    assert.ok(apartBy(turns[0], -turns[1]) < 1e-3, `${name}: turned by ${turns.map((a) => ((180 * a) / Math.PI).toFixed(1))} from the one side and the other`);
+  }
+});
+
+// ("the unfolding respects the default view": his rule of 12 Dec 2026. The star of 632 stands in the middle there, and a cone point of 532, 222 or 3333 in its place)
+test('on every other surface the way ends on the Pattern as that opens, from the front and from behind; and where he has moved the Pattern, it ends where he has it', () => {
+  for (const name of ['3333', '237', 'o2', 'o33', 'xxx', '23*', '532', 'x', '222', '632', '2222', '22x', '22*', '23i', '*642', '*2223', 'of', 'oof', '3.', '*6.', 'ii', '22i']) {
+    assert.ok(!opensAmid(model(name)), name);
+    for (const az of [-0.32, 2.8]) {
+      const S = sheetOn(name, { kind: 'quotient', tile: 0.5, eye: { az, el: 0.2 } }), home = model(name).st.view;
+      assert.deepEqual(S.m.st.view, home, `${name} from ${az}`);
+      S.toEnd(); S.frames(3, S.wake); assert.deepEqual(S.m.st.view, home, `${name} from ${az}, at the end`);
+    }
+  }
+  for (const name of ['oo', 'ooo']) {
+    const S = sheetOn(name, { kind: 'quotient', ready: slid, eye: { az: -0.32, el: 0.2 } }), had = S.m.st.view.slice();
+    S.way(0, 0.5); S.frames(2, S.wake); assert.deepEqual(S.m.st.view, had, `${name}, slid before`);
+  }
+});
+
+test('from its end over to the Pattern, the picture stays as it was seen; and the next time it is as if nobody had moved it', () => {
+  const S = sheetOn('ooo', { kind: 'quotient', eye: { az: 2.8, el: 0.3 } });
+  S.toEnd(); S.frames(3, S.wake);
+  const seen = S.m.st.view.slice();
+  S.parts.openHand.stays(); S.parts.openHand.unroll(null);
+  assert.deepEqual(S.m.st.view, seen);
+  S.parts.stage.view = { ...S.parts.stage.view, az: -0.32, el: 0.2 };
+  S.parts.print.makeOpening(true); S.parts.openHand.takeSide(true); S.way(0, 0.5); S.frames(3, S.wake);
+  assert.ok(!S.told.shape.behind && middleIn(S).far < 1e-6, `from the front: ${middleIn(S).far}`);
+});
+
+// (Of the surfaces without cone points, corners and funnels: on the others something of their own tells where the pattern opens. oo had the middle of its first pair there, 0.64 from that of its tile.)
+test('a surface of handles, cross-caps and plain mirrors opens on the middle of its tile', () => {
+  for (const name of [...AMID, 'ooooo', 'ooooooo', 'oxx', 'xxx', 'oo*']) {
+    const { model: m } = opening(name), s = openShape(m, printedUnfold(m, CELL), true), far = Math.acosh(Math.max(1, s.goes[8]));
+    assert.ok(far < 0.2, `${name}: ${far.toFixed(3)} from it`);
+    const tok = viewToken(m), moved = { ...m, st: { ...m.st } };
+    recentre(moved);
+    assert.equal(viewToken(moved), tok, `${name}: and Reload brings it back there`);
+  }
+  // (the line between the two pairs of oo, level, through the middle of the picture: "the black line, the equator, ends up directly in the center")
+  const m = model('oo'), mids = m.st.pants.map((_, y) => apply(m.geo.M[y], m.geo.hex[y].centre));
+  assert.ok(Math.abs(mids[0][0]) < 1e-9 && Math.abs(mids[0][0] + mids[1][0]) < 1e-9 && Math.abs(mids[0][1] + mids[1][1]) < 1e-9 && mids[0][1] * mids[1][1] < 0, JSON.stringify(mids));
+});
+
+/** How large each hole of a figure is that one sees through, in px of a picture of N by N: what of it is bare, and not joined to the ground about the figure. */
+function holesIn(near, N) {
+  const of = new Uint8Array(N * N), sizes = [];
+  const fill = (o) => { let n = 0; for (const todo = [o]; todo.length;) { const q = todo.pop(); if (near[q] > -Infinity || of[q]) continue; of[q] = 1; n++; if (q % N) todo.push(q - 1); if (q % N < N - 1) todo.push(q + 1); if (q >= N) todo.push(q - N); if (q < N * N - N) todo.push(q + N); } return n; };
+  for (let i = 0; i < N; i++) for (const o of [i, N * N - 1 - i, i * N, i * N + N - 1]) fill(o);
+  for (let o = 0; o < N * N; o++) { const n = fill(o); if (n > 8) sizes.push(n); }
+  return sizes.sort((a, b) => a - b);
+}
+
+// (Of oo he said, turned so: "it helps if it's at an angle a little bit ... slightly tilted as I look into the picture. So it helps me visualize the cut". The stage's own eye stands 9 degrees aside of their front.)
+test('the figures of oo and ooo open at an angle, with every one of their holes still open to the eye; and every other figure opens to the eye that it had', () => {
+  for (const name of [...TWO, ...ONE, 'o', '**', '222222', 'ooooo']) {
+    const m = model(name), first = firstEye(m);
+    if (!['oo', 'ooo'].includes(name)) { assert.equal(first, null, name); continue; }
+    const shape = printedUnfold(m, CELL), at = standsIn(shape), [x, y, z] = standing(shape).e, N = 200;
+    const [was, is] = [HOME_EYE, first].map(({ az, el }) => ({ aside: az - Math.atan2(-x, y), up: el - Math.asin(z), holes: holesIn(seenBy(at, shape.mesh.at(1).tri, axesOf(viewOf(az, el)), N).near, N) }));
+    const why = `${name}: ${JSON.stringify(was)}, and now ${JSON.stringify(is)}`;
+    assert.ok(Math.abs(was.aside) < 0.2 && Math.abs(is.aside) > 0.35 && Math.abs(is.aside) < 0.6 && Math.abs(is.up) < 0.25, why);
+    assert.ok(is.holes.length === name.length && is.holes[0] > 0.6 * was.holes[0] && is.holes.reduce((a, b) => a + b) > 0.9 * was.holes.reduce((a, b) => a + b), why);
+  }
+});

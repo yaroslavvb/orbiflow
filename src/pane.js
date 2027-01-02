@@ -211,8 +211,9 @@ export function tileOf(m, log = null, from = 0) {
       if (!poly) return fail('the copies leave no room');
       const closed = poly.closed, area = closed ? Math.abs(GH.area(poly.P.map(hyp))) : Infinity;
       if (log) log({ reach, round: rounds, els: els.length, n: poly.P.length, closed, area, target, rho: poly.rho });
-      // near enough to the surface's area to be the tile: it is one if every edge has its partner and the corners close
-      if (closed && Math.abs(area - target) < 2e-5 * (1 + target)) {
+      // near enough to the surface's area to be the tile: it is one if every edge has its partner and the corners close. (About the middle pair of ooo, where that opens, the copies that are met last cut off a sliver of 5e-6: left on,
+      // the tile had two edges too few, and two of its others lay 2.5e-3 beside their partners. Every other tile has its area to 5e-9)
+      if (closed && Math.abs(area - target) < 1e-7 * (1 + target)) {
         const T = tileFrom(poly, els, Ci, C, p0);
         if (T) return { ...T, rounds, reach };
       } else if (closed && area < target) return fail('smaller than the surface: ' + area + ' of ' + target);

@@ -97,6 +97,8 @@ const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ ro
  *   chart, flat, zoom, off   how he has the Pattern (flat: a wallpaper);  kind: the print;  mode: 'plane' for Plain
  *   fenced                false: a hand takes it as far as it likes, and what lies open does not stay in sight (open-wall.js)
  *   late                  what the Pattern paints comes to the Surface a picture later, as in WebKit (canvas-bytes.js)
+ *   eye                   where the Surface's eye stands, { az, el }, before anything opens: then the side that it sees is the one to open, and the Pattern stands for that as the page has it (page-guests.js, makeOwn). Without it the
+ *                         front opens, and the Pattern stands where it stood
  *   picks                 what lies under a place, and where a turn comes to rest, are told by the page itself (page-pick.js)
  *   marked                the marks of the group are shown on the Pattern: at the end of Unfold what the Surface wore last goes from under them by and by (torus-print.js, layEdges)
  *   apart                 the Pattern can be painted apart from any frame, for what the Surface alone has (page-loop.js, drawApart): S.said.apart, how the disc stood each time, and where it had SPOTS of the pattern, or those
@@ -104,7 +106,7 @@ const CHART_OF = { H: () => 'chartKind', S: () => 'sphereChart', E: (m) => ({ ro
  *   S.said.reach          how far a scroll reaches from its middle, by the measure of the plane, as the Scrolls' own view tells it
  */
 export const SPOTS = [[0, 0], [0.31, 0.12], [-0.2, 0.37], [0.05, -0.44]];
-export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = null, zoom = 1, off = [0, 0], ready = noop, fenced = true, apart = false, marked = false, late = false, picks = false } = {}) {
+export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'paint', size = [1200, 800], corner = [40, 60], openW = size[0], foot = 0.08, chart = null, flat = null, zoom = 1, off = [0, 0], ready = noop, fenced = true, apart = false, marked = false, late = false, picks = false, eye = null } = {}) {
   const m = makeModel(parseSignature(sig)), plane = PLANES[KAPPA[m.kind]], page = createPageState(), [W, H] = size, pane = { size, corner, openW }, paneRect = () => ({ left: corner[0], top: corner[1], width: W, height: H });
   whole(makeOpen(m, 1)); if (m.kind === 'H') whole(makeOpen(m, 0));
   ready(m);
@@ -112,13 +114,14 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   if (chart ?? flat) page.view[CHART_OF[m.kind](m)] = chart ?? flat;
   Object.assign(page.print, { kind, torusMode: mode, unpainted: mode === 'plane' }); Object.assign(page.layout, { mainTab: 'surface', decomposing: false }); Object.assign(page.pane, { dirty2: false, scStale: false });
   const ask = createPageAsk(page, { fluidHasPiece: no, paneSize: () => disc.rect() }), said = { draws: 0, asked: 0, stage: 0, within: [], apart: [], play: 0, tapped: 0, painted: 0, reset: 0, url: 0 }, parts = {};
-  let told = null;
+  // (up: Unfold's own view, as the page's parts ask for it)
+  let told = null, up = eye && { busy: no };
   /** The panel stands over the right of this pane while something is asked of it. */
   const beside = (act) => { const was = panel.left; panel.left = openW < W ? corner[0] + openW : null; try { return act(); } finally { panel.left = was; } };
   // ---- what only hears of a hand. (With the Jets a drag over the Pattern paints them)
   Object.assign(parts, {
     url: quiet({ touch: () => { said.url++; } }), cuts: quiet(), words: quiet(), views: quiet(), timeColor: quiet(), pick: quiet(), printMenu: quiet(), body: quiet(), places: quiet({ wayHome: () => { said.reset++; } }), pacer: createMotionPacer({ rate: '60hz', shutter: 2 }),
-    copies: quiet({ painting: () => page.print.kind === 'fluid' }), fluid: quiet({ onPaintStart: () => { said.painted++; } }), guests: { unfNow: () => null, zipNow: () => null, guestKinds: quiet() }, surfaceViews: { front: () => printedShape(m), coming: () => false },
+    copies: quiet({ painting: () => page.print.kind === 'fluid' }), fluid: quiet({ onPaintStart: () => { said.painted++; } }), guests: { unfNow: () => up, zipNow: () => null, guestKinds: quiet() }, surfaceViews: { front: () => printedShape(m), coming: () => false },
     layout: quiet({ both: no, shown2: () => page.layout.mainTab === 'pattern', redrawAll: () => { page.pane.dirty2 = true; } }), meters: quiet({ governor: quiet(), fidelity: quiet(), syncMon: quiet(), getSkipLog: () => null, getPanDrift: () => null }),
     play: { getPlay: () => null, handOnPlay: () => { said.play++; }, playAt: () => { said.tapped++; }, ride: noop, reframe: noop, asked: () => null, askedHere: () => null, syncGo: noop },
   });
@@ -199,9 +202,14 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
     /** How the Pattern stands. (Its deep camera by its own radius: that goes with the pane, and the Pattern's stage is SMALL while it is off the screen.) */
     stands: () => { const { off, deep } = disc.placed(); return { view: m.st.view.slice(), root: m.st.root, zoom: page.view.patZoom, off, deep: inItsPane(deep) }; },
     toEnd: () => S.way(0, 1), fromEnd: (tileNow, tNow = 0) => S.way(tNow, tileNow),
+    /** Unfold is put away: the figure stands there shut, by itself. */
+    putAway() { beside(() => { parts.openHand.unroll(null); up = null; }); },
   };
   // (the stage measures its pane as it is first told of a figure, and once: until Fri 25 Dec 2026 the panel stood nowhere then, and the stage had all of the pane where the test had the picture beside the panel)
-  beside(() => { print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom); });
+  beside(() => {
+    if (eye) { stage.view = { ...stage.view, ...eye }; for (const pole of m.kind === 'H' ? [1, 0] : [1]) whole(makeOpen(m, pole, print.facing)); parts.openHand.takeSide(true); }
+    print.unfold({ t: 1, tile: 0, foot }); print.reset(mode, zoom);
+  });
   for (const [a, b] of [[0.5, 0], [t, 0], ...(tile ? [[0, tile / 2], [0, tile]] : [])]) { S.way(a, b); S.frames(3, stirs); }
   return S;
 }

@@ -45,7 +45,7 @@ function pageAt(run) {
       meters: { getSkipLog: () => ({ onAddressChange: (h) => told.push(h) }) },
       fluid: { getJetsLook: () => null, getNozzle: () => says.nozzle, wellOverride: () => null, getJetStyle: () => null, getWaveInks: () => null, getFieldLook: () => says.field, getWaveTime: () => 0 },
       printMenu: { getViscosity: () => null }, surfaceViews: { addressId: () => '' },
-      guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => says.unfolds }, openHand: { part: () => null }, timeColor: { planNow: () => null },
+      guests: { guestKinds: { kind: () => 'unf' }, zipNow: () => null, unfNow: () => says.unfolds }, openHand: { part: () => null, asOpened: () => null }, loop: { torusPrint: { sideWord: () => '' } }, timeColor: { planNow: () => null },
       play: { getPath: () => ({ kind: 'line', dir: 0 }), pathTold: () => ({ kind: 'line', dir: 0 }), isOn: () => false, isPrintPaused: () => false },
       places: { keptPlace: () => null }, copies: nothing(), theme: { word: () => '' },
     };

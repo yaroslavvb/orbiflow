@@ -35,6 +35,7 @@ import { coatPlace, inkAsks, laidOver, viewAbout } from './coat-place.js';
 import { standing as axesStood } from './gl3-printed.js';
 import { strandsOnRims } from './strand-rails.js';
 import { openShape, opensOnStage, pictureOf } from './open-unfold.js';
+import { PAPER } from './open-shape.js';
 import { countOf } from './open-count.js';
 import { poincareOf, poleOf } from './disc-pole.js';
 import { unfoldsOnto } from './chart-kinds.js';
@@ -157,6 +158,8 @@ const GOES = 420, COMES = 150;
 const GONE_BY = Object.freeze({ H: ALL_OUT, E: ALL_OUT, S: 0.85 });
 /** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. And so long after it was last asked for them nothing else moves (warms). */
 const REST = 600, WARM = 2, HELD = 500;
+/** So nearly in the plane between a figure's front and its back, as a sine, the three digits of an address may have the eye on the other side of it. */
+const EDGE_ON = 2e-3;
 /** So little of the copies' way is behind the tile where a hand has moved it, before any of them comes. */
 const FIRST = 1e-9;
 /** So long after a press of Unfold, ms, the first picture that comes to a bare figure goes over it, and does not take its place at a stroke. */
@@ -331,6 +334,18 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   }
   /** Has the page's own figure, painted, a picture of its own now? (Not with the scissors on, nor where the companion pane draws the print, which knows the Pattern's own view alone.) */
   const owns = () => !page.layout.decomposing && page.print.torusMode === 'paint' && !paneDraws();
+  /**
+   * And a body that has a name, where its copies are not alike: it is read off the one sheet that it is made of then, and that lies in the middle of its picture too. (Until Sat 2 Jan 2027 the picture had the Pattern's middle in its own. Of oo and ooo
+   * the sheet lies about the first pair of pants, and the Pattern opens 1.2 and 1.9 from there: under an assignment the Jets on ooo had 29 px of the laptop's screen to one of their picture.) In Poincaré's disc, whose px are as long as they
+   * are wide: in the one whose radii are true they lie three times as long as wide over the handles of ooo, and the ink had a comb there
+   */
+  const wearsOne = () => isDiscShape(shape?.id) && !near && alike(page.view.m) !== true, hasSheet = () => isPainted(shape?.id) || wearsOne();
+  let sheet = null;
+  function ownSheet(s) {
+    if (isPainted(s.id)) return s;
+    const mesh = s.mesh.at(1); if (sheet?.mesh !== mesh) sheet = { mesh, wide: Math.tanh(reachOf(mesh, I3) / 2) };
+    return { kappa: s.kappa, mesh: s.mesh, wide: sheet.wide, from: inv(s.home) };
+  }
   /** A shape as the picture has it that the figure wears: a place of the sheet is a place of the picture, where that is the figure's own (ownCell). */
   const pictured = [null, null];                                               // (closed, and open)
   function inPicture(s) {
@@ -353,16 +368,37 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   // The figure as it opens (open-unfold.js), of the closed shape `of` seen as the pattern stands now; and a hyperbolic one, into the disc that the Pattern has it in, Klein's or
   // Poincaré's (disc-pole.js). Where there is none (nothing of it is made as yet, or the surface has none) the closed figure stands, and it is asked for again.
   // (oneBy: were the copies alike as the last picture came? paint)
-  let opened = null, hand = null, oneBy = true;
-  function opening() {
-    const one = alike(page.view.m), turned = otherInk(), pole = poleOf(page.view.chartKind);
-    if (!opened?.shape || opened.of !== shape || opened.one !== one || opened.turned !== turned || opened.pole !== pole || opened.hand !== hand) {
-      const open = openShape(page.view.m, shape, one, pole, hand);
+  const opened = [null, null];                                                 // (on the one side, and on the other)
+  let hand = null, oneBy = true;
+  function opening(side = behind) {
+    const one = alike(page.view.m), turned = otherInk(), pole = poleOf(page.view.chartKind); let is = opened[+side];
+    if (!is?.shape || is.of !== shape || is.one !== one || is.turned !== turned || is.pole !== pole || is.hand !== hand) {
+      const open = openShape(page.view.m, shape, one, pole, hand, side);
       // (a copy that is a mirror image is read where it lies, and so are all of them then: open-picture.js)
-      opened = { of: shape, one, turned, pole, hand, shape: open && turned ? recordWith(open, { alike: () => false }) : open };
+      is = opened[+side] = { of: shape, one, turned, pole, hand, shape: open && turned ? recordWith(open, { alike: () => false }) : open };
     }
-    return opened.shape;
+    return is.shape;
   }
+  /**
+   * The side that the eye sees is cut, and the other one is the middle of the tile (open-unfold.js): behind, is that the figure's back? It is chosen while the figure stands shut, and stays for as long as any of it is open, wherever a hand
+   * turns it meanwhile.   facing: what the eye sees of it now, or did last while it stood shut;   told: the side that an address says, for one that had been turned round since
+   */
+  let behind = false, facing = false, sideTold = null;
+  /** How far the eye stands out before the figure's front: less than nought, behind it. */
+  function before() {
+    const id = printedShape(page.view.m), e = stage.eye?.();
+    if (!e || !opensOnStage(id)) return 1;
+    // (the page's own figure looks to +y with its front, where the eye of its paper stands; and one that has a name as it stands)
+    const front = isPainted(id) ? PAPER.e : axesStood({ id }).e;
+    return front[0] * e[0] + front[1] * e[1] + front[2] * e[2];
+  }
+  const seesBack = () => (isShut() ? (facing = sideTold ?? before() < 0) : facing);
+  /** Has the eye come round to the figure's other side since it was asked last? (page-stage.js) That one is to be made then (page-print.js, makeOpening). */
+  function looksRound() { const was = facing; return seesBack() !== was; }
+  /** The side that the eye sees is the one to open from now on. → was it the other one? */
+  function takeSide() { const was = behind; if (isShut()) behind = seesBack(); return behind !== was; }
+  /** The side that lies open, for an address to say where the eye has it otherwise by now, or as good as: a page that opens there goes by the eye. '' where that is enough, or the figure has the one cut */
+  const sideWord = () => { const open = isShut() ? null : opening(); return !open?.petals || (open.behind ? -1 : 1) * before() > EDGE_ON ? '' : open.behind ? 'back' : 'front'; };
   // ---- the Clocks and the Scrolls: a figure has no picture of them, but works them out at each of its pixels (skin-scrolls.js)
   // Closed, and as it opens, until the tile lies flat: its picture is as fine as the screen there, and the copies that come are read off it too.
   // scrolls: what the stage is told of them;   asked: the view's own word, which that was made of;   papered: Unfold's sheet of paper is to have a picture of them after all (worn)
@@ -398,7 +434,10 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function standing() {
     if (!shape) return donut();
     // (Plain, from the press on: the closed figure with a sheet is no other than the bare one before it)
-    const open = (plain() ? journey : rule ? journey && (journey.t < 1 || journey.tile > 0) : worn?.opens && (journey || !scrolls)) && opening();
+    // (and a picture is of the side that was to open as it was laid. Where a hand has turned the figure round since, that one stands until the next picture is there)
+    const open = (plain() ? journey : rule ? journey && (journey.t < 1 || journey.tile > 0) : worn?.opens && (journey || !scrolls)) && opening(rule || plain() ? behind : worn.behind);
+    // (shut, and turned round by a hand, it is to open on its other side. Until that one is told where it is read in the sharp pictures, the closed figure stands, which has them: else it was soft in between)
+    if (open && isShut() && !rule && !plain() && !fine.of(shape.mesh.at(1), open.mesh) && fine.of(shape.mesh.at(1))) return inPicture(shape);
     return open ? (rule || plain() ? open : inPicture(open)) : inPicture(shape);
   }
   /** Draw the Pattern for the Surface, for a picture of the figure's own seen from its own place, where it stands (`standing` draws so). The Pattern's view, and the address that says it, are back when it is drawn. */
@@ -469,7 +508,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     else if (near && !shown?.opens) Object.assign(frame, { near, view: page.view.m.st.view });
     if (scrolls) frame.scrolls = scrolls;
     const beside = besides(); if (beside) frame.beside = beside;
-    if (shape) frame.fine = fine.of(shape.mesh.at(1), !!shown?.opens);
+    if (shape) frame.fine = fine.of(shape.mesh.at(1), shown?.opens ? shown.mesh : null);
     if (parts) Object.assign(frame, { parts: parts.list, partsMuch: partsLeft(), ...(parts.goes && { partsGo: true }) }, readsAs(parts.cell, asDrawn(cell)) ? null : { partsIn: { cell: parts.cell, view: mul(pictureOf(parts.cell), parts.cell.own ? I3 : parts.cell.seen ?? I3), size: parts.size } });
     // (Plain, and nothing to open yet: the bare figure stands there, though the page has given the stage the one that opens, from the press of Unfold on)
     const closed = plain() && isPainted(printedShape(page.view.m)) ? { t: 1, tile: 0, bare: true } : null;
@@ -490,6 +529,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     // (∗∗ rolls out as it lies, and lay for the hand: shut and opened again it went to where it had been before that, and the Pattern leapt there at the end by as much. Found by a walk by lot, Fri 25 Dec 2026)
     if (had && !hand && shape && !cell?.disc) shape = printedNow(page.view.m, cell);
     journey = frame;
+    if (isShut()) sideTold = null;
     // (the donut that the scissors had open has closed by now, and rolls out by a way of its own, as it does without them: `donut`)
     if (frame && shape?.figure?.isLent) shape = null;
     // (Plain, the page's own figure is drawn bare, and has a sheet only while it is open: reset)
@@ -583,7 +623,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     const plain = skinPrint(model, 'quotient', { dark: true }), had = isPlaced() && !place.isLeft && place.C0;
     if (!plain) return;
     // (else the place stays, on whatever is made of the surface: the fluid's piece lies about it)
-    spot = coatPlace(model, shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home), mesh, shape.home, { scale: pxOf(mesh), side: sizeNow(), across: plainSide(), eye: toEye(), own: had ? viewAbout(model, had) : isPainted(shape.id) ? shape.from : null, stays: !!had });
+    spot = coatPlace(model, shape.partsOf ? shape.partsOf(plain) : skinParts(plain, mesh, shape.home), mesh, shape.home, { scale: pxOf(mesh), side: sizeNow(), across: plainSide(), eye: toEye(), own: had ? viewAbout(model, had) : inv(shape.home), stays: !!had });
     if (spot) place = { of: pants, root, mesh, spot, C0: had || spot.C0, isFiner: had ? place.isFiner : null };
   }
   /** Has that place been sought on this surface? */
@@ -679,7 +719,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     if (open && shape.kappa >= 0 && journey.tile > MOST_OUT) return 'pattern';
     if (open) return open.alike() || journey.t > 0 ? 'tile' : shape.kappa ? 'round' : journey.tile > 0 ? 'pattern' : 'tile';
     if (free && spot && !papered) return 'spot';
-    if (free && isPainted(shape.id)) return 'own';
+    if (free && hasSheet()) return 'own';
     if (!isDiscShape(shape?.id)) return shape?.id === PAINTED.S ? 'ball' : 'repeat';
     return paneDraws() ? 'whole' : page.layout.decomposing ? 'pane' : rule ? 'unread' : 'close';
   }
@@ -733,13 +773,13 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   const discIn = (lens, sides, off) => { const least = Math.min(...sides); return { zoom: lens / least, off: off.map((v) => v / (RADIUS * least)) }; };
   /** How far that is of the picture's own two sides. */
   const beside = (off, sides) => off.map((v, i) => v / sides[i]);
-  /** … and how wide its lines are, and whether a weave is there strand by strand. */
-  const laidOut = (way) => { const next = layOut(way); return next && Object.assign(next, { pen: penOf(way, journey?.tile), strands: inStrands() }); };
+  /** … and how wide its lines are, whether a weave is there strand by strand, and which side of the figure is to open, where it is a picture for that. */
+  const laidOut = (way) => { const next = layOut(way); return next && Object.assign(next, { pen: penOf(way, journey?.tile), strands: inStrands(), behind: !!next.opens && !!opening()?.behind }); };
   function layOut(way) {
     const model = page.view.m, { kind } = page.print;
     if (way === 'spot') { const { near, from, lens, sides, off } = spot; return { way, opens: false, near, from, mark: `${lens}|${sides}`, chart: 'disc', ...discIn(lens, sides, off), cell: { disc: true, reach: 0, lens, sides, aside: beside(off, sides) } }; }
     if (way === 'own' || way === 'tile') {
-      const s = way === 'own' ? shape : opening(), c = ownCell(s, kind, disc), as = { way, opens: way === 'tile', chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc' }, laid = way === 'own' ? overSheet(s) : null;
+      const s = way === 'own' ? ownSheet(shape) : opening(), c = ownCell(s, kind, disc), as = { way, opens: way === 'tile', chart: c.ball ? 'projdisc' : c.plane ? 'plane' : c.reach ? 'equi' : 'disc' }, laid = way === 'own' ? overSheet(s) : null;
       if (!laid) return { ...as, from: s.from, mark: `${c.reach}|${c.lens}`, zoom: c.lens || 1, cell: c };
       const { unit, sides, off } = laid, mark = `${unit}|${sides}|${off}`, cell = { ...c, sides, aside: beside(off, sides) };
       if (c.ball) return { ...as, from: s.from, mark, ...discIn(unit / RADIUS, sides, off), cell: { ...cell, lens: unit / RADIUS } };
@@ -768,7 +808,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return { way, opens, from, mark: A, far, chart, zoom: 1, cell: { disc: true, chart, reach: equi ? A : 0, lens: 1, seen } };
   }
   /** Will the picture that is laid do for the one that is wanted? (One that is read near the middle has room for a slide.) */
-  const standsAs = (a, b) => a.way === b.way && a.opens === b.opens && a.chart === b.chart && a.mark === b.mark && a.strands === b.strands && a.pen?.[0] === b.pen?.[0] && a.pen?.[1] === b.pen?.[1] && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
+  const standsAs = (a, b) => a.way === b.way && a.opens === b.opens && a.behind === b.behind && a.chart === b.chart && a.mark === b.mark && a.strands === b.strands && a.pen?.[0] === b.pen?.[0] && a.pen?.[1] === b.pen?.[1] && sameView(a.from, b.from) && (a.way !== 'close' || (b.far <= a.far && b.far > a.far - 3 * slackOf(b.far)));
   /** The canvas that the picture is laid on. Where the browser empties it the Pattern is asked for its picture again: the figure stood there black. */
   const newTile = () => whenEmptied(document.createElement('canvas'), onLines);
   /** The tile with nothing on it but its ground: the figure is up before its first picture, as where an address opens it. */
@@ -968,7 +1008,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     onCellChange?.();
   }
   /** Have the scissors come on, or gone, since the stage was laid? Or has a flow another place to be read at by now, which goes by them, and by whether an assignment gives the copies colours of their own (wantsSpot)? */
-  const swapped = () => !rule && ((isPainted(shape?.id) && !!(laid?.from || laid?.opens) !== owns()) || (!!shape && spotOf !== wantsSpot()));
+  const swapped = () => !rule && ((hasSheet() && !!(laid?.from || laid?.opens) !== owns()) || (!!shape && spotOf !== wantsSpot()));
   /** The stage laid anew for a figure that is read elsewhere from now on. wearing: as reset has it. */
   function swap(wearing = true) {
     const { way } = laid ?? {};
@@ -1042,7 +1082,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return hasStrands() && (laid && Math.abs(t - RECOLOURS.t) < RECOLOURS.stays ? !!laid.strands : t > RECOLOURS.t);
   }
   /** Has the picture `b` each place of the pattern where the one before it, `a`, has it? */
-  const samePlaces = (a, b) => !!a && a.way === b.way && a.mark === b.mark && sameView(a.from, b.from);
+  const samePlaces = (a, b) => !!a && a.way === b.way && a.behind === b.behind && a.mark === b.mark && sameView(a.from, b.from);
   /** Is it that one in the other colours, and nothing else? The one comes out of the other on the sheet itself then (gl3.js, recolour). */
   const recolours = (a, b) => samePlaces(a, b) && a.strands !== b.strands && lookOf({ ...b, strands: a.strands }) === look;
   /**
@@ -1401,7 +1441,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
       hasCome = false;
       // (and what he drew goes on by itself, and no word says how far: it is as it was over a program's first draw alone, where the shape has its sharp pictures, for nothing in it moves then. Found Thu 31 Dec 2026, before it was live: a wheel that was set going
       // again, or brought back, turned in the Pattern and stood still on the shape)
-      const isMute = runsOn(page.print.kind) && !inks(), isSharp = !!shape && !!fine.of(shape.mesh.at(1), false);
+      const isMute = runsOn(page.print.kind) && !inks(), isSharp = !!shape && !!fine.of(shape.mesh.at(1));
       const isPassing = isLike && isSharp && !isMute && as.way === 'pane' && nowMs() - wentAt < SETTLES;
       // (painted as it was, over a program's first draw: the shape has that picture)
       const isIt = isSame && why === 'as it is' && (isSharp || !isMute);
@@ -1508,6 +1548,14 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
+    /** The motion of a hyperbolic Pattern that would have the tile's middle in the middle of the picture, as upright as it is there from the front: from behind the picture is the mirror image of that one. null where nothing is known to open. */
+    toMiddle() {
+      const closed = shape ?? printedNow(page.view.m), openFrom = (side) => openShape(page.view.m, closed, alike(page.view.m), poleOf(page.view.chartKind), null, side), open = closed && opensOnStage(closed.id) ? openFrom(behind) : null;
+      const front = open?.behind ? openFrom(false) : null;
+      return open && mul(rot(front ? -front.turn : open.turn), inv(open.goes));
+    },
+    /** Which side of the figure is to open: `facing`, does the eye see its back; `behind`, is it the back that opens, or has opened. sideIs(word): as an address says it, until the figure is shut */
+    looksRound, takeSide, sideWord, get facing() { return seesBack(); }, get behind() { return behind; }, get alike() { return alike(page.view.m); }, sideIs(word) { sideTold = word ? word === 'back' : null; },
     get flat() { return flat(); }, get isLaidOpen() { return !!laidOpen(); }, get hand() { return hand; }, movedBy, carriedBy, wentBefore, standsAt, inPattern, fromPattern, onTile, eyeNow, stoodAnew, layAnew, letGo, rested,
     get steady() { return steady(); },
     /** Is the Pattern's view that of a picture which the shape wears, drawn from a place of its own, at this moment? How the Pattern itself lies says none of it then. */
