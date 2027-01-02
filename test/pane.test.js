@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tileOf, spinorOf, surfaceArea } from '../src/pane.js';
-import { makeModel, parseSignature, cutsOf, piecesOf, doCut, setTw, setLen, settle, pan } from '../src/model.js';
+import { makeModel, parseSignature, cutsOf, piecesOf, doCut, setTw, setLen, settle, pan, shift } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { apply, inv, mul, dist, rot, tx } from '../src/hyp.js';
 import { signatureOf } from '../src/vendor/sym/orbifold.js';
@@ -90,4 +90,15 @@ test('cut, slid and stood elsewhere, a surface still has its tile (and where non
     }
   }
   assert.ok(tiles >= 44 && none <= 4, `${tiles} tiles, ${none} shapes without one`);
+});
+
+// (until Sat 2 Jan 2027 a polygon whose area was wrong by a fifty-thousandth passed for the tile. About the middle pair of ooo one was made that lacked a sliver of 5e-6: two edges too few, and two of the others 2.5e-3 beside their
+// partners. Of 480 tiles over the catalog, each surface stood on by six of its places, that was the only one)
+test('on whichever of its pairs of pants the picture stands, a surface has all of its tile, to the last sliver', () => {
+  for (const text of ['oo', 'ooo', 'oooo', 'oox', 'ooo2', 'o2222', '3333', '22222']) for (let y = 0; y < makeModel(parseSignature(text)).st.pants.length; y++) {
+    const m = makeModel(parseSignature(text)), c = apply(m.geo.M[y], m.geo.hex[y].centre), far = Math.hypot(c[0], c[1]);
+    if (far > 1e-9) { const a = Math.atan2(-c[1], -c[0]); shift(m, mul(rot(a), mul(tx(Math.asinh(far)), rot(-a)))); settle(m); }
+    const T = tileOf(m); assert.ok(T && unglued(T) === 0, `${text} on the pair ${y}: every edge on its partner`);
+    assert.ok(Math.abs(Math.abs(GH.area(T.D.verts)) - surfaceArea(m)) < 1e-7, `${text} on the pair ${y}: ${Math.abs(GH.area(T.D.verts)) - surfaceArea(m)} of its area is wanting`);
+  }
 });
