@@ -4,7 +4,7 @@
 
 import { MAX_FLUID_WALLS } from './domain-capacity.js';
 import {
-  GLSL_HDR, HYP_MINKOWSKI_GLSL, clampVelGLSL, buildSeep8TapGLSL, ROSETTE_GLSL, COLOR_TWIST_GLSL, FOLD_DYE_GLSL,
+  GLSL_HDR, HYP_MINKOWSKI_GLSL, clampVelGLSL, inkAtGLSL, buildSeep8TapGLSL, ROSETTE_GLSL, COLOR_TWIST_GLSL, FOLD_DYE_GLSL,
   SIM_GRID_UNIFORMS_GLSL, unrotateSimVelGLSL,
 } from './fluid-shaders-common.js';
 export { BAKE_FOLD_LUT_FS, REMAP_FS, SYNC_VEL_FS, SYNC_DYE_FS } from './fluid-shaders-fold.js';
@@ -331,13 +331,17 @@ function dyePostGLSL(seepTex) {
   o = outC;`;
 }
 
-// The ink carried back along the flow for a step, in one pass.
+// The piece's ink at a place, read sharp. Past the side of a sheet's square lies another sheet (fluid-sheets.js): nothing is read there.
+const INK_AT_GLSL = inkAtGLSL('vec2(float(uRes))', `  float edge = uSheets == 0 ? -9.0 : 0.5 * float(sheetsAcross()) / res.x;
+  tc0 = heldOnSheet(at, tc0, edge); tc3 = heldOnSheet(at, tc3, edge);`);
+
+// The ink carried back along the flow for a step, in one pass; or for the first of two (uSharp 0), which the second mends.
 const advectDyeFS = (midway = '') => GLSL_HDR + DYE_STEP_UNIFORMS_GLSL + `
-out vec4 o;` + HYP_MINKOWSKI_GLSL + HELD_IN_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + `
-void main() {` + DYE_STEP_PREAMBLE_GLSL + midway + `
+uniform int uSharp;
+out vec4 o;` + HYP_MINKOWSKI_GLSL + HELD_IN_GLSL + ROSETTE_GLSL + SAMPLE_IDX_GLSL + COLOR_TWIST_GLSL + FOLD_DYE_GLSL + INK_AT_GLSL + `void main() {` + DYE_STEP_PREAMBLE_GLSL + midway + `
   vec2 uvPrev = uMode == 1 ? (uv - stepUv) : heldIn(uv, uv - stepUv);
   if (uMode == 1 && uFrieze != 0) uvPrev.y = clamp(uvPrev.y, 0.001, 0.999);
-  vec4 outC = uDissip * textureLod(uDye, uvPrev, 0.0);
+  vec4 outC = uDissip * (uSharp != 0 ? inkAt(uvPrev) : textureLod(uDye, uvPrev, 0.0));
   outC = clamp(outC, vec4(0.0), vec4(1.0));
 ` + dyePostGLSL('uDye') + `
 }`;

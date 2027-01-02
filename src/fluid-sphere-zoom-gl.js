@@ -22,7 +22,7 @@ import {
 import { createHomeTable, createCubeSlots } from './fluid-sphere-zoom-parts.js';
 import { wallsOf, spotReach, liesBeside } from './fluid-sphere-splats.js';
 import {
-  SPHERE_ZOOM_BAKE_FOLD_FS, SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS,
+  SPHERE_ZOOM_BAKE_FOLD_FS, SPHERE_ZOOM_PASSES, SPHERE_ZOOM_COMPOSITE_FS, SPHERE_ZOOM_SPLAT_VEL_FS, SPHERE_ZOOM_SPLAT_DYE_FS, SPHERE_ZOOM_TURN_SHOW_FS, SPHERE_HOP,
 } from './fluid-sphere-zoom-shaders.js';
 export { MAX_SPHERE_ZOOM_GROUP, SPHERE_ZOOM_SHADERS, SPHERE_ZOOM_SPLAT_SHADERS } from './fluid-sphere-zoom-shaders.js';
 
@@ -391,7 +391,7 @@ export function createFluidSphereZoomGL(
       }
 
       const nextB = Array.isArray(B) && B.length === 9 ? B.slice() : I3.slice();
-      const poleDrift = Math.acos(Math.max(-1, Math.min(1, curB[2] * nextB[2] + curB[5] * nextB[5] + curB[8] * nextB[8]))), drifts = poleDrift > 0.15 * curHalfR;
+      const poleDrift = Math.acos(Math.max(-1, Math.min(1, curB[2] * nextB[2] + curB[5] * nextB[5] + curB[8] * nextB[8]))), drifts = poleDrift > SPHERE_HOP * curHalfR;
       // (a window that is held as it is hears nothing of a rest, for it would let the one picture pass in which that gives it its side. And one over a pane that is laid anew because its middle has gone aside has just what is asked there, and no side of the steps: on a sheet the wish is another at every place)
       const isWorn = !!view?.wornWithin, held = sameDomain && (isWorn || !drifts) ? curHalfR : 0, nextHalfR = isWorn ? bySteps(wantHalfR, held) : sideFor(snapSphereSpan, wantHalfR, held, suppress ? null : view);
       if (st.domainKey !== domain.key) { home.bake(rt, domain); walls = wallsOf(domain); }

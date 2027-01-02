@@ -13,10 +13,6 @@ import { ONE_SQUARE } from './_fluid-card.js';
 // The spoilings of the plan that change nothing (node tools/plan-mutate.mjs src/plan-fluid-step.js), each by its id,
 // with the reason. Each is an oddity of the old lines too, and the lever's `odd` says so.
 export const CHANGES_NOTHING = {
-  // sphereAdvect: the face of a sphere that says none.
-  'sphereAdvect: 512 -> 511 #1': 'the 512 stands where the sphere says no dye face, and 511, 512 and 513 are all under 768',
-  'sphereAdvect: 512 -> 513 #1': 'the 512 stands where the sphere says no dye face, and 511, 512 and 513 are all under 768',
-  'sphereAdvect: || -> ?? #2': 'the two part only where the face is 0 or NaN (a falsy number that is not null): 0 and NaN are under 768, as 512 is, so both give the knob',
   // sphereChild: the count that stands for a knob that gave none.
   'sphereChild: 10 -> 11 #1': 'the 10 of 700 is under Math.min(…, x) with x at most 8 (4, 5, 6 or 8): 9, 10 and 11 all give x',
   'sphereChild: 10 -> 9 #1': 'the 10 of 700 is under Math.min(…, x) with x at most 8 (4, 5, 6 or 8): 9, 10 and 11 all give x',
@@ -38,6 +34,8 @@ export const CHANGES_NOTHING = {
 const KNOB_NAMES = { 'fluid.pressureIters': 'pressureItersKnob', 'fluid.dyeAdvect': 'dyeAdvectKnob', 'fluid.stepRate': 'stepRateKnob' };
 const readKnobOf = (s) => (name) => (name in KNOB_NAMES ? s[KNOB_NAMES[name]] : undefined);
 
+const wayOf = (stepOpts, knob, ctx) => stepOpts?.dyeAdvect || (knob?.isForced ? ctx.readKnob('fluid.dyeAdvect') : 'semilag');
+
 proveLevers(test, {
   plan,
   legacy: {
@@ -48,6 +46,12 @@ proveLevers(test, {
       const was = legacy.motionGatesNext(cell), weak = cell.isPhone || ['mobile_mid', 'mobile_low', 'desktop_igpu'].includes(cell.gpuClassNow);
       return { ...was, putsOff: was.swipeSurrogateActive && (!weak || cell.tierNow > 1) };
     },
+    // (and how the ink is carried, since the same day: in the one pass that reads it sharp, in every state and on every device, but where the call or a forced knob names a way)
+    parentStep(cell) {
+      const way = wayOf(cell.stepOpts, cell.kdAdv2D, cell.ctx) === 'semilag' ? 'semilag' : 'maccormack';
+      return { ...legacy.parentStep(cell), dyeAdvect: way, childDyeAdvect: way };
+    },
+    sphereAdvect: (cell) => wayOf(cell.stepOpts, cell.kdAdvS, cell.ctx),
     hypChildHalfCadence() {
       // Visible hyperbolic zoom child steps at display cadence without hot/swipe half-cadence skips.
       return false;

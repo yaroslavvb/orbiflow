@@ -51,7 +51,7 @@ const SPECS = {
   batchSplatDyeP: [QUAD_VS, BATCH_SPLAT_DYE_FS, { splat: true, into: 'dye' }],
   inkHP: [INK_H_VS, INK_H_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H' }],
   inkEP: [INK_E_VS, INK_E_FS, { into: 'ink', label: 'fluid-gl ink E' }],
-  // (the same with the streams as ribbons, for a figure that wears the ink, and the two that carry such an ink: made when one first does. fluid-gl-splats.js, wornPrograms)
+  // (the same with the streams as ribbons, for a figure that wears the ink, and what carries such an ink: made when one first does. fluid-gl-splats.js, wornPrograms)
   'ink.ribbon': [INK_H_RIBBON_VS, INK_H_RIBBON_FS, { wall: true, into: 'ink', label: 'fluid-gl ink H, ribbons' }],
   'ink.carry': [ROWS_VS, ADVECT_DYE_MIDWAY_FS, { into: 'dye' }],
   'ink.mend': [ROWS_VS, MACCORMACK_DYE_MIDWAY_FS, { into: 'dye' }],
@@ -113,7 +113,7 @@ const coreList = () => [
   ['bakeFoldP', ''], ['remapP', ''], ['batchSplatVelP', ''],
   ...(inkTilesOn() ? [['inkHP', 'H'], ['inkEP', 'E']] : [['batchSplatDyeP', '']]),
   ['syncVelP', ''], ['syncDyeP', ''], ['curlP', ''], ['vorticityP', ''], ['divP', ''], ['pressureP', ''], ['gradSubP', ''],
-  ['advectVelP', ''], ['advectDyeP', ''], ['macCormackDyeP', ''],
+  ['advectVelP', ''], ['advectDyeP', ''],
   ['displayHFastP', 'H'], ['flowFluidHP', 'H'], ['bakeDisplayUvP', 'H'], ['displayCachedHP', 'H'], ['displayEP', 'E'], ['flowPlaneFastP', 'E'],
 ];
 
@@ -149,14 +149,14 @@ const FIRST = ['bakeDisplayUvP', 'displayCachedHP', 'displayHFastP'];
 const UNASKED_AFTER = 60;
 /** The passes of a shutter over one sharp picture, on each kind of piece. */
 const PASSES = { E: 'flowPlaneFastP', H: 'flowFluidHP' };
-const BY_HAND = ['remapP', 'syncDyeP', 'syncVelP', 'macCormackDyeP'], SHEET = ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'], ONLY_OF = { displayHFastP: 'H', flowFluidHP: 'H', flowPlaneFastP: 'E' };
+const BY_HAND = ['remapP', 'syncDyeP', 'syncVelP'], SHEET = ['chart.bake', 'chart.read', 'chart.span', 'chart.sum'], ONLY_OF = { displayHFastP: 'H', flowFluidHP: 'H', flowPlaneFastP: 'E' };
 /**
  * What the first picture of a visit is not drawn with as it stands, in the order in which it is wanted then: the shutter of its chart, and what a cut or a slider moves the piece by. Half of what a card had to
  * make before a stranger saw anything was of this kind (Mon 28 Dec 2026: 2.3 of 4.1 s on the tests' card for ∗442 on the inverted plane), and nobody moves a picture that is not there. So it comes after it, and until
- * then what moves is drawn sharp; on the hyperbolic plane by the places of a picture that stands, folded anew for each (fluid-display-hyp-uv.js). `isSemilag`: the ink is carried in one pass here, and not by MacCormack in two.
+ * then what moves is drawn sharp; on the hyperbolic plane by the places of a picture that stands, folded anew for each (fluid-display-hyp-uv.js).
  */
-const ofMotion = (use, { isSemilag }) => [
-  'displayHFastP', 'flowFluidHP', 'chart.up', 'chart.shut', 'flowPlaneFastP', ...BY_HAND.slice(0, 3), ...(isSemilag ? ['macCormackDyeP'] : []), ...SHEET,
+const ofMotion = (use) => [
+  'displayHFastP', 'flowFluidHP', 'chart.up', 'chart.shut', 'flowPlaneFastP', ...BY_HAND, ...SHEET,
 ].filter((key) => !['displayHFastP', 'syncVelP'].includes(key) || !use(key));
 
 const canHold = (d) => d?.kind === 'E' || d?.kind === 'H';     // (a piece with cusps takes an offset too since Sat 12 Dec 2026, a strip and a rosette since Sun 27 Dec)
@@ -334,7 +334,7 @@ export function installPrograms(ctx) {
   // ---- a piece that goes over to lie about another place
 
   /** By these a flow and its ink go over from one piece to another: under a slider, after a cut, and where the closed figure that wears the print has the piece about a place of its own (fluid-loop-domain.js). */
-  const CARRY = BY_HAND.slice(0, 3);
+  const CARRY = BY_HAND;
   let isCarryAsked = false;
   /** What of its first draws the card still owes one of them, those too that were put off for a slider. */
   const leftOf = (key) => ['into', 'moved'].flatMap((ways) => firstDrawsOf(ctx, [specOf(key)], { running: true, ways, left: true })(0, programs[key]));
@@ -619,7 +619,7 @@ export function installPrograms(ctx) {
     const isNew = (key, ways) => !isMetWith(ctx, specOf(key), piece, ways);
     // (and where a figure is in sight that may ask for a finer grid of the ink than the pane, the first picture goes over to it: it made the program for that itself where this one was late, and the page stood for it)
     const isLate = (key) => SHEET.includes(key) || !theLinks.isBeside() || (BY_HAND.includes(key) && !ctx.handNear('sliders') && !(key === 'remapP' && ctx.handNear('worn')));
-    const late = ofMotion(use, { isSemilag: ctx.readKnob('fluid.dyeAdvect') === 'semilag' }).filter((key) => all.includes(key) && isLate(key) && isNew(key));
+    const late = ofMotion(use).filter((key) => all.includes(key) && isLate(key) && isNew(key));
     // (nor does it wait for what it is not drawn with as it stands either. The hand's come as its steps ask for them, before it pulls: fluid-hold-gl.js)
     const spare = all.filter((key) => key !== 'displayHFastP' && !late.includes(key) && !use(key) && isNew(key)), keys = all.filter((key) => !late.includes(key) && !spare.includes(key));
     const display = kindHint === 'E' ? 'displayEP' : 'displayHFastP', movesLater = keys.includes(display) && !theLinks.isBeside() && isNew(display, 'moving');
@@ -862,7 +862,7 @@ export function installPrograms(ctx) {
     // (the swirl's is null until it is there: a step can do without. It is begun behind the first picture of a print that has one, for in a phone's line its link held that)
     get syncVelP() { return takenOrPutOff('syncVelP'); }, get curlP() { return programs.curlP || (ctx.rendersSinceDomain > 0 ? waitedProgram('curlP', 1) : null); }, get vorticityP() { return programs.vorticityP; },
     get divP() { return programs.divP; }, get pressureP() { return programs.pressureP; }, get gradSubP() { return programs.gradSubP; },
-    get advectVelP() { return programs.advectVelP; }, get advectDyeP() { return programs.advectDyeP; }, get macCormackDyeP() { return takenOrPutOff('macCormackDyeP'); },
+    get advectVelP() { return programs.advectVelP; }, get advectDyeP() { return programs.advectDyeP; }, get macCormackDyeP() { return ensureLazy('macCormackDyeP'); },
     get displayHFastP() { return takenOrPutOff('displayHFastP'); },
     get bakeDisplayUvP() { return takenOrPutOff('bakeDisplayUvP'); },
     get displayCachedHP() { return takenOrPutOff('displayCachedHP'); },

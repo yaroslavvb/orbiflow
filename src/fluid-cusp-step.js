@@ -58,8 +58,9 @@ export function createCuspStep(gl, cusps, { programs, passes, scratch }) {
     passes.intoVel(sl, fuseFlag);
   }
 
-  function bindAdvectDye(prog, sl, dt, dissip, fuseFlag) {
+  function bindAdvectDye(prog, sl, dt, dissip, fuseFlag, sharp = false) {
     const u = passes.bind(prog, DYE_W, DYE_H, sl, fuseFlag);
+    if (u.uSharp != null) gl.uniform1i(u.uSharp, sharp ? 1 : 0);
     gl.uniform1i(u.uVelocity, sl.vel.read.attach(0));
     gl.uniform1i(u.uDye, sl.dye.read.attach(1));
     gl.uniform2f(u.uYRange, CUSP_Y_MIN, CUSP_Y_MAX);
@@ -69,7 +70,7 @@ export function createCuspStep(gl, cusps, { programs, passes, scratch }) {
     if (u.uTime != null) gl.uniform1f(u.uTime, cusps.simTime);
   }
 
-  /** The ink of the cusp `sl` for `dt` seconds. `main`: the main grid's ink, `mainRes` a side; `semilag`: carried once, else by MacCormack. */
+  /** The ink of the cusp `sl` for `dt` seconds. `main`: the main grid's ink, `mainRes` a side; `semilag`: carried in one pass that reads it sharp, else by MacCormack in two. */
   function stepDye(sl, dt, main, mainRes, semilag, fuseFlag) {
     sl.mipDirty = true;
     const dissip = Math.pow(cusps.dyeFade, dt * 60.0);
@@ -83,12 +84,13 @@ export function createCuspStep(gl, cusps, { programs, passes, scratch }) {
     passes.intoDye(sl);
 
     if (semilag) {
-      bindAdvectDye(p.advectDye, sl, dt, dissip, fuseFlag);
+      bindAdvectDye(p.advectDye, sl, dt, dissip, fuseFlag, true);
     } else {
       bindAdvectDye(p.advectDye, sl, dt, 1.0, fuseFlag);
       passes.blit(scratch.dyeTmp.fbo, DYE_W, DYE_H);
-      bindAdvectDye(p.macCormackDye, sl, dt, dissip, fuseFlag);
-      gl.uniform1i(p.macCormackDye.u.uDyeHat, scratch.dyeTmp.attach(2));
+      const mend = programs.later('macCormackDye');
+      bindAdvectDye(mend, sl, dt, dissip, fuseFlag);
+      gl.uniform1i(mend.u.uDyeHat, scratch.dyeTmp.attach(2));
     }
     passes.intoDye(sl);
     if (!fuseFlag) passes.syncDye(sl);

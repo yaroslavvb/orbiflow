@@ -8,7 +8,7 @@ import { INK_TILE_VS_GLSL, INK_FS_HEAD, E_NEAR_GLSL, inkLoopGLSL, INK_TILE } fro
 import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS } from './stream-ink.js';
 import {
   ZOOM_NOISE_GLSL, buildSampleCrispGLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders,
-  buildDyeAnchorBlock,
+  buildDyeAnchorBlock, OWN_AT_BORDER_GLSL,
 } from './fluid-zoom-shaders.js';
 
 // Where a place of the plane lies in the cell (domainType: 0 a wallpaper's, 1 a strip's, 2 a rosette's), whether it is in it at
@@ -140,13 +140,17 @@ uniform float uParentCrisp;
 uniform float uVelBox;
 ${E_SYM_UNIFORMS}uniform float uTime;
 out vec4 o;
-` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + ZOOM_SYM_CURL_GLSL + `
+` + ZOOM_DOMAIN_GLSL + SAMPLE_PARENT_GLSL + OWN_AT_BORDER_GLSL + ZOOM_SYM_CURL_GLSL + `
 void main() {
   ivec2 dst = ivec2(gl_FragCoord.xy);
   ivec2 src = dst + uShiftTexels;
+  float own = 0.0;
+  vec4 ownInk = vec4(0.0);
   if (uForceInit == 0 && src.x >= 0 && src.x < uSize.x && src.y >= 0 && src.y < uSize.y) {
     o = texelFetch(uSelf, src, 0);
-    return;
+    ownInk = o;
+    own = uIsVel != 0 ? 1.0 : ownAtBorder(vec2(src) + 0.5, vec2(uSize), 16.0, false);
+    if (own >= 1.0) return;
   }
   vec2 uv = (vec2(dst) + 0.5) / vec2(uSize);
   vec2 xm = uOrigin + uv * uSpan;
@@ -181,7 +185,7 @@ ${FINE_EDDIES_GLSL}
     o = vec4(v * zDomainMask(rawUv, uDomainType, uRosette, 1), 0.0, 1.0);
     return;
   }
-  o = sampleParentDyeCrisp(uParent, pUv, uParentRes, uDomainType, uParentCrisp) * zDomainMask(rawUv, uDomainType, uRosette, 0);
+  o = mix(sampleParentDyeCrisp(uParent, pUv, uParentRes, uDomainType, uParentCrisp) * zDomainMask(rawUv, uDomainType, uRosette, 0), ownInk, own);
 }`;
 
 // "Time + Color" with a time reversal (fluid-turn-gl.js): the window shows the film's two inks, mixed as the piece shows them (WINDOW_FILM_GLSL). Their layers
@@ -204,18 +208,46 @@ void main() {
   o = zIsInsideDomain(rawUv, uDomainType, uRosette) ? shown : ink;
 }`;
 
+// A rosette's petals are one petal. Where the window has all of them, a texel's ink is carried at that one of the turns of its place (`own`, from the rosette's middle) which lies farthest from the upright and the level line, as the piece's own pass
+// carries every copy's at the piece (DYE_STEP_PREAMBLE_GLSL, fluid-shaders-sim.js). Until Sat 2 Jan 2027 each was carried by itself. A line down the middle of a petal that runs along the window's columns is mixed with nothing beside it on its way, and
+// one that runs aslant is at every step: on the Pixel 10 one of the five petals of ∗5• had a dark line, a pixel wide, and the others had none. (The mirrors are not asked: the image of a place in the upright one lies as far from those two lines. So does a
+// place half a turn on, and of two such the lower left one is taken.)
+const ONE_PETAL_GLSL = `
+vec2 onePetal(vec2 own) {
+  vec2 best = own;
+  float most = -1.0;
+  for (int k = 0; k < 12; k++) {
+    if (k >= uTurns) break;
+    vec2 at = vec2(dot(uSymM[k].xy, own), dot(uSymM[k].zw, own));
+    float far = abs(at.x * at.y) - 1e-3 * (at.x + 0.5 * at.y);
+    if (far > most) { most = far; best = at; }
+  }
+  return best;
+}
+`;
+// (`side`: how long the rosette's square is in the window. Near by the window has a part of it, and one petal's ink came in over the border where another's is the window's own: a place that went over from the one to the other had an edge there. So each is
+// carried by itself then, uTurns is 1; and beside the two lines, where no place of a petal lies aslant either in ∗2• and in ∗4•, the ink is read plainly, which fills such a line sooner. Beyond the rim there is none to ask for)
+const TO_ONE_PETAL_GLSL = `
+  bool isBesideLine = false;
+  if (uDomainType == 2) {
+    vec2 rawUv = zWorldToRawUv(uOrigin + uv * uSpan, uInv, uDomainType), own = rawUv - 0.5, at = onePetal(own), side = 1.0 / (uInv.xw * uSpan);
+    if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0); return; }
+    uv += (at - own) * side;
+    isBesideLine = min(abs(at.x * side.x), abs(at.y * side.y)) < 2.0 * uTexelSize.x;
+  }`;
+
 const {
   curl: ZOOM_CURL_FS, vorticity: ZOOM_VORTICITY_CASCADE_FS, div: ZOOM_DIV_FS, pressure: ZOOM_PRESSURE_FS,
   gradSub: ZOOM_GRAD_SUB_FS, advectVel: ZOOM_ADVECT_VEL_FS, advectDye: ZOOM_ADVECT_DYE_FS, macCormackDye: ZOOM_MACCORMACK_DYE_FS,
 } = buildZoomCoreShaders({
-  commonGlsl: ZOOM_DOMAIN_GLSL, extraDyeGlsl: SAMPLE_PARENT_GLSL, sizeUniform: 'ivec2 uSize', damped: false,
+  commonGlsl: ZOOM_DOMAIN_GLSL, extraDyeGlsl: SAMPLE_PARENT_GLSL + ONE_PETAL_GLSL, homeward: TO_ONE_PETAL_GLSL, sharpIf: 'uAnchorParent != 0 && !isBesideLine', sizeUniform: 'ivec2 uSize', damped: false,
   extraVorticityGlsl: ZOOM_SYM_CURL_GLSL,
   extraVorticityUniforms: `uniform sampler2D uParentVel;\nuniform vec2 uOrigin;\nuniform float uSpan;\n${E_SYM_UNIFORMS}`,
   coordInit: `  vec2 xm = uOrigin + uv * uSpan;\n  vec2 rawUv = zWorldToRawUv(xm, uInv, uDomainType);\n  if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0, 0.0, 0.0, 1.0); return; }`,
   parentVelBlock: `  vec2 pUv = zWrapDomainUv(rawUv, uDomainType);\n  vec2 parentVel = textureLod(uParentVel, pUv, 0.0).xy;`,
   cascadeBody: FINE_EDDIES_GLSL,
   postMask: EDGE_FLOW_GLSL,
-  dyeUniforms: `uniform vec2 uOrigin;\nuniform float uSpan;\nuniform vec4 uInv;\nuniform float uParentRes;\nuniform int uDomainType;\nuniform vec2 uRosette;\nuniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uParentCrisp;\n`,
+  dyeUniforms: `uniform vec2 uOrigin;\nuniform float uSpan;\nuniform vec4 uInv;\nuniform float uParentRes;\nuniform int uDomainType;\nuniform vec2 uRosette;\nuniform float uDyeLock;\nuniform float uAnchorRate;\nuniform float uParentCrisp;\nuniform int uTurns;\nuniform vec4 uSymM[12];\n`,
   anchorBody: (smoothTex) => buildDyeAnchorBlock({
     guardAndSample: `    vec2 xm = uOrigin + uv * uSpan;\n    vec2 rawUv = zWorldToRawUv(xm, uInv, uDomainType);\n    if (!zIsInsideDomain(rawUv, uDomainType, uRosette)) { o = vec4(0.0); return; }\n    vec4 parentCol = sampleParentDyeCrisp(uParentDye, zWrapDomainUv(rawUv, uDomainType), uParentRes, uDomainType, uParentCrisp);`,
     smoothTex,

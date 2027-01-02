@@ -1105,7 +1105,7 @@ test('nor does a print that stands under a whole film lose its window to a slide
       const rows = []; while (loop.isRunning() && rows.length < 60) rows.push(...v.frames(1));
       const each = rows.map(({ first }) => [...new Set(first.map(({ prog }) => prog.tag))]), drawn = each.flat(), its = drawn.filter((x) => /^its own/.test(x));
       assert.ok(each.every((of) => of.length <= 1), `${name}: one in a picture, ${JSON.stringify(each)}`);
-      assert.deepEqual([...new Set(its)].sort(), ['its own advectDyeP', 'its own ink', 'its own macCormackDyeP'], `${name}: all of its own ink's are made after ${rows.length} pictures`);
+      assert.deepEqual([...new Set(its)].sort(), ['its own advectDyeP', 'its own ink'], `${name}: all of its own ink's are made after ${rows.length} pictures`);
       assert.ok(drawn.findLastIndex((x) => x in SLIDE) < drawn.indexOf(its[0]) && !loop.isRunning(), `${name}: ${drawn}, and it rests`);
       const [{ id, len }] = cutsOf(at.model);
       for (let i = 1; i <= 5; i++) { const was = loop.captureOldPicToDom(); setLen(at.model, id, (1 + 0.02 * i) * len, true); refresh(at.model); loop.ensureDomain(true, was, { force: true }); v.frames(1); assert.ok(isOpen(), `${name}: open at the pull ${i}`); }

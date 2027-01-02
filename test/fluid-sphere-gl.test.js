@@ -985,9 +985,10 @@ test('desktop_high sphere uses 208/160 sim face res, Catmull-Rom DISPLAY_FS, and
   const m222 = makeModel(parseSignature('222'));
   const d222 = buildFluidDomain(m222);
 
-  // Desktop high gets 208 (*432) and 160 (222), upgrades Globe DYE_RES to 768 for sharpness, and keeps Peirce at 512
-  {
-    const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 });
+  // Desktop high gets 208 (*432) and 160 (222), upgrades Globe DYE_RES to 768 for sharpness, and keeps Peirce at 512 but on one of Apple's largest cards
+  for (const card of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)']) {
+    const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), param = gl.getParameter, peirce = /Max/.test(card) ? 768 : 512;
+    gl.RENDERER = 0x1F01; gl.getParameter = (k) => (k === gl.RENDERER ? card : param.call(gl, k));
     const sDesk = createSphereFluidGL(gl, { isPhone: false, isTouch: false, gpuClass: 'desktop_high' });
     sDesk.setDomain(d432, { preserve: false });
     assert.equal(sDesk.simFaceRes, 208);
@@ -997,8 +998,7 @@ test('desktop_high sphere uses 208/160 sim face res, Catmull-Rom DISPLAY_FS, and
     assert.equal(sDesk.dyeFaceRes, 768);
     assert.equal(sDesk.dyeRes, 1536);
     assert.equal(sDesk.render({ wPx: 1920, hPx: 1200, W: 960, H: 600, cx: 480, cy: 300, Rpx: 260, chart: 'peirce' }), true);
-    assert.equal(sDesk.dyeFaceRes, 512);
-    assert.equal(sDesk.dyeRes, 1024);
+    assert.deepEqual([sDesk.dyeFaceRes, sDesk.dyeRes], [peirce, 2 * peirce], card);
     sDesk.setDomain(d222, { preserve: false });
     assert.equal(sDesk.simFaceRes, 160);
     assert.equal(sDesk.hwMrtWidth, 6);
@@ -1479,12 +1479,12 @@ test('spherical chart advection pace normalizes projdisc, lambert, stereo, and p
   solver.destroy();
 });
 
-test('Principle 0 spherical sharpness sweep: ADVECT_DYE_FS clamps 5-tap Catmull-Rom on >256 cubemaps and hiTablet lifts *532/532/*432/*227 to 768 on tier 0', () => {
+test('Principle 0 spherical sharpness sweep: ADVECT_DYE_FS clamps 5-tap Catmull-Rom on cubemaps of every size and hiTablet lifts *532/532/*432/*227 to 768 on tier 0', () => {
   for (const w of [1, 3, 6]) {
     const advSrc = w === 1 ? SPHERE_FLUID_SHADERS.ADVECT_DYE_FS : buildSphereMrtShader('ADVECT_DYE_FS', w);
     assert.ok(advSrc.includes('sampleCubeAdvectClamped(uDye, pPrev)'), `ADVECT_DYE MRT-${w}: uses clamped Catmull-Rom advection`);
-    assert.ok(advSrc.includes('if (res <= 256.0 || uSharp == 0) return hw;'), `ADVECT_DYE MRT-${w}: preserves 256 phone fast path for 08:16 parity`);
-    assert.ok(advSrc.includes('clamp(resCol, cMin, cMax)'), `ADVECT_DYE MRT-${w}: bounds Catmull-Rom to 2x2 texel stencil`);
+    // (how sharp it is, and that it is held between the four cells about the place: ink-carried.test.js. A phone's faces of 256 were read plainly until Thu 31 Dec 2026)
+    assert.ok(advSrc.includes('  if (uSharp == 0) return hw;') && !/256\.0/.test(advSrc), `ADVECT_DYE MRT-${w}: on faces of every size`);
     assert.ok(!advSrc.includes('octEncode'), `ADVECT_DYE MRT-${w}: no octahedral shortcuts`);
   }
 

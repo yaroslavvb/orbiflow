@@ -1,5 +1,5 @@
-// fluid-cusp-programs.js — the programs of the cusps' fluid: the thirteen that every cusp needs and the one of a slider's remap,
-// made in one batch, and two that are made when an unfused pass first asks for them.
+// fluid-cusp-programs.js — the programs of the cusps' fluid: the twelve that every cusp needs and the one of a slider's remap,
+// made in one batch, and three that are made when a step first asks for them.
 
 import {
   QUAD_VS, compileProgramWithUniforms, compileProgramBatch, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, deletePrograms,
@@ -25,9 +25,8 @@ const ACTIVE = [
   ['gradSub', CUSP_GRAD_SUB_FS, false, 'vel'],
   ['advectVel', CUSP_ADVECT_VEL_FS, false, 'vel'],
   ['advectDye', CUSP_ADVECT_DYE_FS, false, 'dye'],
-  ['macCormackDye', CUSP_MACCORMACK_DYE_FS, false, 'dye'],
 ];
-const LATER = { shift: CUSP_SHIFT_FS, syncVel: CUSP_SYNC_VEL_FS, syncDye: CUSP_SYNC_DYE_FS };
+const LATER = { shift: CUSP_SHIFT_FS, syncVel: CUSP_SYNC_VEL_FS, syncDye: CUSP_SYNC_DYE_FS, macCormackDye: CUSP_MACCORMACK_DYE_FS };
 // (and in the page with them the slider's: made when a slider first moved a cusp, it was linked, and drawn with twice, in that frame)
 const IN_PAGE = [...ACTIVE, ['shift', CUSP_SHIFT_FS, false, '', 'vel dye']];
 
@@ -69,7 +68,7 @@ export function createCuspPrograms(gl, { asyncCompile, patient = false, firstDra
       },
     });
   } else if (parallelExt) {
-    // Stage active cusp programs in one driver batch and leave the other three, so switching to cusped surfaces never blocks.
+    // Stage active cusp programs in one driver batch and leave the other four, so switching to cusped surfaces never blocks.
     stageProgramSpecs(gl, ACTIVE.map(([, fs, wall]) => [QUAD_VS, fs, wall])).forEach((st, i) => staged.push({ name: ACTIVE[i][0], st }));
   } else {
     const names = Object.keys(LATER);
@@ -82,7 +81,7 @@ export function createCuspPrograms(gl, { asyncCompile, patient = false, firstDra
     p,
     isReady: () => ready && !stopped,
     isMaking: () => !!job || staged.length > 0,
-    /** One of the three that wait, made now where it is not yet. */
+    /** One of those that wait, made now where it is not yet. */
     later(name) {
       if (!p[name]) {
         p[name] = compileProgramWithUniforms(gl, QUAD_VS, LATER[name], false);

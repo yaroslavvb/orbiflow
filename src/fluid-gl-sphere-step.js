@@ -20,7 +20,6 @@ function readSphereKnobs(ctx, sg, stepOpts, S) {
     }
   }
   S.kdAdvS = knobDefs()['fluid.dyeAdvect'];
-  S.dyeFaceRes = sg.dyeFaceRes;
   S.dyeAdvectKnob = ctx.readKnob('fluid.dyeAdvect');
   S.kAdvS = plan.sphereAdvect(null, S);
 }

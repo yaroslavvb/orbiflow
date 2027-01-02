@@ -17,10 +17,10 @@ function cardTakes(ms) {
 
 // What the card of a device calls itself, by which the page knows how much to ask of it (src/device-profile.js): the Pixel 10's begins at level 1. (The laptop's was the machine's own until Thu 31 Dec 2026. Since then a ball's window of finer ink goes by how large the two inks are on its card)
 const CARDS = { laptop: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)', 'ipad-chrome': 'Apple GPU', 'pixel-9': 'Mali-G715', 'pixel-10': 'PowerVR D-Series DXT-48-1536' };
-/** A page at a device's size on that clock and with that card, its Jets having run for `warm` frames. */
-export async function pageOn(id, hash, { ms = 5, warm = 200 } = {}) {
+/** A page at a device's size on that clock and with that card (or another, `card`), its Jets having run for `warm` frames. */
+export async function pageOn(id, hash, { ms = 5, warm = 200, card = CARDS[id] || '' } = {}) {
   const device = pickDevices(id)[0], ctx = await browser.newContext({ ...contextOf(device), serviceWorkers: 'block' });
-  await ctx.addInitScript(steppedInit, { card: CARDS[id] || '', ipad: id.startsWith('ipad'), alike: true });
+  await ctx.addInitScript(steppedInit, { card, ipad: id.startsWith('ipad'), alike: true });
   await ctx.addInitScript(cardTakes, ms);
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errors.push(m.text()); });

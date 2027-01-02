@@ -102,15 +102,15 @@ function leastRadiusH(domain, half2, res, cells) {
 
 /** Is the piece's ink as fine as a figure asked for that wears it, or wears it now (plan-surface.js, coatInk)? */
 const isWornInk = (ctx) => ctx.currentDomain?.kind === 'H' && (ctx.worn > 0 || ctx.wornRes === ctx.DYE_RES);
-const WORN = ['ink.ribbon', 'ink.carry', 'ink.mend'];
+const WORN = ['ink.ribbon', 'ink.carry'];
 /**
- * The programs of such an ink: the one that lays its streams as ribbons, and the two that carry it, there and back (fluid-gl-step.js, carryDye). They go back by one way, and so all come at once; null: it is no such ink, or the card has not
- * made them all yet.
+ * The programs of such an ink: the one that lays its streams as ribbons, and the one that carries it (fluid-gl-step.js, carryDye). They go back by one way, and so both come at once; null: it is no such ink, or the card has not
+ * made them both yet.
  */
 export function wornPrograms(ctx) {
   if (!isWornInk(ctx) || !ctx.lateProgram) return null;
-  const [ribbon, carry, mend] = WORN.map((name) => ctx.lateProgram(name));
-  return ribbon && carry && mend ? { ribbon, carry, mend } : null;
+  const [ribbon, carry] = WORN.map((name) => ctx.lateProgram(name));
+  return ribbon && carry ? { ribbon, carry } : null;
 }
 
 /** The ink of these packets, read for the piece's own picture and for the window's (fluid-gl-ink.js). Gives how many draws it is. */

@@ -270,8 +270,8 @@ export function createSphereStep(gl, ball, { dev, baseIters, formats, targets, p
     folds.bindState(p.u, 2, 3, ball.dyeRes, !!fuseArg);
     gl.uniform1i(p.u.uFuseFold, fuseArg);
     // (MacCormack takes the way there and back for what the reading loses: read sharper on the way there than on the way back, it gives the ink more than it
-    //  had, and old plumes get teeth like a comb's. Where swirl is added the eddies hide them, and that look is left as it is)
-    gl.uniform1i(p.u.uSharp, now.semilag || (now.curl > 0 && !now.film) ? 1 : 0);
+    //  had, and old plumes get teeth like a comb's. Where swirl is added the eddies hide them, and that look is left as it is, on the small faces of a phone too)
+    gl.uniform1i(p.u.uSharp, now.semilag || (now.curl > 0 && !now.film && ball.dyeRes > 256) ? 1 : 0);
     gl.uniform1f(p.u.uDt, dtArg);
     gl.uniform1f(p.u.uDissip, dissipArg);
     gl.uniform1f(p.u.uSeepRate, seepArg);

@@ -13,14 +13,15 @@ import { evenPace, pageOn } from '../helpers/even-pace.mjs';
 // comes farther in. The list has it there: as near beyond the opening as his view was on that day (NEARER), and as he had it, with no window (NONE).
 //
 // And since Thu 31 Dec 2026 a ball has its window only where that is the finer of its two inks: from twice on the globe and from two and a half to three and a half times on the flat maps in his laptop's window, from three and from three and a half to five on an iPad; on
-// Peirce's square, whose own ink has 512 texels to a quarter of a turn, from 1.35 on his laptop. There it lies over a half of the picture, on the others over all of it. So the views of the list stand where there is one, and two of them where there is none (NONE).
-const HIS = 'k=2*2&chart=stereo&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=1.522&marks=0', NEARER = HIS.replace('z=1.522', 'z=2.342'), FINER = HIS.replace('z=1.522', 'z=5'), LATE = 14, IN_TIME = 5, NONE = false;
+// Peirce's square, whose own ink has 512 texels to a quarter of a turn on a desk, from 1.35. There it lies over a half of the picture, on the others over all of it. So the views of the list stand where there is one, and some of them where there is none (NONE). On his laptop's card, one of Apple's largest, that
+// square has 768 texels since Fri 1 Jan 2027, and its window comes at 3.5 times as on the other maps (dyeFaceRes, src/plan-fluid-sphere.js): so the list has it there near by and with no window, and with its window over a half on an M4 (SMALLER).
+const HIS = 'k=2*2&chart=stereo&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=1.522&marks=0', NEARER = HIS.replace('z=1.522', 'z=2.342'), FINER = HIS.replace('z=1.522', 'z=5'), LATE = 14, IN_TIME = 5, NONE = false, SMALLER = { card: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)' };
 const OF = (chart, z, sig, more = '') => `k=${sig}&chart=${chart}&print=jets&v=0.20426_-0.8230866_0.4417041_0.2927521&z=${z}&marks=0${more}`;
 
 async function evenOn(views, what) {
   const err0 = errors.length, bad = [], said = [];
-  for (const [name, id, hash, ms, level = 0, finer = true] of views) {
-    const { ctx, page } = await pageOn(id, hash, { ms }), r = await evenPace(page, { lead: hash === HIS || hash === NEARER ? 100 : 0 }).finally(() => ctx.close());
+  for (const [name, id, hash, ms, level = 0, finer = true, other = {}] of views) {
+    const { ctx, page } = await pageOn(id, hash, { ms, ...other }), r = await evenPace(page, { lead: hash === HIS || hash === NEARER ? 100 : 0 }).finally(() => ctx.close());
     const line = `${name}, ${id}, a card ${ms === LATE ? 'that is late' : 'in time'}, level ${r.level}: ${(100 * r.stands).toFixed(2)} % of what changes stands and leaps, ${r.pops} pops; ${r.moves.toFixed(1)} of 255 a frame over ${(100 * r.part).toFixed(0)} % of the picture`;
     said.push(line);
     // (on the build before 63 % in his view on a late card, with 6 pops in 121 pictures, and 67 on one in time; 42 in Peirce's square, 38 on Mercator's strip, 34 on Lambert's disc, 31 on Lee's triangle, 7 on the hemisphere, 5 on the globe
@@ -33,7 +34,8 @@ async function evenOn(views, what) {
 
 section('The Jets of a zoomed ball go on in every picture beside its window of finer ink as they do in it, in his view of 2∗2 of Mon 28 Dec 2026 and on every chart', () => evenOn([
   ['his view', 'laptop', HIS, LATE, 0, NONE], ['nearer in his view', 'laptop', NEARER, IN_TIME, 0, NONE], ['his view as near as the window comes', 'laptop', FINER, LATE], ['his view as near as the window comes', 'laptop', FINER, IN_TIME],
-  ['Peirce\'s square', 'laptop', OF('peirce', 2.2, '432'), LATE], ['Peirce\'s square', 'laptop', OF('peirce', 2.2, '432'), IN_TIME], ['Mercator\'s strip', 'laptop', OF('mercator', 6, '*532'), IN_TIME], ['Lee\'s triangle', 'laptop', OF('lee', 6, '332'), LATE],
+  ['Peirce\'s square, an M4', 'laptop', OF('peirce', 2.2, '432'), LATE, 0, true, SMALLER], ['Peirce\'s square, an M4', 'laptop', OF('peirce', 2.2, '432'), IN_TIME, 0, true, SMALLER], ['Peirce\'s square', 'laptop', OF('peirce', 2.2, '432'), IN_TIME, 0, NONE], ['Peirce\'s square', 'laptop', OF('peirce', 5, '432'), LATE],
+  ['Mercator\'s strip', 'laptop', OF('mercator', 6, '*532'), IN_TIME], ['Lee\'s triangle', 'laptop', OF('lee', 6, '332'), LATE],
   ['the hemisphere', 'laptop', OF('projdisc', 3.6, '*222'), IN_TIME], ['Lambert\'s disc', 'laptop', OF('lambert', 4.2, '532'), LATE], ['the globe', 'laptop', OF('globe', 2.3, '432'), IN_TIME], ['the globe', 'laptop', OF('globe', 4, '432'), LATE],
 ], 'with nobody\'s hand on it every part of the picture changes from each frame to the next by about as much as in the frame before, and the page counts no pop'), 60);
 

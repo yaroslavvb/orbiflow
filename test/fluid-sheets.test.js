@@ -177,12 +177,12 @@ test('a step of the flow and of the ink does on every sheet what it does on a pi
   // (fields that change from place to place and are others on every sheet)
   const flow = (u, v, s, by) => [by * Math.sin(9 * u + s), by * Math.cos(7 * v + 2 * s), 0, 1], ink = (u, v, s) => [0.3 + 0.2 * Math.sin(5 * u + s), 0.4 + 0.2 * Math.cos(4 * v + 2 * s), 0.25 + 0.03 * s, 0.6];
   const on = (n, w, field, s) => (at, _lod, whole) => { const [u, v, t] = offSheet(n, ...(whole ? at.map((x) => (x + 0.5) / w) : at)); if (n) asked.push(t); return field(u, v, n ? t : s); };
-  for (const [name, text] of Object.entries({ CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS, ADVECT_DYE_FS, MACCORMACK_DYE_FS })) {
+  for (const [name, text] of Object.entries({ CURL_FS, VORTICITY_FS, DIVERGENCE_FS, PRESSURE_FS, GRAD_SUB_FS, ADVECT_VEL_FS, ADVECT_DYE_FS, 'ADVECT_DYE_FS, read sharp': ADVECT_DYE_FS, MACCORMACK_DYE_FS })) {
     const sheeted = shader(text), alone = shader(text), reads = [...text.matchAll(/uniform sampler2D (\w+);/g)].map((m) => m[1]).filter((x) => !/^uFold|^uVeil/.test(x)), carrier = name === 'ADVECT_VEL_FS' ? 'uWind' : /DYE/.test(name) ? 'uVelocity' : ''; let seen = 0, most = 0;
     for (let i = 0; i < 240; i++) {
       const s = Math.floor(N * rnd()), p = [0, 1].map(() => Math.floor(side * (0.02 + 0.96 * rnd())) + 0.5), corner = [(s % A) * side, Math.floor(s / A) * side], by = i % 3 ? 3 : 900, uHasFunnel = i % 2;
       if (Math.hypot(...p.map((x, k) => d.domCenter[k] + ((2 * x) / side - 1) * d.domHalf[k])) > 0.94) continue;
-      const step = { uMode: 0, uDt: 1 / 60, uDissip: 1, uFuseSync: 1, uFoldDye: () => [-1000, 0, 1, 0], uSeepRate: 0.1, uSeepCap: 0.9, uSeepReach: 2, uHasFunnel, uCurlStrength: 2, uVelSmooth: 0.1, uRounds: 1 + (i % 2), uPrevScale: 0.9, uFarGain: 0.5, uFarSteps: [1, 0, 0, 1] }, folded = carrier ? 1 : 0;
+      const step = { uMode: 0, uDt: 1 / 60, uDissip: 1, uFuseSync: 1, uFoldDye: () => [-1000, 0, 1, 0], uSeepRate: 0.1, uSeepCap: 0.9, uSeepReach: 2, uHasFunnel, uSharp: name.endsWith('sharp') ? 1 : 0, uCurlStrength: 2, uVelSmooth: 0.1, uRounds: 1 + (i % 2), uPrevScale: 0.9, uFarGain: 0.5, uFarSteps: [1, 0, 0, 1] }, folded = carrier ? 1 : 0;
       const of = (n, w) => Object.fromEntries(reads.map((x, k) => [x, on(n, w, x.startsWith('uDye') ? ink : (u, v, t) => flow(u, v, t, x === carrier ? by : 1 + k), s)]));
       asked.length = 0;
       sheeted.set({ ...told(d, side), ...step, ...of(N, res), uFoldSim: () => [(corner[0] + p[0]) / res, (corner[1] + p[1]) / res, folded, 0] });

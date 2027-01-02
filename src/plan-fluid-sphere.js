@@ -183,8 +183,9 @@ export function stepIters(dev, s) {
 }
 
 /**
- * How the dye is carried in this step: 'semilag', one pass, or 'maccormack', the sharper two. The caller's word, else a
- * phone lowered, moving, playing or on a large group, the large dye, or a fast turn under the surrogate take one pass.
+ * How the dye is carried in this step: 'semilag', one pass that reads it sharp, or 'maccormack', there and back with what
+ * the plain reading lost put back (the page's own fluid names the first in every step). The caller's word, else a phone
+ * lowered, moving, playing or on a large group, the large dye, or a fast turn under the surrogate take one pass.
  * `dev` is the step's view; `SIM_RES` and `DYE_RES` are the engine's sides of a face in this step.
  */
 export function dyeAdvection(dev, s) {
@@ -204,7 +205,7 @@ export function velSyncSkip(dev, s) {
 
 /**
  * The side of a face of the dye cube, asked again in every drawn frame: a strong desk (up to level 1) has the large dye in
- * every chart but Peirce's square, and a strong tablet (at level 0) in all but the three flat maps of the ball (sphere-sheet.js), on a group, on a
+ * every chart, on Peirce's square with one of Apple's largest cards alone (`vast`, APPLE_MAX_RE of device-profile.js) and where no time runs backwards (`reversed`), and a strong tablet (at level 0) in all but the three flat maps of the ball (sphere-sheet.js), on a group, on a
  * canvas 900 px wide or more. `curLowTier` is the level latched at the change of surface, `tier` the frame's, `G` the order of the
  * surface's group, `Gs` the chart's geometry, `BASE_DYE_RES` the side the engine was made with (base). At the lowest
  * level, which a small card alone is given (plan-late.js), it is .62 of the desk's, as the picture is: the steps of the
@@ -212,7 +213,7 @@ export function velSyncSkip(dev, s) {
  */
 export function dyeFaceRes(dev, s) {
   const { isPhone, isTouch, gpuClass } = dev;
-  const { curLowTier, tier, G, Gs, wPx, BASE_DYE_RES } = s;
+  const { curLowTier, tier, G, Gs, wPx, BASE_DYE_RES, reversed, vast } = s;
       const t = tier || 0;
       const hiDesk = !curLowTier && !isPhone && !isTouch && gpuClass === 'desktop_high' && t <= 1;
       const hiTablet = !curLowTier && !isPhone && (gpuClass === 'tablet_high' || (isTouch && gpuClass === 'desktop_high')) && t === 0;
@@ -222,11 +223,11 @@ export function dyeFaceRes(dev, s) {
       // (nor of BASE: Lee's triangle and Mercator's strip had the small cube on every device, 2.8 px to a texel on
       //  the strip in the laptop's window, and the strip was called blurry in each of his visits of Wed 23 Dec 2026. Since Sun 27 Dec
       //  a desk gives them the large one. A tablet's card has 2.25 times the ink's passes to pay for it, and is not measured yet.
-      //  Peirce's square keeps the small one on a desk too. There the large one takes the card 40 to 70 parts in a hundred longer, on the mini,
-      //  and 4.5 px to a texel would be 3, which the page calls blurry all the same. His laptop's card had no room for it: 8 ms for a picture of 432 there,
-      //  4.6 times nearer, 16 for one in twenty, and 3 pictures lost in 400, Sun 27 Dec 2026, 13:31)
+      //  Peirce's square, which stretches the ball the most, kept the small one on a desk too, for there the large one takes an M4 a third longer for a picture at rest (18 to 58 parts in a hundred on four balls, by turns).
+      //  One of Apple's largest cards has it since Fri 1 Jan 2027: .2 to .7 ms more for a picture at rest on an M5 Max and none under Play, and a quarter to a third of the wide edges are a quarter narrower.
+      //  Where time runs backwards it gives nothing, for what is seen there is the film)
       const peirce = Gs.chartId === 2, sheet = peirce || Gs.chartId >= 5;
-      const wantDyeRes = (((hiDesk && !peirce) || (hiTablet && !sheet)) && anyGroup && (wPx || 0) >= 900) ? 768 : t >= 3 ? Math.min(320, BASE_DYE_RES) : BASE_DYE_RES;
+      const wantDyeRes = (((hiDesk && !(peirce && (reversed || !vast))) || (hiTablet && !sheet)) && anyGroup && (wPx || 0) >= 900) ? 768 : t >= 3 ? Math.min(320, BASE_DYE_RES) : BASE_DYE_RES;
   return wantDyeRes;
 }
 
@@ -421,7 +422,7 @@ export const LEVERS = Object.freeze({
       surrogateOn: [false, true],
       disableTier0Surrogate: [false, true],
     },
-    odd: 'three of the four arms need !dyeAdvect, and through the page the caller always names a method (the inventory, F1317, F1318): there this is dyeAdvect === \'semilag\'. The rule "768 means semilag" is written again in the caller (fluid-gl-step.js:608), which is the copy that acts',
+    odd: 'three of the four arms need !dyeAdvect, and through the page the caller always names a method (the inventory, F1317, F1318): there this is dyeAdvect === \'semilag\', which the caller (sphereAdvect, plan-fluid-step.js) asks in every step since Fri 1 Jan 2027',
   },
   velSyncSkip: {
     from: 'src/fluid-sphere-gl.js:1320',
@@ -435,7 +436,7 @@ export const LEVERS = Object.freeze({
     from: 'src/fluid-sphere-gl.js:1491-1494',
     dev: 'dev',
     when: 'frame',
-    reads: ['curLowTier', 'tier', 'G', 'Gs', 'Gs.chartId', 'wPx', 'BASE_DYE_RES'],
+    reads: ['curLowTier', 'tier', 'G', 'Gs', 'Gs.chartId', 'wPx', 'BASE_DYE_RES', 'reversed', 'vast'],
     edges: {
       curLowTier: [false, true],
       tier: [undefined, NaN, -1, 0, 0.5, 1, 2, 3],
@@ -443,6 +444,8 @@ export const LEVERS = Object.freeze({
       Gs: [{ chartId: 0 }, { chartId: 1 }, { chartId: 2 }, { chartId: 3 }, { chartId: 4 }, { chartId: 5 }, { chartId: 6 }],
       wPx: [undefined, NaN, 0, 899, 900, 901],
       BASE_DYE_RES: [256, 512],
+      reversed: [false, true],
+      vast: [false, true],
     },
     odd: 'hiDesk and hiTablet are defined again here with other terms than in setDomain (simFaceRes: hiDesk without the level, hiTabSim without the level and with G >= 60 on the other side): two predicates of one name (the inventory, F1491, F1493). When the level, the chart or the width crosses a border, the frame that draws makes new cubes, bakes the fold tables again and resamples the dye (setDyeRes): a change of quality and its cost inside one moving frame, told to no meter (F1494)',
   },

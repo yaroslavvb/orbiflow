@@ -2,7 +2,7 @@
 // the noise of its fine eddies, the soft and the sharp reading of the ink, the splats' loop, the pull towards the piece's own
 // ink, and the eight passes of a step (buildZoomCoreShaders). What a geometry has of its own it hands in as text.
 
-import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL } from './fluid-shaders-common.js';
+import { GLSL_HDR, clampVelGLSL, buildCatmull5TapGLSL, inkAtGLSL } from './fluid-shaders-common.js';
 import { STREAM_GAIN, STREAM_GAIN_CUT } from './fluid-zoom-core.js';
 
 /** Shared 2D gradient noise & 3-octave streamfunction for symmetry-equivariant curl cascades. */
@@ -89,6 +89,22 @@ export function buildZoomSplatPktLoopGLSL({ maxPkt, maxCopy, copies, argExpr, bo
     cur = zBlendSplatInk(cur, min(1.2, wSum), colH, ${boostScale}, ${boostCap});
   }`;
 }
+
+/**
+ * How much a window's own ink is sharpened as it is read over into its new place at the same scale, in every picture while the camera moves or a slider (`crisp`, below): next to nothing, for the cubic takes next to nothing (and with none at all it would
+ * be the soft reader). With 0.55, from 16 Dec 2026 on, the edges were saw teeth after a second of scrolling. With the 0.15 of the week after a wave of 6 to 20 texels grew by one to six in a hundred from picture to picture, and nothing but the blur of a
+ * plain pass of the ink held it down: where that reads sharp (inkAtGLSL) a soft side was a step after two seconds, six times as steep as it had been, with ripples beside it (Thu 31 Dec 2026, 3333 under Play at the Pixel 10's size).
+ */
+export const OVER_CRISP = '0.001';
+
+/**
+ * How much of the ink of a window that goes along is its own still, at a place `at` of its picture as it lay, in texels: all of it but towards the border, where it gives way to the piece's by degrees. What comes in there is the piece's ink, whose streams
+ * have softer and wider sides than those that the window lays (STREAM_INK, "Alike"). With a hard edge a strip of the one stood beside a strip of the other from picture to picture, and a stream whose nozzle passed the border had a tooth to each; until
+ * Thu 31 Dec 2026 the blur of a tablet's ink in motion hid them. (`wide`: over so many texels, no fewer than the window goes in a picture. `isRound`: the picture comes again to the side, and has no border there)
+ */
+export const OWN_AT_BORDER_GLSL = `
+float ownAtBorder(vec2 at, vec2 size, float wide, bool isRound) { vec2 in2 = min(at, size - at); return smoothstep(1.5, 1.5 + wide, isRound ? in2.y : min(in2.x, in2.y)); }
+`;
 
 /** Build the 5-tap Catmull-Rom + unsharp-clamped (or 4-tap C2 cubic B-spline when crisp==0) dye sampler GLSL function. */
 export function buildSampleCrispGLSL({ fnName = 'sampleDyeCrisp', domainClamp = false, fixedCrisp = null, resType = 'float' } = {}) {
@@ -320,13 +336,14 @@ const onceRound = (m) => (m.uniforms === WIN_UNIFORMS_GLSL ? `
 // besides, and `anchorBody` the anchor's lines, buildDyeAnchorBlock, which stand under `anchorIf` where there is one)
 const SEEP_UNIFORMS = 'uniform float uSeepRate;\nuniform float uSeepCap;\n';
 
-function buildZoomAdvectDyeFS(m, { glsl, parentSampler, dyeUniforms, anchorIf, anchorBody }) {
-  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform float uDt;\n${m.extent}uniform float uDissip;\nuniform int uAnchorParent;\n${SEEP_UNIFORMS}${dyeUniforms}out vec4 o;\n${glsl}void main() {
-  vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;${onceRound(m)}
+// (alone, it is held to the piece's ink too, uAnchorParent, and reads its own sharp; as the first of two it reads plainly, for the second mends that: `sharpIf`. `homeward`: lines that bring a texel's place, `uv`, to the copy of it that the ink is carried at)
+function buildZoomAdvectDyeFS(m, { glsl, parentSampler, dyeUniforms, homeward, sharpIf, anchorIf, anchorBody }) {
+  return `${GLSL_HDR}uniform sampler2D uVelocity;\nuniform sampler2D uDye;\nuniform ${parentSampler};\nuniform vec2 uTexelSize;\nuniform float uDt;\n${m.extent}uniform float uDissip;\nuniform int uAnchorParent;\n${SEEP_UNIFORMS}${dyeUniforms}out vec4 o;\n${glsl}${inkAtGLSL('1.0 / uTexelSize')}void main() {
+  vec2 uv = gl_FragCoord.xy * uTexelSize, uvLo = 0.5 * uTexelSize, uvHi = vec2(1.0) - 0.5 * uTexelSize;${onceRound(m)}${homeward}
 ${m.trace}
   vec2 v0 = texture(uVelocity, uv).xy;
 ${rk2TraceGLSL(m)}
-  vec4 cur = clamp(uDissip * texture(uDye, uvOut), vec4(0.0), vec4(1.0));
+  vec4 cur = clamp(uDissip * (${sharpIf} ? inkAt(uvOut) : texture(uDye, uvOut)), vec4(0.0), vec4(1.0));
   if (uAnchorParent != 0${anchorIf ? ` && ${anchorIf}` : ''}) {\n${anchorBody('uDye')}${cameIn(m)}\n  }
   o = cur;
 }`;
@@ -423,10 +440,10 @@ export function buildZoomCoreShaders({
   commonGlsl = '', extraVorticityGlsl = '', extraDyeGlsl = '', lamFn = null, winUniforms = false, sizeUniform = 'int uRes', damped = true,
   parentSampler = 'sampler2D uParentDye', extraVorticityUniforms = '', coordInit = '', parentVelBlock = '',
   flowRefExpr = 'max(length(vel), length(parentVel))', cascadeBody = '', hasParentVel = true,
-  postMask = '', lazyNeighbors = false, dyeUniforms = '', anchorIf = '', anchorBody = '',
+  postMask = '', lazyNeighbors = false, dyeUniforms = '', homeward = '', sharpIf = 'uAnchorParent != 0', anchorIf = '', anchorBody = '',
 }) {
   const m = windowMetric(lamFn, winUniforms);
-  const dyeParts = { glsl: commonGlsl + extraDyeGlsl, parentSampler, dyeUniforms, anchorIf, anchorBody, sizeUniform };
+  const dyeParts = { glsl: commonGlsl + extraDyeGlsl, parentSampler, dyeUniforms, homeward, sharpIf, anchorIf, anchorBody, sizeUniform };
   return {
     curl: buildZoomCurlFS(m, commonGlsl),
     vorticity: buildZoomVorticityCascadeFS({

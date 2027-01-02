@@ -181,18 +181,18 @@ test('createFluidGL lazily initializes cusp solver on cusped domains and handles
     assert.equal(env.events.programsCompiled, 0);
     assert.equal(f.stats().cuspCount, 0);
 
-    // Non-cusped hyperbolic domain lazily compiles the 23 core 2D+remap+spark programs and keeps cuspGL uninitialized
-    // (one more since Wed 23 Dec 2026: the ink's folding, which a piece that turns under a hand takes, is one of the first)
+    // Non-cusped hyperbolic domain lazily compiles the 22 core 2D+remap+spark programs and keeps cuspGL uninitialized
+    // (one more since Wed 23 Dec 2026: the ink's folding, which a piece that turns under a hand takes, is one of the first. And one fewer since Thu 31 Dec: the ink goes in one pass, and the program that mended it is made for who asks)
     const d3333 = buildFluidDomain(makeModel(parseSignature('3333')));
     f.setDomain(d3333, { preserve: false });
-    assert.equal(env.events.programsCompiled, 23);
+    assert.equal(env.events.programsCompiled, 22);
     assert.equal(f.stats().cuspCount, 0);
 
     // Cusped domain (25i) lazily compiles the 16 cusp programs and activates 1 cusp patch
     const m25i = makeModel(parseSignature('25i'));
     const d25i = buildFluidDomain(m25i);
     f.setDomain(d25i, { preserve: false, burst: false });
-    assert.equal(env.events.programsCompiled, 39);
+    assert.equal(env.events.programsCompiled, 38);
     assert.equal(f.stats().cuspCount, 1);
 
     // Feed real Jets packets (jets + deep wells) and step + render across all charts
@@ -285,7 +285,7 @@ test('cusp solver fuses mirror sync, batches splats, reports perfHooks/knobs, ca
       setFlags({ 'fluid.fusePasses': true });
     }
 
-    // 2. Knobs: fluid.pressureIters and fluid.dyeAdvect='semilag' reduce cusp passes
+    // 2. Knobs: fluid.pressureIters reduces cusp passes, and the ink goes in the one that reads it sharp
     env.events.drawsByTag.clear();
     assert.equal(f.step(1 / 60, { pressureIters: 5, dyeAdvect: 'semilag' }), true);
     assert.equal(env.events.drawsByTag.get('CUSP_PRESSURE_FS'), 5);
@@ -317,7 +317,7 @@ test('cusp solver fuses mirror sync, batches splats, reports perfHooks/knobs, ca
     env.events.drawsByTag.clear();
     f.step(1 / 60);
     assert.equal(env.events.drawsByTag.get('CUSP_PRESSURE_FS'), 8, 'prominent 23i cusp must stay at full 1x rate');
-    assert.equal(env.events.drawsByTag.get('CUSP_MACCORMACK_DYE_FS'), 1, 'prominent 23i cusp keeps MacCormack dye');
+    assert.deepEqual(['CUSP_ADVECT_DYE_FS', 'CUSP_MACCORMACK_DYE_FS'].map((tag) => env.events.drawsByTag.get(tag) || 0), [1, 0], 'a prominent 23i cusp carries its ink in one pass');
 
     const m4 = makeModel(parseSignature('iiii'));
     f.setDomain(buildFluidDomain(m4), { preserve: false, burst: false });

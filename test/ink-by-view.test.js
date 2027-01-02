@@ -98,9 +98,10 @@ test('the window over the middle of a round view has no more px to it than it wa
   }
 });
 
-/** The page's engine on a card that draws nothing, on his laptop, in a window W by H; or on another of his screens. */
-function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) {
+/** The page's engine on a card that draws nothing, on his laptop, in a window W by H; or on another of his screens. `card`: what the card says it is. */
+function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high', card = '' } = {}) {
   const { gl } = createMockGl({ shaders: null, without: ['ONE_MINUS_SRC_ALPHA', 'deleteVertexArray', 'uniform2i'], own: (g) => ({ uniformBlockBinding() {}, bufferSubData() {}, texImage2D() {}, generateMipmap() {}, checkFramebufferStatus: () => g.FRAMEBUFFER_COMPLETE }) });
+  if (card) Object.assign(gl, { RENDERER: 0x1F01, getParameter: (k) => (k === 0x1F01 ? card : undefined) });
   const was = { document: globalThis.document, window: globalThis.window, screen: globalThis.screen };
   const parentElement = { insertBefore() {} }, canvas = { width: 0, height: 0, style: {}, className: '', parentElement, setAttribute() {}, getAttribute: () => null, addEventListener() {}, getContext: (k) => (k === 'webgl2' ? gl : null) };
   globalThis.document = { createElement: () => canvas };
@@ -122,7 +123,7 @@ function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) 
     close() { resetRadialParams(); tcClear(); for (const [k, v] of Object.entries(was)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v; },
   };
 }
-const HYPERBOLIC = precoded().filter((sig) => makeModel(parseSignature(sig)).kind === 'H');
+const HYPERBOLIC = precoded().filter((sig) => makeModel(parseSignature(sig)).kind === 'H'), BALLS = precoded().filter((sig) => makeModel(parseSignature(sig)).kind === 'S');
 /** The catalogue at rest in a chart: how fine its ink stands on the screen, by the page's own count, and that of the piece's ink alone. */
 function atRest(on, chart, sigs = HYPERBOLIC) {
   return sigs.map((sig) => {
@@ -174,11 +175,12 @@ test('a zoom opens the window of finer ink where it is the finer of the two, and
   for (const [id, gpuClass] of [['ipad-chrome', 'tablet_high'], ['laptop', 'desktop_high'], ['pixel-10', 'mobile_mid']]) {
     const { viewport: { width, height }, dpr, touch } = pick(id)[0], on = desk(width, height, dpr, { touch, gpuClass });
     try {
-      for (const chart of ['disc', 'log', 'band']) for (const sig of some) {
-        const frame = on.open(sig, chart);
+      // (and a rosette, with mirrors and without: on a Pixel 10 it opens with such a window)
+      for (const [chart, sigs] of [['disc', some], ['log', some], ['band', some], ['plane', ['*5•', '4•']]]) for (const sig of sigs) {
+        const frame = on.open(sig, chart), isOpen = () => { const q = on.f.stats(); return q.hypZoomActive || q.zoomActive; };
         for (const zoom of [1.4, 3]) {
-          let got = null; for (let i = 0; i < 40; i++) { got = frame(zoom); if (i === 5 && !on.f.stats().hypZoomActive) break; }
-          if (on.f.stats().hypZoomActive) open++; else shut++;
+          let got = null; for (let i = 0; i < 40; i++) { got = frame(zoom); if (i === 5 && !isOpen()) break; }
+          if (isOpen()) open++; else shut++;
           assert.ok(got.worstPpt <= 1.03 * got.parentWorstPpt, `${sig} in ${chart} at ${zoom} on ${id}: ${got.worstPpt.toFixed(2)} px to a texel is shown, and the piece's own ink has ${got.parentWorstPpt.toFixed(2)}`);
         }
       }
@@ -382,14 +384,28 @@ test('on a phone the window of finer ink stays from frame to frame however long 
 });
 
 // (The three flat maps of the ball had a cube of 512 a face on every device: 5.5, 3.8 and 3.8 px to a texel at the worst of the laptop's picture; and Peirce's 3.5 since it opens larger, Wed 30 Dec 2026, for the places that are asked lie farther from its four points. Peirce's square, of which his note n-1207-142805
-// said "it's actually quite blurry", keeps it: the globe's cube takes the card 40 to 70 parts in a hundred longer there, and his laptop's had no room for that on Sun 27 Dec 2026: plan-fluid-sphere.js, dyeFaceRes)
-test('on a desk Lee\'s triangle and Mercator\'s strip are drawn from the cube that the globe has, half as fine again as they were, and Peirce\'s square from its own', () => {
-  const on = desk(1705, 1082);
+// said "it's actually quite blurry", kept it until Fri 1 Jan 2027, and keeps it where time runs backwards and on every card that is none of Apple's largest: plan-fluid-sphere.js, dyeFaceRes, has what the finer one takes the card)
+test('on his laptop the three flat maps of the ball are drawn from the cube that the globe has, half as fine again as they were, and Peirce\'s square from its own where time runs backwards, and on a desk with a smaller card', () => {
+  const facesOf = (frame) => { let got = null; for (let i = 0; i < 8; i++) got = frame(); return [on.f.stats().sphereDyeFaceRes, got.worstPpt]; };
+  let on = desk(1705, 1082, 2, { card: 'Apple M4' });
   try {
-    for (const sig of ['532', '432', '×']) for (const [chart, was, face] of [['peirce', 3.46, 512], ['lee', 3.84, 768], ['mercator', 3.75, 768]]) {
-      const frame = on.open(sig, chart); let got = null; for (let i = 0; i < 8; i++) got = frame();
-      assert.ok(on.f.stats().sphereDyeFaceRes === face && Math.abs(got.worstPpt - was * 512 / face) < 0.02, `${sig} on ${chart}: ${on.f.stats().sphereDyeFaceRes} a face, ${got.worstPpt.toFixed(2)} px to a texel`);
+    for (const sig of BALLS) for (const [chart, was, face] of [['peirce', 3.46, 512], ['lee', 3.84, 768], ['mercator', 3.75, 768]]) {
+      const [now, px] = facesOf(on.open(sig, chart));
+      assert.ok(now === face && Math.abs(px - was * 512 / face) < 0.02, `an M4, ${sig} on ${chart}: ${now} a face, ${px.toFixed(2)} px to a texel`);
     }
+  } finally { on.close(); }
+  on = desk(1705, 1082, 2, { card: 'Apple M5 Max' });
+  try {
+    for (const sig of BALLS) for (const [chart, was] of [['peirce', 3.46], ['lee', 3.84], ['mercator', 3.75]]) {
+      const [face, px] = facesOf(on.open(sig, chart));
+      assert.ok(face === 768 && Math.abs(px - was * 512 / face) < 0.02, `${sig} on ${chart}: ${face} a face, ${px.toFixed(2)} px to a texel`);
+    }
+    for (const [sig, law] of [['432', 'c2.1.0_t2.r0.0'], ['226', 't2.r0.0'], ['44', 'c2.1_t2.r0'], ['2*3', 't2.r0.1'], ['*532', 't2.r0.r0.r0'], ['2x', 't2.r0'], ['*', 't2.r0']]) {
+      const faces = ['globe', 'stereo', 'peirce', 'lee', 'mercator'].map((chart) => facesOf(on.open(sig, chart, law))[0]);
+      assert.deepEqual(faces, [768, 768, 512, 768, 768], `${sig} under ${law}`);
+    }
+    // (an assignment that turns no time round is as good as none)
+    assert.equal(facesOf(on.open('432', 'peirce', 'c2.1.0'))[0], 768);
   } finally { on.close(); }
 });
 

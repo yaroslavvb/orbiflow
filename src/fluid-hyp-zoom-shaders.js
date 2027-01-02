@@ -11,7 +11,7 @@ import { ZOOM_SPLAT_INK_GLSL, STREAM_INK_UNIFORMS, H_STREAM_COPY_GLSL } from './
 import { SHEETS_GLSL, SHEET_RANGE_GLSL } from './fluid-sheets.js';
 import {
   ZOOM_NOISE_GLSL, buildZoomCurlDiffGLSL, buildZoomVelBoxGLSL, buildZoomCoreShaders, buildSampleCrispGLSL,
-  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, WIN_UNIFORMS_GLSL,
+  buildZoomSplatPktLoopGLSL, buildDyeAnchorBlock, WIN_UNIFORMS_GLSL, OVER_CRISP, OWN_AT_BORDER_GLSL,
 } from './fluid-zoom-shaders.js';
 
 // The window's three charts (uWinMode: WIN_DISC, WIN_UHP, WIN_BAND, fluid-hyp-window.js) and the hyperboloid: a place and its two
@@ -247,7 +247,7 @@ uniform float uParentCrisp;
 uniform float uVelBox;
 uniform float uTime;
 out vec4 o;
-` + HYP_COMMON_GLSL + SAMPLE_CRISP_GLSL + WALL_FOLD_GLSL + HYP_SYM_CURL_GLSL + `
+` + HYP_COMMON_GLSL + SAMPLE_CRISP_GLSL + OWN_AT_BORDER_GLSL + WALL_FOLD_GLSL + HYP_SYM_CURL_GLSL + `
 void main() {
   ivec2 dst = ivec2(gl_FragCoord.xy);
   vec2 resF = vec2(max(ivec2(1), uRes2));
@@ -272,16 +272,15 @@ void main() {
         // window as in its middle. Ink taken along from there stays as coarse in the middle, and lay as streaks over what is black.
         float texel = max(2.0 * uPrevWinHalf.x / prevResF.x, 2.0 * uPrevWinHalf.y / prevResF.y);
         float took = texel * lamFree(wPrev, uPrevWinMode);
-        own = 1.0 - smoothstep(uOwnTo.x, uOwnTo.y, took);
+        own = (1.0 - smoothstep(uOwnTo.x, uOwnTo.y, took)) * ownAtBorder(prevUv * prevResF, prevResF, 16.0, uPrevRound > 0.0);
         if (own > 0.0) {
-          // (done at every picture while the camera moves, so a reading may make up for what it takes of the ink and for no more:
-          // with 0.55, from 16 Dec on, the edges were saw teeth after a second of scrolling)
+          // (done at every picture while the camera moves: OVER_CRISP)
           bool sameScale = uWinMode == uPrevWinMode && abs(uWinHalf.x - uPrevWinHalf.x) < 1e-4 && abs(uWinHalf.y - uPrevWinHalf.y) < 1e-4;
           vec2 aRound = vec2(uJoin.x / (2.0 * uPrevWinHalf.x), 0.0);
           float off = uJoin.x > 0.0 ? (wNow.x - uWinCenter.x) / uJoin.x : 0.0;
           prevUv -= round(off) * aRound;
           off -= round(off);
-          ownInk = sampleDyeCrisp2(uSelf, prevUv, prevResF, sameScale ? 0.15 : 0.45);
+          ownInk = sampleDyeCrisp2(uSelf, prevUv, prevResF, sameScale ? ${OVER_CRISP} : 0.45);
           // (each repeat had ink of its own, and where the two ends of this one meet a cut would go through it)
           if (uJoin.x > 0.0 && abs(off) > uJoin.y) ownInk = mix(ownInk, sampleDyeCrisp2(uSelf, prevUv - sign(off) * aRound, prevResF, 0.45), 0.5 * smoothstep(uJoin.y, 0.5, abs(off)));
           if (own >= 1.0) { o = ownInk; return; }

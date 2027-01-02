@@ -3,7 +3,7 @@
 
 import { GLSL_HDR, WALL_UBO_GLSL, HYP_MINKOWSKI_GLSL, clampVelGLSL } from './fluid-shaders-common.js';
 import { pieceWasGLSL } from './fluid-shaders-fold.js';
-import { buildSampleCrispGLSL } from './fluid-zoom-shaders.js';
+import { buildSampleCrispGLSL, OVER_CRISP } from './fluid-zoom-shaders.js';
 import { MOST_SIDES, COLLAR, CUSP, FUNNEL } from './slide-map.js';
 
 /** The corners and the tiles lie in a picture of so many texels a row (fluid-slide-gl.js, pack): a corner is a texel, a tile five of them. */
@@ -182,7 +182,7 @@ void main() {
   if (isBeside(p)) discard;
   vec2 was = toWindow(onSheetOfOne(uToWin * q));
   vec2 uv = 0.5 * ((was - uWinCenter) / uWinHalf + 1.0), rim = 1.5 / uWinSize;
-  o = all(greaterThan(uv, rim)) && all(lessThan(uv, 1.0 - rim)) ? ownInk(uOwn, uv, uWinSize, 0.15) : inkWas(q);
+  o = all(greaterThan(uv, rim)) && all(lessThan(uv, 1.0 - rim)) ? ownInk(uOwn, uv, uWinSize, ${OVER_CRISP}) : inkWas(q);
 }`;
 
 /** Its programs by their names (fluid-gl-compile.js). */
