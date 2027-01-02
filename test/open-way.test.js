@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { apply, rot } from '../src/hyp.js';
 import { seenFar } from '../src/disc-pole.js';
 import { clearOf, printFrame, printedUnfold } from '../src/printed-unfold.js';
-import { printedHullCamera } from '../src/gl3-printed.js';
+import { printedHullCamera, standing } from '../src/gl3-printed.js';
+import { whole } from '../src/in-steps.js';
+import { makeOpen, openShape } from '../src/open-unfold.js';
 import { HOME_EYE } from '../src/round-plate.js';
-import { axesOf, viewOf } from '../src/turn.js';
+import { axesOf, fromAxes, qconj, qmul, viewOf } from '../src/turn.js';
 import { makeModel } from '../src/model.js';
 import { CELL, opening, openedOf, shapeOf } from './_open-helpers.js';
 
@@ -95,20 +97,30 @@ test('the cushion 2222 opens at every Length and Twist, and its print keeps its 
 });
 
 /** The stage's eye on a figure that stands about c as wide as r (camera.js): a picture w by h, whose half height at the figure's middle is as much as the figure is and a little more. */
-function eyeOn(c, r, w, h) {
-  const q = viewOf(HOME_EYE.az, HOME_EYE.el), { r: x, u: y, e } = axesOf(q), P5 = 1 / Math.tan(0.25), dist = (1.048 * r * P5) / 0.94, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function eyeOn(c, r, w, h, q = viewOf(HOME_EYE.az, HOME_EYE.el)) {
+  const { r: x, u: y, e } = axesOf(q), P5 = 1 / Math.tan(0.25), dist = (1.048 * r * P5) / 0.94, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const P = [(P5 * h) / w, 0, 0, 0, 0, P5], VP = [...[0, 1, 2].flatMap((i) => [P[0] * x[i], P5 * y[i], 0, -e[i]]), -P[0] * dot(x, c), -P5 * dot(y, c), 0, dist + dot(e, c)];
   return { q, VP, P, dist, tg: c, r: x, u: y, eye: c.map((v, i) => v + dist * e[i]) };
 }
+/** How far out of the middle of a picture of W by W the farthest point of a shape that opens is seen at a place of its way: 1 is as far as the middle of a side. */
+const farthestOf = (shape, eye, W, out = { VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3) }) => (t) => {
+  const M = printedHullCamera(printFrame({ shape, t, tile: 0, zoom: 1, cellScale: 1 }, W, W), eye, out).VP, { pos } = shape.mesh.at(t);
+  let far = 0;
+  for (let i = 0; i < pos.length; i += 3) { const [x, y, , k] = [0, 1, 2, 3].map((j) => M[j] * pos[i] + M[4 + j] * pos[i + 1] + M[8 + j] * pos[i + 2] + M[12 + j]); far = Math.max(far, Math.hypot(x, y) / k); }
+  return far;
+};
+// (drawn as large as its tile asks each of these would go over the edge on its way: 222 by a quarter of the picture's half)
+test('nor does it from behind, where the back opens, to an eye that looks at that as the one at home does at the front', () => {
+  for (const name of ['222', '532', 'x', '23x', '55', '***', 'ooooo']) {
+    const { model } = opening(name); whole(makeOpen(model, 1, true));
+    const w = printedUnfold(model, CELL), shape = openShape(model, w, true, 1, null, true), { r, u, e } = standing(shape), stands = fromAxes(r, u, e), q = qmul(qmul(qmul(viewOf(HOME_EYE.az, HOME_EYE.el), qconj(stands)), [0, -1, 0, 0]), stands);
+    const far = farthestOf(shape, eyeOn(shape.centre, w.radius || 1, 800, 800, q), 800), all = Array.from({ length: 20 }, (_, i) => far(i / 20)), bare = farthestOf({ ...shape, trim: null }, eyeOn(shape.centre, w.radius || 1, 800, 800, q), 800);
+    assert.ok(shape.behind && Math.max(...all) < 0.97 && Math.max(...all.map((_, i) => bare(i / 20))) > 1, `${name}: out to ${Math.max(...all).toFixed(3)}`);
+  }
+});
 test('no part of it leaves the picture on its way, and none jumps as the copies begin to come', () => {
   for (const name of [...NAMES, 'ooo', '237', '*642']) for (const pole of ['oo', '237'].includes(name) ? [1, 0] : [1]) {
-    const { model } = opening(name, pole), shape = shapeOf(model, pole), { closed: w } = shape, W = 800, out = { VP: new Float32Array(16), r: new Float32Array(3), u: new Float32Array(3) }, eye = eyeOn(shape.centre, w.radius || 1, W, W);
-    const farthest = (t) => {
-      const M = printedHullCamera(printFrame({ shape, t, tile: 0, zoom: 1, cellScale: 1 }, W, W), eye, out).VP, { pos } = shape.mesh.at(t);
-      let far = 0;
-      for (let i = 0; i < pos.length; i += 3) { const [x, y, , k] = [0, 1, 2, 3].map((j) => M[j] * pos[i] + M[4 + j] * pos[i + 1] + M[8 + j] * pos[i + 2] + M[12 + j]); far = Math.max(far, Math.hypot(x, y) / k); }
-      return far;
-    };
+    const { model } = opening(name, pole), shape = shapeOf(model, pole), { closed: w } = shape, W = 800, farthest = farthestOf(shape, eyeOn(shape.centre, w.radius || 1, W, W), W);
     const shut = farthest(1);
     for (let i = 19; i >= 0; i--) assert.ok(farthest(i / 20) < Math.max(1, shut) + 0.01, `${name}: at ${i / 20} it goes out to ${farthest(i / 20).toFixed(3)} of the picture`);
     // (where the flat sheet has its points, and where the tile has them as the first copy sets off)

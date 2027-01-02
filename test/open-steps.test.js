@@ -5,12 +5,13 @@ import assert from 'node:assert/strict';
 import { makeModel, parseSignature } from '../src/model.js';
 import { printedUnfold } from '../src/printed-unfold.js';
 import { openParts, paperOf } from '../src/open-shape.js';
-import { makeSome, openOf, openShape } from '../src/open-unfold.js';
+import { makeOpen, makeSome, openOf, openShape } from '../src/open-unfold.js';
 import { skinParts, skinPrint } from '../src/skin-print.js';
 import { ALONE, MANY, borderOf, matesOf, nextOf } from '../src/open-mates.js';
 import { gluedOf } from '../src/open-glue.js';
 import { unbendOf } from '../src/unbend.js';
 import { whole } from '../src/in-steps.js';
+import { openSheet } from './_open-hand-helpers.js';
 
 const never = function* () {};
 /** What the thread itself has worked by now, ms, where Node tells it: a machine with other work to do holds a piece up for as long as it likes. */
@@ -103,4 +104,19 @@ test('the page asks for the disc in use and then for the other, in one breath, a
     for (const pole of [0, 1]) assert.ok(openOf(model, pole)?.copies.count > 1, `${name}, ${pole}`);
     assert.equal(makeSome(model, 0, 1) || makeSome(model, 0, 0), false, `${name}: something is left to make`);
   }
+});
+
+// (six openings are kept, and one surface that is seen from both sides with Unfold up has four of them: two sides, and two discs. Seen from behind the picture ends as the mirror image of how it does from the front (torus-print.js, toMiddle), so that one is asked
+// for as well. Of ooo the front went first, once three other surfaces had been opened, and the next time it ended upside down; oooo turned by 76 degrees)
+test('the opening of the front is kept for as long as that of the back, whatever is opened after them', () => {
+  const kept = ({ m }) => [false, true].map((behind) => !!openOf(m, 1, behind)), seen = new Set(), others = ['532', '632', '2222', '333', '442', '222', '432', '22'].map((sig) => makeModel(parseSignature(sig)));
+  for (const sig of ['oo', 'ooo']) {
+    const { m, print } = openSheet(sig, { kind: 'quotient', eye: { az: 2.8, el: 0.3 } }), ends = print.toMiddle(); assert.deepEqual(kept({ m }), [true, true], sig);
+    for (const other of others) {
+      whole(makeOpen(other, 1, other.kind === 'S'));
+      const [front, back] = kept({ m }); seen.add(`${front} ${back}`); assert.ok(front || !back, `${sig}: the back is kept, and the front is not`);
+      if (back) print.toMiddle().forEach((v, i) => assert.ok(Math.abs(v - ends[i]) < 1e-9, `${sig}: it ends by ${print.toMiddle().map((x) => x.toFixed(2))}, and did by ${ends.map((x) => x.toFixed(2))}`));
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['false false', 'true false', 'true true'], 'six are kept and no more');
 });
