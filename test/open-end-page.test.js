@@ -46,8 +46,8 @@ test('nearer, by another Length, and by Reload at the end, it ends in the middle
   await Promise.all([
     (async () => { const [near] = await walk(`k=oo&print=quotient${BEHIND}`, run('o.setZoom(2)'), rest(30), tab('surface'), open(0.7), says); assert.ok(near.behind && near.far < 1e-5 && word(near, 'v') === null, near.address); await again(near, 'twice as near'); })(),
     (async () => {
-      const [had, long, shut] = await walk(`k=ooo&print=quotient${BEHIND}&dec=1`, { act: 'range', on: '#cards input[type=range]', f: 0.7, last: true }, rest(60), run('o.setDecompose(false)'), rest(40), says, tab('surface'), rest(100), open(0.7), says, away, says);
-      assert.ok(word(long, 'c') && word(had, 'v') && word(long, 'v') === word(had, 'v'), `its slider has moved the picture by a hair, and the address says that one: ${had.address}; ${long.address}`);
+      const [had, long, shut] = await walk(`k=ooo&print=quotient${BEHIND}&dec=1`, ...[false, true].map((last) => ({ act: 'range', on: '#len3', f: 0.6, last })), rest(60), run('o.setDecompose(false)'), rest(40), says, tab('surface'), rest(100), open(0.7), says, away, says);
+      assert.ok(word(long, 'c') && word(had, 'v') && word(long, 'v') === word(had, 'v'), `the slider has moved the picture by a hair, and the address says it as it stood then: ${had.address}; ${long.address}`);
       assert.ok(long.behind && long.far < 0.1 && same(shut, had), `with another Length it ends ${long.far} aside; ${long.address}`); await again(long, 'with another Length');
     })(),
     (async () => { const [end] = await walk(`k=3333&print=pebbles&tab=surface${BEHIND}`, open(1), { act: 'key', key: '0' }, rest(90), says); assert.ok(end.behind && end.far < 1e-5 && word(end, 'v') === null, `by Reload: ${end.far}; ${end.address}`); })(),
