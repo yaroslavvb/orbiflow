@@ -96,6 +96,18 @@ test('ink that comes round a cusp is as sharp where the picture of it ends and b
   for (const d of PACES) { const a = carried('a cusp', rolled(half, N / 2), d, 60, false), seam = wide(rolled(a, N / 2)), other = wide(rolled(a, 0).map((v) => 1 - v)); assert.ok(seam <= 5 && Math.abs(seam - other) < 0.05, `${d} cells a step: ${seam.toFixed(2)} on the seam, ${other.toFixed(2)} across it`); }
 });
 
+test('where the flow turns there is as much ink after a second as there was, to four parts in a hundred, and it lies nearer to the true picture than it came by a plain reading or by two passes', () => {
+  // (a stream across an eddy of 48 cells, .7 of a cell a step at its fastest, and the true picture: each place walked back along that steady flow, which adds nothing and takes nothing away. The plain reading has .93 of the ink after a second and the two passes 1.08, off by .227 and .264: a view had one light at rest and another in motion, and a phone's was darker than
+  // the same view is with finer ink, Fri 1 Jan 2027. After two seconds, in an eddy of 60: .91, 1.20 and, for this one, 1.03. A cubic that nothing holds has 1.13 then, for what it takes below nothing at a dark side is cut off)
+  const n = 48, steps = 60, turn = (u, v) => [0.7 * Math.sin(Math.PI * u) * Math.cos(Math.PI * v), -0.7 * Math.cos(Math.PI * u) * Math.sin(Math.PI * v)], stream = (x) => clamp(3.5 - Math.abs(x - n / 2), 0, 1), cells = (f) => Float64Array.from({ length: n * n }, (_, k) => f((k % n) + 0.5, Math.floor(k / n) + 0.5));
+  const back = (x, y) => { for (let s = 0; s < 4 * steps; s++) { const a = turn(x / n, y / n), b = turn((x - a[0] / 8) / n, (y - a[1] / 8) / n); x -= b[0] / 4; y -= b[1] / 4; } return stream(x); };
+  const ink = (a) => Object.assign(([u, v]) => { const x = clamp(u * n - 0.5, 0, n - 1), y = clamp(v * n - 0.5, 0, n - 1), i = Math.min(n - 2, Math.floor(x)), j = Math.min(n - 2, Math.floor(y)), f = x - i, g = y - j, k = j * n + i, w = (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + n] * (1 - f) + a[k + n + 1] * f) * g; return [w, w, w, w]; }, { size: [n, n] });
+  const { text, set } = PASSES['the piece, flat'], sh = program(text), truth = cells(back), sum = (a) => a.reduce((s, v) => s + v, 0); let a = cells(stream); const was = sum(a);
+  for (let k = 0; k < steps; k++) { sh.set({ ...set, uRes: n, uInv: [1 / n, 0, 0, 1 / n], uVelocity: Object.assign(([u, v]) => [...turn(u, v), 0, 0], { size: [n, n] }), uDye: ink(a), ...told(true) }); a = cells((x, y) => sh.run({ gl_FragCoord: [x, y, 0, 1] }).o[0]); }
+  const inked = [...a.keys()].filter((k) => a[k] > 0.02 || truth[k] > 0.02), off = sum(inked.map((k) => Math.abs(a[k] - truth[k]))) / inked.length, much = sum(a) / was;
+  assert.ok(Math.abs(much - 1) < 0.04 && off < 0.215, `${much.toFixed(3)} of the ink, and off by ${off.toFixed(3)}`);
+});
+
 /** The windows that go along with the camera, by the text that reads their ink over into its new place, `d` cells to the side (a flat window goes by whole cells, and reads nothing). */
 const OVER = {
   'the hyperbolic window': { text: HYP_ZOOM_SHADERS.HYP_ZOOM_SHIFT_INIT_FS, set: (d) => { const l = (4 * h * d) / N; return { uRes2: [N, N], uPrevRes2: [N, N], uForceInit: 0, uIsVel: 0, uWinMode: 0, uWinCenter: [0, 0], uWinHalf: [h, h], uPrevWinMode: 0, uPrevWinCenter: [0, 0], uPrevWinHalf: [h, h], uPrevRound: 0, uJoin: [0, 0], uOwnTo: [1, 2], uShiftM: [[Math.cosh(l), 0, Math.sinh(l)], [0, 1, 0], [Math.sinh(l), 0, Math.cosh(l)]] }; } },
