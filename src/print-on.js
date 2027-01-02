@@ -5,6 +5,7 @@ import { hasPants } from './pants-cuts.js';
 import { isChecked } from './checkerboard.js';
 import { isFrieze, isRosette } from './euclid-chart.js';
 import { rosetteStreams } from './euclid-rosette.js';
+import { hasTriskele } from './triskele.js';
 import { FIGURE_PRINT, FN_PRINT, figured, isFlow, poorOnFrieze, standsOnPoints } from './print-kinds.js';
 
 /** Does the fluid have a piece of a rosette to run on? One of more than twelve symmetries has none. */
@@ -15,6 +16,7 @@ export const defaultPrintOf = (model) => (isRosette(model) ? (rosetteFlows(model
 export function noPrintOn(model, kind) {
   if (kind === 'pants' && !hasPants(model)) return true;
   if (kind === 'checker' && !isChecked(model)) return true;
+  if (kind === 'triskele' && !hasTriskele(model)) return true;
   if (!isRosette(model) || figured(kind) || standsOnPoints(kind) || kind === 'scrolls' || kind === 'draw') return false;
   // (what moves on a rosette needs the fluid's piece, and so do the Clocks, a scroll in each of its wedges: tc-kernel.js, tcGroup)
   return !((isFlow(kind) || kind === 'clocks') && rosetteFlows(model));

@@ -38956,3 +38956,35 @@ His answer to the question under the Pattern Lab (the entry above): "Should I bu
 **Not tried.** His devices, and Safari.
 
 **Waiting for his look** · any device: disc [1](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=4.3282_0_1_a0&v=0_0_1.258645392_-3.1415926536_f&print=checker&chart=disc&marks=0), [2](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=2.7240_0_1_a0&v=0_0_0.8709466178_-3.1415926536_f&print=checker&chart=disc&marks=0), [3](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=2.0416_0_1_a0&v=0_0_0.7170982688_-3.1415926536_f&print=checker&chart=disc&marks=0), [4](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=1.3118_0_1_a0&v=0_0_0.5721971414_-3.1415926536_f&print=checker&chart=disc&marks=0) and [5](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=0.6222_0_1_a0&v=0_0_0.4736231696_-3.1415926536_f&print=checker&chart=disc&marks=0) of the figure, [`∗632`](https://yaroslavvb.github.io/orbiflow/#k=*632&print=checker) and [`∗532`](https://yaroslavvb.github.io/orbiflow/#k=*532&print=checker).
+
+## Sat 2 Jan 2027, about 01:00 UTC, typed to a cloud session · "Build Triskele scroll" · a layer of spirals that go from eye to eye · Hub #707
+
+> Build Triskele scroll
+
+His answer to the question under "Drawn flat, worn anywhere" (the entry of 00:10 that day): which of its ten patterns goes into the app.
+
+**The class.** A print, so every surface, chart, the Surface, Unfold and both themes, and every Length and Twist.
+
+**Built** ([`src/triskele.js`](src/triskele.js); `test/triskele.test.js`): golden eyes, blue arms that wind out of them and meet, and orange leaves between. Where a surface has mirrors, an eye on one has straight arms. The page calls it Triskele, for the Scrolls are another print; its id is `triskele`. It stands in the long list, after the Pinwheels.
+
+**Not the study's engine.** There one map of the whole surface was found by averaging. Here each eye lays its own cell: a logarithmic spiral with six arms stays one with five or seven, so nothing has to be averaged. An eye asks for its next neighbors alone, in 7 ms in the middle of the steps of a slider. What the page shows is the same pattern, not the same picture, as the study's.
+
+**On 143 of the 146 surfaces of Mini's list.** Not on `1`, `ff` and `22f`, whose cells run out for ever. In a funnel the pattern ends at the cuff.
+
+**Mended beside it.** The Pinwheels moved under a Cut on `2345` (a browser check failed on main for it): their discs made room at the cuffs for badges that are not there.
+
+**A second reader**, who had built none of it, found six faults in Node. All are mended. The two that counted: the picture was gone at long Lengths (`2223` from 2.3), which the first test passed over, for it asked nothing of an empty picture; and the shape that was seen first had a say in which points are eyes.
+
+**How it was checked.**
+
+- *0 and 1, the list:* in Node, every surface of the list has whole outlines; the cells of nine hyperbolic ones add up to the surface's area, five of them also at Lengths of 0.7, 4.5 and 6.5; 45 surfaces with a Length slid from 0.6 to 7 in steps of .2: one is without it at one place, `o∞∞` at 7.
+- *7:* eight of them in steps of .02 and .05, three under a Twist: nothing leaps, also where an arm becomes two. A Cut moves nothing on `2345`, `3333`, `22222` and `223∞`. Where eyes stand in the middles of hexagons (`oo`, `o2`) a Cut does move them.
+- *4 and 6:* on strips, rosettes and the roundest balls too. *5:* `print=triskele`. *9:* a name and nothing else. The list of prints fits a phone upright and on its side.
+- In Chromium with a software renderer: some forty views (seven charts, the Surface of `632`, both themes, `442` and `3333` under a drag): no pop and no ghost on `3333`.
+- *8 and 10:* one budget. It goes through the exposure and the meters of every print of strands.
+
+**Not tried.** His devices, Safari, a real graphics card: nothing is known of its speed there. What is left is `QUEUE.md`, item 83.
+
+**His to decide.** Whether it joins the short list; its three colors, which are the same by day and by night.
+
+**Waiting for his look** · any device: [`632`](https://yaroslavvb.github.io/orbiflow/#k=632&print=triskele), [`237`](https://yaroslavvb.github.io/orbiflow/#k=237&print=triskele), [`3333`](https://yaroslavvb.github.io/orbiflow/#k=3333&print=triskele) with its Lengths slid, [`∗632`](https://yaroslavvb.github.io/orbiflow/#k=*632&print=triskele) for the mirrors.

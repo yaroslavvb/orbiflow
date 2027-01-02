@@ -39,6 +39,9 @@ const FAMILY = {
   wheels: 'strands',
   // (checkerboard.js: the surface's own tile whole, light, and its mirror images dark, where it has mirrors for all its sides. His typed word of Fri 1 Jan 2027, "Yes, add the checkerboard layer")
   checker: 'strands',
+  // (triskele.js: arms that wind out of eyes and meet by threes, leaves between them. His typed word of Sat 2 Jan 2027, "Build Triskele scroll", of the patterns drawn for wallpaper and carried to other surfaces.
+  // The page calls it Triskele, for the Scrolls are another print)
+  triskele: 'strands',
   fluid: 'flow',
   jets: 'flow',
   // (fields.js: the waves of a differential equation, one of a few to choose from, that keep to the colors and the times of the symmetries. His typed ask of Wed 30 Dec 2026: "implement another layer … with some
@@ -128,6 +131,6 @@ export const fillsPlane = (kind) => !!FILLS[kind];
 export const entryOf = (kind) => (kind === 'kagome' ? 'weave' : kind === 'commas' ? 'drops' : kind);
 /** A frieze opens in none of these, though he may choose one: "freeze groups … only have one nice visualization … should default to the working one" (his note of Fri 4 Dec 2026, 09:13). */
 export const poorOnFrieze = (kind) => (isStrands(kind) && !ON_POINTS[kind]) || isWoven(kind);
-/** The prints that stand on the special points alone, a figure to each, and so show a strip, a rosette and a plane alike. */
-const ON_POINTS = { wheels: true };
+/** The prints that stand on the special points alone, a figure to each or a cell of the Triskele's, and so show a strip, a rosette and a plane alike. */
+const ON_POINTS = { wheels: true, triskele: true };
 export const standsOnPoints = (kind) => !!ON_POINTS[kind];

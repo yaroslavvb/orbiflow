@@ -4,7 +4,7 @@
 // own opening surface among them, and the Checkerboard wherever a tile has a side that is no mirror.)
 const menu = {
   jets: 'Jets', fields: 'Waves', chain: 'Voronoi', scrolls: 'Scrolls', clocks: 'Swirls',
-  weave: 'Weave', pebbles: 'Pebbles', quotient: 'Quotient', wheels: 'Pinwheels', checker: 'Checker', pants: 'Pants', draw: 'Draw',
+  weave: 'Weave', pebbles: 'Pebbles', quotient: 'Quotient', wheels: 'Pinwheels', checker: 'Checker', triskele: 'Triskele', pants: 'Pants', draw: 'Draw',
 };
 export const MENU_IDS = Object.keys(menu);
 export const MENU_LABELS = Object.values(menu);

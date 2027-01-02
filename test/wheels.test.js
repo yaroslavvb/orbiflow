@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { I3, det, dist, horoDist, mdot, mul, posOf } from '../src/hyp.js';
-import { featuresOf, makeModel, parseSignature, refresh, setLen, setTw } from '../src/model.js';
+import { doCut, featuresOf, makeModel, parseSignature, piecesOf, refresh, setLen, setTw } from '../src/model.js';
 import { scene } from '../src/pattern.js';
 import { collarTiers } from '../src/paint-2d.js';
 import { entryOf, isStrands, poorOnFrieze } from '../src/print-kinds.js';
@@ -131,4 +131,15 @@ test('the page knows the print: its family, its name, where it is listed', () =>
   assert.equal(poorOnFrieze('wheels'), false);
   for (const sig of ['5.', '*5.', '22i', 'o', '237', '532']) assert.equal(noPrintOn(modelOf(sig), 'wheels'), false, sig);
   assert.equal(printOf(modelOf('632'), null, 'wheels').length, 3);
+});
+
+test('a Cut moves nothing of it where all of it stands on points of the surface', () => {
+  for (const sig of ['2345', '3333', '22222', '223i']) {
+    const m = modelOf(sig), look = () => Object.fromEntries(badgesOf(m).filter((b) => b.key[0] === 'f').map((b) => [b.key, b.reach])), before = look();
+    const was = m.st, { ends } = piecesOf(m).find((p) => p.ends.length >= 4);
+    doCut(m, ends[0], ends[2]); refresh(m);
+    const after = look();
+    assert.ok(m.st !== was, sig);
+    for (const k of Object.keys(before)) assert.ok(Math.abs(after[k] - before[k]) < 1e-4, `${sig} ${k}: ${before[k]} and ${after[k]}`);
+  }
 });

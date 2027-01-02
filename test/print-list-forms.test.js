@@ -83,7 +83,7 @@ function page(sig, print = 'jets', coat = '') {
 
 test('which lines are the short list\'s is written on them: Jets, Waves, Clocks, Weave and Quotient', () => {
   assert.deepEqual(LINES.filter(([, more]) => !more).map(([id]) => id), SHORT);
-  assert.deepEqual(LINES.map(([id]) => id), ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'wheels', 'checker', 'pants', 'draw'], 'the long list, in its order');
+  assert.deepEqual(LINES.map(([id]) => id), ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'wheels', 'checker', 'triskele', 'pants', 'draw'], 'the long list, in its order');
   assert.match(template, /<div class="print-rows" id="print-rows" hidden>\s*<div class="print-visc" id="print-nozzle"/, 'the settings stand in one block of the list, not there until the long one opens');
 });
 
@@ -160,7 +160,7 @@ test('a list with nothing to choose is none: where the short one would be the pr
   for (const sig of ['(13).', '*7.']) {
     const p = page(sig, 'scrolls');
     p.press();
-    assert.deepEqual([p.up(), p.ticked(), p.menu.dataset.all], [['scrolls', 'wheels', 'draw'], 'scrolls', '1'], sig);
+    assert.deepEqual([p.up(), p.ticked(), p.menu.dataset.all], [['scrolls', 'wheels', 'triskele', 'draw'], 'scrolls', '1'], sig);
   }
   const p = page('7.', 'jets'); p.press();
   assert.deepEqual([p.up(), p.menu.dataset.all], [['jets', 'fields', 'clocks'], undefined], 'a rosette the fluid runs on has three of the five');

@@ -14,6 +14,7 @@ import { rippleStepSphere, sceneSphere } from './sphere.js';
 import { spherePebbles, bandPebbles } from './pebbles.js';
 import { subtilingOf } from './subtiling.js';
 import { pantsOf } from './pants-print.js';
+import { triskeleOf } from './triskele.js';
 import { wheelsOf } from './wheels.js';
 import { checkerboardOf } from './checkerboard.js';
 import { det } from './vendor/sym/geom.js';
@@ -493,6 +494,8 @@ export function printOf(model, starts, kind, opts = null) {
   if (kind === 'wheels') return wheelsOf(model);
   // (the Checkerboard: every tile whole, in the colour of its hand: checkerboard.js)
   if (kind === 'checker') return checkerboardOf(model);
+  // (the Triskele: arms that wind from eye to eye, and leaves between them: triskele.js)
+  if (kind === 'triskele') return triskeleOf(model);
   if (kind === 'ripples') return run(1, { own: 1, raw: true, make: rippleOf(rippleStep(model)) });
   throw new Error('printOf: no print called ' + kind);
 }

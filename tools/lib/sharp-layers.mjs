@@ -389,7 +389,7 @@ const LATER = { inverted: 0, geodesic: 4, 'tube ring': 5 };
  * would put every view after it in another motion or another print. So these stand at a turn of their own as well, and have views of their own on the Surface: each shape in one stage, the stages one after another. All of them come
  * behind the others', for a night takes the list in parts, by the places in it.
  */
-export const LATER_PRINTS = { fields: 1, wheels: 2, checker: 3 };
+export const LATER_PRINTS = { fields: 1, wheels: 2, checker: 3, triskele: 4 };
 
 /**
  * The views of the net, each { name, hash, motions, act }: name is <stage>/<surface>/<chart>/<print>, or <stage>/<surface>/<print> for the Surface; a cell is a view and one of its motions.

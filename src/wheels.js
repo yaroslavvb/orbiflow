@@ -111,6 +111,8 @@ function badgesListed(model, feats) {
     }
     b.reach = ROOM * r;
   }
+  // (every copy of each that the walk found, for who asks what stands about one: triskele.js)
+  out.copies = copies;
   return out;
 }
 
@@ -173,8 +175,9 @@ function badgesOfPants(model, feats) {
     const ownOf = (y) => out.filter((b) => b.y === y), takes = (y) => { const H = geo.hex[y]; return !H.flat && H.verts.length >= 3 && !inCollar(st.pants[y]) && ownOf(y).length < 2; };
     const offCuff = (p, e) => Math.abs(Math.asinh(mdot(p, e.n))), cuffOf = (y, i) => st.pants[y][i].c;
     // (a point's disc may reach over a cuff, and the badge beyond it gives way, but by less than half)
-    const over = new Map(), sideKey = (y, i) => y + ':' + i;
-    for (const b of out) {
+    // (where no hexagon takes one, nothing has to: a disc that ended at the cuffs there changed with every Cut, `2345`, Sat 2 Jan 2027)
+    const over = new Map(), sideKey = (y, i) => y + ':' + i, any = st.pants.some((_, y) => takes(y));
+    for (const b of any ? out : []) {
       if (isIdeal(b)) continue;
       const H = geo.hex[b.y], P = H.end[b.i].P;
       H.end.forEach((e, i) => {
@@ -206,10 +209,10 @@ function badgesOfPants(model, feats) {
         const S = reflect(normalsOf([H.verts[seam.from], H.verts[(seam.from + 1) % H.verts.length], c])[0]);
         frames.push(frameToward(unitPt(apply(S, c)), unitPt(apply(S, toward))));
       }
-      for (const F of frames) {
+      frames.forEach((F, par) => {
         const home = world(y, F), host = hosts.reduce((best, h) => { const at = mul(h.back, home); return !best || at[8] < best.at[8] - 1e-6 ? { key: h.key, at } : best; }, null);
-        added.push({ key: host.key, kind: 'cone', order: 1, at: host.at, home, reach: r });
-      }
+        added.push({ key: host.key, kind: 'cone', order: 1, at: host.at, home, reach: r, tile: { y, par, c } });
+      });
     });
     out.push(...added);
   }

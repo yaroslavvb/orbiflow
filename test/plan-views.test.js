@@ -34,6 +34,7 @@ const DRAWN = {
   wheels: 'strands',
   // (and the Checkerboard, the same day)
   checker: 'strands',
+  triskele: 'strands',
 };
 /** The prints it does not, each with what its picture is laid out by: the reason it has no radial view yet. None since that day. */
 const NOT_DRAWN = {};
