@@ -1,7 +1,6 @@
 // sheet-pull.js — Touch pull-down gesture recognizer and sheet/board follower for modal drawers.
 
-import { nowMs } from './browser.js';
-import { fingerPace } from './release.js';
+import { fingerPace, stampOf } from './release.js';
 
 export const PULL = {
   slop: 10,        // px a finger may wander before the pull is told from a tap
@@ -61,13 +60,14 @@ export const pullPace = (points, span = 100, now = null, rest = 80) => fingerPac
  *           hand(dy, el, v): the finger has let go far enough. Where the page answers true it has taken the thing
  *           from where it stands, dy px down, and plays the rest itself: no way out is played here, and go() is not
  *           called. v: the finger's pace down as it let go, px a millisecond (none where it lay still first);
- *           clock(): milliseconds
+ *           clock(ev): when that touch was made, ms (by itself: the event's own time. By when the page came to hear of it a
+ *           flick was a slow pull on a page that was busy meanwhile, and the sheet came back: until Fri 1 Jan 2027)
  * Returns { state(), cancel() }.
  */
 export function attachPull(dlg, sheet, opts = {}) {
   const free = opts.free || (() => true), go = opts.go || (() => {}), still = opts.still || (() => false);
   const elOf = opts.el || (() => sheet), begin = opts.begin || (() => {}), hand = opts.hand || (() => false);
-  const clock = opts.clock || nowMs;
+  const clock = opts.clock || stampOf;
   let s = null, state = null, ok = false, pts = [], dy = 0, busy = 0, pulls = 0, gone = 0, handed = 0, el = sheet;
   const put = (y, how) => {
     el.style.transition = how ? `transform ${PULL.ms}ms ${how}` : 'none';
@@ -81,12 +81,12 @@ export function attachPull(dlg, sheet, opts = {}) {
     if (!ev.touches || ev.touches.length !== 1) { if (state === 'pull') back(); else rest(); return; }
     const t = ev.touches[0];
     el = elOf() || sheet;
-    s = { x: t.clientX, y: t.clientY, t: clock() }; state = null; dy = 0; pts = [{ y: s.y, t: s.t }];
+    s = { x: t.clientX, y: t.clientY, t: clock(ev) }; state = null; dy = 0; pts = [{ y: s.y, t: s.t }];
     ok = ev.target instanceof Element && !!free(ev.target);
   }, { passive: true });
   dlg.addEventListener('touchmove', (ev) => {
     if (!s || busy || !ev.touches || ev.touches.length !== 1) return;
-    const t = ev.touches[0], p = { x: t.clientX, y: t.clientY, t: clock() };
+    const t = ev.touches[0], p = { x: t.clientX, y: t.clientY, t: clock(ev) };
     const r = pullMove(s, p, state, ok);
     if (r.state === 'pull' && state !== 'pull') { pulls++; begin(); }
     state = r.state;
@@ -100,7 +100,7 @@ export function attachPull(dlg, sheet, opts = {}) {
     if (!s || busy) return;
     const t = ev.changedTouches && ev.changedTouches[0];
     if (!t || (ev.touches && ev.touches.length)) { if (state === 'pull') back(); else rest(); return; }
-    const p = { x: t.clientX, y: t.clientY, t: clock() }, h = sheet.getBoundingClientRect().height;
+    const p = { x: t.clientX, y: t.clientY, t: clock(ev) }, h = sheet.getBoundingClientRect().height;
     const what = pullEnd(s, p, state, h, pullPace(pts));
     if (what === 'go') {
       gone++;

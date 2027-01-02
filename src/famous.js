@@ -1192,14 +1192,13 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     const dyDelta = (Number(ev.deltaY) || 0) * scale;
     const absX = Math.abs(dxDelta), absY = Math.abs(dyDelta);
     const horiz = absX > absY && absX > 0;
-    const now = nowMs();
+    const now = nowMs(), t = stamp(ev);
     let unlockedCarry = null;
 
     if (wheelLocked) {
       if (!horiz) return false;
       if (ev.cancelable !== false && typeof ev.preventDefault === 'function') ev.preventDefault();
-      const t = stamp(ev);
-      wheelRawDx = 0; wheelRawDy = 0; wheelRawT = now;
+      wheelRawDx = 0; wheelRawDy = 0; wheelRawT = t;
       // (the tail of the swipe that was taken. Or a new swipe: one that shows in the tail, or the first event after
       //  the stream had stopped, by the events' own times)
       const anew = wheelTail.paused(dxDelta, t, WHEEL.endMs) ? wheelTail.anew(dxDelta, t) : wheelTail.told(dxDelta, t);
@@ -1218,31 +1217,30 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
     if (!wheelOn) {
       if (!horiz) { wheelRawDx = 0; wheelRawDy = 0; return false; }
       if (ev.cancelable !== false && typeof ev.preventDefault === 'function') ev.preventDefault();
-      if (now - wheelRawT > 150) { wheelRawDx = 0; wheelRawDy = 0; }
-      wheelRawT = now;
+      if (t - wheelRawT > 150) { wheelRawDx = 0; wheelRawDy = 0; }
+      wheelRawT = t;
       wheelRawDx += unlockedCarry !== null ? -unlockedCarry : -dxDelta;
       wheelRawDy += -dyDelta;
       if (Math.abs(wheelRawDx) < WHEEL.slop || Math.abs(wheelRawDy) > SWIPE.slope * Math.abs(wheelRawDx)) return true;
       wheelOn = true;
       endSlide();
-      wheelT0 = now;
-      wheelLastT = now;
+      wheelT0 = t;
+      wheelLastT = t;
       wheelDx = wheelRawDx;
       wheelPeakStep = absX;
-      const t = stamp(ev);
       wheelPts = [{ x: 0, t }, { x: wheelDx, t }];
     } else {
       if (ev.cancelable !== false && typeof ev.preventDefault === 'function') ev.preventDefault();
       if (absX === 0 && absY > 0) return true;
       const prevDir = wheelDx < 0 ? 1 : wheelDx > 0 ? -1 : 0;
       wheelDx += -dxDelta;
-      wheelLastT = now;
+      wheelLastT = t;
       if (absX > wheelPeakStep) wheelPeakStep = absX;
       const curDir = wheelDx < 0 ? 1 : wheelDx > 0 ? -1 : 0;
       if (prevDir !== 0 && curDir !== 0 && curDir !== prevDir) {
-        wheelPts = [{ x: wheelDx, t: stamp(ev) }];
+        wheelPts = [{ x: wheelDx, t }];
       } else {
-        wheelPts.push({ x: wheelDx, t: stamp(ev) });
+        wheelPts.push({ x: wheelDx, t });
         if (wheelPts.length > 24) wheelPts.shift();
       }
     }
@@ -1257,7 +1255,7 @@ export function createFamous(els, { read, current = () => '', onChoose, onOpen =
       const held = dragX;
       dragX = 0; wheelOn = false; wheelDx = 0; wheelPts = [];
       wheelRawDx = 0; wheelRawDy = 0; wheelRawT = 0; wheelPeakStep = 0;
-      if (step(dir, null, held, Math.max(0, on))) { lockWheel(dir, stamp(ev), now); return true; }
+      if (step(dir, null, held, Math.max(0, on))) { lockWheel(dir, t, now); return true; }
     }
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(wheelFinish, WHEEL.endMs);

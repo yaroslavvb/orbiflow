@@ -614,9 +614,9 @@ test('a swipe back whose events still come as the push comes to rest is a step a
   }
 });
 
-// Until Thu 31 Dec 2026 a finger's swipe and a mouse's, and the two fingers' up and down, were timed by when the page came to hear of them, and those across alone by the events' own times: on a page that was busy meanwhile a quick swipe was a slow
-// one, which does nothing, and one swipe down the pad was two, of which the second put the sheet away. Seen first as a check that failed now and then on every machine.
-test('a page that is busy hears of a swipe late, and takes the one that was made: a finger\'s across and up, a mouse\'s, and two fingers\' down a pad, which is one swipe however long the page was away in the middle of it', async () => {
+// Until Thu 31 Dec 2026 a finger's swipe and a mouse's, and the two fingers' up and down, were timed by when the page came to hear of them, and of those across the tail alone by the events' own times: on a page that was busy meanwhile a quick swipe was
+// a slow one, which does nothing, and one swipe down the pad was two, of which the second put the sheet away. Seen first as a check that failed now and then on every machine.
+test('a page that is busy hears of a swipe late, and takes the one that was made: a finger\'s across and up, a mouse\'s, two fingers\' across in small steps, and two fingers\' down a pad, which is one swipe however long the page was away in the middle of it', async () => {
   const real = performance.now.bind(performance), h = makeHarness({ width: 600, height: 400, scrollHeight: 400 });
   let away = 0, t = 1000;
   Object.defineProperty(performance, 'now', { configurable: true, writable: true, value: () => real() + away });
@@ -633,6 +633,11 @@ test('a page that is busy hears of a swipe late, and takes the one that was made
     const mouse = { pointerType: 'mouse', isPrimary: true, button: 0, pointerId: 1, clientY: 200 };
     h.board.dispatch('pointerdown', { ...mouse, clientX: 230, timeStamp: t }); h.board.dispatch('pointermove', { ...mouse, clientX: 300, timeStamp: t + 90 });
     away += 900; h.board.dispatch('pointerup', { ...mouse, clientX: 300, timeStamp: t += 200 }); assert.equal(says(), 'true 1 rosettes', 'and a mouse\'s back'); t += 1000; await wait(60);
+    // (steps of 10 px, 80 in all: too short to be a step by how far it came, and too gentle to be one by its pace at any moment, so it goes by how long it took, once its stream has ended. Then the same by a hand that took a second over it, which the board follows, and comes back from)
+    const across = (dx, ms) => h.board.dispatch('wheel', { deltaX: dx, deltaY: 0, deltaMode: 0, cancelable: true, timeStamp: t += ms });
+    for (let i = 0; i < 8; i++) { if (i === 4) away += 900; across(10, 16); } await wait(WHEEL.endMs + 260); assert.equal(says(), 'true 1 friezes', 'two fingers\' across in 128 ms, of which the page was away for 900'); t += 1000;
+    for (let i = 0; i < 8; i++) across(-10, 125); await wait(WHEEL.endMs + 260); assert.equal(says(), 'true 1 friezes', 'and across in a second, which the page heard of at once: no swipe'); t += 1000;
+    for (let i = 0; i < 8; i++) across(-10, 16); await wait(WHEEL.endMs + 260); assert.equal(says(), 'true 1 rosettes', 'and back'); t += 1000;
     const pad = (dy, ms) => h.board.dispatch('wheel', { deltaX: 0, deltaY: dy, deltaMode: 0, cancelable: true, timeStamp: t += ms });
     // (24 px, and the page is away for 200 ms: the rest of the swipe, 16 ms after that by its own times, and its tail)
     pad(-12, 16); pad(-12, 16); away += 200; pad(-12, 16); pad(-12, 16); assert.equal(says(), 'true 0 ', 'two fingers down the pad, 48 px in 64 ms: from the bag to the kinds');
