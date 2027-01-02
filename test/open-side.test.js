@@ -262,6 +262,21 @@ test('under Time + Color the copy that is open from behind ends in the middle as
   }
 });
 
+// (What a hand has done was told anew by the opening of the front, whichever side lay open: 2222 leapt by 138 px under a drag of 3, and 3333 by 1.3 of the plane's units and a quarter turn as another print was chosen after a slide. Found by the last reader, Sat 2 Jan 2027)
+test('a hand slides what lies open from behind as it does from the front, a picture after the other, and another print leaves it where the hand did', () => {
+  for (const [name, tile] of [['2222', 0.9], ['22x', 0.9], ['333', 0.9], ['3333', 0.95], ['ooo', 0.9]]) for (const [from, eye] of [['the front', FRONT], ['behind', BACK]]) {
+    const S = sheetOn(name, { kind: 'quotient', eye, tile }), at = () => S.at([0, 0, 1]).slice(0, 2), says = `${name} from ${from}`, mouse = { pointerType: 'mouse' };
+    assert.equal(S.told.shape.behind, from === 'behind', says);
+    let was = at(); S.say('pointerdown', 1, [600, 400], mouse); S.frames();
+    for (let k = 1; k <= 6; k++) { S.say('pointermove', 1, [600 + 6 * k, 400], mouse); S.frames(); const is = at(), by = Math.hypot(is[0] - was[0], is[1] - was[1]); assert.ok(by < 9, `${says}: it goes by ${by.toFixed(0)} px as the hand goes 6`); was = is; }
+    S.frames(20); S.say('pointerup', 1, [636, 400], mouse); S.frames(40);
+    const left = at(), { turn } = middleIn(S);
+    S.page.print.kind = 'pebbles'; S.print.reset('paint', 1); S.wake(); S.frames(4, S.wake);
+    const now = at(), by = Math.hypot(now[0] - left[0], now[1] - left[1]), round = apartBy(middleIn(S).turn, turn);
+    assert.ok(by < 1 && round < 1e-3, `${says}: another print moves it by ${by.toFixed(0)} px and turns it by ${round.toFixed(2)}`);
+  }
+});
+
 // (Asked at half of the copies' way it said nothing, for the tile is in the middle there whatever the end is: until the last build before it was live the next one from the front ended 4.2 aside)
 test('from its end over to the Pattern, the picture stays as it was seen; and the next time it is as if nobody had moved it, but where he has', () => {
   for (const moved of [false, true]) {

@@ -834,7 +834,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function toldFor(part) {
     const model = page.view.m, { key } = model.st;
     return whileNamed(model, part, () => {
-      const { basis = part.basis } = (key === 'o' && periodCell(model, page.print.kind)) || {}, of = printedNow(model, cell), open = of && (opensOnStage(of.id) ? openShape(model, of, alike(model), poleOf(page.view.chartKind)) : of);
+      const { basis = part.basis } = (key === 'o' && periodCell(model, page.print.kind)) || {}, of = printedNow(model, cell), open = of && (opensOnStage(of.id) ? openShape(model, of, alike(model), poleOf(page.view.chartKind), null, behind) : of);
       return { ...part, basis, goes: open?.goes ?? part.goes };
     });
   }
