@@ -28,7 +28,7 @@ void main() {
 
 /**
  * Of the Pool's water three things, one from another. POWER: how strong the waves of a place are, all of its colors together, times its size on the surface, and that size: the last level of its smaller copies has the mean. CREST: its
- * height, over that mean, the waves of both ways together, and its crests flatter than its slopes, by which the nets of light have cells. (Where a family has two waters each goes by its own mean, and the second is turned until it is up as the first
+ * height, over that mean, the waves of both ways together, and its crests flatter than its slopes, by which the nets of light have cells (by FLAT, and low water half as much again as it is at the most: at twice as much every node was a bright knot). (Where a family has two waters each goes by its own mean, and the second is turned until it is up as the first
  * goes down: POWER has the squares of both as well, whose mean says how much of a water stands, and in which phase. By their stirs alone, half a beat apart, they rose together on many surfaces, and the whole picture of oo brightened and dimmed with
  * every beat. Half of an angle can be either of two: the cut lies where no surface that was looked at has it. Where time turns round the phase is the mirrors' own, and the water is left as it is.) BEND: how it bends, in the surface's own measure, with a wave's as the unit: along the chart's two
  * axes, and between them. (By the slope of the chart's unit: a flat piece's has none.)
@@ -63,7 +63,7 @@ void main() {
 }`;
 const CREST_FS = `${WATER_GLSL}
 uniform sampler2D uPower, uSquares;
-const float CUT = 2.44;
+const float CUT = 2.44, FLAT = 0.25;
 out vec4 o;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -78,7 +78,7 @@ void main() {
     if (a > CUT) a -= 6.28318530718;
     b = turned(b, vec2(cos(0.5 * a), sin(0.5 * a)));
   }
-  o = vec4(b * pow(0.5 * dot(b, b) + 0.09, -0.3), 0.0, 1.0);
+  o = vec4(b * pow(0.5 * dot(b, b) + FLAT, -0.3), 0.0, 1.0);
 }`;
 const BEND_FS = `${WATER_GLSL}
 layout(location = 0) out vec4 o;

@@ -1,7 +1,8 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, errors, openBare, pickPrint, state } from '../harness.mjs';
 import { carriedTo, onTurnsRow } from '../helpers/turn-law.mjs';
-import { EQUATION_IDS } from '../../../src/fields.js';
+import { EQUATION_IDS, toneOf } from '../../../src/fields.js';
+import { POOL, STILL } from '../../../src/field-look.js';
 import { tcImages, tcParse } from '../../../src/tc-store.js';
 import { tcInk } from '../../../src/ink-palette.js';
 
@@ -16,24 +17,27 @@ const formed = (page) => page.waitForFunction(() => { const f = window.orbiflow.
 
 /**
  * The first generator that `which` holds of: how far, of 255, the picture where it carries the places is from what the law says (`kept`), and from the same places at the same moment in the colors that they have (`still`); over three moments. `inks`: the law's two inks,
- * by which a color is told apart into them and put together again with the two exchanged (field-look.js, mixed). Of a beat, which carries every place to itself, `still` is from what it showed a beat ago in the colors that it had then.
+ * by which a color is told apart into them and put together again with the two exchanged (field-look.js, mixed; and pooled, of the Pool: how much of either tint lies in its water). Of a beat, which carries every place to itself, `still` is from what it showed a
+ * beat ago in the colors that it had then.
  */
-async function lawOn(page, which) {
-  if (which === 'beat') return beatOn(page);
+async function lawOn(page, which, eq) {
+  if (which === 'beat') return beatOn(page, eq);
   const box = await page.evaluate(() => { const { width, height } = document.getElementById('stage2').getBoundingClientRect(); return { width, height }; }), pts = [];
   for (let y = 24; y < box.height - 24; y += 6) for (let x = 24; x < box.width - 24; x += 6) pts.push([x, y]);
   const asked = await onTurnsRow(page, async (card, gi) => ({ card, gi, to: await carriedTo(page, pts, 40), text: await page.evaluate(() => window.orbiflow.tc().text) }), which);
   if (!asked?.to) return null;
   const { card, gi, to, text } = asked, gen = card.gens[gi], law = tcParse(text), swaps = law && law.n === 2 && tcImages(law, card.gens.length)[gi].p[0] === 1;
-  return readLaw(page, { pts, to, tau: gen.time / card.m, back: !!gen.back, inks: swaps ? [tcInk(2, 0).a, tcInk(2, 1).a] : null });
+  return readLaw(page, { pts, to, tau: gen.time / card.m, back: !!gen.back, ...(swaps ? inksOf(eq) : { inks: null }) });
 }
+/** The two inks of a law as the equation's look has them, and for the Pool the water that they are tints of. */
+const inksOf = (eq) => (eq === 'pool' ? { inks: [0, 1].map((c) => toneOf(4, true, tcInk(2, c))), water: { ...POOL.dark, still: STILL } } : { inks: [0, 1].map((c) => tcInk(2, c).a), water: null });
 /** What a beat does by itself ("Coupled"): a place shows what it showed a beat ago, in the other color. */
-async function beatOn(page) {
+async function beatOn(page, eq) {
   const { width, height } = await page.evaluate(() => { const b = document.getElementById('stage2').getBoundingClientRect(); return { width: b.width, height: b.height }; }), pts = [];
   for (let y = 24; y < height - 24; y += 6) for (let x = 24; x < width - 24; x += 6) pts.push([x, y]);
-  return readLaw(page, { pts, to: pts, tau: 0.5, back: false, inks: [tcInk(2, 0).a, tcInk(2, 1).a], isBeat: true });
+  return readLaw(page, { pts, to: pts, tau: 0.5, back: false, ...inksOf(eq), isBeat: true });
 }
-const readLaw = (page, asked) => page.evaluate(async ({ pts, to, tau, back, inks, isBeat }) => {
+const readLaw = (page, asked) => page.evaluate(async ({ pts, to, tau, back, inks, water, isBeat }) => {
     const f = window.orbiflow, box = document.getElementById('stage2').getBoundingClientRect(), T = f.fields().period, frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const at = async (t) => {
       f.fields().seek(((t % T) + T) % T); await frame();
@@ -46,7 +50,16 @@ const readLaw = (page, asked) => page.evaluate(async ({ pts, to, tau, back, inks
         return c;
       };
     };
+    // (of a color of the Pool: how much there is of either tint beside the water, which is three things that two ways out of gray tell, for one of them is 0.8; and the two exchanged)
+    const light = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), stored = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055), by = (m, v) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+    const inWater = (c) => {
+      const { deep, pale, still } = water, q = by([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]], c.map((v) => light(v / 255))).map(Math.cbrt), [L, g, b] = by([[0.2104542553, 0.793617785, -0.0040720468], [1.9779984951, -2.428592205, 0.4505937099], [0.0259040371, 0.7827717662, -0.808675766]], q);
+      const l = Math.min(1, Math.max(0, (L - deep[0]) / (pale[0] - deep[0]))), paler = 1 - 0.65 * (l - still) ** 2, at = [g / paler, b / paler], own = [1, 2].map((k) => deep[k] + l * (pale[k] - deep[k])), [u, v] = inks.map((ink) => [ink[0] - at[0], ink[1] - at[1]]), r = [0, 1].map((k) => 0.8 * (at[k] - own[k])), D = u[0] * v[1] - u[1] * v[0];
+      const x = Math.max(0, (r[0] * v[1] - r[1] * v[0]) / D), y = Math.max(0, (u[0] * r[1] - u[1] * r[0]) / D), now = [L, ...[0, 1].map((k) => paler * (0.8 * own[k] + y * inks[0][k] + x * inks[1][k]) / (0.8 + x + y))];
+      return by([[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.707614701]], by([[1, 0.3963377774, 0.2158037573], [1, -0.1055613458, -0.0638541728], [1, -0.0894841775, -1.291485548]], now).map((v) => v ** 3)).map((v) => 255 * stored(Math.min(1, Math.max(0, v))));
+    };
     const BACK = [0.030, 0.035, 0.050], exchanged = (c) => {
+      if (water) return inWater(c);
       const s = c.map((v, e) => -Math.log(Math.max(0.004, (1 - v / 255) / (1 - BACK[e]))) / 1.5), [a, b] = inks, dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], aa = dot(a, a), bb = dot(b, b), ab = dot(a, b), as = dot(a, s), bs = dot(b, s), D = aa * bb - ab * ab;
       const x = Math.max(0, (bb * as - ab * bs) / D), y = Math.max(0, (aa * bs - ab * as) / D);
       return [0, 1, 2].map((e) => 255 * (1 - (1 - BACK[e]) * Math.exp(-1.5 * (y * a[e] + x * b[e]))));
@@ -74,7 +87,7 @@ section('the Waves (his ask of Wed 30 Dec 2026, "differential equations that obe
       // (and a beat that moves the two colors on, by itself and over mirrors that change them too, where the one field has two sides: his word of Thu 31 Dec 2026, "also add the coupled tab")
       ...(eq === 'crystal' ? [] : [['a mirror that changes the two colors', 'k=*442&tc=c2.1.1.1', () => true], ['a beat that changes the two colors', 'k=632&tc=g0.1_c2', 'beat'], ['a beat that does, over mirrors that do', 'k=*442&tc=g0.1_c2.1.1.1', 'beat']]),
     ]) {
-      const { ctx, page } = await openBare(laptop, `${hash}&print=fields&eq=${eq}&marks=0&paused=1`), came = await formed(page), r = came ? await lawOn(page, which) : null, failed = await page.evaluate(() => window.orbiflow.fields().gl.failed);
+      const { ctx, page } = await openBare(laptop, `${hash}&print=fields&eq=${eq}&marks=0&paused=1`), came = await formed(page), r = came ? await lawOn(page, which, eq) : null, failed = await page.evaluate(() => window.orbiflow.fields().gl.failed);
       // (a Storm lives on, and here it stands: its film is told by the clock as long as it does)
       ok(r && !failed && r.n > 1000 && r.kept < 3 && r.kept < 0.1 * r.still, `${eq}: ${what}`, r ? `(${r.kept.toFixed(1)} of 255 off, and ${r.still.toFixed(1)} from the same moment and colors, at ${r.n.toFixed(0)} places)` : `(${came ? 'the page gave no map of the generator' : 'it did not form'}${failed ? `; ${failed}` : ''})`);
       await ctx.close();

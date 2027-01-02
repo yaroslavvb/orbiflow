@@ -105,7 +105,7 @@ test('in the picture a copy shows what the piece shows, in its own colors, as mu
   const sh = shader(FIELD_FS.E);
   for (const [sig, law] of [...LAWS, ...STEPS]) for (const { id, look } of EQUATIONS) {
     const { model, base, tc } = on(sig, law), set = buildFields(model, base, tc, { equation: id, size: 1, shape: null }), { piece: P, inks, K, shows } = set, w = 32, h = 32;
-    const tones = (dark, p) => Array.from({ length: 8 }, (_, c) => toneOf(look, dark, inks[p ? p[c] ?? c : c]?.a ?? [0, 0, 0]));
+    const tones = (dark, p) => Array.from({ length: 8 }, (_, c) => toneOf(look, dark, inks[p ? p[c] ?? c : c] ?? { a: [0, 0, 0], b: [0, 0, 0] }));
     for (const dark of [1, 0]) {
       sh.set({
         ...toldOf(set, !!dark), uAcross: shows, uCells: [w, h], uGrid: [0, 0, 1 / w, 0], uWave: 0.3, uPiece: 1, uDark: dark, uDpr: 1, uEven: [0.5, 0.5, 0.5],
@@ -186,12 +186,12 @@ test('of a family\'s two waters the second is up as the first goes down, each as
 test('a line of the Pool\'s light has all of its light on the pixels about it, however thin it is and wherever it lies between two of them', () => {
   // (made dimmer the quicker the water's lens changes, a line as thin as a pixel had a fifth of its light, and was a row of dots where it ran aslant: seen on the rims of the rings, Thu 31 Dec 2026)
   let D = 0;
-  const [FINEST, OVER] = /const float FINEST = ([\d.]+), OVER = ([\d.]+);/.exec(FIELD_FS.E).slice(1).map(Number), light = glsl(FIELD_FS.E, { FINEST, OVER }), of = 12;
+  const [SUN, OVER] = /const float SUN = ([\d.]+), OVER = ([\d.]+);/.exec(FIELD_FS.E).slice(1).map(Number), light = glsl(FIELD_FS.E, { SUN, OVER }), of = 12;
   for (const quick of [0.05, 0.3, 1, 3]) {
-    // (the lens goes through nothing at a place between two pixels, and changes by `quick` from each to the next)
-    const whole = (2 * Math.asinh((40.5 * quick) / FINEST)) / quick, sums = Array.from({ length: of }, (_, k) => {
+    // (the lens goes through nothing at a place between two pixels, and changes by `quick` from each to the next; the other way the water does not bend. Still water has a light of 1)
+    const soft = SUN * Math.hypot(1, SUN), whole = ((1 + SUN * SUN) * 2 * Math.asinh((40.5 * quick) / soft)) / quick, sums = Array.from({ length: of }, (_, k) => {
       let sum = 0;
-      for (let i = -40; i <= 40; i++) sum += beside((way) => { D = quick * (i + k / of - 0.5 + (way === 1 ? 1 : 0)); }, () => light('gathered', [D, D, D, D])[0]);
+      for (let i = -40; i <= 40; i++) sum += beside((way) => { D = quick * (i + k / of - 0.5 + (way === 1 ? 1 : 0)); }, () => light('gathered', [D, 1]));
       return sum;
     });
     const mean = sums.reduce((a, b) => a + b) / of;
