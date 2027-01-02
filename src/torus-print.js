@@ -12,7 +12,7 @@ import { modelOfEuclid } from './euclid-model.js';
 import { flatFit, FRIEZE_PERIOD, FRIEZE_STRIP_SCALE } from './euclid-rosette.js';
 import { modelOf } from './flat.js';
 import { planeSublatticeVectors } from './plane-sublattice.js';
-import { apply, inv, mul, rot } from './hyp.js';
+import { ORIGIN, apply, inv, mul, rot } from './hyp.js';
 import { keyOf } from './tree.js';
 import { doubleDomain } from './double-domain.js';
 import { tripleDomain } from './triple-domain.js';
@@ -159,10 +159,10 @@ const GOES = 420, COMES = 150;
 const GONE_BY = Object.freeze({ H: ALL_OUT, E: ALL_OUT, S: 0.85 });
 /** How long the page has to have stood still, ms, before the Pattern's painter draws a picture to be warm; and how many it draws. And so long after it was last asked for them nothing else moves (warms). */
 const REST = 600, WARM = 2, HELD = 500;
-/** So nearly in the plane between a figure's front and its back, as a sine, the three digits of an address may have the eye on the other side of it. */
-const EDGE_ON = 2e-3;
 /** So little of the copies' way is behind the tile where a hand has moved it, before any of them comes. */
 const FIRST = 1e-9;
+/** So near to the middle of the picture, of the plane's own unit, the Pattern has a tile in its middle (toMiddle): 40 px on a disc 800 wide. */
+const AMID = 0.2;
 /** So long after a press of Unfold, ms, the first picture that comes to a bare figure goes over it, and does not take its place at a stroke. */
 const CHANGES = 1500;
 /** The Pattern's middle in the middle of its pane. */
@@ -209,8 +209,8 @@ const drawnInGl = (layer) => ['chain-gl', 'fluid-gl', 'fields-gl', 'waves-gl'].s
 // isAwaited: is what stands on the stage still the print of before (fluid-loop.js, arrive)?   inks: the settings of the print that change its look, in a word
 // scrollsWorn(px): what the Clocks or the Scrolls show now, for a closed figure that works them out for itself (clocks-view.js, worn); null in another print
 // flowPiece: the piece of the surface that the fluid has its ink on (fluid-domain.js), or null;   level: the level of the quality
-// isPaneSeen: is the Pattern in sight in a pane of its own, beside the figure (page-layout.js, shown2)?   strands: the weave that is on (page-weave.js, strandsWorn)
-export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, flows = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, layOver = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true, strands = () => null }) {
+// isPaneSeen: is the Pattern in sight in a pane of its own, beside the figure (page-layout.js, shown2)?   strands: the weave that is on (page-weave.js, strandsWorn);   unfolds: is Unfold up, or coming up (page-guests.js, unfNow)?
+export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChange, paneDraws = () => false, fluidAlone = () => false, isAwaited = () => false, onPaint = () => {}, onLines = () => {}, busy = () => false, ownChart = () => '', marked = () => false, flows = () => false, drawApart = null, inks = () => '', scrollReach = () => 0, scrollsWorn = () => null, layPattern = null, layOver = null, flowPiece = () => null, level = () => 0, isPaneSeen = () => true, strands = () => null, unfolds = () => false }) {
   let tile, ctx, shape = null, cell = null, shapeView = null, shapeRoot = 0, shapeOf = null, seen = null, shown = null, journey = null, zoom = 1, off = MIDDLE, rule = null, drawnAt = 0, seenFrom = null, isAway = false;
   // A print that is a picture, on a surface of the disc. near: the figure read off the copies nearest the picture's middle
   // (printed-near.js; null where it lies nearest as it is), asked at the view `askedAt`; same: was the pattern the same in every
@@ -381,25 +381,30 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     return is.shape;
   }
   /**
-   * The side that the eye sees is cut, and the other one is the middle of the tile (open-unfold.js): behind, is that the figure's back? It is chosen while the figure stands shut, and stays for as long as any of it is open, wherever a hand
-   * turns it meanwhile.   facing: what the eye sees of it now, or did last while it stood shut;   told: the side that an address says, for one that had been turned round since
+   * The side that the eye sees is cut, and the other one is the middle of the tile (open-unfold.js): behind, is that the figure's back? It is taken while the figure stands shut, and stays for as long as any of it is open, wherever a hand
+   * turns it meanwhile.   sideTold: the side that an address says, until the figure is shut
    */
-  let behind = false, facing = false, sideTold = null;
-  /** How far the eye stands out before the figure's front: less than nought, behind it. */
+  let behind = false, sideTold = null;
+  /** How far the eye stands out before the figure's front: less than nought, behind it. (Where a figure still runs on from a hand, by the eye at which it comes to rest: a way that set out under a flick had its cut on the far side) */
   function before() {
-    const id = printedShape(page.view.m), e = stage.eye?.();
+    const id = printedShape(page.view.m), e = stage.eyeAtRest?.();
     if (!e || !opensOnStage(id)) return 1;
     // (the page's own figure looks to +y with its front, where the eye of its paper stands; and one that has a name as it stands)
     const front = isPainted(id) ? PAPER.e : axesStood({ id }).e;
     return front[0] * e[0] + front[1] * e[1] + front[2] * e[2];
   }
-  const seesBack = () => (isShut() ? (facing = sideTold ?? before() < 0) : facing);
-  /** Has the eye come round to the figure's other side since it was asked last? (page-stage.js) That one is to be made then (page-print.js, makeOpening). */
-  function looksRound() { const was = facing; return seesBack() !== was; }
+  /**
+   * Is it the back that is to open, or that lies open? (It is asked by many, the address among them, and changes nothing.) Of a print that is one drawing at one place of a copy, for which the page has the figure stand with that toward the
+   * eye (page-draw3.js, standToInk), the front opens, wherever one looks from: the drawing stays whole, in the middle of the tile. With Unfold away the eye has it there too, for a press opens the figure in the Quotient; and where such a
+   * print is taken then, with the back open, the front is the one that lies open from there on (page-open-hand.js, keepMiddle)
+   */
+  const isDrawing = () => unfolds() && usesScrollLayout(page.print.kind) && !plain(), seesBack = () => (isShut() ? sideTold ?? (!isDrawing() && before() < 0) : behind && !isDrawing());
+  /** Is another side to open than the one that was taken last? (page-stage.js) That one is to be made then (page-print.js, makeOpening). */
+  const looksRound = () => seesBack() !== behind;
   /** The side that the eye sees is the one to open from now on. → was it the other one? */
-  function takeSide() { const was = behind; if (isShut()) behind = seesBack(); return behind !== was; }
-  /** The side that lies open, for an address to say where the eye has it otherwise by now, or as good as: a page that opens there goes by the eye. '' where that is enough, or the figure has the one cut */
-  const sideWord = () => { const open = isShut() ? null : opening(); return !open?.petals || (open.behind ? -1 : 1) * before() > EDGE_ON ? '' : open.behind ? 'back' : 'front'; };
+  function takeSide() { const was = behind; behind = seesBack(); return behind !== was; }
+  /** The side that lies open, for an address to say: the back from wherever it is seen, and the front where one looks at it from behind. '' for the front as one sees it, which is what a page opens that is told of no side (page-load.js); and where the figure has the one cut */
+  const sideWord = () => { const open = isShut() ? null : opening(); return !open?.petals ? '' : open.behind ? 'back' : before() < 0 ? 'front' : ''; };
   // ---- the Clocks and the Scrolls: a figure has no picture of them, but works them out at each of its pixels (skin-scrolls.js)
   // Closed, and as it opens, until the tile lies flat: its picture is as fine as the screen there, and the copies that come are read off it too.
   // scrolls: what the stage is told of them;   asked: the view's own word, which that was made of;   papered: Unfold's sheet of paper is to have a picture of them after all (worn)
@@ -831,7 +836,7 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
   function toldFor(part) {
     const model = page.view.m, { key } = model.st;
     return whileNamed(model, part, () => {
-      const { basis = part.basis } = (key === 'o' && periodCell(model, page.print.kind)) || {}, of = printedNow(model, cell), open = of && (opensOnStage(of.id) ? openShape(model, of, alike(model), poleOf(page.view.chartKind)) : of);
+      const { basis = part.basis } = (key === 'o' && periodCell(model, page.print.kind)) || {}, of = printedNow(model, cell), open = of && (opensOnStage(of.id) ? openShape(model, of, alike(model), poleOf(page.view.chartKind), null, behind) : of);
       return { ...part, basis, goes: open?.goes ?? part.goes };
     });
   }
@@ -1555,11 +1560,15 @@ export function createTorusPrint({ stage, stage2, disc, page, isDark, onCellChan
     ends() { const { zoom, off } = endOf(); return { zoom, off }; },
     /** How far the middle of the tile lies from that of the picture, in the hyperbolic plane: so far the whole pattern slides at the end. */
     toGo() { const open = shape?.kappa > 0 && opening(); return open ? Math.acosh(Math.max(1, open.goes[8])) : 0; },
-    /** The motion of a hyperbolic Pattern that would have the tile's middle in the middle of the picture, as upright as it is there from the front: from behind the picture is the mirror image of that one. null where nothing is known to open. */
-    toMiddle() {
-      const closed = shape ?? printedNow(page.view.m), openFrom = (side) => openShape(page.view.m, closed, alike(page.view.m), poleOf(page.view.chartKind), null, side), open = closed && opensOnStage(closed.id) ? openFrom(behind) : null;
-      const front = open?.behind ? openFrom(false) : null;
-      return open && mul(rot(front ? -front.turn : open.turn), inv(open.goes));
+    /**
+     * The motion of the Pattern that would have the middle of the open tile in that of the picture, as upright as it is there from the front: from behind the picture is the mirror image of that one. null where nothing is known to open.
+     * amid: false, from behind alone, where the tile that opens in front has its middle about there as the Pattern stands (within AMID, whichever of its copies, for they all look alike), and to that very place; else null
+     */
+    toMiddle(amid = true) {
+      // (the closed shape as it is told now: the one that stands there may have been told from another pair of pants, or while the copies were still alike)
+      const m = page.view.m, closed = printedNow(m, cell), openFrom = (side, same = alike(m)) => openShape(m, closed, same, poleOf(page.view.chartKind), null, side), open = closed && opensOnStage(closed.id) ? openFrom(behind) : null;
+      const front = open?.behind ? openFrom(false) : null, { inv, toOrigin, dist } = PLANES[open?.kappa ?? 1], at = amid ? ORIGIN : front && apply(openFrom(false, true).goes, ORIGIN);
+      return open && at && dist(at, ORIGIN) < AMID ? mul(mul(inv(toOrigin(at)), rot(front ? -front.turn : open.turn)), inv(open.goes)) : null;
     },
     /** Which side of the figure is to open: `facing`, does the eye see its back; `behind`, is it the back that opens, or has opened. sideIs(word): as an address says it, until the figure is shut */
     looksRound, takeSide, sideWord, get facing() { return seesBack(); }, get behind() { return behind; }, get alike() { return alike(page.view.m); }, sideIs(word) { sideTold = word ? word === 'back' : null; },

@@ -253,7 +253,7 @@ function panelWords({ m, sel, over, mainTab, defaultTabOf, decomposing, aboutTok
     const at = r3(unfPos);
     // (and beside a hand's word the place is told to its last digit, as the Lengths are. How far a hand may take the picture goes by what lies open there: in three places a picture that stood at that wall was brought in by 34 px)
     words.push('unf=' + (slid || (at === '1' && unfPos < 1) ? unfPos : at));
-    if (unfSide) words.push('side=' + unfSide);                            // (and which side of the figure was cut, where the eye has gone round to the other one since: torus-print.js, sideWord)
+    if (unfSide) words.push('side=' + unfSide);                            // (and which side of the figure lies open, where that is not its front as one sees it: torus-print.js, sideWord)
     if (slid) words.push('hand=' + slid);                                  // (and what a hand has done with the picture that lies open: open-hand.js)
   }
   return words;

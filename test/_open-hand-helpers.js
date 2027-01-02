@@ -149,7 +149,7 @@ export function openSheet(sig, { tile = 0, t = 0, kind = 'pebbles', mode = 'pain
   if (late) Object.defineProperty(navigator, 'vendor', { value: 'Apple Computer, Inc.', configurable: true });
   const stage2 = { getBoundingClientRect: smallRect, querySelectorAll: () => [strands || canvasOf(smallRect)], querySelector: () => null }, redraw = () => { awake = page.pane.dirty2 = true; };
   // (as page.js has the loop make it: the chart that it is told is the one that the Pattern is painted in)
-  const print = parts.loop.torusPrint = createTorusPrint({ stage, disc, page, isDark: () => !said.light, ownChart: ask.renderChart, marked: () => marked, scrollReach: () => said.reach ?? 0, stage2, onCellChange: () => { said.asked++; redraw(); }, onLines: redraw, ...(apart && { drawApart: () => {
+  const print = parts.loop.torusPrint = createTorusPrint({ stage, disc, page, isDark: () => !said.light, unfolds: () => !!up, ownChart: ask.renderChart, marked: () => marked, scrollReach: () => said.reach ?? 0, stage2, onCellChange: () => { said.asked++; redraw(); }, onLines: redraw, ...(apart && { drawApart: () => {
     // (where a place of the tile lies in the pattern: by where the picture that is worn has it, and the view that this was drawn from)
     const { cell, shape } = told, at = said.marks && mul(plane.inv(said.view), cell.own ? I3 : cell.seen ?? shape.near), spots = [...(said.marks?.map((x) => apply(at, x)) ?? SPOTS.map((p) => plane.lift(...p))), ...(said.places ?? [])];
     print.through(() => said.apart.push({ finer: disc.finer, folded: disc.folded, px: print.px(), spots: spots.map((p) => disc.toScreen(apply(m.st.view, p))) }), (draw) => draw()); return true;

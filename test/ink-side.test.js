@@ -45,6 +45,20 @@ test('a closed figure that shows next to nothing of its ink from where it opens 
   }
 });
 
+// (By the one aslant alone ooo showed less than half of its Swirl as the page opened, aslant in a crease, and oo 70 % of its own: found before it was live, Sat 2 Jan 2027)
+test('a figure that opens to an eye of its own is seen from where more of its ink is in sight, sought from there and from the usual eye', () => {
+  for (const sig of ['oo', 'ooo']) {
+    const figure = figureOf(sig), first = { ...EYE0, ...firstEye(figure.model) };
+    for (const [kind, ink] of Object.entries(inksOf(figure))) {
+      const seen = (eye) => 100 * inkSeen(figure.shape, ink, eye), both = eyeTo(figure.shape, ink, first, null, EYE0), each = [eyeTo(figure.shape, ink, first) ?? first, eyeTo(figure.shape, ink, EYE0) ?? EYE0].map(seen), why = `${sig} in the ${kind}: ${seen(both).toFixed(1)} %, of ${each.map((v) => v.toFixed(1))}`;
+      assert.ok(Math.abs(seen(both) - Math.max(...each)) < 1e-9 && seen(both) > (kind === 'draw' ? 15 : sig === 'oo' ? 12 : 7), why);
+    }
+    // (a drawing that its own eye sees better than the usual one, and one that neither sees: then it has its own)
+    const { shape } = figure, { set, toPiece } = inksOf(figure).draw, away = { set, toPiece, discs: [{ c: [0, 0, 1], r: 1e-4 }] };
+    assert.equal(eyeTo(shape, away, first, null, EYE0), null, `${sig}, and hardly any ink`);
+  }
+});
+
 // (oo opens to an eye of its own: printed-shapes.js, firstEye)
 const FIRST = { ...EYE0, ...firstEye(figureOf('oo').model) };
 /** The page's Surface with a figure on it (surface-drawn.test.js), and a print that has its ink where `ink()` says. eye(): where it stands; turn(): one turn of the loop -> how far the eye went in it, in degrees; hands: what the page's record says that a hand did */
@@ -71,7 +85,7 @@ function openSurface(t, { sig, kind }) {
   };
   const fire = (type, own) => { for (const f of heard.get(type) || []) f({ type, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, timeStamp: clock.now(), preventDefault() {}, stopPropagation() {}, ...own }); };
   const put = (k) => { page.print.kind = k; page.pane.dirty3 = true; }, isAt = (eye) => DEG * qangle(stage.q, viewOf(eye.az, eye.el)) < 0.01;
-  return { page, stage, figure, inks, hands, turn, turns: (n) => Array.from({ length: n }, () => turn()), fire, put, asked, shows, isAt, home: (k) => eyeTo(figure.shape, inks[k], sig === 'oo' ? FIRST : EYE0) };
+  return { page, stage, figure, inks, hands, turn, turns: (n) => Array.from({ length: n }, () => turn()), fire, put, asked, shows, isAt, home: (k) => eyeTo(figure.shape, inks[k], sig === 'oo' ? FIRST : EYE0, null, EYE0) };
 }
 
 test('it opens there with its first picture, and stands round to it, and back, by and by, as the print changes; a print of the same side asks for no step', (t) => {
@@ -120,7 +134,7 @@ test('a drawing that is another by the time the figure comes into sight again is
   F.turns(3); assert.ok(F.isAt(first));
   // (the first place of the tile, going out from its middle and round, whose drawing is seen from another side alone)
   const places = [0.4, 0.8, 1.2, 1.6].flatMap((r) => [0, 1, 2, 3, 4, 5].map((k) => { const a = (k * Math.PI) / 3; return [Math.sinh(r) * Math.cos(a), Math.sinh(r) * Math.sin(a), Math.cosh(r)]; }));
-  const drawn = (c) => ({ ...F.inks.draw, discs: [{ c, r: 0.6 }] }), c = places.find((q) => inkSeen(shape, drawn(q), first) < 0.01 && inkSeen(shape, drawn(q), eyeTo(shape, drawn(q), FIRST) ?? FIRST) > 0.04);
+  const drawn = (c) => ({ ...F.inks.draw, discs: [{ c, r: 0.6 }] }), c = places.find((q) => inkSeen(shape, drawn(q), first) < 0.01 && inkSeen(shape, drawn(q), eyeTo(shape, drawn(q), FIRST, null, EYE0) ?? FIRST) > 0.04);
   assert.ok(c, 'there is such a place'); F.inks.draw.discs = drawn(c).discs;
   assert.ok(stands(F.turns(20)), 'a stroke of the pencil turns nothing');
   F.shows.on = false; F.turns(2); F.shows.on = true; F.turn();

@@ -5,8 +5,9 @@
 // broken (QUEUE.md, item 64; Wed 30 Dec 2026). So where next to none of the ink is in sight of the eye that a figure opens to, that eye stands round there: as little farther round as it takes to look at the ink from NEAR of straight
 // on, and as high as before, so that the figure stands upright as ever. (page-draw3.js asks it as the figure comes into sight and in another print, and gl3.js, homeAt, goes.)
 //
-//   eyeTo(shape, ink, home, now)   the eye { az, el } that sees the ink of the closed figure `shape`: that of `now`, where the eye stands, if that does; null where the one at `home` does, or none would; else one in its place.   ink: { set, toPiece, discs: [{ c, r }],
-//                             inside }, as the views of these prints tell it (clocks-view.js and draw-view.js, ink): in the piece, about where it lies, and is there ink at a place of the pattern (without that: all over the discs)
+//   eyeTo(shape, ink, home, now, usual)   the eye { az, el } that sees the ink of the closed figure `shape`: that of `now`, where the eye stands, if that does; null where the one at `home` does, or none would; else one in its place.   ink: { set, toPiece, discs: [{ c, r }],
+//                             inside }, as the views of these prints tell it (clocks-view.js and draw-view.js, ink): in the piece, about where it lies, and is there ink at a place of the pattern (without that: all over the discs).   usual: for a figure that
+//                             opens to an eye of its own (printed-shapes.js, firstEye), the stage's: the ink is sought from both, and seen from where there is more of it in sight
 //   inkSeen(shape, ink, eye)  how much of what one sees of the figure is ink, 0 to 1
 
 import { axesOf, viewOf } from './turn.js';
@@ -83,13 +84,18 @@ function roundTo(to, { az, el }) {
   return { az: az + Math.sign(turn) * Math.max(0, Math.abs(turn) - NEAR), el };
 }
 
-export function eyeTo(shape, ink, home, now = null) {
+export function eyeTo(shape, ink, home, now = null, usual = home) {
   const looks = looksOf(shape, ink), seen = ({ az, el }) => seenBy(looks, axesOf(viewOf(az, el)));
   if (now && seen(now) >= SEEN) return now;
-  const has = seen(home);
-  if (has >= SEEN) return null;
-  // (which side of the sheet is out nobody asks: from the wrong one the figure itself hides its ink)
-  const way = wayOut(looks);
-  for (const to of way ? [way, way.map((v) => -v)] : []) { const eye = roundTo(to, home); if (seen(eye) > Math.max(SEEN, BETTER * has)) return eye; }
-  return null;
+  let way;
+  const from = (eye) => {
+    const has = seen(eye);
+    if (has >= SEEN) return { eye, has };
+    way ??= wayOut(looks) ?? [];
+    // (which side of the sheet is out nobody asks: from the wrong one the figure itself hides its ink)
+    for (const to of way.length ? [way, way.map((v) => -v)] : []) { const there = roundTo(to, eye), then = seen(there); if (then > Math.max(SEEN, BETTER * has)) return { eye: there, has: then }; }
+    return { eye, has: 0 };
+  };
+  const own = from(home), other = usual === home ? own : from(usual), { eye } = other.has > own.has ? other : own;
+  return eye === home ? null : eye;
 }

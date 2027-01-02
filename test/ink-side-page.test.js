@@ -31,8 +31,8 @@ async function walk(address, ...acts) {
 }
 // (22 opens to the usual eye, and oo to one of its own since Sat 2 Jan 2027: printed-shapes.js, firstEye)
 const HOME = -18.33, FIRST = 17.19, near = (a, b, by = 1.5) => Math.abs(((a - b + 540) % 360) - 180) < by, saysEye = ({ said }) => /&eye=/.test(said);
-/** Where the ink of oo and of 222222 is seen from, degrees round (eyeTo). */
-const OO = 120, DRAWN = 138, SIX = -149.7;
+/** Where the ink of oo and of 222222 is seen from, degrees round (eyeTo). That of oo from as high as the usual eye stands, for there is more of it in sight than from its own first one. */
+const OO = 120, DRAWN = -139.3, SIX = -149.7;
 
 test('the page opens on the side that the ink is on, goes round to it as such a print is put on, when the one before has gone from over it, and back; and the address says no eye that no hand has moved', async () => {
   const [opens, chain, swirls, his, stays] = await walk('k=oo&print=clocks&tab=surface', act("o.setPrint('chain')"), act("o.setPrint('clocks')"), act('o.stage.zoomBy(1.3)', 40), act("o.setPrint('chain')"));
@@ -40,7 +40,7 @@ test('the page opens on the side that the ink is on, goes round to it as such a 
   assert.ok(near(chain.at, FIRST) && !saysEye(chain), `${chain.at} ${chain.said}`);
   assert.ok(near(swirls.at, OO) && !saysEye(swirls), `${swirls.at} ${swirls.said}`);
   // (and once a hand has brought it nearer it is his: it stays so, and the address has all of it)
-  assert.ok(near(his.at, OO) && near(stays.at, OO) && /&eye=2\.09\d_0\.42_1\.3&?/.test(stays.said), stays.said);
+  assert.ok(near(his.at, OO) && near(stays.at, OO) && /&eye=2\.09\d_0\.2_1\.3&?/.test(stays.said), stays.said);
   const [, first] = await walk('k=oo&print=chain&tab=surface', act("o.setPrint('clocks')")), sets = first.eyes.findIndex(([az]) => !near(az, FIRST, 0.5));
   assert.ok(near(first.at, OO) && sets >= 8 && sets < 45, `the chainmail goes over the Swirls first, and the figure sets out after ${sets} pictures`);
   const [draws] = await walk('k=oo&print=draw&tab=surface'), [bare] = await walk('k=oo&print=chain&tab=surface');
