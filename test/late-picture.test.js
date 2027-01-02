@@ -95,17 +95,17 @@ test('so it goes where the handover is the count, as on his laptop', () => {
 });
 
 /**
- * WebKit's way of a picture (test/webkit-way.test.js has it from its source), as beats of the page (page-on-beats.js): a frame is asked for at a refresh, or as soon as the picture before has come, and its time is when it began. The `i`th picture's
+ * WebKit's way of a picture (test/webkit-way.test.js has it from its source), as beats of the page (page-on-beats.js): a frame is asked for at a refresh, or as soon as the picture before has come and the card is through with it, and its time is when it began. The `i`th picture's
  * draw takes `own` ms and the page's queue behind it `queue`, in a beat without a picture where there is one; something else has the page for `other` ms as that frame is due; the card takes `card` ms.
  */
 function inWebKit(hz, load) {
   const P = 1000 / hz, every = hz / 60, beats = [];
-  let was = 0, free = 0, came = 0, drawn = -Infinity, waits = 0;
+  let was = 0, free = 0, came = 0, drawn = -Infinity, waits = 0, through = 0, cardFree = 0;
   for (let k = 0, i = 0; i < 300;) {
     const draws = k - drawn >= every, { own = 2, queue = 0, other = 0, card = 5 } = draws ? load(i++) : {}, t = Math.max(k * P, came, free) + other + 0.1;
     beats.push({ ms: t - was, late: 3, lag: 0.1, ...(draws ? { own, script: 3 + own, queue, card } : { draw: false }) });
-    was = t; came = free = t + 3;
-    if (draws) { drawn = k; free += own; waits = queue; }
+    was = t; free = t + 3; came = Math.max(free, through); through = 0;
+    if (draws) { drawn = k; free += own; waits = queue; through = cardFree = Math.max(cardFree, free) + card; }
     if (every === 1 || !draws) { free += waits; waits = 0; }
     k = Math.max(k + 1, Math.floor(came / P));
   }
@@ -115,10 +115,11 @@ function inWebKit(hz, load) {
 test('and in WebKit, which begins a frame as soon as the page is through and gives it that time', async (t) => {
   const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0.0.0 Version/11.1.1 Safari/605.1.15', now = (it) => (i) => (i > 60 && i % 20 === 7 ? it : {});
   // (a loss of his iPad was the script's by main's rule where its draw was over the budget. By the first form of this one it was nobody's at 60 Hz, for the frame behind such a draw has the loss, and that one has 2 ms of its own)
-  for (const [what, load, want, least] of [
+  for (const [what, load, want, least, rates = [60, 120]] of [
     ['a draw of 30 ms now and then', now({ own: 30 }), 'cpuJs', 10], ['one of 45 ms, and the card is through with it late for that', now({ own: 45 }), 'cpuJs', 20], ['every draw takes 20 ms', () => ({ own: 20 }), 'cpuJs', 100],
-    ['the page\'s queue for 30 ms now and then', now({ queue: 30 }), 'cpuJs', 10], ['something else for 30 ms', now({ other: 30 }), 'unknown', 10], ['one picture in twenty takes the card 45 ms', now({ card: 45 }), 'gpuBackpressure', 10],
-  ]) for (const hz of [60, 120]) await t.test(`${what}, ${hz} Hz`, (tt) => {
+    ['the page\'s queue for 30 ms now and then', now({ queue: 30 }), 'cpuJs', 10], ['something else for 30 ms', now({ other: 30 }), 'unknown', 10], // (at 120 Hz it takes the page's closer looks at its fences, by timers that stand still here: test/webkit-way.test.js has those)
+    ['one picture in twenty takes the card 45 ms', now({ card: 45 }), 'gpuBackpressure', 10, [60]], ['each picture takes the card 20 ms', () => ({ card: 20 }), 'gpuBackpressure', 40, [60]],
+  ]) for (const hz of rates) await t.test(`${what}, ${hz} Hz`, (tt) => {
     const ep = pageOnBeats(tt, { userAgent: IPAD, vendor: 'Apple Computer, Inc.', hz, div: hz / 60 }).play(inWebKit(hz, load)).sent('idle'), { [want]: its, ...rest } = ep.skipBreakdown;
     assert.ok(ep.skips >= least, `${ep.skips} skips`);
     assert.ok(its >= 0.95 * ep.skips, `${its} of ${ep.skips}, and ${JSON.stringify(rest)}: ${ep.skipEvents[0].cause}`);

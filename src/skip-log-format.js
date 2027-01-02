@@ -829,7 +829,7 @@ export function formatUncounted(st, before = null) {
  * How the skips of `skipBreakdown` are laid to their causes. 2, since January 2027: by the late picture's own numbers, where the monitor has them (late-picture.js).
  * An episode that does not say goes by the first rule, which gave the script every loss with a slow frame near it: the two are not to be set side by side.
  *   the script's   from 8 ms of the page's own work for it on, before, in and after its draw; and where its frame came late, as WebKit's does behind a draw that is too long, from half of that time on
- *   the card's     where it was behind (isBehind) as the picture was begun, or took longer than a picture's time by its own word
+ *   the card's     where it was behind (isBehind) as the picture was begun, or took longer than a picture's time by its own word; and in WebKit where the frame had waited for it (`hasWaited`: vsync.js, waitedForCard)
  *   nobody knows   the rest, one that was handed over in time and shown late among them: not the screen's, for that is laid to the compositor of a Mac (load-context.js, screensOwn). And whatever came late in the last second before a phone put the
  *                  page away: Android slows a page down for half a second and more before it says so, and what takes 2 ms on his took 25 and 68 there
  */
@@ -921,7 +921,7 @@ export function formatSkipEventsBatch(newEvents, newSlowFrames, by, episodeStart
     const leaves = opts?.leftAt - ev.at <= LEAVING_MS;
     const bucket = isScreen ? 'displayExternal' : isCadence ? 'inputCadence' : leaves || (clockOnly && !own) ? 'unknown'
       : compiled === true ? 'shaderCompile' : fboAlloc === true ? 'fboAlloc' : isGpu ? 'gpuBackpressure'
-      : own ? (ev.ownMs >= OWN_MS || (clockOnly && hasHeld(ev)) ? 'cpuJs' : isBehind(ev) ? 'gpuBackpressure' : 'unknown')
+      : own ? (ev.ownMs >= OWN_MS || (clockOnly && hasHeld(ev)) ? 'cpuJs' : isBehind(ev) || ev.hasWaited ? 'gpuBackpressure' : 'unknown')
       : isWork || jsMs >= 8 || slowMatch ? 'cpuJs' : jsMs < 4 && isHeldOrLate && hasMeasuredGpu ? 'gpuBackpressure' : 'unknown';
     skipBreakdown[bucket] += weight;
 

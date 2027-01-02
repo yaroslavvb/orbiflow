@@ -14,17 +14,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSyncMonitor } from '../src/vsync.js';
+import { formatSkipEventsBatch } from '../src/skip-log-format.js';
 import { dice } from '../tools/lib/beats.mjs';
 
 const mostly = (usual, spread, part, lo, hi) => (rnd) => (rnd() < part ? lo + (hi - lo) * rnd() : usual + spread * rnd());
 
 /**
  * `seconds` of a print that goes on by itself on a clock of `hz`, sixty pictures a second. In each frame the page's part of the hand-over takes `hand` ms; the page draws the next picture right after it, `script` ms, and the card takes `card` ms for that, one
- * after another. `other`: how long something else has the thread as the k-th frame is due. -> what the screen lost, in pictures, and what the page says.
+ * after another. `other`: how long something else has the thread as the k-th frame is due. -> what the screen lost, in pictures, and what the page says, and to what it lays it.
  */
 function play({ hz, seconds = 20, hand = () => 3, script = () => 2, card = () => 5, other = () => 0, seed = 3 }) {
   const P = 1000 / hz, every = Math.round(hz / 60), rnd = dice(seed), m = createSyncMonitor({ targetHz: 60, late: true, maxClockHz: 120, slowScreens: false }), pics = [];
-  let arrived = 0, free = 0, cardFree = 0, going = null, through = 0, timers = [];
+  let arrived = 0, free = 0, cardFree = 0, going = null, through = 0, timers = [], last = 0, from = 0, to = 0;
+  const told = new Map(), hear = () => { for (const e of m.stats().events) told.set(e.id, e); };
   const done = (now) => { while (through < pics.length && pics[through].through <= now) through++; return through; }, soon = (at, what) => { if (!timers.some((x) => x[1] === what)) timers.push([at + 2.3, what]); };
   // (the page's looks at its fences: page-meter.js, lookAtCard and watchCard)
   const look = (now) => { if (!m.cardWaits()) return; m.cardThrough('print', done(now), now); if (m.cardWaits() > 1) soon(now, look); }, watch = (now) => { if (m.cardWatched('print', done(now), now)) soon(now, watch); };
@@ -34,6 +36,9 @@ function play({ hz, seconds = 20, hand = () => 3, script = () => 2, card = () =>
     looksUntil(t);
     look(t + 0.1);
     m.clock(t);
+    // (what of the draw before ran on past the time at which this frame was due: loop.js)
+    if (last && t - last - P >= 1.5) m.overlap(t, Math.max(0, Math.min(to, t) - Math.max(from, last + P)), 0);
+    last = t;
     if (pics.length) m.handed(t, h, 0.1);
     free = t + h;
     arrived = going ? Math.max(free, going.through) : free;
@@ -41,18 +46,20 @@ function play({ hz, seconds = 20, hand = () => 3, script = () => 2, card = () =>
     if (!pics.length || k - pics[pics.length - 1].k >= every) {
       const s = m.frame('pattern', t, hz, every), sent = free + script(rnd);
       cardFree = Math.max(cardFree, sent) + card(rnd, pics.length);
-      free = sent; going = { k, through: cardFree }; pics.push(going);
+      from = free; free = to = sent; going = { k, through: cardFree }; pics.push(going);
       m.cardGiven('print', pics.length, sent);
       if (t - m.lostAt() < 4000) soon(sent, watch);
-      m.ended(s, sent);
+      m.ended(s, sent, null, t, from, sent);
+      if (pics.length % 60 === 0) hear();
     }
     k = Math.max(k + 1, Math.floor((arrived - 1000) / P));
   }
   let lost = 0;
   const shown = pics.filter((p) => p.seen).slice(8);
   for (let i = 1; i < shown.length; i++) lost += Math.max(0, shown[i].seen - shown[i - 1].seen - every) / every;
-  const { lostPictures, hitches, fpsLine } = m.stats();
-  return { lost, says: lostPictures, hitches, fps: fpsLine, cardLate: m.runStats().cardLate };
+  hear();
+  const { lostPictures, hitches, fpsLine } = m.stats(), by = formatSkipEventsBatch([...told.values()], [], '', 0, 0, () => {}).skipBreakdown;
+  return { lost, says: lostPictures, hitches, fps: fpsLine, cardLate: m.runStats().cardLate, by };
 }
 const oneIn = (n, heavy, light = 4) => (rnd, i) => (i % n === 7 % n ? heavy : light);
 
@@ -61,7 +68,7 @@ test('a hand-over that comes before the next refresh has lost nothing: his iPad 
     const r = play({ hz: 60, hand });
     assert.deepEqual([r.lost, r.says, r.hitches, r.fps, r.cardLate], [0, 0, 0, 60, 0]);
   }
-  assert.deepEqual(Object.values(play({ hz: 120, hand: mostly(5, 2, 0) })), [0, 0, 0, 60, 0]);
+  assert.deepEqual(Object.values(play({ hz: 120, hand: mostly(5, 2, 0) })).slice(0, 5), [0, 0, 0, 60, 0]);
 });
 
 test('what the screen lost is what the page says, whatever held it up', () => {
@@ -77,6 +84,18 @@ test('what the screen lost is what the page says, whatever held it up', () => {
     const r = play({ hz, ...o, ...(o.card ? { card: o.card(hz) } : {}) });
     assert.ok(Math.abs(r.says - r.lost) <= most, `${hz} Hz, ${name}: the screen lost ${r.lost.toFixed(1)}, the page says ${r.says.toFixed(1)}`);
     if (!r.lost && most < 1) assert.deepEqual([r.hitches, r.cardLate], [0, 0], `${hz} Hz, ${name}: nothing was lost, and the picture is not made softer for it`);
+  }
+});
+
+test('and it is laid to what held it up: the page\'s own drawing, the card, or nobody that the page knows', () => {
+  // (until Fri 1 Jan 2027 a frame that had waited for the card was nobody's, which is how most of what a slow card costs comes here; and what the card was late with for a drawing of 45 ms was the card's)
+  for (const [name, o, want] of [
+    ['the page draws for 30 ms now and then', { script: mostly(2, 0, 0.04, 30, 30) }, 'cpuJs'], ['for 45', { script: mostly(2, 0, 0.04, 45, 45) }, 'cpuJs'], ['for 20 each time', { script: () => 20 }, 'cpuJs'],
+    ['something else has the thread for 20 to 30 ms in one frame of 20', { other: mostly(0, 0, 0.05, 20, 30) }, 'unknown'],
+    ['one picture in 20 is slow on the card', { card: (hz) => oneIn(20, hz === 60 ? 40 : 22) }, 'gpuBackpressure'], ['one in three is', { card: (hz) => oneIn(3, hz === 60 ? 40 : 22) }, 'gpuBackpressure'], ['each takes it 20 ms', { card: () => () => 20 }, 'gpuBackpressure'],
+  ]) for (const hz of [60, 120]) {
+    const { by } = play({ hz, ...o, ...(o.card ? { card: o.card(hz) } : {}) }), all = Object.values(by).reduce((sum, n) => sum + n, 0);
+    assert.ok(all > 30 && by[want] >= 0.95 * all, `${hz} Hz, ${name}: ${JSON.stringify(by)}`);
   }
 });
 

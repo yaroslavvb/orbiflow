@@ -90,12 +90,12 @@ function lastTimes(size) {
 /** Tell a listener, where there is one. What it throws is its own. */
 const tell = (fn, info) => { if (typeof fn === 'function') { try { fn(info); } catch { /* ignore */ } } };
 
-/** An entry of the monitor's log: what the witnesses said of the draws about `s`, and the words that tell it. (`own`: the skips of it that are the screen's own; `under`: what the Mac's compositor had of a core as they came. `over` and the five after it: what its late pictures say of themselves, late-picture.js.) */
+/** An entry of the monitor's log: what the witnesses said of the draws about `s`, and the words that tell it. (`own`: the skips of it that are the screen's own; `under`: what the Mac's compositor had of a core as they came. `over` and the five after it: what its late pictures say of themselves, late-picture.js; `isCards` and `hasWaited`, in WebKit: whether its fences say that it was the card's, and whether a frame had waited for it.) */
 const newEntry = (s, at) => ({
   id: 0, at, anchor: s, first: s, last: s, kinds: [], refreshes: 0, cause: '', note: '', whys: [],
   handedMs: 0, shownMs: 0, clockMs: 0, beatMs: 0, workMs: 0, budgetMs: 0, gpuMs: 0, gpuQueueMs: 0, handMs: -1,
   shown: false, open: false, n: 0, lost: 0, own: 0, under: null, nth: 0, clockTiming: null,
-  over: null, ownMs: -1, usualQueueMs: 0, compiled: false, fboAlloc: false, isCards: null, isAsked: false,
+  over: null, ownMs: -1, usualQueueMs: 0, compiled: false, fboAlloc: false, isCards: null, hasWaited: false, isAsked: false,
   _fromClock: false, _isRun: false, _isSmall: false, _inTime: 0, _clockCounted: 0, _gpuShown: 0,
   _primaryCause: null, _countedN: 0, _countedRefreshes: 0,
 });
@@ -132,6 +132,7 @@ function absorbInfo(e, info) {
   }
   if (info.gpuMs > e.gpuMs) e.gpuMs = info.gpuMs;
   if (typeof info.isCards === 'boolean') e.isCards = e.isCards === true || info.isCards;
+  if (info.hasWaited) e.hasWaited = true;
   if (info.gpuQueueMs > e.gpuQueueMs) e.gpuQueueMs = info.gpuQueueMs;
   if (info.handMs >= 0 && e.handMs < 0) e.handMs = info.handMs;
   if (info.why && !e.whys.includes(info.why)) e.whys.push(info.why);
@@ -190,6 +191,7 @@ const told = (e) => {
   if (e.gpuQueueMs > 0) { o.gpuQueueMs = e.gpuQueueMs; o.usualQueueMs = e.usualQueueMs; }
   if (e.ownMs >= 0) o.ownMs = e.ownMs;
   if (e.isCards === false) o.isCards = false;
+  if (e.hasWaited) o.hasWaited = true;
   if (e.compiled) o.compiled = true;
   if (e.fboAlloc) o.fboAlloc = true;
   return o;
@@ -531,6 +533,7 @@ export function createSyncMonitor({ ring = 512, log = 256, trust: trust0 = false
   function lose(kind, s, ms, info = null, timed = true, force = false) {
     if (!(ms > 0) || !has(s) || !linked[s % ring] || pos[s % ring] <= GRACE_FRAMES) return false;
     if (!force && byPage(kind) && trusted()) { if (timed) wait[s % ring] += ms; return false; }      // (the browser's own times are the count)
+    if (byBeginning && kind === 'late' && info?.fromClock) info.hasWaited = waitedForCard(s);
     noteLateCard(kind, s, info);
     return book(kind, s, ms, info, timed);
   }
