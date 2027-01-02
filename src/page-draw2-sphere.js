@@ -22,7 +22,7 @@ import { density } from './browser.js';
 const NOOP_GPU = () => {};
 
 export function createPageDraw2Sphere(deps, {
-  fstate, answers, finishRestTimer, recordConesTiming, onGeneratorDraw, omitGenOf, omitKeyOf, chosenFeatures, firstRestOf, warmSoon, warmForHand, warmPlay,
+  fstate, answers, finishRestTimer, recordConesTiming, onGeneratorDraw, omitGenOf, omitKeyOf, chosenFeatures, firstRestOf, warmSoon, warmPlay,
 }, { wv, coat }) {
   const { page, disc, spans, finishChainGl, woven, styleOf, marksOn, isDark } = deps;
   const { spanDiscDraw, spanScene, spanWeave } = spans;
@@ -161,9 +161,9 @@ export function createPageDraw2Sphere(deps, {
     const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${[...drawOpts.sel.cones].join()}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;
     if (!firstRestOf(warmKey)) return;
     const make = () => {
-      try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmForHand(warmKey, make); } catch { /* ignore */ }
+      try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmSoon(warmKey, make); } catch { /* ignore */ }
     };
-    warmForHand(warmKey, make);
+    warmSoon(warmKey, make);
   }
   /** Of a weave that is to be had with one colour to a strand and with the Pattern's own, the set of faces that is not worn now is painted while the page rests, and not in the middle of the fold. */
   function warmOther({ encKey }, drawOpts) {

@@ -303,8 +303,6 @@ const ensureCommas = () => { hear('ensureCommas'); };
 const clearProbe = () => { hear('clearProbe'); };
 const setProbe = (v) => { assert.equal(v, null); clearProbe(); };     // (the page's record: the probe is only ever let go here)
 const shown2 = () => { hear('shown2'); return X.shown2; };
-let isInSight = true;                                    // (the Pattern, and not only painted for the Surface that wears it: "what is made ahead", below)
-const isPaneSeen = () => isInSight;
 const hint = (id, moved) => { hear('hint'); eff('hint', id + ' ' + moved); seen('a probe answered'); };
 const movedInSight = (before, cones) => `${before} ${cones.length}`;
 const isDark = () => { hear('isDark'); return X.dark; };
@@ -386,7 +384,6 @@ const disc = {
   get canReprojectGL() { return X.hasReproject ? DISC_CAN.canReprojectGL : undefined; },
   get warmSphereMarks() { return X.canWarmMarks ? DISC_CAN.warmSphereMarks : undefined; },
   get prepareGLTargets() { return X.canPrepare ? DISC_CAN.prepareGLTargets : undefined; },
-  prepareGL: () => { hear('disc.prepareGL'); },
   get warmDomainGL() { return DISC_CAN.warmDomainGL; },
   get lodInfo() { return X.lodInfo === 1 ? undefined : DISC_CAN.lodInfo; },
 };
@@ -1382,9 +1379,9 @@ function warmMarks({ encKey, print, sphereChart, patZoom }, omitGen, drawOpts) {
   const warmKey = `${encKey}|${print.kind}|${sphereChart}|${isDark() ? 1 : 0}|${marksOn() ? 1 : 0}${omitKeyOf(omitGen)}|${[...drawOpts.sel.cones].join()}|${Math.round(box.width)}|${Math.round(box.height)}|${dpr}|${patZoom.toFixed(3)}${stands}`;
   if (!firstRestOf(warmKey)) return;
   const make = () => {
-    try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmForHand(warmKey, make); } catch { /* ignore */ }
+    try { if (disc.warmSphereMarks && disc.warmSphereMarks(drawOpts) === 'more') warmSoon(warmKey, make); } catch { /* ignore */ }
   };
-  warmForHand(warmKey, make);
+  warmSoon(warmKey, make);
 }
 
 function drawPlane(f) {
@@ -1708,7 +1705,7 @@ function warmPlane({ phase, anchorKey, view }, painter, scenePlan, drawOpts) {
   if (!warmPlan.warm || !firstRestOf(anchorKey)) return;
   const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true } : null;
   note('warm', !!warmOpts, warmPlan.marksAhead); // ~
-  warmForHand(anchorKey, () => {
+  warmSoon(anchorKey, () => {
     try { if (warmOpts && disc.warmDomainGL) disc.warmDomainGL(warmOpts); } catch { /* ignore */ }
     try { if (warmPlan.marksAhead) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }
   });
@@ -1741,17 +1738,9 @@ function warmSoon(warmKey, more, wait = 16) {
   setTimeout(() => {
     if (!ask(planWarmDue(), { model: answers.model, sameKey: () => draw2.warmedKey === warmKey, moving, glide: answers.glide, play }).due) return;
     if (isCardTaken()) { warmSoon(warmKey, more, 50); return; }
+    try { if (disc.prepareGLTargets) disc.prepareGLTargets(); } catch { /* ignore */ }
     more();
   }, wait);
-}
-
-function warmForHand(warmKey, more) {
-  warmSoon(warmKey, () => {
-    const isForHand = isPaneSeen();
-    if (!isForHand) draw2.warmedKey = '';
-    try { if (isForHand) disc.prepareGLTargets?.(); else disc.prepareGL?.(); } catch { /* ignore */ }
-    if (isForHand) more();
-  });
 }
 
 function warmPlay(rest, m) {
@@ -2059,7 +2048,7 @@ const ONE_OF_EACH = [P('chain'), P('commas'), P('scrolls'), P('drops'), P('weave
 // planned() (draw2 in its file), the steps of draw2 that it calls and plannedStage() (drawOverFluid in the loop), by
 // their names, and the file that each is in.
 const COPIES = {
-  'page-draw2.js': ['planned', 'frameOf', 'drawBad', 'omitGenOf', 'omitKeyOf', 'chosenFeatures', 'firstRestOf', 'warmSoon', 'warmForHand', 'warmPlay'],
+  'page-draw2.js': ['planned', 'frameOf', 'drawBad', 'omitGenOf', 'omitKeyOf', 'chosenFeatures', 'firstRestOf', 'warmSoon', 'warmPlay'],
   'page-loop.js': ['tellDisc', 'plannedStage'],
   'page-collars.js': ['collarsOf'],
   'page-draw2-sphere.js': ['drawSphere', 'sceneInView', 'commasOnSphere', 'weaveOnSphere', 'noteWeave', 'warmMarks'],
@@ -2561,7 +2550,7 @@ test('the real draw2, on surfaces the page opens, does and asks what draw2 did b
     getModel, getFeats, getFeatAt, getPrint, getSel, getActive, getPv, getProbe, setProbe, getMoves, getMovedAt, getChartKind, getSphereChart, getUhpAngle, getRiemannView,
     getPatZoom, getSlideUntil, getPendingSlide, getGlide, getSharpAnchor, setSharpAnchor, getCollar, setCollar, getCollarFor, setCollarFor, getCollarFast, setCollarFast,
     getSc, setSc, setScStale, getTagsSeeded, setTagsSeeded, setDirty2, getCutInkCached, ensureGeoFresh, ensureCommas, figureTheta, activeChart, activeEuclidChart, isFrieze, isRosette, isDark,
-    shown2, isPaneSeen, isDecomposing, fluidy, strandy, woven, figured, styleOf, marksOn, carvedSide, hint, movedInSight, getTimes, isFeat, schedulePlayWarm: deps.schedulePlayWarm,
+    shown2, isDecomposing, fluidy, strandy, woven, figured, styleOf, marksOn, carvedSide, hint, movedInSight, getTimes, isFeat, schedulePlayWarm: deps.schedulePlayWarm,
   }));
   const own = {
     fstate: pageLoop.fstate, lodGov: pageLoop.lodGov, draw2: pageLoop.draw2In,
@@ -2607,22 +2596,6 @@ test('the real draw2, on surfaces the page opens, does and asks what draw2 did b
   for (const what of must) assert.ok(COVER[what] > 0, `the real draw2 never reached "${what}"`);
   assert.ok(!COVER.later, 'no list of tiles was made again behind the test\'s back');
   t.diagnostic(`the real draw2: ${count} frames on ${models.length} surfaces (${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(', ')}); reached: ${must.map((w) => `${w} ${COVER[w]}`).join(', ')}`);
-});
-
-// (behind the Surface the pane's canvas had its size 16 ms after the first picture that this wore, a question to a card that was at the dearest pictures there are: his ask of Wed 23 Dec 2026, "Look at the fn-telemetry to see problems with rendering speed, drops in frames, hitches")
-test('what is made ahead for a hand on the Pattern waits until that is in sight, and comes with the first picture at rest that is', () => {
-  const ahead = (view, inSight) => {
-    X = Object.assign(WORK, BASE(), view); model();
-    isInSight = inSight;
-    const asked = [];
-    try { run(planned, [], asked); } finally { isInSight = true; }
-    return [asked.slice(0, QN).filter((q) => /^disc\.(prepareGL|warm)/.test(q)), draw2.warmedKey === ''];
-  };
-  for (const [view, ways] of [[{}, []], [{ ...OPEN, ...SHARP, marks: true }, ['disc.warmDomainGL']], [{ kind: 'E', chart: 'plane' }, []], [{ kind: 'S', chart: 'globe', st: ST[2] ?? ST[0], marks: true }, ['disc.warmSphereMarks']]]) {
-    const name = `${view.kind ?? 'H'}${view.folding ? ', by the painter that folds' : ''}`;
-    assert.deepEqual(ahead(view, false), [['disc.prepareGL'], true], `${name} behind the Surface: the painter alone, which the figure may have a use for, and the rest is not taken for made`);
-    assert.deepEqual(ahead(view, true), [['disc.prepareGLTargets', ...ways], false], name);
-  }
 });
 
 test('how much was compared, and every named condition was seen both ways', (t) => {

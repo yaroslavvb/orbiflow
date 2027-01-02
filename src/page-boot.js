@@ -14,7 +14,6 @@ import { isBackAtHand } from './programs-ahead.js';
 import { nearKey } from './float-place.js';
 import { restingBox } from './open-space.js';
 import { theLine } from './card-line.js';
-import { sizedAhead } from './plan-surface.js';
 
 export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, activeAllPtrs } }) {
   const { fluid, disc, stage } = parts;
@@ -89,8 +88,11 @@ export function createPageBoot({ page, parts, dom: { $, search, rootEl, framed, 
     stage.whenAnew(() => soon(650));                                            // (its context was taken away, and holds nothing now: until Mon 28 Dec 2026 nothing was made ahead in it any more)
     /** The figure is about to stand where the Pattern stands now, and has the size of that pane by then (gl3.js, sizeAhead). */
     const sizeAhead = () => { if (isNear()) stage.sizeAhead(restingBox($('c2'))); };
-    /** What a press of the tab would ask the card is had before it, as the next picture begins. */
-    const askAhead = (isDown) => { if (!isNear()) return; parts.loop.torusPrint.near(); if (sizedAhead(stage.card(), isDown)) theLine.early(sizeAhead); };
+    /**
+     * What a press of the tab would ask the card is had before it, as the next picture begins. The size as something comes down on the key, for the press follows in a moment: under a mouse that rests there it would be a stand in the middle of what he looks at, for a press that may not come, and all that the
+     * stage draws ahead there (firstDraw) would go through a canvas as large as the window.
+     */
+    const askAhead = (isDown) => { if (!isNear()) return; parts.loop.torusPrint.near(); if (isDown) theLine.early(sizeAhead); };
     // (the scissors bring it too, where there is room for both pictures)
     const hand = { comes(isDown) { isAtKey = true; if (!isNear()) return; soon(0); if (isDown) stage.near(isTorus()); }, leaves() { isAtKey = false; } };
     nearKey($('tab-surface'), { ...hand, comes(isDown) { hand.comes(isDown); askAhead(isDown); } });

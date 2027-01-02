@@ -28,8 +28,6 @@ import { begunLate } from './rhythm.js';
 const SIZE = 32, FIRST = 256, FINE = 4, BYTES = SIZE * SIZE * 4;      // (a picture is drawn FIRST px large, and by halves from there)
 const BEATS = 3, PATIENCE_MS = 45;      // a picture left with the card is read in the third frame after, and no sooner than this: by then it is long done (read in the next frame it still cost a ms or two)
 const MOST = 4;                         // strips on their way
-/** What a look asks of the card waits until that is free, and no longer than so many ms: no picture is another for it, and without looks the meter sees nothing. */
-const ASK_MS = 1000;
 /** The looks of one strip. */
 export const STRIP = 8;
 
@@ -293,9 +291,8 @@ export function createCardLook(gl) {
   }
   const isFitting = ({ a, b }) => !!tex && tw === a && th === b;
   /**
-   * The texture for the picture as large as it is now, behind what others have left wrong on this context: what is wrong from there on is wrong with a look. Both are for a quiet moment (card-line.js, whenFree): a question in the middle of a picture stands
-   * for all that the card was given before it, and a texture that is left for the look after this one is made in a hand's stroke. (As the next picture began it stood for the rest of the last one, where the card was late: the second picture of the Surface after a press of
-   * its tab, 7 to 12 ms on his laptop, until Thu 31 Dec 2026)
+   * The texture for the picture as large as it is now, behind what others have left wrong on this context: what is wrong from there on is wrong with a look. Both are for a quiet moment (card-line.js, early): a question in the middle of a picture stands
+   * for all that the card was given before it, and a texture that is left for the look after this one is made in a hand's stroke.
    */
   function ready() {
     if (off || gl.isContextLost()) return;
@@ -315,8 +312,8 @@ export function createCardLook(gl) {
       if (!(Math.min(cw, ch) >= SIZE)) return false;
       const its = textureFor(cw, ch);
       if (cardIsBusy()) return true;                         // (at a program's first draw: this look is let go)
-      if (!isFitting(its)) theLine.whenFree(ready, ASK_MS);
-      if (!isFitting(its)) return true;                      // (it is ready some pictures on, and this look is let go)
+      if (!isFitting(its)) theLine.early(ready);
+      if (!isFitting(its)) return true;                      // (it is ready as the next picture begins, and this look is let go)
       if (!open && waiting.length >= MOST) return true;      // (the card is far behind: so is this one)
       keeping(() => {
         W = cw; H = ch;
@@ -340,7 +337,7 @@ export function createCardLook(gl) {
         open.looks.push({ done, ground });
       });
       // (once for each size. A card that refused a step would show the meter a black picture)
-      if (!isTried) { isTried = true; theLine.whenFree(refuses, ASK_MS); if (off) return false; }
+      if (!isTried) { isTried = true; theLine.early(refuses); if (off) return false; }
       for (let i = spare.length - 1; i >= 0; i--) if (spare[i].w !== w || spare[i].h !== h) gl.deleteBuffer(spare.splice(i, 1)[0].buffer);
       if (last || open.looks.length === STRIP) close();
       return true;

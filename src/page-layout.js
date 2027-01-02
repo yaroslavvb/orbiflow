@@ -102,7 +102,8 @@ export function createPageLayout({ page, ask: { paintingTorus }, parts, dom }) {
     const prevTab = page.layout.mainTab;
     const big = tab === 'pattern' ? stage2 : stage3El, small = tab === 'pattern' ? stage3El : stage2;
     const changed = tab !== page.layout.mainTab || big.parentElement !== slotMain;
-    if (changed && theLine.hasBegun()) theLine.hush(isComing);                              // (what the page has to ask its card comes after the first pictures of the other one: they are the dearest there are)
+    // (what the page has to ask its card comes after the first pictures of the other one: they are the dearest there are. `quiet`: no press, the page is opened so)
+    if (changed && !quiet) theLine.hush(isComing);
     page.layout.mainTab = tab;
     if (tab === 'pattern') print.unpainted = false;
     // (a throw ends here: the Pattern's stage is laid for the figure from now on, and there it went on out of sight, by hundreds of units in a second)

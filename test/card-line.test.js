@@ -138,18 +138,22 @@ test('from a press to the third picture after it nothing is asked that can wait,
 });
 
 test('while what the press brings waits for its programs all is asked as ever, and its own first three pictures are left alone; a press after which no picture comes keeps nobody waiting', () => {
-  const { line, go, picture } = withFences(), asked = [];
-  let isComing = true, n = 0;
+  let isComing = true, n = 0, isAtRest = false;
+  const { line, go, picture } = withFences({ rested: () => (isAtRest ? 40 : 0) }), asked = [];
   line.everyTime(() => asked.push(n));
   const next = () => { go(17); n++; picture(3); };
   next(); line.hush(() => isComing);
   for (let i = 0; i < 5; i++) next();
+  assert.deepEqual([line.isHushed(), line.isAtPress()], [false, true], 'what is made ready for a later hand waits all the same');
   isComing = false;
   for (let i = 0; i < 5; i++) next();
   assert.deepEqual(asked, [1, 2, 3, 4, 5, 6, 10, 11]);
   const late = [];
   picture(3); line.hush(); line.early(() => late.push('early')); line.whenFree(() => late.push('free'));
-  go(41); assert.deepEqual(late, ['early', 'free']);
+  go(41); assert.deepEqual([late, line.isHushed()], [[], true], 'the page waits for its next picture, and the card keeps it from that');
+  isAtRest = true; go(41); assert.deepEqual([late, line.isHushed()], [['early', 'free'], false]); isAtRest = false;
+  // (and where nobody knows of a rest it is over half a second after the press)
+  picture(3); line.hush(); go(480); assert.equal(line.isHushed(), true); go(21); assert.equal(line.isHushed(), false);
   // (nor is anybody quiet for one that has been waited for so long that another print may have been chosen since)
   isComing = true; line.hush(() => isComing); for (let i = 0; i < 16; i++) next();
   isComing = false; asked.length = n = 0; for (let i = 0; i < 3; i++) next(); assert.deepEqual(asked, [1, 2, 3]);

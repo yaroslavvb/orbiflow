@@ -288,9 +288,9 @@ export function createDrawView(deps) {
   // (the chip's part made ready while the picture stands, as the Clocks' is, clocks-view.js, warmAtRest: its
   // programs, and the tiles' pictures in the shutter's context, are made 300 ms after the drawing last changed and
   // not in the first frame of a motion, which would be late for it)
-  // (`wantKey`: what the picture at rest asks for now; `warmed`: what was last made ready. For a hand on the Pattern alone, and so only while that is in sight, as there: isForHand)
+  // (`wantKey`: what the picture at rest asks for now; `warmed`: what was last made ready)
   let warmTimer = 0, warmKey = '', warmed = '', wantKey = '', restKind = '', unmade = false;
-  const cancelWarm = () => { if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; warmKey = ''; } }, isForHand = () => deps.isPaneSeen?.() !== false;
+  const cancelWarm = () => { if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; warmKey = ''; } };
   /** The frame as it stands, onto a picture nobody sees. */
   function rehearse(gl, dst, w, h) {
     // (the record of the frame on the screen is taken before a frame is prepared, which begins a new record: this
@@ -304,7 +304,7 @@ export function createDrawView(deps) {
     } finally { unmade = !!state.lastMesh?.making; state.last = last; state.lastMesh = lastMesh; state.lastTiles = lastTiles; }
   }
   function warmAtRest() {
-    if (!on || !state.meshWant || !restKind || state.live || baked > 0 || typeof document === 'undefined' || !isForHand()) return;
+    if (!on || !state.meshWant || !restKind || state.live || baked > 0 || typeof document === 'undefined') return;
     const disc = deps.getDisc(), sphere = restKind === 'S', chain = !sphere && disc && disc.getChainGL ? disc.getChainGL() : null;
     const source = sphere ? canvas : disc && disc.canvas;
     if (!source || (!sphere && !(chain && chain.isReady()))) return;
@@ -318,7 +318,7 @@ export function createDrawView(deps) {
     warmTimer = setTimeout(() => {
       warmTimer = 0; warmKey = '';
       const moving = disc.moving && disc.moving(), holding = disc.holding && disc.holding();
-      if (!on || baked > 0 || state.live || moving || holding || (restKind === 'S') !== sphere || !isForHand()) return;
+      if (!on || baked > 0 || state.live || moving || holding || (restKind === 'S') !== sphere) return;
       try {
         if (sphere) shutter.rehearse(source.width, source.height, rehearse, planDrawSphereShutter(disc.sphereChart).globe);
         else { chain.prepareMeshTarget(source.width, source.height, null); chain.prepareMeshTarget(source.width, source.height, rehearse); }

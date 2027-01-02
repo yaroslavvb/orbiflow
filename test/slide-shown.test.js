@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createMockGl, mountCanvas } from './_gl-mock.js';
 import { pageOf } from './_tc-page.js';
 import { createFluidLoop } from '../src/fluid-loop.js';
+import { theLine } from '../src/card-line.js';
 import { cutsOf, doCut, makeModel, parseSignature, piecesOf, refresh, setLen, setTw, shift } from '../src/model.js';
 import { chartGeom } from '../src/chart.js';
 import { ORIGIN, apply, dist, tx } from '../src/hyp.js';
@@ -327,6 +328,18 @@ test('a pencil and a snapshot have the piece of now', () => {
       assert.equal(S.loop.getDomainKey(), domainShapeKey(S.m), what);
     } finally { S.restore(); }
   }
+});
+
+// (a picture of another quality waits for a card that is behind, on a sheet laid over the canvas that is there: fluid-gl-canvas.js. A snapshot of a lower level came scaled so)
+test('a snapshot is as fine as the highest level has it, however far its card is behind', () => {
+  const S = jetsOn('oo', { level: 1, geom: () => chartGeom('disc', 1600, 900) }), canvas = document.createElement('canvas');
+  try {
+    for (let i = 0; i < 3; i++) S.picture();
+    const low = canvas.width; globalThis.WebGL2RenderingContext = class { drawArrays() {} };
+    const pane = new WebGL2RenderingContext(); theLine.hears(pane); theLine.pictureBegins(); pane.drawArrays(4, 0, 3); theLine.pictureEnds();
+    S.loop.setNeedsRender(true); S.loop.stepForShot({ width: 1600, height: 900 }, 1);
+    assert.deepEqual([low < 1600, canvas.width], [true, 1600], `${low} px wide at that level`);
+  } finally { theLine.cameTo(theLine.end()); delete globalThis.WebGL2RenderingContext; S.restore(); }
 });
 
 test('what cannot be shown so keeps the old way: the lowest level of quality, the ink over Swirls, the Ripples, the Waves; and a machine that has no room for it', () => {

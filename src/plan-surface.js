@@ -15,7 +15,6 @@
 //   givesInk(dev, webkit)                has the card such an ink to give at all?
 //   inkAfterWorn(want, has, shown, tier)   how many it has once no figure wears it any more
 //   coatGround(print, dark)              the color that such a print begins on, and that a figure wears until its first picture
-//   sizedAhead(gpuClass, isDown)         has the Surface's canvas its size as soon as a hand is at the key that brings it? isDown: a finger or a button has come down there
 //   edgesSwift(gpuClass, step, was)      do the edges of the tiles go so fast at the end of Unfold, CSS px a picture, that they are
 //                                        drawn a pixel to a CSS pixel for their shutter, and not as fine as the canvas? was: they
 //                                        were in the picture before (edge-shutter.js)
@@ -89,12 +88,6 @@ const SWIFT = Object.freeze({
   any: Object.freeze([8, 6]),
 });
 export const edgesSwift = (gpuClass, step, was = false) => step >= (SWIFT[gpuClass] || SWIFT.any)[was ? 1 : 0];
-
-/**
- * The size of a canvas is a question to the card, which the press would stand for (card-line.js). Where something has come down on the key the press follows in the next moment, and the canvas has its size then on any device. A mouse that only rests on it may go again, and what the canvas
- * takes stays: 28 MB for each of its buffers in his laptop's window. So that is for a desk.
- */
-export const sizedAhead = (gpuClass, isDown) => isDown || gpuClass.startsWith('desktop');
 
 /** The Jets' dark ground is black (page.css, .stage-disc), and their first pictures are nothing else: a figure in it shows no step as they come. The Waves have the same, there and in their own shader (fields-gl.js). */
 export const coatGround = (print, dark) => (!dark ? '#ffffff' : print === 'jets' || print === 'fields' ? '#000000' : '#141418');

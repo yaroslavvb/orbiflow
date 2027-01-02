@@ -5,7 +5,6 @@ import { asBall } from './chart-kinds.js';
 import { flag } from './flags.js';
 import * as fluidPlan from './plan-fluid.js';
 import { turnsOf, forgetTurns, nameOfTexts } from './first-draw.js';
-import { theLine } from './card-line.js';
 import { metBefore, theLinks } from './card-programs.js';
 import { QUAD_VS, stageProgramSpec, stageProgramSpecs, finalizeStagedProgram, cleanupStagedPrograms, compileProgramBatch, deletePrograms, isLinked, withFacts } from './gl-utils.js';
 import { atOneScale } from './fluid-shaders-common.js';
@@ -383,10 +382,10 @@ export function installPrograms(ctx) {
   /**
    * The same for one that a picture can wait for: null until the card has linked it and has drawn with it once in each of its ways
    * (first-draw.js), so that no frame waits for either; and null where the card will not have it. One is begun in a frame. (A card
-   * that does not say when a program is linked makes one in a frame, and no more. Without asyncCompile it is made at once.) `ahead`: as mayBegin has it. And nothing of it in the first pictures of a press (card-line.js, hush).
+   * that does not say when a program is linked makes one in a frame, and no more. Without asyncCompile it is made at once.) `ahead`: as mayBegin has it.
    */
   function waitedProgram(key, ahead = 0) {
-    if (programs[key] || refused.has(key) || gone() || theLine.isHushed()) return programs[key] || null;
+    if (programs[key] || refused.has(key) || gone()) return programs[key] || null;
     const turns = ctx.asyncCompile ? turnsOf(ctx.gl) : null;
     if (turns?.busy()) return null;
     let it = lazyPending.find((x) => x.key === key);

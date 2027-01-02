@@ -42,15 +42,18 @@ test('from the press of the Surface\'s tab to the third picture after it the car
     ['laptop', '#k=3333&print=jets', SIZE('fluid-gl')], ['laptop', '#k=2222&print=jets', SIZE('fluid-gl')], ['laptop', '#k=432&print=jets', SIZE('fluid-gl')], ['laptop', '#k=*442&print=fields', SIZE('fields-gl')],
     ['laptop', '#k=23∞&print=weave', SIZE('chain-gl')], ['laptop', '#k=432&print=clocks', []], ['laptop', '#k=23∞&print=quotient', []],
     ['pixel-10', '#k=2222&print=jets', SIZE('fluid-gl')], ['pixel-10', '#k=432&print=clocks', []],
+    // (in WebKit the figure has the picture of a flow as bytes, and the way was gone for the first time with the second and the third that it wore: canvas-bytes.js, ahead)
+    ['ipad-chrome', '#k=3333&print=jets', SIZE('fluid-gl')],
   ];
-  const got = await Promise.all(LIST.map(([device, address]) => asks(address, '--device', device)));
+  // (a press that comes straight to the key. Under a mouse that rests there before, the stage makes its first draws, up to a quarter of a second each on a card that is new to them, and where the card is at one as the button comes down the press asks for the size of the Surface's canvas as it always did)
+  const got = await Promise.all(LIST.map(([device, address]) => asks(address, '--device', device, '--hover', '0')));
   assert.deepEqual(got.map((visit, i) => [...LIST[i].slice(0, 2), visit.errors, said(visit)]), LIST.map(([device, address, its]) => [device, address, [], its]));
 });
 
-test('and so on the way back to the Pattern', async () => {
-  const LIST = ['#k=3333&print=jets&tab=surface', '#k=*442&print=jets&tab=surface'];
-  const got = await Promise.all(LIST.map((address) => asks(address, '--act', 'pattern')));
-  assert.deepEqual(got.map((visit, i) => [LIST[i], visit.errors, said(visit)]), LIST.map((address) => [address, [], SIZE('fluid-gl')]));
+test('and so on the way back to the Pattern, and as another surface is chosen with the Surface in front', async () => {
+  const LIST = [['#k=3333&print=jets&tab=surface', 'pattern'], ['#k=*442&print=jets&tab=surface', 'pattern'], ['#k=3333&print=jets&tab=surface', 'go:#k=oo&print=jets&tab=surface']];
+  const got = await Promise.all(LIST.map(([address, act]) => asks(address, '--act', act)));
+  assert.deepEqual(got.map((visit, i) => [...LIST[i], visit.errors, said(visit)]), LIST.map((its) => [...its, [], SIZE('fluid-gl')]));
 });
 
 test('a picture that is made softer or coarser because the card is late stands for nothing; its canvas has the size as a picture begins that finds the card free', async () => {

@@ -52,6 +52,7 @@ import { canFold, createFoldStage, drawFold, foldPainter, foldPicture } from './
 import { exposureSpan } from './chain-gl-geom.js';
 import { planDrawWalk } from './plan-draw.js';
 import { nowMs, density } from './browser.js';
+import { theLine } from './card-line.js';
 import { flatSphereDisc, asBall } from './chart-kinds.js';
 import { hasRoomForAll } from './rooms.js';
 
@@ -411,13 +412,8 @@ export function createClocksView(deps) {
   function cancelWarm() {
     if (warmTimer) { clearTimeout(warmTimer); warmTimer = 0; }
   }
-  /**
-   * Is the Pattern in sight, for a hand to move it? Behind the Surface the shutter's canvas had its size 48 ms after the press of the tab, and that is a question to the card, which was at the first pictures of the figure: 38 ms on his laptop (Wed 30 Dec 2026). The
-   * first picture that is seen comes here again.
-   */
-  const isForHand = () => deps.isPaneSeen?.() !== false;
   function warmAtRest(o) {
-    if (!o?.rest || o.motion || !set || (!last.drawn && !last.dots && !folded) || !isForHand()) return;
+    if (!o?.rest || o.motion || !set || (!last.drawn && !last.dots && !folded)) return;
     const disc = deps.getDisc(), chain = disc?.getChainGL?.();
     if (!chain?.isReady()) return;
     const sphere = o.kind === 'S';
@@ -439,7 +435,9 @@ export function createClocksView(deps) {
     function warm(step) {
       warmTimer = 0;
       if (!on || baked || !chain.isReady() || disc.moving() || disc.holding() ||
-          width !== source.width || height !== source.height || canvas.checkVisibility?.() === false || !isForHand()) return;
+          width !== source.width || height !== source.height || canvas.checkVisibility?.() === false) return;
+      // (nor in the first pictures of a press: behind the Surface the shutter's canvas had its size 48 ms after the press of its tab, a question to a card that was at those of the figure, 38 ms on his laptop until Thu 31 Dec 2026)
+      if (theLine.isAtPress()) { warmTimer = setTimeout(() => warm(step), 48); return; }
       try {
         if (step === 2) {
           rehearsed = { set, scene };

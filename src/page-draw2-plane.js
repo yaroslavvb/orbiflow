@@ -26,7 +26,7 @@ import { density } from './browser.js';
 const NOOP_GPU = () => {};
 
 export function createPageDraw2Plane(deps, {
-  fstate, answers, finishRestTimer, recordConesTiming, onGeneratorDraw, omitGenOf, omitKeyOf, chosenFeatures, firstRestOf, warmForHand, warmPlay,
+  fstate, answers, finishRestTimer, recordConesTiming, onGeneratorDraw, omitGenOf, omitKeyOf, chosenFeatures, firstRestOf, warmSoon, warmPlay,
 }, { lodGov, last, coat, scheduleRestRedraw, tendTiler, chartOnDisc, turnOnDisc }) {
   const {
     page, disc, fluid, paneBridge, sceneCtrl, spans, finishChainGl, ensureCommas, figureTheta, woven, styleOf, marksOn, isDark, shown2,
@@ -397,7 +397,7 @@ export function createPageDraw2Plane(deps, {
     const warmPlan = planWarm(view, phase, painter, scenePlan, { canPrepare: !!disc.prepareGLTargets });
     if (!warmPlan.warm || !firstRestOf(anchorKey)) return;
     const warmOpts = warmPlan.folding ? { ...drawOpts, motion: null, useDomainGL: true } : null;
-    warmForHand(anchorKey, () => {
+    warmSoon(anchorKey, () => {
       try { if (warmOpts && disc.warmDomainGL) disc.warmDomainGL(warmOpts); } catch { /* ignore */ }
       try { if (warmPlan.marksAhead) buildSceneForCurrent(null, false, true, false, 'ahead'); } catch { /* ignore */ }
     });

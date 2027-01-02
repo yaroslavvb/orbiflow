@@ -10,6 +10,7 @@
 //                          under pictures that go on). Where no picture comes, a little later, as early
 //   hush(isComing)         a press brings another picture, and that and the next two have more for the card than any other: what can wait is asked after them, as soon as the card is free again, or a quarter of a second after the first. `isComing()`: it waits for its programs still, and until it is there all is asked as ever.
 //                          Where no picture follows the page rests, and nobody is quiet then
+//   isAtPress()            are those pictures still to come, or on, whether they wait for programs or not? What is made ready for some later hand comes after them
 //   isPlaying()            do pictures come one after another, on which something is drawn?
 //   hasBegun()             has there been one?
 //   isResting()            has no loop of the page had a picture for so long that nobody would see one stand? (Also one that is painted on a 2D canvas: the Clocks run there until their painter comes)
@@ -37,12 +38,14 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
   let longest = [];                             // (the longest waits, the longest first)
   // (how much has been drawn on the page's contexts; up to where the card is taken to have come; up to where a fence has said so; and how much it was as this picture began, and as the last one did in which anything was drawn)
   let given = 0, done = 0, known = 0, before = 0, last = 0, beganAt = -Infinity, drewAt = -Infinity, firstAt = NaN, gapMs = 0, patientTill = 0, timer = null, away = () => false;
-  let hushed = null;                            // (after a press, `from`: { left, till, isComing }, how many pictures are still to be drawn, and until when it goes on at the most)
-  // (one that takes the page long is no rest: it was given to the card just now. Until Thu 31 Dec 2026 that went by when it had begun, and at the end of a picture that had stood for 0.1 s the meter asked for errors, behind all of its passes)
   let isAtPicture = false, endedAt = -Infinity;
-  // (nor is it one where a fence says that the card is at work still: a browser whose card is far behind asks for no picture either. And two pictures with a rest between them lie apart for want of anything to draw. A phone that had gone from the Surface to the Commas and to the Scrolls, with nothing
-  //  in motion, asked for the programs of these a second later than it could have, for the two before lay .4 s apart: test/rooms-page.test.js)
-  const rests = () => !isAtPicture && now() - endedAt > (rested() > STILL_MS ? STILL_MS : Math.max(STILL_MS, 2 * gapMs)) && !isAtWork(), isHushed = () => !!hushed && !hushed.isComing() && now() < hushed.till && !rests();
+  let hushed = null;                            // (after a press, `from`: { left, till, isComing }, how many pictures are still to be drawn, and until when it goes on at the most)
+  // (two pictures with a rest between them lie apart for want of anything to draw. A phone that had gone from the Surface to the Commas and to the Scrolls, with nothing in motion, asked for the programs of these a second later than it could have, for the two before lay .4 s apart: test/rooms-page.test.js)
+  const pageRests = () => rested() > STILL_MS, stillMs = () => (pageRests() ? STILL_MS : Math.max(STILL_MS, 2 * gapMs));
+  // (no rest is a picture that takes the page long, which was given to the card just now: until Thu 31 Dec 2026 that went by when it had begun, and at the end of one that had stood for 0.1 s the meter asked for errors, behind all of its passes. Nor is it one where a fence says that the card is at work
+  //  still: a browser whose card is far behind asks for no picture either)
+  const rests = () => !isAtPicture && now() - endedAt > stillMs() && !isAtWork();
+  const isAtPress = () => !!hushed && now() < hushed.till && !pageRests(), isHushed = () => isAtPress() && !hushed.isComing();
   const isClear = () => !isHushed() && (given === done || rests()), isFree = () => isClear() && !away();
   /** Are there fences that the card has not come to? (They are looked at here, between two pictures of whoever put them there.) */
   function isAtWork() { for (const look of [...fences]) if (!look()) fences.delete(look); return fences.size > 0; }
@@ -50,9 +53,8 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
    * Has the last of them said that it is through? Not every painter puts one behind what it draws (the marks over the Jets are laid by one that does not), so it is enough that none is left, and that the last one was put in the last picture.
    */
   const isThrough = () => known === given || (!isAtWork() && known > last);
-  /** A picture begins some time after a press: what is left of the hush, or null. (None came for a while: that press is long over) */
+  /** A picture begins some time after a press: what is left of the hush, or null. */
   function hushAt(at) {
-    if (at - Math.max(hushed.from, endedAt) > REST_MS) return null;
     if (hushed.isComing()) return at - hushed.from > HUSH_MS ? null : hushed;
     hushed.till = Math.min(hushed.till, at + HUSH_MS);
     return at >= hushed.till || (hushed.left <= 0 && isThrough()) ? null : hushed;
@@ -76,7 +78,7 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
     if (ms >= TOLD_MS) longest = [...longest, { what, at, ms }].sort((a, b) => b.ms - a.ms).slice(0, 2 * KEPT);
   }
   return {
-    isFree, isClear, isHushed,
+    isFree, isClear, isHushed, isAtPress,
     isPlaying: () => now() - drewAt < STILL_MS,
     hasBegun: () => !Number.isNaN(firstAt),
     isResting: () => now() - beganAt > REST_MS / 2,
@@ -90,7 +92,7 @@ export function createCardLine({ now = nowMs, later = (fn, ms) => setTimeout(fn,
       if (!patient.has(question)) patient.set(question, now() + within);
       wait();
     },
-    hush(isComing = () => false) { hushed = { from: now(), left: HUSHED, till: Infinity, isComing }; },
+    hush(isComing = () => false) { const from = now(); hushed = { from, left: HUSHED, till: from + REST_MS, isComing }; },
     takeWaits() {
       const isBefore = (x) => !(x.at >= firstAt), all = [...longest.filter(isBefore).slice(0, KEPT_BEFORE), ...longest.filter((x) => !isBefore(x)).slice(0, KEPT)];
       longest = [];
