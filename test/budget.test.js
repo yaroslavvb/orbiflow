@@ -38,7 +38,9 @@ test('a print that came to the list later, as the Waves did, has views of its ow
   const later = Object.keys(LATER_PRINTS), isLater = (v) => later.includes(new URLSearchParams(v.hash).get('print')), before = viewsOf({ ...lists, prints: lists.prints.filter((p) => !later.includes(p)) });
   assert.deepEqual(views.filter((v) => !isLater(v)), before);
   assert.deepEqual(sampleOf(views).filter((v) => !isLater(v)).map((v) => v.name), sampleOf(before).map((v) => v.name)); assert.equal(sampleOf(views).filter(isLater).length, later.length, 'and one of each');
-  for (const p of later) assert.deepEqual([...new Set(views.filter((v) => new URLSearchParams(v.hash).get('print') === p).map((v) => v.name.split('/')[0]))].sort(), ['far', 'more', 'pattern', 'surface', 'surface-scissors', ...(takesTc(p) ? ['tc'] : []), 'unfold-copies', 'unfold-end', 'unfold-opens', 'unfold-tile', 'zip'], p);
+  // (the Checkerboard is on the surfaces of mirrors alone, and has the views of those)
+  const stages = (p) => (p === 'checker' ? ['far', 'more', 'pattern', 'unfold-copies', 'unfold-tile'] : ['far', 'more', 'pattern', 'surface', 'surface-scissors', ...(takesTc(p) ? ['tc'] : []), 'unfold-copies', 'unfold-end', 'unfold-opens', 'unfold-tile', 'zip']);
+  for (const p of later) assert.deepEqual([...new Set(views.filter((v) => new URLSearchParams(v.hash).get('print') === p).map((v) => v.name.split('/')[0]))].sort(), stages(p), p);
 });
 
 test('the gate\'s sample is small, begins with what the page opens and with the generators lit, and has every stage, surface, chart and print', () => {

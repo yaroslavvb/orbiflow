@@ -83,7 +83,7 @@ function page(sig, print = 'jets', coat = '') {
 
 test('which lines are the short list\'s is written on them: Jets, Waves, Clocks, Weave and Quotient', () => {
   assert.deepEqual(LINES.filter(([, more]) => !more).map(([id]) => id), SHORT);
-  assert.deepEqual(LINES.map(([id]) => id), ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'wheels', 'pants', 'draw'], 'the long list, in its order');
+  assert.deepEqual(LINES.map(([id]) => id), ['jets', 'fields', 'chain', 'scrolls', 'clocks', 'weave', 'pebbles', 'quotient', 'wheels', 'checker', 'pants', 'draw'], 'the long list, in its order');
   assert.match(template, /<div class="print-rows" id="print-rows" hidden>\s*<div class="print-visc" id="print-nozzle"/, 'the settings stand in one block of the list, not there until the long one opens');
 });
 
@@ -133,7 +133,7 @@ test('the short list grows into the long one under a hold, once told and once co
   const p = page('3333', 'jets');
   p.press(); assert.deepEqual(p.up(), SHORT);
   await p.hold();
-  assert.equal(p.up().length, LINES.length);
+  assert.equal(p.up().length, LINES.length - 1, '(all but the Checkerboard, which 3333 has not)');
   assert.deepEqual(p.events.filter((e) => e === 'print-menu open').length, 1, 'one list was opened, not two');
   await new Promise((r) => setTimeout(r, 420));             // (the hold's own click was not sent here: it is let go by itself)
   p.press(); assert.equal(p.menu.hidden, true, 'a press on the key of an open list puts it away');
@@ -173,11 +173,12 @@ test('the arrow keys walk what is in sight: the five of the short list; the line
   assert.deepEqual(p.walk(6), ['fields', 'clocks', 'weave', 'quotient', 'jets', 'fields'], 'no stop at a line that is not there');
   p.tab(); assert.equal(p.menu.hidden, true, 'Tab leaves the short list: it has nothing under its lines');
   p.arrow();
-  assert.deepEqual(p.walk(LINES.length + 3), [...LINES.map(([id]) => id).slice(1), 'nozzle-range', 'visc-range', 'wells-range', 'jets']);
+  const ids = LINES.map(([id]) => id).filter((id) => id !== 'checker');   // (which 3333 has not)
+  assert.deepEqual(p.walk(ids.length + 3), [...ids.slice(1), 'nozzle-range', 'visc-range', 'wells-range', 'jets']);
   assert.deepEqual([1, 2, 3].map(() => { p.tab(); return doc.activeElement.id; }), ['nozzle-range', 'visc-range', 'wells-range'], 'and Tab goes from the lines to the settings, and through them');
   const waves = page('3333', 'fields');
   waves.arrow(); assert.equal(doc.activeElement.dataset.print, 'fields');
-  assert.deepEqual(waves.walk(LINES.length + 3), [...LINES.map(([id]) => id).slice(2), 'equation-range', 'fsize-range', 'fshape-range', 'jets', 'fields'], 'and so through those of the Waves');
+  assert.deepEqual(waves.walk(ids.length + 3), [...ids.slice(2), 'equation-range', 'fsize-range', 'fshape-range', 'jets', 'fields'], 'and so through those of the Waves');
 });
 
 // His ask, typed Mon 28 Dec 2026, about 16:54: "Can you make this a parameter to Jets, which appears on long press? I want to experiment with it." (What the row does: nozzle-row.test.js.)

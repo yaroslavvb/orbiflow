@@ -62,7 +62,7 @@ import { isStripChart, isStripGeom, lineAside } from './strip-chart.js';
 import { holeOfRing, isRingChart, ringHeld, ringKeptIn, ringRest, ringTurn, setRingRound } from './ring-chart.js';
 import { goesByLine } from './radial-chart.js';
 import { deepInPane, deepViewport } from './hyp-deep-zoom.js';
-import { isHalfPlane } from './plan-pattern.js';
+import { isFill, isHalfPlane } from './plan-pattern.js';
 import { cusped, funnelled } from './tree.js';
 
 const TAU = 2 * Math.PI, MIDDLE = Object.freeze([0, 0]);
@@ -233,7 +233,7 @@ export function createDisc(canvas, { onTap = () => {}, onPan = () => {}, onPanEn
     if (o.kind === 'S' || (alone && !f.underPaint && f.marksOff)) { chainGL.foresee({ kind: '', alone, on: o.kind }); return; }
     const flat = o.kind === 'E', isProjected = flat && D.euclidChart !== 'plane';
     const folds = !f.over && (flat ? D.euclidSubtype === 'wallpaper' : !f.isRadial)
-      && (isProjected || (!alone && !(o.weave && o.weave.length) && o.print !== 'quotient' && o.print !== 'pants'));
+      && (isProjected || (!alone && !(o.weave && o.weave.length) && !isFill(o.print)));
     // (Once the folding painter is there its picture comes without its scene. What the strands' draws the same print with, from the zoom on at which the two change places, is told by the surface then: its funnels, its cusps, its marks. As nobody told of
     // it, the 2D canvas had the first such zoom of a visit for some pictures, on the joined tree of Mon 28 Dec 2026: 33 % of white in a cell of 23f's Pebbles)
     const folded = folds && !isProjected && P.get('folding').caps(), st = folded && !flat ? o.model?.st : null, hasMarks = folded && !f.marksOff, or = (list, is) => (list?.length || !is ? list : SOMETHING);

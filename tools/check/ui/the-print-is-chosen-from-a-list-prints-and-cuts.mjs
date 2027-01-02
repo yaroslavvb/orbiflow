@@ -1,4 +1,4 @@
-import { MENU_IDS, MENU_LABELS, shortIdsWith } from '../helpers/print-menu.mjs';
+import { MENU_IDS, MENU_LABELS, menuIdsOn, shortIdsWith } from '../helpers/print-menu.mjs';
 import { painterCame } from '../helpers/painter-came.mjs';
 import {
   section, ok, waitFrames, settled, open, state, pictured, pickPrint, entryOf, checkedPrint, rest, snap, diff, inked, setRange,
@@ -10,7 +10,7 @@ const MOST_BY_CANVAS = 60;
 section('the print is chosen from a list: prints and cuts', async () => {
   const { ctx: lc, page: L } = await open({ viewport: { width: 1280, height: 900 } }, 'k=2345', true);
   const ls = await state(L);
-  const kinds = ls.prints || [];
+  const kinds = (ls.prints || []).filter((k) => k !== 'checker');   // (2345 has sides that are no mirrors, and so no Checkerboard)
   const names = await L.locator('#print-menu .print-opt .print-name').allTextContents(), values = await L.evaluate(() => [...document.querySelectorAll('#print-menu .print-opt')].map((x) => x.dataset.print));
   ok(ls.print === 'chain' && (await checkedPrint(L)) === 'chain' && names[values.indexOf('chain')] === 'Voronoi' && kinds[0] === 'chain' && kinds.includes('commas') && names.includes('Weave') && ['weave', 'pebbles', 'rings', 'ripples', 'drops', 'waves'].every((k) => kinds.includes(k)), 'the head of the picture names its print, "Voronoi", and the icon opens a menu; the page can still draw rings and ripples', `(${names.join(', ')})`);
   ok(values.join() === MENU_IDS.join() && ls.listed.join() === values.join() && names.join() === MENU_LABELS.join() && (await L.getAttribute('#print-pick', 'aria-label')),
@@ -28,7 +28,7 @@ section('the print is chosen from a list: prints and cuts', async () => {
     await L.click('#print-pick');
     const short = await lines();
     await L.keyboard.press('Escape');
-    ok(held === MENU_IDS.join() && left === held && short === shortIdsWith('chain').join(), 'the print key held opens every print, and the list stays whole when the finger leaves; a press is the short list, with Voronoi, the print in front, in it', `(held ${held}; let go ${left}; pressed ${short})`);
+    ok(held === menuIdsOn(true).join() && left === held && short === shortIdsWith('chain').join(), 'the print key held opens every print, and the list stays whole when the finger leaves; a press is the short list, with Voronoi, the print in front, in it', `(held ${held}; let go ${left}; pressed ${short})`);
   }
   let allDrawn = true, why = '';
   const glUsed = {}, byCanvas = {};

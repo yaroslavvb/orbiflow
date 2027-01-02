@@ -340,6 +340,9 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
   /* (Weave, Pebbles and Quotient share a line, and Pinwheels, Pants and Draw the next, so the list is no taller for the Pants and for the Pinwheels. Where a surface has no
      pairs of pants and the Pants are not listed, the other two share it.) */
   .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="wheels"], .print-menu:has(> .print-opt[data-print="pants"][hidden]) .print-opt[data-print="draw"] { grid-column: span 3; }
+  /* (the Checkerboard, on a surface whose tile has mirrors for its sides, is the third of that line where the Pants are not listed. With them they are four, two to a line) */
+  .print-menu:has(> [data-print="pants"][hidden]):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="draw"]) { grid-column: span 2; }
+  .print-menu:has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"]:not([hidden])) > .print-opt:is([data-print="wheels"], [data-print="checker"], [data-print="pants"], [data-print="draw"]) { grid-column: span 3; }
   .print-menu .print-pair { grid-column: 1 / -1; background: var(--card); }
   .print-menu[data-all="1"] .print-pair > .print-opt { grid-column: auto; flex: 1 1 0; justify-content: center; background: transparent; box-shadow: none; border-radius: 0; }
   .print-menu[data-all="1"] .print-pair > .print-opt[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 7px; }
@@ -355,6 +358,9 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
   .print-menu[data-tight]:not([data-all="1"]) { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
   .print-menu[data-tight] .print-opt { position: relative; grid-column: auto !important; padding: 0 2px; gap: 4px; font-size: 14px; }
   .print-menu[data-tight="3"] .print-opt { min-height: 36px; }
+  /* (the long list has twelve lines at the most, and the lowest window has room for two rows of them: six to a row) */
+  .print-menu[data-tight="3"][data-all="1"] { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 3px; }
+  .print-menu[data-tight="3"][data-all="1"] .print-opt { padding: 0 1px; font-size: 12.5px; }
   .print-menu[data-tight] .print-name { flex: 0 1 auto; }
   .print-menu[data-tight] .print-chk { position: absolute; left: 3px; top: 2px; width: 9px; height: 9px; }
   .print-menu[data-tight] .print-opt[aria-checked="true"] .print-chk::before { font-size: 9px; }
@@ -486,6 +492,8 @@ html[data-tabbed] :is(#stage3:has(> #c3:focus-visible), #stage2:has(> #p2:focus-
       html:not(.toy) .app .win-foot .print-menu .print-pair { grid-column: 1 / -1; }
       html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="chain"][hidden])) > :is([data-print="jets"], [data-print="fields"], [data-print="chain"], [data-print="weave"], [data-print="pebbles"], [data-print="quotient"]) { grid-column: span 2; padding: 6px; gap: 6px; }
       html:not(.toy) .app .win-foot .print-menu[data-all="1"]:not(:has(> [data-print="pants"][hidden])) > :is([data-print="wheels"], [data-print="pants"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="pants"]:not([hidden])):has(> [data-print="checker"]:not([hidden])) > :is([data-print="wheels"], [data-print="pants"], [data-print="draw"]) { grid-column: span 3; }
+      html:not(.toy) .app .win-foot .print-menu[data-all="1"]:has(> [data-print="pants"][hidden]):has(> [data-print="checker"]:not([hidden])) > :is([data-print="wheels"], [data-print="checker"], [data-print="draw"]) { grid-column: span 2; padding: 6px; gap: 6px; }
       html:not(.toy) .app .win-foot .print-menu .print-visc { margin-top: 0; padding-top: 0; padding-bottom: 0; }
     }
     html:not(.toy) .work[data-dec="1"] .slot-small { position: fixed; left: -200vw; top: 0; width: 340px; height: 320px; visibility: hidden; pointer-events: none; border: 0; margin: 0; }

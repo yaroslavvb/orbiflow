@@ -32,6 +32,8 @@ const DRAWN = {
   fields: 'fields',
   // (with the first day of the Pinwheels, Fri 1 Jan 2027)
   wheels: 'strands',
+  // (and the Checkerboard, the same day)
+  checker: 'strands',
 };
 /** The prints it does not, each with what its picture is laid out by: the reason it has no radial view yet. None since that day. */
 const NOT_DRAWN = {};

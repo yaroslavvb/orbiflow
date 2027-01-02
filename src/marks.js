@@ -472,6 +472,8 @@ const GLIDE_INK = {
 };
 const inkIn = (table, dark, fluid) => table[(dark ? 'night' : 'day') + (fluid ? 'Fluid' : '')];
 /** An ink as CSS (for the 2D canvas), and as four numbers from 0 to 1 (for WebGL). */
+/** The ink of mirrors that are not drawn: under a print whose own borders they are (page-draw2-sphere.js). */
+export const NO_INK = 'rgba(0,0,0,0)';
 const cssInk = (c) => `rgba(${c[0]},${c[1]},${c[2]},${c[3]})`, glInk = (c) => [c[0] / 255, c[1] / 255, c[2] / 255, c[3]];
 /** The mirrors' ink. fluid: over the Fluid or the Jets. */
 export const mirrorInk = (dark, fluid = false) => cssInk(inkIn(MIRROR_INK, dark, fluid));

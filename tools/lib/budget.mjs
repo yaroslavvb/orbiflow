@@ -25,7 +25,8 @@ const LIT = [['*642', 'chain'], ['3333', 'clocks'], ['o3x', 'pebbles'], ['oo', '
 function shownIn(view, prints, has) {
   const at = new URLSearchParams(view.hash), print = at.get('print'), sig = at.get('k');
   if (has(sig, print)) return view;
-  if (view.name.startsWith('pattern/')) return null;
+  // (and of a print that came later, and is on some surfaces only as the Checkerboard is, none: the others have theirs already)
+  if (view.name.startsWith('pattern/') || print in LATER_PRINTS) return null;
   const n = prints.indexOf(print), next = [...prints.slice(n + 1), ...prints.slice(0, n)].find((p) => p !== 'draw' && !(p in LATER_PRINTS) && has(sig, p));
   return { ...view, name: view.name.replace(/[^/]+$/, next), hash: view.hash.replace(`print=${print}`, `print=${next}`) };
 }

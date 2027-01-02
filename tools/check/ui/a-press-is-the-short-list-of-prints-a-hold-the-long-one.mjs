@@ -1,6 +1,6 @@
 import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, errors, ok, openBare, rest, waitFrames } from '../harness.mjs';
-import { MENU_IDS, SHORT_IDS, shortIdsWith, menuIdsOn } from '../helpers/print-menu.mjs';
+import { SHORT_IDS, shortIdsWith, menuIdsOn } from '../helpers/print-menu.mjs';
 
 // His note of Tue 22 Dec 2026, 11:56 (n-1222-115648), at the M5 in Chrome on 3333, the list just opened under the Jets and
 // under the Clocks: "the extra JETS controls should only appear on long press. On the regular press, I just have the jets,
@@ -53,7 +53,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
       // (on a phone its lines stand closer than the short one's where that keeps the key under the finger: print-menu-place.js, tightForm)
       // (and it does not scroll: one that does stays over the picture under a hand on a slider, page-print-menu.js, setPrintTuning. The Jets have the most to set, with their nozzles since Mon 28 Dec 2026)
       const h = await read(P), sets = { jets: 'print-nozzle,print-visc,print-wells,jet-style', clocks: '', pants: 'print-cut', fields: 'print-equation,print-fsize,print-fshape' }[print];
-      if (!(h.open && h.ids === MENU_IDS.join() && h.ticked === print && h.ticks === 1 && h.sets === sets && h.inside && !h.scrolls && h.apart && h.least >= (device.touch && h.close !== '3' ? 40 : 36) && (h.close || h.tall > s.tall))) bad.push(`${device.id}, ${theme}, ${print}, held: ${JSON.stringify(h)}`);
+      if (!(h.open && h.ids === menuIdsOn(true).join() && h.ticked === print && h.ticks === 1 && h.sets === sets && h.inside && !h.scrolls && h.apart && h.least >= (device.touch && h.close !== '3' ? 40 : 36) && (h.close || h.tall > s.tall))) bad.push(`${device.id}, ${theme}, ${print}, held: ${JSON.stringify(h)}`);
       if (print === 'jets') said.push(`${device.id} ${s.tall} and ${h.tall} px`);
       await shut(P);
     }
@@ -108,7 +108,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
     await rest(P);
     const wrong = [], rows = [];
     for (const [hash, short, pants] of [['k=3333&print=quotient', SHORT_IDS, true], ['k=237&print=quotient', SHORT_IDS, true], ['k=*642&print=weave', SHORT_IDS, false], ['k=532&print=clocks', SHORT_IDS, false], ['k=*632&print=jets', SHORT_IDS, false], ['k=22i&print=jets', SHORT_IDS, false], ['k=532&print=fields', SHORT_IDS, false], ['k=2222&print=draw', shortIdsWith('draw'), true],
-      ['k=5.&print=jets', ['jets', 'fields', 'clocks'], null], ['k=5.&print=fields', ['jets', 'fields', 'clocks'], null], ['k=(13).&print=scrolls', ['scrolls', 'draw'], null], ['k=oo&print=quotient&tab=surface', SHORT_IDS, true], ['k=oo&print=quotient&tab=surface&coat=plane', [...SHORT_IDS, 'plane'], true]]) {
+      ['k=5.&print=jets', ['jets', 'fields', 'clocks'], null], ['k=5.&print=fields', ['jets', 'fields', 'clocks'], null], ['k=(13).&print=scrolls', ['scrolls', 'wheels', 'draw'], null], ['k=oo&print=quotient&tab=surface', SHORT_IDS, true], ['k=oo&print=quotient&tab=surface&coat=plane', [...SHORT_IDS, 'plane'], true]]) {
       await P.evaluate((h) => { location.hash = h; }, hash);
       await P.waitForFunction((h) => { const s = window.orbiflow.state(), q = new URLSearchParams(h); return s.sig.replace(/∞/g, 'i').replace(/∗/g, '*').replace(/•/g, '.') === q.get('k') && !s.moving && s.main === (q.get('tab') || 'pattern'); }, hash, { timeout: 15000 }).catch(() => null);
       await rest(P);
@@ -118,7 +118,7 @@ section('his notes of Tue 22 Dec 2026, 11:56 and 12:14 ("the extra JETS controls
       await P.focus('#print-pick'); await P.keyboard.press('ArrowDown'); await calm(P);
       const l = await read(P);
       await shut(P);
-      const ids = short.join(), whole = pants === null ? null : [...menuIdsOn(pants), ...(hash.includes('surface') ? ['plane'] : [])].join();
+      const ids = short.join(), whole = pants === null ? null : [...menuIdsOn(pants, hash.startsWith('k=*')), ...(hash.includes('surface') ? ['plane'] : [])].join();
       rows.push(`${hash}: ${s.names}`);
       if (!(s.ids === ids && s.sets === '' && (whole === null ? l.ids.split(',').length > 1 : l.ids === whole) && l.open && !/Fan/.test(s.names + l.names) && (!short.includes('quotient') || /Quotient/.test(s.names)))) wrong.push(`${hash}: pressed ${s.names} (${s.ids})${s.sets ? ' with ' + s.sets : ''}; by the arrow key ${l.ids}`);
     }

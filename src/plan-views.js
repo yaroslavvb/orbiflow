@@ -46,6 +46,7 @@ export const RADIAL_PAINTER = Object.freeze({
   ripples: 'strands',
   quotient: 'strands',
   wheels: 'strands',
+  checker: 'strands',
   pants: 'strands',
   scrolls: 'scrolls',
   clocks: 'scrolls',

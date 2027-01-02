@@ -38925,3 +38925,34 @@ His answer to the question under the Pattern Lab (the entry above): "Should I bu
 **His to decide.** Whether one of these becomes a layer of the app (my pick: Triskele scroll), and whether the pen does.
 
 **Waiting for his look** · any device: [the page](https://yaroslavvb.github.io/orbiflow/pattern-transfer/), and there [your own pattern on `532`](https://yaroslavvb.github.io/orbiflow/pattern-transfer/#k=532&a=yours).
+
+## Fri 1 Jan 2027, typed · "add the checkerboard layer" · the surface's own tile, light, and its mirror images dark · Hub #706
+
+> help me understand Figure 9 in https://arxiv.org/pdf/2507.07569, is it something I can reproduce in my Orbiflow program?
+
+> Yes, add the checkerboard layer.
+
+**What the figure is.** Five discs of one mirror group at five shapes of its tile. The paper's text gives the tile's corners as 60°, 90°, 60° and 90° (`∗3232`). Its pictures have 45°, 90°, 60° and 90°, which is `∗4232`: drawn anew, all five agree with that on 99 % of their pixels, and with the text on 65 to 94 %. Orbiflow had the five shapes already, at Lengths of 4.328, 2.724, 2.042, 1.312 and 0.622. What it had not was a layer of whole tiles.
+
+**The class.** A print, so every chart, the Surface, Unfold and both themes, on every surface whose tile has mirrors for all its sides: a mirror's polygon in all three geometries, `∗∗`, `∗22∞` and `∗`.
+
+**Built** ([`src/checkerboard.js`](src/checkerboard.js), and the flat and round part in [`src/kaleido.js`](src/kaleido.js); `test/checkerboard.test.js`): each copy of the tile whole, near white, and its mirror image near black, with no line. The light one is the tile round which the corners come in their own order, counterclockwise. In the charts of the whole flat plane it is a law, as the Quotient is. `print=checker` in an address. It stands in the long list after the Pinwheels, where the surface has it, as "Checker": "Checkerboard" is too wide for three to a row on a phone.
+
+**Found on the way and mended in it.** The ball's painter gave a plain line one color in a tile and in its mirror image. And under this print a ball's mirrors have no dashes: the border of two tiles is the mirror, and the dashes frayed it.
+
+**A second reader**, who had built none of it, found three more by reading and in Node; all are mended. Where two corners of order 2 share a pair of pants (`∗22222`, `∗2223`, `∗22∞∞`) a line of one color lay on the border of two tiles, and has a test now. On a flat map of a ball the dashes were back while it turned. And the mean of a tile and its image came out a few levels too light. It tried some forty more symbols, and the Quotient and the Pants beside main's: no difference.
+
+**The long list of prints**, one line longer on these surfaces. On the Pixel 10 in Spacesheep's frame it went 35 px below the window on `3333`, on main too since the Pinwheels came, and now on `∗642` as well: in the lowest windows it stands six to a row, and is inside on both. On his iPads the list of `∗642` under the Jets stands in two columns now, as that of `3333` did.
+
+**Left out, on purpose.** A tile with a cone point, a handle or a crosscap has sides that are no mirrors, and where those run is a choice. A rosette; mirrors that run out into a funnel; `∗∞∗∞` and its like, a ring between two mirrors; and `∗∞∞`, whose two mirrors are one feature to this page.
+
+**How it was checked.**
+
+- *0 and 1, the list:* in Node, 27 surfaces of the three geometries, at their own shape and at ten other Lengths: every point lies under one tile and one only, and its color changes with each mirror on the way to another. All of the catalog: which have the print, and which not. The paper's five discs by where their corners stand.
+- In Chromium on the mini's own card: 25 views at rest (each geometry, eleven charts, the Surface, Unfold, both themes), twenty closed shapes, and six views dragged, zoomed and played: no seam, no hole, no pop.
+- *8:* a budget for each of its 12 views in the three classes. On `∗642` at a desktop's size a drag asks for 863 thousand corners where the Quotient asks for 1,560, and as many calls.
+- The browser's sections on the list of prints, the figures, the rosettes and the Quotient. One check fails, and on clean main too: "wheels: a Cut does not move it", of the Pinwheels.
+
+**Not tried.** His devices, and Safari.
+
+**Waiting for his look** · any device: disc [1](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=4.3282_0_1_a0&v=0_0_1.258645392_-3.1415926536_f&print=checker&chart=disc&marks=0), [2](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=2.7240_0_1_a0&v=0_0_0.8709466178_-3.1415926536_f&print=checker&chart=disc&marks=0), [3](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=2.0416_0_1_a0&v=0_0_0.7170982688_-3.1415926536_f&print=checker&chart=disc&marks=0), [4](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=1.3118_0_1_a0&v=0_0_0.5721971414_-3.1415926536_f&print=checker&chart=disc&marks=0) and [5](https://yaroslavvb.github.io/orbiflow/#k=*4232&p=k0-k1-c1.c1-k2-k3&c=0.6222_0_1_a0&v=0_0_0.4736231696_-3.1415926536_f&print=checker&chart=disc&marks=0) of the figure, [`∗632`](https://yaroslavvb.github.io/orbiflow/#k=*632&print=checker) and [`∗532`](https://yaroslavvb.github.io/orbiflow/#k=*532&print=checker).

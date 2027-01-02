@@ -10,3 +10,5 @@ export const QUOTIENT_PALETTE = Object.freeze([
   Object.freeze(['#8869B0', '#543A78']), // plum
   Object.freeze(['#7AA36B', '#486C3B']), // sage
 ]);
+/** The Checkerboard's two: a tile, and its mirror image. */
+export const CHECKER_INKS = Object.freeze(['#F4F4F0', '#15181C']);
