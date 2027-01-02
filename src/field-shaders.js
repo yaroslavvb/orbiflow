@@ -27,7 +27,8 @@ void main() {
 }`;
 
 /**
- * Of the Pool's water three things, one from another. POWER: how strong the waves of a place are, all of its colors together, times its size on the surface, and that size: the last level of its smaller copies has the mean. CREST: its
+ * Of the Pool's water three things, one from another. POWER: how strong the waves of a place are, all of its colors together, and whether it is the piece's: the last level of its smaller copies has the mean, over the piece as the chart has it. (By the
+ * surface's own measure a funnel counted for nearly all of it, and there the water lies still: in the middle of 222f it stood four times as high as on other surfaces, and its light was a few white blots.) CREST: its
  * height, over that mean, the waves of both ways together, and its crests flatter than its slopes, by which the nets of light have cells (by FLAT, and low water half as much again as it is at the most: at twice as much every node was a bright knot). (Where a family has two waters each goes by its own mean, and the second is turned until it is up as the first
  * goes down: POWER has the squares of both as well, whose mean says how much of a water stands, and in which phase. By their stirs alone, half a beat apart, they rose together on many surfaces, and the whole picture of oo brightened and dimmed with
  * every beat. Half of an angle can be either of two: the cut lies where no surface that was looked at has it. Where time turns round the phase is the mirrors' own, and the water is left as it is.) BEND: how it bends, in the surface's own measure, with a wave's as the unit: along the chart's two
@@ -40,7 +41,6 @@ uniform int uBacks, uWaters;
 uniform float uWaves;
 vec2 turned(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
 int waterOf(int tile) { return uWaters > 1 ? tile % uTiles.y * uWaters / uTiles.y : 0; }
-float unitAt(ivec2 t) { vec2 z = uGrid.xy + (vec2(t) + 0.5) * uGrid.z; return uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)); }
 // (of a color, and of the second of two sides the tiles after all of the first's: the light of either is a net of its own)
 vec2 heightOf(ivec2 t, int tile) {
   int first = tile % uTiles.y + tile / uTiles.y * uBacks * uTiles.y;
@@ -54,10 +54,11 @@ layout(location = 0) out vec4 o;
 layout(location = 1) out vec4 oSquares;
 void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
-  float unit = unitAt(t), own = texelFetch(uMap, t, 0).w > 0.5 ? 0.01 * unit * unit : 0.0;
+  // (its sides are powers of two, and the grid lies in a corner of it: field-gl.js, twosOf)
+  float own = t.x < uTiles.x && t.y < textureSize(uMap, 0).y && texelFetch(uMap, t, 0).w > 0.5 ? 1.0 : 0.0;
   vec4 all = vec4(0.0), squares = vec4(0.0);
   int many = uTiles.y * uTiles.z / uBacks;
-  for (int c = 0; c < 16; c++) { if (c >= many) break; vec2 b = heightOf(t, c); if (waterOf(c) < 1) { all.x += dot(b, b); squares.xy += turned(b, b); } else { all.z += dot(b, b); squares.zw += turned(b, b); } }
+  for (int c = 0; c < 16; c++) { if (c >= many || own < 0.5) break; vec2 b = heightOf(t, c); if (waterOf(c) < 1) { all.x += dot(b, b); squares.xy += turned(b, b); } else { all.z += dot(b, b); squares.zw += turned(b, b); } }
   o = vec4(own * all.xyz * float(uWaters) / float(many), 1.0); o.y = own;
   oSquares = own * squares;
 }`;
@@ -83,6 +84,7 @@ void main() {
 const BEND_FS = `${WATER_GLSL}
 layout(location = 0) out vec4 o;
 layout(location = 1) out vec4 oSlope;
+float unitAt(ivec2 t) { vec2 z = uGrid.xy + (vec2(t) + 0.5) * uGrid.z; return uGrid.w == 0.0 ? 1.0 : 2.0 / max(1e-3, 1.0 + uGrid.w * dot(z, z)); }
 vec2 at(ivec2 p) { return texelFetch(uState, clamp(p, ivec2(0), textureSize(uState, 0) - 1), 0).xy; }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy), t = ivec2(p.x % uTiles.x, p.y);

@@ -35,6 +35,8 @@ const into = (name) => (name in STEPS_FS || name === 'move' || name === 'crest' 
 /** Which of them each way of working needs, and how many passes a step of it has. */
 const NEEDS = { plain: ['plain', 'soft', 'move'], crystal: ['ahead', 'grow', 'wall', 'soft', 'move'], pool: ['swell', 'wall', 'power', 'crest', 'bend', 'move'], states: [] };
 const PASSES_OF = { plain: 1, crystal: 4, pool: 2 };
+/** The least power of two that is no less than n. The last of the smaller copies of a picture with such sides is its mean; of any other a card takes them from a part of it. On an M4 the last copy of 122 by 122 came from a few texels beside the middle: where the Pool's water is low there all of it was taken for low, and its light was a thicket. */
+const twosOf = (n) => 2 ** Math.ceil(Math.log2(n));
 
 /**
  * The fields on the context `gl`.
@@ -101,7 +103,7 @@ export function createField(gl) {
     const { grid, tiles, ways, by } = next, first = goesOn || next.begin?.start !== null ? next.begin : next.make(grid, true), { w, h } = grid, was = T, W = w * tiles * ways, S = w * next.shows, isWater = by === 'pool', pins = first?.pins;
     T = {
       w, h, grid, state: by === 'states' ? null : pair(W, h, state, 1, gl.NEAREST), other: by === 'crystal' ? pair(W, h, state, 1, gl.NEAREST) : null, soft: target(S, h, soft, 2, gl.LINEAR),
-      power: isWater ? target(w, h, soft, 2, gl.LINEAR_MIPMAP_NEAREST) : null, crest: isWater ? pair(S, h, state, 1, gl.NEAREST) : null,
+      power: isWater ? target(twosOf(w), twosOf(h), soft, 2, gl.LINEAR_MIPMAP_NEAREST) : null, crest: isWater ? pair(S, h, state, 1, gl.NEAREST) : null,
       map: table(grid.map, w, h), pins: table(pins ?? new Float32Array(4), pins ? W : 1, pins ? h : 1), kinds: was?.kinds ?? null, times: was?.times ?? null,
     };
     if (goesOn && was) {

@@ -164,6 +164,22 @@ test('the Quantum as it comes out: its picture goes on over every wall at every 
   }
 });
 
+test('the water that the Pool\'s light comes of stands as high in the middle of a surface with funnels as in that of any other', () => {
+  // (the light goes by the water beside its mean. By the surface's own measure a funnel is nearly all of it, and the waves that run out there grow lower with every step: the middle of 222f stood four times as high as that of oo, and its light was
+  // a few white blots. Seen on the sheets of the calm Pool, Sat 2 Jan 2027. Here waves that are as high everywhere, and in a funnel as low as what spreads out is)
+  const power = shader(READ_FS.power), crest = shader(READ_FS.crest), stands = (sig) => {
+    const { model, base } = on(sig, ''), set = buildFields(model, base, null, { equation: 'pool', size: 1, shape: null }), { w, h, x0, y0, dx, map } = set.grid, hasFunnel = sig.includes('f'), far = (i, j) => { const r = Math.hypot(x0 + (i + 0.5) * dx, y0 + (j + 0.5) * dx); return set.kind === 'H' ? 2 * Math.atanh(Math.min(0.9999, r)) : 0; };
+    const state = Object.assign(([i, j]) => { const a = 0.9 * i + 0.4 * j, much = hasFunnel ? Math.exp(-0.5 * Math.max(0, far(i % w, j) - 1)) : 1; return [much * Math.cos(a), much * Math.sin(a), 0, 0]; }, { size: [w * set.tiles, h] }), told = { uMap: Object.assign(([i, j]) => map.slice(4 * (j * w + i), 4 * (j * w + i) + 4), { size: [w, h] }), uState: state, uGrid: [x0, y0, dx, set.kind === 'H' ? -1 : set.kind === 'S' ? 1 : 0], uTiles: [w, set.tiles, 1], uBacks: 1, uWaters: 1, uWaves: 1 }, mean = [0, 0, 0, 0];
+    power.set(told);
+    for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) power.run({ gl_FragCoord: [i + 0.5, j + 0.5, 0, 1] }).o.forEach((v, e) => { mean[e] += v; });
+    crest.set({ ...told, uPower: () => mean, uSquares: () => [0, 0, 0, 0] });
+    let sum = 0, n = 0;
+    for (let j = 0; j < h; j += 3) for (let i = 0; i < w; i += 3) if (map[4 * (j * w + i) + 3] === 1 && far(i, j) < 1) { const { o } = crest.run({ gl_FragCoord: [i + 0.5, j + 0.5, 0, 1] }); sum += Math.hypot(o[0], o[1]); n++; }
+    return sum / n;
+  }, as = stands('oo');
+  for (const sig of ['3333', '23i', '632', '*532', '222f', 'ffi', 'f*']) assert.ok(Math.abs(stands(sig) / as - 1) < 0.25, `${sig}: ${(stands(sig) / as).toFixed(2)} times as high as on oo`);
+});
+
 test('of a family\'s two waters the second is up as the first goes down, each as strong as the other, whatever lag either has', () => {
   // (stirred half a beat apart they rose together on many surfaces, for a water answers its stir with a lag of its own: the whole picture of oo went dim with every beat. A reader's find, Thu 31 Dec 2026. Here two waves that stand, but for a tenth
   // of each, on a flat grid of their own)
