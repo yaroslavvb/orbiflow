@@ -98,9 +98,10 @@ test('the window over the middle of a round view has no more px to it than it wa
   }
 });
 
-/** The page's engine on a card that draws nothing, on his laptop, in a window W by H; or on another of his screens. */
-function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high' } = {}) {
+/** The page's engine on a card that draws nothing, on his laptop, in a window W by H; or on another of his screens. `card`: what the card says it is. */
+function desk(W, H, dpr = 2, { touch = false, gpuClass = 'desktop_high', card = '' } = {}) {
   const { gl } = createMockGl({ shaders: null, without: ['ONE_MINUS_SRC_ALPHA', 'deleteVertexArray', 'uniform2i'], own: (g) => ({ uniformBlockBinding() {}, bufferSubData() {}, texImage2D() {}, generateMipmap() {}, checkFramebufferStatus: () => g.FRAMEBUFFER_COMPLETE }) });
+  if (card) Object.assign(gl, { RENDERER: 0x1F01, getParameter: (k) => (k === 0x1F01 ? card : undefined) });
   const was = { document: globalThis.document, window: globalThis.window, screen: globalThis.screen };
   const parentElement = { insertBefore() {} }, canvas = { width: 0, height: 0, style: {}, className: '', parentElement, setAttribute() {}, getAttribute: () => null, addEventListener() {}, getContext: (k) => (k === 'webgl2' ? gl : null) };
   globalThis.document = { createElement: () => canvas };
@@ -382,9 +383,17 @@ test('on a phone the window of finer ink stays from frame to frame however long 
 });
 
 // (The three flat maps of the ball had a cube of 512 a face on every device: 5.5, 3.8 and 3.8 px to a texel at the worst of the laptop's picture; and Peirce's 3.5 since it opens larger, Wed 30 Dec 2026, for the places that are asked lie farther from its four points. Peirce's square, of which his note n-1207-142805
-// said "it's actually quite blurry", kept it until Thu 31 Dec 2026, and keeps it where time runs backwards: plan-fluid-sphere.js, dyeFaceRes, has what the finer one takes the card)
-test('on a desk the three flat maps of the ball are drawn from the cube that the globe has, half as fine again as they were, and Peirce\'s square from its own where time runs backwards', () => {
-  const on = desk(1705, 1082), facesOf = (frame) => { let got = null; for (let i = 0; i < 8; i++) got = frame(); return [on.f.stats().sphereDyeFaceRes, got.worstPpt]; };
+// said "it's actually quite blurry", kept it until Fri 1 Jan 2027, and keeps it where time runs backwards and on every card that is none of Apple's largest: plan-fluid-sphere.js, dyeFaceRes, has what the finer one takes the card)
+test('on his laptop the three flat maps of the ball are drawn from the cube that the globe has, half as fine again as they were, and Peirce\'s square from its own where time runs backwards, and on a desk with a smaller card', () => {
+  const facesOf = (frame) => { let got = null; for (let i = 0; i < 8; i++) got = frame(); return [on.f.stats().sphereDyeFaceRes, got.worstPpt]; };
+  let on = desk(1705, 1082, 2, { card: 'Apple M4' });
+  try {
+    for (const sig of BALLS) for (const [chart, was, face] of [['peirce', 3.46, 512], ['lee', 3.84, 768], ['mercator', 3.75, 768]]) {
+      const [now, px] = facesOf(on.open(sig, chart));
+      assert.ok(now === face && Math.abs(px - was * 512 / face) < 0.02, `an M4, ${sig} on ${chart}: ${now} a face, ${px.toFixed(2)} px to a texel`);
+    }
+  } finally { on.close(); }
+  on = desk(1705, 1082, 2, { card: 'Apple M5 Max' });
   try {
     for (const sig of BALLS) for (const [chart, was] of [['peirce', 3.46], ['lee', 3.84], ['mercator', 3.75]]) {
       const [face, px] = facesOf(on.open(sig, chart));

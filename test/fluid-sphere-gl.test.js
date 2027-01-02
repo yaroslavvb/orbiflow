@@ -985,9 +985,10 @@ test('desktop_high sphere uses 208/160 sim face res, Catmull-Rom DISPLAY_FS, and
   const m222 = makeModel(parseSignature('222'));
   const d222 = buildFluidDomain(m222);
 
-  // Desktop high gets 208 (*432) and 160 (222), and upgrades DYE_RES to 768 for sharpness, on the globe and, since Thu 31 Dec 2026, on Peirce's square
-  {
-    const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 });
+  // Desktop high gets 208 (*432) and 160 (222), upgrades Globe DYE_RES to 768 for sharpness, and keeps Peirce at 512 but on one of Apple's largest cards
+  for (const card of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)']) {
+    const { gl, stats } = createMockSphereGL({ maxDrawBuffers: 8, maxColorAttachments: 8 }), param = gl.getParameter, peirce = /Max/.test(card) ? 768 : 512;
+    gl.RENDERER = 0x1F01; gl.getParameter = (k) => (k === gl.RENDERER ? card : param.call(gl, k));
     const sDesk = createSphereFluidGL(gl, { isPhone: false, isTouch: false, gpuClass: 'desktop_high' });
     sDesk.setDomain(d432, { preserve: false });
     assert.equal(sDesk.simFaceRes, 208);
@@ -997,8 +998,7 @@ test('desktop_high sphere uses 208/160 sim face res, Catmull-Rom DISPLAY_FS, and
     assert.equal(sDesk.dyeFaceRes, 768);
     assert.equal(sDesk.dyeRes, 1536);
     assert.equal(sDesk.render({ wPx: 1920, hPx: 1200, W: 960, H: 600, cx: 480, cy: 300, Rpx: 260, chart: 'peirce' }), true);
-    assert.equal(sDesk.dyeFaceRes, 768);
-    assert.equal(sDesk.dyeRes, 1536);
+    assert.deepEqual([sDesk.dyeFaceRes, sDesk.dyeRes], [peirce, 2 * peirce], card);
     sDesk.setDomain(d222, { preserve: false });
     assert.equal(sDesk.simFaceRes, 160);
     assert.equal(sDesk.hwMrtWidth, 6);

@@ -23,7 +23,7 @@ export const CHANGES_NOTHING = {
 // dyeFaceRes diverged for n-1205-153852 / n-1214-161241: hiTablet lifts *532/532 (G >= 60) and touch desktop_high to
 // 768 on tier 0 so tablet spherical Jets match *642 sharpness without altering phone 256 stereo window thresholds;
 // test/legacy/plan-fluid-sphere.mjs remains untouched at df5c945 for cut verification.
-function dyeFaceResUpdated({ isPhone, isTouch, gpuClass, curLowTier, tier, G, Gs, wPx, BASE_DYE_RES, reversed }) {
+function dyeFaceResUpdated({ isPhone, isTouch, gpuClass, curLowTier, tier, G, Gs, wPx, BASE_DYE_RES, reversed, vast }) {
   const t = tier || 0;
   const hiDesk = !curLowTier && !isPhone && !isTouch && gpuClass === 'desktop_high' && t <= 1;
   const hiTablet = !curLowTier && !isPhone && (gpuClass === 'tablet_high' || (isTouch && gpuClass === 'desktop_high')) && t === 0;
@@ -31,8 +31,8 @@ function dyeFaceResUpdated({ isPhone, isTouch, gpuClass, curLowTier, tier, G, Gs
   const anyGroup = hiDesk ? G >= 1 : G >= 2;
   // (Wed 23 Dec 2026: at level 3, which a small card alone is given, the ink's cube is 320 at the most. No other cell moves)
   const least = t === 3 && BASE_DYE_RES > 320 ? 320 : BASE_DYE_RES;
-  // (Sun 27 Dec 2026: a desk gives two of the three flat maps, Lee's 5 and Mercator's 6, the large cube too; and since Thu 31 Dec the third, Peirce's 2, but for a ball whose time runs backwards somewhere)
-  const map = [2, 5, 6].includes(Gs.chartId), small = reversed && Gs.chartId === 2;
+  // (Sun 27 Dec 2026: a desk gives two of the three flat maps, Lee's 5 and Mercator's 6, the large cube too; and since Fri 1 Jan 2027 one of Apple's largest cards the third, Peirce's 2, but for a ball whose time runs backwards somewhere)
+  const map = [2, 5, 6].includes(Gs.chartId), small = Gs.chartId === 2 && !(vast && !reversed);
   return (((hiDesk && !small) || (hiTablet && !map)) && anyGroup && (wPx || 0) >= 900) ? 768 : least;
 }
 
@@ -70,8 +70,11 @@ test('plan-fluid-sphere.js: a desk gives the sphere with no symmetry the large c
   const view = (isPhone, isTouch, cls) => DEVICE_ROWS.find((r) => r.view.isPhone === isPhone && r.view.isTouch === isTouch && r.view.gpuClass === cls).view;
   const desk = view(false, false, 'desktop_high'), tablet = view(false, true, 'tablet_high'), phone = view(true, true, 'mobile_mid');
   const args = { curLowTier: false, tier: 0, G: 1, Gs: { chartId: 0 }, wPx: 3410, BASE_DYE_RES: 512 };
-  for (const chartId of [0, 1, 2, 3, 4, 5, 6]) assert.equal(plan.dyeFaceRes(desk, { ...args, Gs: { chartId } }), 768, `chart ${chartId}`);
-  for (const chartId of [0, 1, 2, 3, 4, 5, 6]) assert.equal(plan.dyeFaceRes(desk, { ...args, Gs: { chartId }, reversed: true }), chartId === 2 ? 512 : 768, `where time runs backwards, chart ${chartId}`);
+  // (and Peirce's square, 2, on one of Apple's largest cards alone, where no time runs backwards)
+  for (const chartId of [0, 1, 2, 3, 4, 5, 6]) for (const vast of [false, true]) for (const reversed of [false, true]) {
+    assert.equal(plan.dyeFaceRes(desk, { ...args, Gs: { chartId }, vast, reversed }), chartId !== 2 || (vast && !reversed) ? 768 : 512, `chart ${chartId}, ${vast ? 'one of the largest cards' : 'a strong card'}${reversed ? ', time runs backwards' : ''}`);
+  }
+  for (const [dev, more] of [[tablet, { G: 12 }], [phone, { BASE_DYE_RES: 256 }]]) for (const chartId of [0, 1, 2, 3, 4, 5, 6]) assert.equal(plan.dyeFaceRes(dev, { ...args, ...more, Gs: { chartId }, vast: true }), plan.dyeFaceRes(dev, { ...args, ...more, Gs: { chartId } }), `whatever the card of a hand\'s device is called, chart ${chartId}`);
   assert.equal(plan.dyeFaceRes(desk, { ...args, tier: 1 }), 768, 'the desk\'s first lowered level');
   for (const chartId of [2, 5, 6]) assert.equal(plan.dyeFaceRes(tablet, { ...args, G: 12, Gs: { chartId } }), 512, `a tablet keeps the small cube on the flat map ${chartId}`);
   assert.equal(plan.dyeFaceRes(desk, { ...args, wPx: 899 }), 512, 'a narrow picture');

@@ -12,6 +12,7 @@ import { programsAhead, programsAtOnce } from './programs-ahead.js';
 import { nameOfTexts, turnsOf } from './first-draw.js';
 import { theLinks } from './card-programs.js';
 import { turnFor } from './tc-turn.js';
+import { APPLE_MAX_RE, readGlRenderer } from './device-profile.js';
 import { GLOBE_ID, STEREO_ID, PEIRCE_ID, PROJDISC_ID, LAMBERT_ID, LEE_ID } from './chart-ids.js';
 
 function expSO3(ux, uy, uz, ang) {
@@ -67,7 +68,7 @@ export function createSphereRender(gl, ball, { dev, baseDyeRes, formats, targets
   // (what the plan's levers of a frame are handed, and what the last of them answers: records kept here and filled
   //  before each call, so that a frame allocates nothing for them; src/plan-fluid-sphere.js)
   const renderFacts = {
-    curLowTier: false, tier: 0, G: 1, Gs: null, wPx: 0, BASE_DYE_RES: baseDyeRes, reversed: false, dark: false, canTentChart: false, travelPx: 0,
+    curLowTier: false, tier: 0, G: 1, Gs: null, wPx: 0, BASE_DYE_RES: baseDyeRes, reversed: false, vast: APPLE_MAX_RE.test(readGlRenderer(gl)), dark: false, canTentChart: false, travelPx: 0,
     plan: null, sLen: 0, globe: false, directTaps: 0, peirceTravelPx: 0, peirceStepPx: 0, nTaps: 0, dispTaps: 0, dispNoJit: false,
   };
   const peirceOut = { dispTaps: 0, dispNoJit: false };
