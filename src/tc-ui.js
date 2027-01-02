@@ -57,7 +57,11 @@ const WHY_MS = 2600;   // (how long the card's line says why a gray count is gra
 
 /** The keys of a kind in the card, and of one generator's row where `el` is in one. */
 const rowKeys = (el) => `[data-act="${el.dataset.act}"]${el.dataset.gen !== undefined ? `[data-gen="${el.dataset.gen}"]` : ''}`;
-const intoSight = (el) => { if (el && typeof el.scrollIntoView === 'function') { try { el.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch { /* ignore */ } } };
+/** The strip that the permutation `chip` stands in goes along until all of that is in sight. The card itself stays: what was pressed is under the hand. */
+function intoSight(chip) {
+  const strip = chip.parentElement, s = strip.getBoundingClientRect(), c = chip.getBoundingClientRect();
+  strip.scrollLeft += Math.min(0, c.left - s.left) + Math.max(0, c.right - s.right);
+}
 
 /** Where the keyboard is in the card, as the selectors that find it again in a card written anew; null where it is elsewhere. */
 function keyboardIn(pop) {
@@ -68,15 +72,17 @@ function keyboardIn(pop) {
 }
 
 /**
- * The card is written anew with `html`: each strip of permutations stands as far along as it stood, and the ones of the
- * generators `mended` show the permutation that is on now.
+ * The card is written anew with `html`. Each strip of permutations stands as far along as it stood; but where its row has another one now, or had no strip, it shows the one that is on.
+ * (Until Sat 2 Jan 2027 only a generator that had followed a press did. On a card that opened at a link, or came back to this tab, the one that was on could stand some thousand px along, and its row looked as if it had none)
  */
-function rewrite(pop, html, mended) {
-  const strips = () => pop.querySelectorAll('.tc-perm-strip[data-gen]'), along = new Map();
-  for (const s of strips()) along.set(s.dataset.gen, s.scrollLeft);
+function rewrite(pop, html) {
+  const strips = () => [...pop.querySelectorAll('.tc-perm-strip')], on = (s) => s.querySelector('[aria-checked="true"]'), had = new Map(strips().map((s) => [s.dataset.gen, { along: s.scrollLeft, val: on(s).dataset.val }]));
   pop.innerHTML = html;
-  for (const s of strips()) { const was = along.get(s.dataset.gen); if (was) s.scrollLeft = was; }
-  for (const gi of mended) intoSight(pop.querySelector(`.tc-perm-strip[data-gen="${gi}"] .tc-pchip[aria-checked="true"]`));
+  for (const s of strips()) {
+    const was = had.get(s.dataset.gen), chip = on(s);
+    if (was) s.scrollLeft = was.along;
+    if (chip.dataset.val !== was?.val) intoSight(chip);
+  }
 }
 
 /** A generator's letters: the standard ones a, b, c; a smaller set's, and a translation's, by their words in those. (What the card shows is its name: tc-look.js, `shown`.) */
@@ -167,7 +173,7 @@ export function createTcDialog(deps) {
     if (!force && key === lastKey) return;
     lastKey = key; lastPanelCtx = ctx;
     const keep = keyboardIn(pop);
-    rewrite(pop, cardHtml(v, tab, ctx), edit.takeMended());
+    rewrite(pop, cardHtml(v, tab, ctx));
     lockSheetHeight();
     if (keep) {
       const again = keep.reduce((el, sel) => el || pop.querySelector(sel), null);

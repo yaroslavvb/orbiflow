@@ -291,6 +291,51 @@ test('n-1231-210050: under Coupled, beside offsets in time, a row offers a pair 
   assert.ok(seen.can > 1e5 && seen.gray > 1e4 && seen.slides > 5e3, JSON.stringify(seen));
 });
 
+/** What each row of a view has: its permutation, its part of the period and its way. */
+const hasOf = (v) => tcImages(v.a, v.k).map(({ p, t, r }) => [p.join('.'), t / v.a.m, r ? 1 : 0]);
+/** What the card's line said of a press on the row `gen`, `line`, is true of what the rows had, `was`, and have now: who is said to follow is a generator and has something else than before, and as many offsets in time have changed as it says. */
+function lineIsTrue(line, was, v, gen, what) {
+  const is = hasOf(v), said = { who: 0, many: 0 };
+  assert.doesNotMatch(line, /undefined|null|NaN/, what);
+  for (const part of line.split('. ')) {
+    const who = part.match(/^(.*) follows?, to fit the group$/)?.[1].split(/, | and /).map((name) => v.names.findIndex((n) => n.label === name)), many = part.match(/^(One|\d+) (other )?offsets? changed to fit the symmetry$/);
+    if (who) { assert.ok(who.length && who.every((i) => i >= 0 && i < v.own.k && i !== gen && is[i].join() !== was[i].join()), `${what}: "${part}", and the rows had ${was.join(' | ')}, and have ${is.join(' | ')}`); said.who++; }
+    if (many) { assert.equal(many[1] === 'One' ? 1 : Number(many[1]), is.filter(([, t], i) => t !== was[i][1] && !(many[2] && i === gen)).length, `${what}: "${part}", and the rows had ${was.join(' | ')}, and have ${is.join(' | ')}`); said.many++; }
+  }
+  return said;
+}
+test('n-1231-210050: what the card\'s line says of a press is true of the rows that it lists: it names the generators that follow, and no translation, and counts every offset that has changed', () => {
+  // (as the rows of the translations were first built it said "undefined follows, to fit the group" where they alone had followed a permutation, and "One other offset changed" where they had changed beside that one. Surfaces that
+  //  list none are held too)
+  const lot = lots(13), seen = { presses: 0, who: 0, many: 0, quiet: 0 };
+  for (const sig of [...FLAT, '*642', '2223', '3*4', '*532', '222', '*23i']) {
+    const { m, base, look, edit, said, put } = cardOf(makeModel(sig)), k = tcGens(base, 0).length, ways = tcTurnings(base, 0).list, K = look().k;
+    /** A press from what is on, and the line that it has: put on again before the next one. */
+    const press = (on, what, gen, does) => {
+      put(on); const was = hasOf(look()), had = said.length, text = tcText(); does();
+      const line = said.slice(had).join('. '), v = look(), got = lineIsTrue(line, was, v, gen, `${sig}, ${text || 'nothing on'}, ${v.names[gen].label} ${what} to ${tcText()}`);
+      seen.presses++; seen.who += got.who; seen.many += got.many;
+      return { line, others: hasOf(v).flatMap((x, i) => (i !== gen && i < k && x.join() !== was[i].join() ? [i] : [])) };
+    };
+    for (const n of [2, 3, 4, 6]) for (const rev of [ways[0], ways[lot(ways.length)], ways[lot(ways.length)]]) {
+      const turned = rev.some(Boolean), late = allFits(tcRows(base, 0, turned ? rev : null), k, n), cols = allFits(tcRows(base, 0), k, n), on = { m: n, n, time: late[lot(late.length)], col: cols[lot(cols.length)], rev: turned ? rev : [] };
+      put(on);
+      const v = look();
+      for (let g = 0; g < K; g++) {
+        for (const x of offsetsOpen(v.trows, v.k, n, g)) press(on, `= ${x} of ${n} under Time`, g, () => edit.setDelay(g, x));
+        if (v.canTurn[g]) press(on, 'turned the other way', g, () => edit.setTurn(g, 1 - v.rev[g]));
+        for (const j of offsetsOpen(v.rows, v.k, n, g)) press(on, `= ${j} of ${n} under Coupled`, g, () => edit.setPair(g, j));
+      }
+    }
+    for (const n of [2, 3, 4]) for (let g = 0; g < K; g++) for (const p of tcValidPerms(base, look().list, n, g, NO_CLOCK).slice(1, 7)) {
+      const { line, others } = press({ n, generic: true, perms: Array.from({ length: k }, () => permId(n)) }, `= ${p.join('')}`, g, () => edit.setPerm(g, p));
+      assert.equal(!!line, others.length > 0, `${sig}: ${look().names[g].label} = ${p.join('')}: "${line}", and ${others.length} generators followed`); if (!line) seen.quiet++;
+    }
+  }
+  tcClear();
+  assert.ok(seen.presses > 6000 && seen.who > 1000 && seen.many > 600 && seen.quiet > 400, JSON.stringify(seen));
+});
+
 test('n-1231-210050: a hand that goes over the card by its own keys finds none of them dead: the key that it pressed is lit then, each row has one value, and what is on fits the group', () => {
   const lot = lots(11), seen = { presses: 0, slides: 0 };
   for (const sig of FLAT) {
@@ -308,12 +353,13 @@ test('n-1231-210050: a hand that goes over the card by its own keys finds none o
         if (i === 12 && walk) edit.setGeneric(!look().a.generic);
         const tab = ['color', 'time', 'coupled'][lot(3)], free = keys(tab).filter((x) => !x.gray && !x.lit), slides = free.filter((x) => x.gen >= look().own.k), some = slides.length && lot(2) ? slides : free;
         if (!some.length) continue;
-        const key = some[lot(some.length)], had = said.length, was = tcText(), is = () => `${sig}, ${was || 'nothing on'}, ${tab}: ${key.act} ${key.gen} ${key.val} to ${tcText()}`;
+        const key = some[lot(some.length)], had = said.length, was = tcText(), before = hasOf(look()), is = () => `${sig}, ${was || 'nothing on'}, ${tab}: ${key.act} ${key.gen} ${key.val} to ${tcText()}`;
         does[key.act](key.gen, key.act === 'perm' ? key.val.split('.').map(Number) : Number(key.val));
         const v = look(), now = keys(tab).find((x) => x.act === key.act && x.gen === key.gen && x.val === key.val);
         // (another cut of the period may not have the offsets that are on: the card says so, and they stay)
         if (key.act === 'm' && said.length > had && !now.lit) continue;
         assert.ok(now?.lit && !edit.draftFor(v), is());
+        if (key.gen >= 0) lineIsTrue(said.slice(had).join('. '), before, v, key.gen, is());
         assert.ok(!tcText() || tcCheck(base, v.set, tcImages(tcEffective(tcGet()), v.own.k), tcEffective(tcGet()).m).ok, is());
         for (const [which, act] of [['color', v.a.generic ? 'perm' : 'col'], ['time', 'time'], ['time', 'dir']]) { const row = keys(which).filter((x) => x.act === act && x.lit).map((x) => x.gen); assert.deepEqual(row, v.gens.map((_, g) => g), `${is()}: one value to a row under ${which}`); }
         seen.presses++; if (key.gen >= v.own.k) seen.slides++;

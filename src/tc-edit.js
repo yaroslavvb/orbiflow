@@ -2,10 +2,11 @@
 // another set of generators, permutations of the colours; and under Coupled the step that time takes by itself, and both halves of a
 // generator at once. Where one generator changes, the others follow as little as the group's relations ask, and the card's line says who did.
 // What is put on is always said for the set's own generators (`own` of a view, tc-look.js). The translations that the card lists behind them go along
-// with every press, as they must, and nothing is said of that; a press on one of them is a press on the generators, which make way for it.
+// with every press, as they must, and a press on one of them is a press on the generators, which make way for it. So the line names generators alone as
+// those who followed. Where it says how many offsets have changed the translations' are among them, for a hand sees their rows change as well.
 
 import { tcSet, tcClear, tcImages, tcIsPlain, tcStep, stepHolds } from './tc-store.js';
-import { tcRows, tcCheck, tcMend, valueOfWord } from './tc-kernel.js';
+import { tcRows, tcCheck, tcListValues, tcMend, valueOfWord } from './tc-kernel.js';
 import { offsetsWith, offsetsFit, offsetsNear, countOpen, permShift, permCycles } from './tc-group.js';
 import { retimeOffsets } from './tc-offset-solve.js';
 import { pad, pairOf, permAt, shiftOf, shown } from './tc-look.js';
@@ -31,7 +32,6 @@ const delaysOn = (v) => (v.a.m === v.m ? pad(v.a.time, v.k) : new Array(v.k).fil
 export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onChange = null }) {
   let draft = null;       // (a set of permutations that does not fit the relations, kept in the card: { sig, set, n, perms, bad })
   let keptPerms = null;   // (the permutations that went as the box of "Any permutation" was put down, for a switch straight back)
-  let mended = [];        // (the generators whose permutations followed the last one changed)
   let soon = [];          // (looks to come)
 
   const ownView = () => view().own;
@@ -101,15 +101,18 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     if (val !== cur[gen]) keptPerms = null;
     put({ n: v.n, col });
   }
+  /** The rows of the card whose offset in time is another one once the generators have `time` and turn time round as `rev` says. */
+  function delaysChanged(time, rev) {
+    const v = view(), { own } = v, was = delaysOn(v), is = tcListValues(v.base, own.set, tcImages({ ...own.a, m: v.m, time, rev }, own.k), v.m);
+    return is.flatMap(({ t }, i) => (t !== was[i] ? [i] : []));
+  }
   function setDelay(gen, val) {
     const v = viewFor(gen), cur = delaysOn(v), time = offsetsFor(v.trows, cur, v.m, gen, val);
     if (!time) return;
     // Filling in linked rows on an empty card is visible in the chips.
-    // Call out edits that replace an existing offset elsewhere.
-    if (cur.some((x, j) => x && j !== gen && x !== time[j])) {
-      const changed = time.filter((x, j) => j !== gen && x !== cur[j]).length;
-      say(changed === 1 ? 'One other offset changed to fit the symmetry' : `${changed} other offsets changed to fit the symmetry`);
-    }
+    // Call out edits that replace an existing offset of another generator.
+    const own = ownView(), others = delaysChanged(time.slice(0, own.k), own.rev).filter((i) => i !== gen);
+    if (others.some((i) => i < own.k && cur[i])) say(others.length === 1 ? 'One other offset changed to fit the symmetry' : `${others.length} other offsets changed to fit the symmetry`);
     put({ m: v.m, time });
   }
 
@@ -134,7 +137,7 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     const paired = !v.rev.some(Boolean) && was.every((c, i) => c * m === late[i] * n), whole = paired ? cutFor(v, col) : 0, cut = whole || cutFor(v, [j], gen);
     const time = whole ? col.map((c) => (c * cut) / n) : offsetsFor(v.trows, late.map((x) => (x * cut) / m), cut, gen, (j * cut) / n);
     if (!time) return;
-    const with1 = col.flatMap((c, i) => (i !== gen && (was[i] || late[i]) && (c !== was[i] || time[i] * m !== late[i] * cut) ? [i] : []));
+    const with1 = col.slice(0, ownView().k).flatMap((c, i) => (i !== gen && (was[i] || late[i]) && (c !== was[i] || time[i] * m !== late[i] * cut) ? [i] : []));
     if (with1.length) said.push(followed(v, with1));
     if (said.length) say(said.join('. '));
     put({ ...down, n, m: cut, col, time });
@@ -181,7 +184,7 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     const time = offsetsNear(rows, cur, m) || new Array(v.k).fill(0);
     const said = [], with1 = rev.flatMap((x, j) => (j !== by && x !== v.rev[j] ? [j] : []));
     if (with1.length) said.push(followed(v, with1));
-    const moved = time.filter((x, j) => x !== cur[j]).length, holds = stepHolds(v.a.n, tcStep(v.a), any);
+    const moved = time.some((x, j) => x !== cur[j]) ? delaysChanged(time, rev).length : 0, holds = stepHolds(v.a.n, tcStep(v.a), any);
     if (moved) said.push(moved === 1 ? 'One offset changed to fit the symmetry' : `${moved} offsets changed to fit the symmetry`);
     if (!holds) said.push(STEP_OFF);
     if (said.length) say(said.join('. '));
@@ -230,18 +233,15 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     const v = view(), a = v.a, n = v.n, was = draft ? draft.perms : a.perms;
     const perms = Array.from({ length: v.k }, (_, i) => (i === gen ? p : permAt(was, i, n)).slice());
     const images = tcImages({ ...a, n, m: v.m, generic: true, perms, col: new Array(v.k).fill(0), time: delaysOn(v) }, v.k);
-    const ck = tcCheck(v.base, v.list, images, v.m);
-    if (ck.ok) { draft = null; put({ n, generic: true, perms }); return; }
     const fix = tcMend(v.base, v.list, images, v.m, gen);
     if (fix.ok) {
       draft = null;
-      mended = fix.changed.slice();
-      say(followed(v, fix.changed));
+      if (fix.changed.length) say(followed(v, fix.changed));
       put({ n, generic: true, perms: fix.perms });
     } else if (fix.sure) {
       say(`No coloring of this surface has ${shown(v, gen).label} = ${permCycles(p)}`);
       tellNoop('tc-perm', 'impossible');
-    } else draft = { sig: v.sig, set: v.set || 0, n, perms, bad: ck.bad };
+    } else draft = { sig: v.sig, set: v.set || 0, n, perms, bad: tcCheck(v.base, v.list, images, v.m).bad };
   }
 
   return {
@@ -254,11 +254,8 @@ export function createTcEdit({ page, view, say, render, dropRow, tellNoop, onCha
     },
     /** Generator `gen`'s permutation in what `v` shows. */
     permOf: (v, gen) => permAt(draft ? draft.perms : v.a.perms, gen, v.n),
-    /** The generators whose permutations followed the last one changed, told once. */
-    takeMended() { const list = mended; mended = []; return list; },
     /** The card is shut. */
     stop() {
-      mended = [];
       for (const t of soon) clearTimeout(t);
       soon = [];
     },
