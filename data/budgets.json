@@ -17,6 +17,12 @@
  "set": [
   {
    "at": "2027-01-02",
+   "build": "a637cbc",
+   "views": 2,
+   "why": "n-1231-210050: a strip's lit translation has half the copies that it had, for those that went back are other translations, and so few are drawn each by itself (MANY_LINES, src/lit-copies.js). Two cells ask for more calls of the canvas, four for fewer, and no frame takes longer"
+  },
+  {
+   "at": "2027-01-02",
    "build": "2d79cfd@dirty",
    "views": 1,
    "why": "the Triskele came (his word of Sat 2 Jan 2027, \"Build Triskele scroll\", Hub #707): the one view of it that the gate asks for"
@@ -128,12 +134,6 @@
    "build": "dev",
    "views": 14,
    "why": "the Waves, a layer of its own since 31 December: a pixel of it reads up to four fields and more, and what it takes on the card is by plan-waves.js"
-  },
-  {
-   "at": "2026-12-31",
-   "build": "7eaf5d9",
-   "views": 9,
-   "why": "A closed figure that wears a flow has more cells of its ink (Hub #660): a link that opens in Unfold or on Zip it up lays that grid first, by programs of its own; 23∞ has in Unfold, by a link, the 1,408 cells that it always had by hand, and had 512; and the top line counts what a rosette wears beside the scissors"
   }
  ],
  "cells": {
@@ -175,8 +175,8 @@
   "desktop lit/*532/peirce/jets": {"opens":["",0,0,0,0,0,586000,0,43,251000000,0,0,0],"rest":["2d on .fluid-gl",31.2,18000000,93.5,489,0,2830,0.125,0,0,20200,0,24],"drag":["2d on .fluid-gl",31.5,25400000,94.5,495,475,2870,0.167,0,0,55000,29,24],"zoom":["2d on .fluid-gl",31.4,25400000,94.1,495,1940,2860,0.208,0,0,178000,64,24],"play":["2d on .fluid-gl",31.3,25400000,94,493,30,2910,0.167,0,0,35900,2,24]},
   "desktop lit/*532/projdisc/clocks": {"opens":["",0,0,0,0,0,408000,0,17,378000000,0,0,0],"rest":["2d on #clocks",0,22100000,0,0,2220,0,0,0,0,52900,0,0],"drag":["2d-blur, 2d from 1, 2d-blur from 1 on .clocks-gl",6.83,52000000,24300,112,3110,4390000,0.125,0,7020000,474000,81,24],"zoom":["2d-blur, 2d from 2.11, 2d-blur from 2.07 on .clocks-gl",6.67,55100000,32100,112,3940,7350000,0.125,0,24000000,729000,96,24],"play":["2d-blur on .clocks-gl",5.29,50700000,27700,87.3,2880,4610000,0.0833,0,7970000,388000,6,24]},
   "desktop lit/*532/stereo/pebbles": {"opens":["",0,0,0,0,0,118000000,0,47,689000000,0,0,0],"rest":["sphere-gl on a canvas that nobody sees",0.208,1550000,0.125,4.04,843,2360000,0.0417,0,88200000,46100,0,1],"drag":["sphere-gl on .chain-gl",5,15500000,3,70.5,456,36,0.125,0,0,146000,16,24],"zoom":["sphere-gl on .chain-gl",5,22200000,3,70.5,346,36,0.125,0,0,155000,20,24],"play":["sphere-gl on .chain-gl",2,14800000,3,57.8,30,36,0.0833,0,0,38800,6,24]},
-  "desktop lit/22i/plane/weave": {"opens":["",0,0,0,0,0,136000,0,44,495000000,0,0,0],"rest":["chain-gl on #tc-over",0.458,619000,11.8,4.92,14.2,45.3,0.0417,0,31600000,4450,0,1],"drag":["chain-gl on .chain-gl",14,42700000,292,181,2080,2500,0.125,0,0,149000,17,24],"zoom":["chain-gl on .chain-gl",13.9,47900000,268,178,6390,2100,0.125,0,0,346000,40,24],"play":["chain-gl on .chain-gl",11.2,42600000,292,168,388,2500,0.0833,0,0,46900,6,24]},
-  "desktop lit/22i/ring/clocks": {"opens":["",0,0,0,0,0,221000,0,32,570000000,0,0,0],"rest":["2d on #clocks",0,22100000,0,0,819,0,0,0,0,18900,0,0],"drag":["2d-blur, 2d from 1, 2d-blur from 1 on .chain-gl",8.75,36600000,7630,114,1550,93000,0.125,0,2160000,291000,8,24],"zoom":["2d-blur, 2d from 2.11, 2d-blur from 2.07 on .chain-gl",10.5,49200000,12100,141,4370,146000,0.125,0,2710000,557000,36,24],"play":["2d-blur on .chain-gl",7.17,37700000,8720,117,1080,106000,0.0833,0,2470000,254000,6,24]},
+  "desktop lit/22i/plane/weave": {"opens":["",0,0,0,0,0,136000,0,44,495000000,0,0,0],"rest":["chain-gl on #tc-over",0.458,619000,11.8,4.92,6.88,45.3,0.0417,0,31600000,4430,0,1],"drag":["chain-gl on .chain-gl",14,42700000,292,181,2950,2500,0.125,0,0,167000,17,24],"zoom":["chain-gl on .chain-gl",13.9,47900000,268,178,3780,2100,0.125,0,0,294000,40,24],"play":["chain-gl on .chain-gl",11.2,42600000,292,168,239,2500,0.0833,0,0,45300,6,24]},
+  "desktop lit/22i/ring/clocks": {"opens":["",0,0,0,0,0,221000,0,32,570000000,0,0,0],"rest":["2d on #clocks",0,22100000,0,0,833,0,0,0,0,19400,0,0],"drag":["2d-blur, 2d from 1, 2d-blur from 1 on .chain-gl",8.75,36600000,7640,114,837,93000,0.125,0,2170000,279000,8,24],"zoom":["2d-blur, 2d from 2.11, 2d-blur from 2.07 on .chain-gl",10.5,49300000,12100,141,5110,146000,0.125,0,2700000,572000,36,24],"play":["2d-blur on .chain-gl",7.17,37700000,8720,117,385,106000,0.0833,0,2470000,238000,6,24]},
   "desktop lit/3333/area/jets": {"opens":["",0,0,0,0,0,2650000,0,56,368000000,0,0,0],"rest":["2d on .fluid-gl",33.2,13900000,34000,640,0,15500,0.125,0,0,22400,0,24],"drag":["2d on .fluid-gl",31.5,23200000,33200,630,1530,15500,0.167,0,0,382000,0,24],"zoom":["2d on .fluid-gl",32.3,40100000,29500,665,805,17000,0.167,0,0,232000,23,24],"play":["2d on .fluid-gl",32.4,26600000,34000,663,618,16900,0.167,0,0,208000,25,24]},
   "desktop lit/3333/band/weave": {"opens":["",0,0,0,0,0,2570000,0,50,540000000,0,0,0],"rest":["chain-gl on #tc-over",0.5,619000,1860,5.38,0.833,1140,0.0417,0,31600000,24600,0,1],"drag":["chain-gl on .chain-gl",19.3,48800000,43800,379,195,30500,0.125,0,0,1440000,16,24],"zoom":["chain-gl on .chain-gl",14.9,50100000,2660,205,321,3570,0.125,0,0,399000,40,24],"play":["chain-gl on .chain-gl",12.2,45200000,44500,196,21,29000,0.0833,0,0,1300000,6,24]},
   "desktop lit/3333/disc/pebbles": {"opens":["",0,0,0,0,0,4030000,0,50,608000000,0,0,0],"rest":["domain-gl on .chain-gl",0.75,852000,4070,13.7,0.833,5230,0.0417,0,48300000,62700,0,1],"drag":["domain-gl on .chain-gl",12,33300000,24,339,204,3440,0.125,0,0,655000,16,24],"zoom":["domain-gl, chain-gl from 1.56, domain-gl from 1.47 on .chain-gl",16.6,45000000,512000,277,258,27100,0.125,0,207000,723000,24,24],"play":["domain-gl on .chain-gl",4.17,29500000,9,138,27.7,1460,0.0833,0,0,197000,6,24]},

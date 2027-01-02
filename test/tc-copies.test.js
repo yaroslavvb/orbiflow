@@ -10,7 +10,7 @@ import { walkOf, fewCopies, copiesInView, figureOf, figureCopies, flatCopies, li
 import { tcGenShapes } from '../src/tc-over.js';
 import { apply3, fixOf, gapOf, invIso, mul3, permCycles, permShift } from '../src/tc-group.js';
 import { tailsPath, screwTails } from '../src/marks.js';
-import { tcGroup, tcGenSets, tcLocate, tcPillowAnew } from '../src/tc-kernel.js';
+import { tcGens, tcGroup, tcGenSets, tcLocate, tcPillowAnew, withSlides } from '../src/tc-kernel.js';
 import { tcClear, tcParse, tcSet } from '../src/tc-store.js';
 import { baseFluidDomain, picToDomMatrix, picToPieceRaw, tcSigOf } from '../src/fluid-domain.js';
 import { pieceFrames } from '../src/print-canvas.js';
@@ -433,7 +433,7 @@ test('a turn that a row of the card lights is the screw that the row says, seen 
   for (const [sig, text] of [['333', ''], ['333', 'c3.1.1'], ['333', 'c3.2.2_t3.1.1'], ['442', 'c4.1.1'], ['442', 'c4.3.1'], ['442', 'c2.1.0_t4.1.1'], ['632', 'c6.1.2'], ['632', 'c3.1.2'], ['2222', 'c2.1.1.0'], ['2222', 't4.r3.r1.r2'], ['4*2', 'c4.0.1'], ['4*2', 't4.r0.1'], ['3*3', 'c3.0.2'], ['5.', 'c5.2'], ['532', 'p5.24310.12034'], ['432', 'c2.1.0'], ['55', 'c5.3'],
     ['3333', 'c3.1.1.1'], ['444', 'c4.1.2'], ['444', 't4.1.2'], ['4*4', 'c4.0.3'], ['*642', 'c2.1.0.0'], ['3333', 'p4.2130.2013.1203'], ['88i', 'c8.1.3'], ['*332', 'g1_t3.r0.1'], ['*632', 'g1_t3.r0.1']]) for (const kind of ['clocks', 'scrolls', 'draw']) {
     on({ sig, kind, text, tab: 'color' }, ({ m, pop, own }) => {
-      const card = own.tcDialog.state(), rows = pop.innerHTML.split('<div class="tc-gen').filter((r) => r.includes('class="tc-name"')), base = own.scrollBase(), gens = tcGenSets(base)[card.set];
+      const card = own.tcDialog.state(), rows = pop.innerHTML.split('<div class="tc-gen').filter((r) => r.includes('class="tc-name"')), base = own.scrollBase(), gens = tcGens(base, withSlides(card.set));
       for (let step = 0; step < 5; step++) {
         dragOn(m, step, tcGroup(base).scale || 1);
         card.gens.forEach((row, i) => {
@@ -460,6 +460,34 @@ test('a turn that a row of the card lights is the screw that the row says, seen 
   assert.ok(screws > 300 && back > 3 && plain > 100, `${screws} screws, ${back} of them from their other side, and ${plain} plain ones`);
 });
 
+// His note of Thu 31 Dec 2026, 21:00 (n-1231-210050): "in my color and time symmetries, also add the translation generators". A slide of the plane has no line of its own, so what is lit is a step of it: of all there are the one that lies
+// nearest the middle. And its copies are the same slide at other places: what the turns and the mirrors of 4∗2 make of it are other ones, and eight arrows a cell to all four sides lay over the whole picture.
+test('n-1231-210050: a row of a translation lights a step of it, by the middle of the picture, and the same step elsewhere; on every wallpaper and strip, with a coloring on and without one', (t) => {
+  const { on, over } = cardRows(t);
+  let asked = 0;
+  for (const sig of [...FLAT, ...FRIEZE]) for (const text of ['', 'c2', 't3']) on({ sig, kind: 'clocks', text: text && `${text}.1`, tab: 'color' }, ({ m, pane, own }) => {
+    const base = own.scrollBase(), grp = tcGroup(base), gens = tcGens(base, withSlides(0)), scale = grp.scale || 1;
+    for (let step = 0; step < 5; step++) {
+      dragOn(m, step, scale);
+      own.tcDialog.state().gens.forEach((row, i) => {
+        if (row.what !== 'translation') return;
+        over(i);
+        for (let k = 0; k < 8; k++) own.tcOverlay.frame(1000 + 16 * k);
+        const { type, at, to } = own.tcOverlay.state(), [x, y] = gens[i].what.dir, V = m.st.view, goes = pane.toScreen([V[0] * x + V[1] * y, V[3] * x + V[4] * y, 1]), [cx, cy] = pane.toScreen([0, 0, 1]), says = `${sig} ${text}, ${row.label}, place ${step}`;
+        assert.equal(type, 'slide', says);
+        assert.ok(Math.hypot(to[0] - at[0] - goes[0] + cx, to[1] - at[1] - goes[1] + cy) < 0.01, `${says}: it goes ${[to[0] - at[0], to[1] - at[1]]} px, and the translation ${[goes[0] - cx, goes[1] - cy]}`);
+        // (its middle lies within half a cell of the picture's, and the cell is the surface's own, however few of its steps cost nothing)
+        const mid = [(at[0] + to[0]) / 2 - W / 2, base.frieze ? 0 : (at[1] + to[1]) / 2 - H / 2], px = pane.toScreen([1, 0, 1])[0] - cx;
+        assert.ok(Math.hypot(...mid) < (px * (Math.hypot(...base.e1) + (base.frieze ? 0 : Math.hypot(...base.e2)))) / 2 + 0.01, `${says}: it stands ${mid} px from the middle`);
+        const fig = figureOf('E', grp.p0, gens[i].M, tcGenShapes('E', grp.p0, grp.faces, gens[i].M)), { ways } = figureCopies(grp, fig, copiesInView(grp, (p) => pane.toScreen(p), W, H, [0, 0, 1]));
+        assert.ok(ways.length && ways.every(([a, b]) => Math.hypot(b[0] - a[0] - x, b[1] - a[1] - y) < 1e-6 * scale), `${says}: its ${ways.length} copies go the same way`);
+        asked++;
+      });
+    }
+  });
+  assert.ok(asked > 550, `${asked} steps`);
+});
+
 // (after a Cut the rows are of the piece that these prints go on with. What was lit was the same generator of the surface's new piece, about another
 //  point than the one that the row names: 38 of 58 rows with nothing on. Fri 25 Dec 2026)
 test('after a cut a row lights the turn about the very point that it names, with nothing on, too', (t) => {
@@ -471,6 +499,7 @@ test('after a cut a row lights the turn about the very point that it names, with
         dragOn(m, step, tcGroup(own.scrollBase()).scale || 1);
         const places = namedPlaces(m), { cones } = scene(m, m.kind === 'E' ? 9 : 4.6, { cache: false, skipSegs: true });
         own.tcDialog.state().gens.forEach((row, i) => {
+          if (row.what === 'translation') return;          // (it keeps no point: test/tc-translations.test.js)
           const { f } = places.find((p) => p.label === row.label), its = cones.filter((c) => c.f === f && !c.port).map((c) => pane.toScreen(c.p)).filter(Boolean);
           over(i);
           const off = own.tcOverlay.carry(its).map((to, j) => (to ? Math.hypot(to[0] - its[j][0], to[1] - its[j][1]) : Infinity)), least = Math.min(...off), what = `${sig} cut round ${cut} in ${kind}, place ${step}, the row of ${row.label}`;

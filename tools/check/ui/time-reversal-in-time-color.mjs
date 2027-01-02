@@ -46,7 +46,8 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
   const cardOpen = async (pg) => { await pg.evaluate(() => window.orbiflow.tcCard('time')); await pg.waitForSelector('#tc-pop .tc-gen'); await waitFrames(pg, 8); };
   /** The key of a generator's way: on (0) or back (1). */
   const wayKey = (gen, back) => `.tc-dir[data-gen="${gen}"][data-val="${back}"]`;
-  const onSwitch = (c) => c.dirs.map((d) => (d.on === d.fore.on ? '?' : d.gray ? 'x' : d.on ? 'B' : 'F')).join('');
+  // (of the set's own generators: what the translations of a flat surface have follows from these, n-1231-210050)
+  const onSwitch = (c) => c.dirs.slice(0, c.rev.length).map((d) => (d.on === d.fore.on ? '?' : d.gray ? 'x' : d.on ? 'B' : 'F')).join('');
   const until = (pg, f, arg) => pg.waitForFunction(f, arg, { timeout: 8000 }).catch(() => null);
   const shut = async (ctx) => { await ctx.close(); };
 
@@ -454,7 +455,8 @@ section('his ask of Sat 19 Dec 2026 ("also support generic space-time crystal ..
         if (!beside) under++;
         if (x.cut || x.name.r > x.whatBox.x + 0.5 || x.whatBox.r > x.dir.x + 0.5) bad.push(`${name}: "${x.what}" ${x.cut ? 'is cut short' : 'runs into its neighbour'} (${Math.round(x.whatBox.x)}–${Math.round(x.whatBox.r)}, the ways from ${Math.round(x.dir.x)})`);
         if (beside && (x.left < x.dir.r - 0.5 || x.lines !== 1)) bad.push(`${name}: ${x.n} offsets beside the ways on ${x.lines} lines, from ${Math.round(x.left)} (the ways end at ${Math.round(x.dir.r)})`);
-        if ((x.n > 4 && beside) || (x.n < 4 && !beside)) bad.push(`${name}: ${x.n} offsets ${beside ? 'beside the ways' : 'under the row'}`);
+        // (three of a translation go under it where the long names above leave "mirror" no room beside three: ∗333 on the iPad. tc-stand.js, giveWordsRoom)
+        if ((x.n > 4 && beside) || (x.n < 4 && !beside && !(x.n === 3 && /^translation/.test(x.what)))) bad.push(`${name}: ${x.n} offsets ${beside ? 'beside the ways' : 'under the row'}`);
         if (x.left < x.row.x - 0.5 || x.right > x.row.r + 0.5) bad.push(`${name}: the offsets run from ${Math.round(x.left)} to ${Math.round(x.right)}, the row from ${Math.round(x.row.x)} to ${Math.round(x.row.r)}`);
       }
       said.push(`${name}: ${r.rows.map((x) => x.n + (x.top < x.dir.b - 1 ? '' : '↓')).join(' ')}`);

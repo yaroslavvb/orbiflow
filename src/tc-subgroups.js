@@ -2,7 +2,7 @@
 // Number the other cosets as we reach them, in generator order. This gives
 // each H one table, including conjugate subgroups with different stabilizers.
 // A different numbering fixing 0 changes the colouring and preserves H.
-import { cayleyBall, wordOf, wordText, reduceWord, permInv, permMul, permId, imageOf } from './tc-group.js';
+import { cayleyBall, wordOf, wordText, reduceWord, permInv, permMul, permId, imageOf, propagate } from './tc-group.js';
 import { tcGroup, tcGens, tcChecker, tcFluidLimit, CLOCK_MAX_INDEX, orderWords } from './tc-kernel.js';
 
 // Short relations prune the search. The same check used for a hand-entered
@@ -27,27 +27,6 @@ function relations(group, gens) {
     add(reduceWord(w, ball));
   }
   return Array.from(words.values()).sort((a, b) => a.length - b.length).slice(0, 48);
-}
-
-// Walk a relator forward and backward. A single missing arrow is forced.
-// Forward and inverse columns make every completed generator a bijection.
-function propagate(table, width, count, words) {
-  let altered;
-  do {
-    altered = false;
-    for (const word of words) for (let c = 0; c < count; c++) {
-      let i = 0, j = word.length - 1, a = c, b = c;
-      while (i <= j && table[a * width + word[i]] >= 0) a = table[a * width + word[i++]];
-      while (j >= i && table[b * width + (word[j] ^ 1)] >= 0) b = table[b * width + (word[j--] ^ 1)];
-      if (i > j && a !== b) return false;
-      if (i === j) {
-        table[a * width + word[i]] = b;
-        table[b * width + (word[i] ^ 1)] = a;
-        altered = true;
-      }
-    }
-  } while (altered);
-  return true;
 }
 
 // The edges outside a spanning tree give generators for the stabilizer.

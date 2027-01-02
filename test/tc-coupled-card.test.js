@@ -113,7 +113,7 @@ test('n-1228-182757: a generator has a chip for each part of both rounds that th
     const it = cardOn(t, sig);
     assert.deepEqual([it.card.state().n, it.card.state().gens.slice(0, rows.length || undefined).map((_, i) => it.offers(i).join(' | ')).filter(Boolean)], [n, rows], sig);
   }
-  for (const [sig, n, rows] of [['442', 4, ['● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3']], ['632', 6, ['● 0 | ⅙ ● +1 | ⅓ ● +2 | ½ ● +3 | ⅔ ● +4 | ⅚ ● +5', '● 0 | ⅓ ● +2 | ⅔ ● +4']], ['*642', 3, ['● 0', '● 0', '● 0']]]) {
+  for (const [sig, n, rows] of [['442', 4, ['● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ½ ● +2', '● 0 | ½ ● +2']], ['632', 6, ['● 0 | ⅙ ● +1 | ⅓ ● +2 | ½ ● +3 | ⅔ ● +4 | ⅚ ● +5', '● 0 | ⅓ ● +2 | ⅔ ● +4', '● 0', '● 0']], ['*642', 3, ['● 0', '● 0', '● 0']]]) {
     const it = cardOn(t, sig);
     it.press('n', n);
     assert.deepEqual(it.card.state().gens.map((_, i) => it.offers(i).join(' | ')), rows, `${sig} in ${n}`);
@@ -126,8 +126,8 @@ test('n-1228-182757: a generator has a chip for each part of both rounds that th
 
 test('n-1228-182757: what a generator has in the two other tabs that is no such pair is one chip more, the first, lit, as it is; one that turns time round says so behind its word', (t) => {
   for (const [sig, text, rows] of [
-    ['*642', 'c2.0.0.1', ['● 0 | ½ ● +1', '● 0 | ½ ● +1', '0 ● +1 | ● 0 | ½ ● +1']], ['*642', 't2.0.0.1', ['● 0 | ½ ● +1', '● 0 | ½ ● +1', '½ ● 0 | ● 0 | ½ ● +1']], ['442', 'c4.1.1_t4.2.2', ['½ ● +1 | ● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '½ ● +1 | ● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3']],
-    ['442', 'c4.2.2_t2.1.1', ['● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3']], ['333', 'c3.1.0_t6.4.0', ['⅔ ● +1 | ● 0 | ⅓ ● +1 | ⅔ ● +2', '● 0 | ⅓ ● +1 | ⅔ ● +2']], ['*333', 'p3.102.021.210', ['0(●●) | ● 0', '0(●●) | ● 0', '0(●●) | ● 0']],
+    ['*642', 'c2.0.0.1', ['● 0 | ½ ● +1', '● 0 | ½ ● +1', '0 ● +1 | ● 0 | ½ ● +1']], ['*642', 't2.0.0.1', ['● 0 | ½ ● +1', '● 0 | ½ ● +1', '½ ● 0 | ● 0 | ½ ● +1']], ['442', 'c4.1.1_t4.2.2', ['½ ● +1 | ● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '½ ● +1 | ● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ½ ● +2', '● 0 | ½ ● +2']],
+    ['442', 'c4.2.2_t2.1.1', ['● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ¼ ● +1 | ½ ● +2 | ¾ ● +3', '● 0 | ½ ● +2', '● 0 | ½ ● +2']], ['333', 'c3.1.0_t6.4.0', ['⅔ ● +1 | ● 0 | ⅓ ● +1 | ⅔ ● +2', '● 0 | ⅓ ● +1 | ⅔ ● +2', '⅔ ● +1 | ● 0 | ⅓ ● +1 | ⅔ ● +2', '⅔ ● +1 | ● 0 | ⅓ ● +1 | ⅔ ● +2']], ['*333', 'p3.102.021.210', ['0(●●) | ● 0', '0(●●) | ● 0', '0(●●) | ● 0', '● 0', '● 0']],
   ]) {
     const it = cardOn(t, sig, { text }), state = it.card.state();
     assert.equal(tcText(), text);
@@ -275,7 +275,7 @@ test('n-1228-182757: what is gray says why on the card\'s line, puts nothing on,
   }
   // (3∗3 has a turn by a third beside its mirror: three colors are open with the mirror turned round, for the turn, and Advance is not)
   const it = cardOn(t, '3*3', { text: 't2.0.r0' }), state = it.card.state();
-  assert.deepEqual(state.gens.map((g) => g.back).filter(Boolean).length, 1, JSON.stringify(state.gens));
+  assert.deepEqual(state.gens.filter((g) => g.what !== 'translation' && g.back).length, 1, JSON.stringify(state.gens));
   assert.deepEqual(it.keys('n').filter((k) => k.gray).map((k) => k.val), ['5', '7']);
   it.press('n', 3);
   assert.deepEqual(it.keys('step').map((k) => [k.val, k.gray]), [['0', false], ['1', true]]);

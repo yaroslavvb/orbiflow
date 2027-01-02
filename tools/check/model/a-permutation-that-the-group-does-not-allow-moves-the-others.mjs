@@ -22,7 +22,8 @@ section('his notes of Fri 11 Dec 2026, 21:55 to 23:02, from the iPad: a permutat
     const { ctx: xc, page: P } = await open(desk, 'k=22x&print=clocks', true, true);
     await settled(P);
     const card = () => P.evaluate(() => ({ ...window.orbiflow.tcCard(), text: window.orbiflow.tc().text, index: window.orbiflow.tc().index }));
-    const perms = (c) => (c.gens || []).map((x) => x.perm).join(' ');
+    // (of the set's own generators: what the two translations under them have follows from it)
+    const perms = (c) => (c.gens || []).slice(0, (c.rev || '').length).map((x) => x.perm).join(' ');
     // (the card says who followed by the generator's name, the one its row has: a cone point's for a half turn, two
     //  corners' for a mirror along a side, since Thu 17 Dec 2026; the letters a, b, c before)
     const nameOf = (c, i) => ((c.gens || [])[i] || {}).label || '';
@@ -34,7 +35,7 @@ section('his notes of Fri 11 Dec 2026, 21:55 to 23:02, from the iPad: a permutat
     await P.click('.tc-perm-strip[data-gen="1"] [data-act="perm"][data-val="1.2.0"]'); await waitFrames(P, 8);
     await P.waitForFunction(() => /^p3\./.test(window.orbiflow.tc().text), null, { timeout: 6000 }).catch(() => null);
     const c1 = await card();
-    ok(c0.generic && c0.n === 3 && perms(c0) === 'e e' && c0.gens.length === 2
+    ok(c0.generic && c0.n === 3 && perms(c0) === 'e e' && c0.rev.length === 2
         && s0.length === 4 && !s0.some((x) => x.val === '1.2.0') && s1.length === 6 && s1.some((x) => x.val === '1.2.0')
         && [...s0, ...s1].every((x) => !/\d/.test(x.text) && (x.val === '0.1.2' ? x.text === 'e' : x.dots >= 2))
         && perms(c1) === '(1 2) (1 2 3)' && !c1.draft && /^[PQ]2$/.test(nameOf(c1, 0)) && c1.note.startsWith(nameOf(c1, 0) + ' follows, to fit the group') && /^p3\./.test(c1.text),

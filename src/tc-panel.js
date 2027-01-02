@@ -122,7 +122,7 @@ function colorRow(v, i, name, { dis }) {
 /** Under Color with "Any permutation" on: the generator's permutation of the colours. */
 function permRow(v, i, name, { dis, shownPerms }) {
   const n = v.n;
-  return [' tc-gen-perm', permStripHtml(i, permAt(shownPerms, i, n), !dis ? tcValidPerms(v.base, v.set, n, i) : [permId(n)], n, name, dis)];
+  return [' tc-gen-perm', permStripHtml(i, permAt(shownPerms, i, n), !dis ? tcValidPerms(v.base, v.list, n, i) : [permId(n)], n, name, dis)];
 }
 
 /**
@@ -163,7 +163,7 @@ function pairRow(v, i, name, { dis, had }) {
     none: (j) => {
       const same = doubleUnder(n, v.step, j, open);
       if (same !== j) return `The same as ${same ? `${part(same)} +${same}` : 0} under Advance`;
-      return cutFor(v, [j]) ? '' : 'Not with the offsets under Time';
+      return cutFor(v, [j], i) ? '' : 'Not with the offsets under Time';
     },
   });
   return [` tc-gen-pair${odd && room === 4 ? ' tc-gen-four tc-gen-stack' : room > 3 ? ' tc-gen-many' : room === 3 ? ' tc-gen-four' : ''}`, `<span class="tc-chips" role="radiogroup" aria-label="The offset of ${esc(name)} in time and color">${chips}</span>`, v.rev[i] ? timeDirSvg(1) : ''];
@@ -182,10 +182,10 @@ function iconOf(v, i, { shownPerms, noTime }) {
   return m ? { ...icon, m: angle < 0 ? otherSide(order, m) : m } : icon;
 }
 
-/** The generators, a row to each. */
+/** The generators, a row to each, and behind them the surface's own translations (tc-look.js). */
 function gensHtml(v, which, ctx) {
   const time = which === 'time', pair = which === 'coupled', row = time ? timeRow : pair ? pairRow : v.a.generic ? permRow : colorRow;
-  return `<div class="tc-gens${time ? ' tc-gens-time' : pair ? ' tc-gens-pair' : ''}"${time ? ` data-m="${v.m}"` : ''} role="group" aria-label="The generators">` + v.gens.map((g, i) => {
+  return `<div class="tc-gens${time ? ` tc-gens-time${v.k > v.own.k ? ' tc-gens-slides' : ''}` : pair ? ' tc-gens-pair' : ''}"${time ? ` data-m="${v.m}"` : ''} role="group" aria-label="The generators">` + v.gens.map((g, i) => {
     // (the generator's one chip, gen-chip.js: its mark and its name, as Play's list and Reload's show it; then what
     //  it is in a word or three, on every row, as before: a hand and the checks find a row by it. One that belongs to no
     //  feature is called by that word itself: it has its mark alone, and its number after the word)

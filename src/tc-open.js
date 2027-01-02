@@ -2,7 +2,7 @@
 // where nothing is on there, and what the key in the bar says, or why it is gray. And the steps of the tab Coupled.
 
 import { tcGet, tcImages, tcIsPlain, tcStep } from './tc-store.js';
-import { countOpen, gcd, permIsId } from './tc-group.js';
+import { countOpen, gcd, offsetsOpen, permIsId } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
 import { sigOf } from './model.js';
 import { beatText, partWord } from './tc-marks.js';
@@ -49,12 +49,13 @@ export function doubleUnder(n, step, j, open) {
 }
 
 /**
- * Into how many parts the period has to be cut for some pairs, `js` of n each, beside the offsets in time that are on: n where none is, else as it is cut if that can say them, else the least that can say both.
+ * Into how many parts the period has to be cut for some pairs, `js` of n each, beside the offsets in time that are on: n where none is, else as it is cut if that can say them, else what can say the n parts too, else the least that
+ * will do. For the pair of one generator, `gen`, the group has to leave it that part among so many as well: half a period on a translation of 4∗2 is a quarter on the turn that it follows from.
  * 0: that is more than the twelve there are at the most.
  */
-export function cutFor({ n, a: { m, time } }, js) {
-  const cuts = time.some((x) => x % m) ? [m, (m * n) / gcd(m, n)] : [n];
-  return cuts.find((p) => p <= 12 && js.every((j) => (j * p) % n === 0)) || 0;
+export function cutFor({ n, k, trows, a: { m, time } }, js, gen = -1) {
+  const cuts = time.some((x) => x % m) ? [m, (m * n) / gcd(m, n), ...Array.from({ length: Math.floor(12 / m) }, (_, i) => (i + 1) * m)] : [n];
+  return cuts.find((p) => p <= 12 && js.every((j) => (j * p) % n === 0) && (gen < 0 || offsetsOpen(trows, k, p, gen).includes((js[0] * p) / n))) || 0;
 }
 
 /**

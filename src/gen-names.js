@@ -196,6 +196,12 @@ export function namesOf(namer, gens) {
   }));
 }
 
+/** The names of the `count` translations that a list has behind its generators, whose names are `had`. Numbered where there are two, and on from one that is among the generators, as on `∗∗`: that one keeps the name that Play's list has for it. */
+export function slideNames(had, count) {
+  const own = had.filter((n) => n.kind === 'slide' && !n.ends.length).length;
+  return Array.from({ length: count }, (_, i) => wordName('slide', own + count > 1 ? own + i + 1 : 0));
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // which feature a generator belongs to
 
@@ -240,6 +246,16 @@ export function homeSteps(m, d, p0) {
 }
 /** That many steps, as a motion of the plane. */
 export const slideOf = (d, [i, j]) => [1, 0, i * d.e1[0] + j * d.e2[0], 0, 1, i * d.e1[1] + j * d.e2[1], 0, 0, 1];
+/** The point that a slide of the plane is shown from, for it has no line of its own: the piece's. On most strips that lies a little beyond the edge of the band, and there the slide is shown from within it. */
+export const onBand = ({ st }, p0) => { const most = 0.7 * (st.L / 2); return st.frieze && Math.abs(p0[1]) > most ? [p0[0], Math.sign(p0[1]) * most, 1] : p0; };
+/**
+ * The step that the slide M of the plane is shown by goes from that point to its copy, and may begin at any copy of the piece d: it is the same slide. So it is shown by the middle of the view: { steps, how far along the surface's own
+ * lattice (homeSteps), and mid, where its middle is then }.
+ */
+export function slideShown(m, d, p0, M) {
+  const [x, y] = onBand(m, p0), mid = [x + M[2] / 2, y + M[5] / 2, 1], steps = homeSteps(m, d, mid);
+  return steps && { steps, mid: apply3(slideOf(d, steps), mid) };
+}
 
 /**
  * The namer of a surface's generators. `m`: the model; `base`: the surface's own piece, in whose frame the generators

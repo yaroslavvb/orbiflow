@@ -54,9 +54,10 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
     `("${a.name}"; the list's key from ${R(a.pick.x)} px, the views' from ${R(a.views.x)}, this one from ${R(a.key.x)} to ${R(a.key.r)}, the ⓘ from ${R(a.info.x)}; the last print to ${R(a.rows.at(-1).b)}, the Viscosity line from ${R(a.line.y)} to ${R(a.line.b)}, the list to ${R(a.menu.b)})`);
   await press(D, '#print-tc', 6);
   const b = await look(D);
-  const gensOf = (L) => (L.card.gens || []).map((g) => g.name + ':' + g.what).join(' ');
+  // (the set's own; behind them stand the two translations of the surface, since his note of Thu 31 Dec 2026, 21:00: a section of their own has those, n-1231-210050)
+  const gensOf = (L) => (L.card.gens || []).slice(0, (L.card.rev || '').length).map((g) => g.name + ':' + g.what).join(' ');
   ok(!b.open && b.card.open && b.pop.seen && b.role === 'dialog' && b.label === 'Time + Color' && b.tabs.length === 3 && b.tabs[0].t === 'Color' && b.tabs[0].on && b.tabs[1].t === 'Time' && !b.tabs[1].on && b.tabs[2].t === 'Coupled' && !b.tabs[2].on
-      && gensOf(b) === 'a:mirror b:mirror c:mirror' && b.card.sets.join(' | ') === '3 mirrors | mirror + 6-fold rotation' && b.card.set === 0
+      && gensOf(b) === 'a:mirror b:mirror c:mirror' && b.card.gens.slice(3).map((g) => g.label).join() === 'Translation 1,Translation 2' && b.card.sets.join(' | ') === '3 mirrors | mirror + 6-fold rotation' && b.card.set === 0
       && b.pop.x >= 0 && b.pop.r <= b.vw + 0.5 && b.pop.y >= 0 && b.pop.b <= b.vh + 0.5 && b.text === '' && noTc(b) && b.note === '',
     'a press on the key closes the list and opens a card, a dialog named Time + Color, with its tabs, Color (in front), Time (his note of Mon 14 Dec, 14:25) and Coupled (his of Mon 28 Dec, 18:27, "a third tab"), and no explanation sentence below (Sun 13 Dec, 12:56); it lists the generators of ∗632, the mirrors a, b and c, and offers two sets of them, "3 mirrors" and "mirror + 6-fold rotation"; the card is whole in the window, and nothing is on yet',
     `(list open ${b.open}; the card ${R(b.pop.w)} by ${R(b.pop.h)} px at ${R(b.pop.x)}, ${R(b.pop.y)}; tabs ${b.tabs.map((t) => t.t + (t.on ? '*' : '')).join(' ')}; generators ${gensOf(b)}; sets ${b.card.sets.join(' | ')}; "${b.note}")`);
@@ -67,7 +68,7 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   await D.waitForFunction(() => window.orbiflow.tc().index === 2, null, { timeout: 6000 }).catch(() => null);
   const c = await look(D);
   // (∗632 has four jets since Sun 27 Dec 2026: its three corners' and one between them, src/jet-between.js)
-  ok(c.text === 't2.1.0.1' && c.index === 2 && c.jets === 8 && !c.problem && hasTc(c, 't2.1.0.1') && c.card.gens.map((g) => g.time).join('') === '101' && c.note === '',
+  ok(c.text === 't2.1.0.1' && c.index === 2 && c.jets === 8 && !c.problem && hasTc(c, 't2.1.0.1') && c.card.gens.map((g) => g.time).join('') === '10100' && c.note === '',
     'Time: a press on ½ in the row of the mirror a plays the picture half a period later across a, and across c with it, which the corner of order 3 between them asks; the fluid runs on two copies of the surface\'s piece, each jet laid in both, the address says tc=t2.1.0.1, and no "Index N" line clutters the footer (Mon 14 Dec, 21:11)',
     `(${c.text}; index ${c.index}; ${c.jets} jets; offsets in time ${c.card.gens.map((g) => g.time + '/' + c.card.m).join(' ')}; "${c.note}"; ${c.address})`);
 
@@ -132,8 +133,8 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
   // (the card says which generator followed by the name it has in every list, the mirror's two corners: since Thu 17 Dec
   //  2026 no letter, p-1921d119-1217-1148)
   const third = (g2.card.gens[2] || {}).label || '';
-  ok(g.card.generic && g.strips === 3 && g.card.n === 3 && !g2.card.draft && /^∗\d–∗\d$/.test(third) && g2.note.startsWith(third + ' follows, to fit the group')
-      && g2.text === 'p3.102.012.102_t2.1.0.1' && g2.index === 2 && !g2.problem && g2.card.gens.map((x) => x.perm).join(' ') === '(1 2) e (1 2)'
+  ok(g.card.generic && g.strips === 5 && g.card.n === 3 && !g2.card.draft && /^∗\d–∗\d$/.test(third) && g2.note.startsWith(third + ' follows, to fit the group')
+      && g2.text === 'p3.102.012.102_t2.1.0.1' && g2.index === 2 && !g2.problem && g2.card.gens.map((x) => x.perm).join(' ') === '(1 2) e (1 2) e e'
       && bVals.length === 4 && !bVals.some((x) => x.val === '1.2.0') && bVals.every((x) => !/\d/.test(x.text)),
     'with "Any permutation" ticked each generator has a compact horizontal strip of valid permutations written in coloured cycles with no numbers (Mon 14 Dec, 15:11 & 20:56); clicking (1 2) for the first mirror makes the third follow with the same swap onto the picture at once, said by its name, and impossible 3-cycles are excluded from the second mirror upfront',
     `(strips ${g.strips}; the second mirror's chips ${bVals.length}; after the first: "${g2.note}", ${g2.text}, index ${g2.index}, permutations ${g2.card.gens.map((x) => x.perm).join(' ')})`);
@@ -320,7 +321,7 @@ section('his ask of Thu 10 Dec 2026: "Time + Color" of the Jets opens a card wit
             const tops = new Set(chips.map((b) => Math.round(b.getBoundingClientRect().top)));
             const maxH = Math.max(...chips.map((b) => b.getBoundingClientRect().height));
             const svgs = chips.map((b) => b.querySelectorAll('svg.tc-gdiag').length);
-            const genCount = document.querySelectorAll('#tc-pop .tc-gen').length;
+            const genCount = window.orbiflow.tc().card.rev.length;   // (the set's own: the translations of ∗632 stand under either set)
             return {
               chipCount: chips.length,
               rows: tops.size,

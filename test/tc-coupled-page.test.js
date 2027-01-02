@@ -99,7 +99,7 @@ test('n-1228-182757: along every row of the tab the arrow keys go, and back', as
     }).filter(Boolean);
   });
   const { said: [rows] } = await walk('k=442&print=jets', [click('#print-tc', 12), click('#tc-tab-coupled'), click('#tc-pop [data-act="n"][data-val="4"]'), ROWS]);
-  assert.deepEqual(rows.map(([name, n]) => [name.replace(/ of \w+ in/, ' of … in'), n]).slice(1), [['Colors', 7], ['Advance', 3], ['The offset of … in time and color', 4], ['The offset of … in time and color', 4]]);
+  assert.deepEqual(rows.map(([name, n]) => [name.replace(/ of \w+ in/, ' of … in'), n]).slice(1), [['Colors', 7], ['Advance', 3], ['The offset of … in time and color', 4], ['The offset of … in time and color', 4], ['The offset of Translation 1 in time and color', 2], ['The offset of Translation 2 in time and color', 2]]);
   for (const [name, n, from, next, back] of rows) assert.ok(from >= 0 && next === (from + 1) % n && back === from, `${name}: from ${from} to ${next} and back to ${back} of ${n}`);
 });
 

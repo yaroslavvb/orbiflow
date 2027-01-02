@@ -1,11 +1,12 @@
 // tc-look.js — the surface as Time + Color's card (tc-ui.js) needs it: its generators with their names, their relations,
-// the assignment that is on, and which counts have anything to set.
+// the assignment that is on, and which counts have anything to set. On a wallpaper and a strip the surface's own translations
+// stand behind the generators (tc-kernel.js, withSlides), and what they do is read off what those do.
 
 import { tcGet, tcFresh, tcImages, tcStep } from './tc-store.js';
-import { tcAhead, tcGroup, tcGenSets, tcRows, tcTurnings } from './tc-kernel.js';
+import { tcAhead, tcGens, tcGroup, tcGenSets, tcListValues, tcRows, tcTurnings, withSlides } from './tc-kernel.js';
 import { offsetsOpen, countOpen, permId } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
-import { createGenNamer, namesOf, wordName } from './gen-names.js';
+import { createGenNamer, namesOf, slideNames, wordName } from './gen-names.js';
 import { COLOR_COUNTS, TIME_PARTS, openingOf } from './tc-open.js';
 
 /** A generator's number for each of `k` generators: 0 where the list has none. */
@@ -32,11 +33,27 @@ const bareView = (a, step = 0) => ({
 });
 
 /**
+ * The view `v` of a set of generators with the surface's translations behind them, as the card lists them. `own`: the view of the set alone, which is what an assignment is said for; `list`, in each of the two: the number by which
+ * tc-kernel.js knows its rows (withSlides).
+ */
+function withTranslations(v) {
+  const list = v.k && tcGroup(v.base).slides.length ? withSlides(v.set) : v.set, gens = v.k ? tcGens(v.base, list) : [], k = gens.length, own = { ...v, list: v.set };
+  if (k <= v.k) return { ...v, list, own };
+  const all = tcListValues(v.base, v.set, tcImages(v.a, v.k), v.a.m), rev = all.map((x) => (x.r ? 1 : 0)), rows = tcRows(v.base, list);
+  return {
+    ...v, own, list, gens, k, rows, trows: rev.some(Boolean) ? tcRows(v.base, list, rev) : rows, rev, names: [...v.names, ...slideNames(v.names, k - v.k)],
+    canTurn: gens.map((_, i) => (i < v.k ? v.canTurn[i] : offsetsOpen(rows, k, 2, i).length > 1)),
+    a: { ...v.a, col: v.a.generic ? [] : all.map((x) => x.p[0]), time: all.map((x) => x.t), rev: rev.some(Boolean) ? rev : [], perms: v.a.generic ? all.map((x) => x.p) : [] },
+  };
+}
+
+/**
  * page: the page's state; getBase(): the surface's own domain for the fluid, or null while there is none; couples(): the print in
  * front goes by beats, and has the step of Coupled (in another one that waits).
  *   look()          the surface as the card needs it now, a view:
  *                   { sig, base, sets, set, gens, names, setNames, rows, trows, rev, pat, turnings, canTurn, a, k, n, step, m,
- *                   off (why nothing can be set, or ''), wait? (the fluid's piece is not there yet), and openingOf's }
+ *                   off (why nothing can be set, or ''), wait? (the fluid's piece is not there yet), openingOf's, and own, list
+ *                   (withTranslations, above) }
  *   countsOf(v, dis) which counts have anything to set in it: hasSet(colors), hasTime(parts of the period)
  *   lookBy(base)    look() for a piece that has just come, in steps: what it finds is kept, and look() has it at once
  */
@@ -72,7 +89,8 @@ export function createTcLook({ page, getBase, couples = () => false }) {
 
   const mine = () => { const a = tcGet(), m = page.view.m; return m && a.sig && a.sig === tcSigOf(m) ? a : tcFresh(); };
 
-  function look() {
+  const look = () => withTranslations(ofSet());
+  function ofSet() {
     const m = page.view.m;
     if (!m || m.kind === 'B') return { ...bareView(tcFresh()), sig: '', off: 'No pattern on this surface.' };
     const sig = tcSigOf(m), base = getBase(), a = mine(), step = couples() ? tcStep(a) : 0;
