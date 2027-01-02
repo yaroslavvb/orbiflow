@@ -57,7 +57,7 @@
     "flow": 1,
     "solver": {
       "src/fluid-shaders-sim.js": "f5c7d2871d",
-      "src/fluid-shaders-common.js": "6ceaef60ae",
+      "src/fluid-shaders-common.js": "ced5c0a8c3",
       "src/fluid-shaders-fold.js": "521315cff9",
       "src/fluid-shaders-parts-h.js": "87db5eef3c",
       "src/fluid-shaders-flow-h.js": "ffce37e6ae",
@@ -77,7 +77,7 @@
       "src/fluid-hold-shaders.js": "5118eac084",
       "src/plan-fluid-step.js": "123138149d",
       "src/fluid-turn-film.js": "c995d78077",
-      "src/fluid-turn-gl.js": "f8c156696d",
+      "src/fluid-turn-gl.js": "a54e20d1a7",
       "src/fluid-turn-shaders.js": "4a0c535708",
       "src/fluid-feed.js": "73ddad683e",
       "src/fluid-domain-copies.js": "5b084c5036",
@@ -801,6 +801,6 @@
         "change": 0.004
       }
     },
-    "same": "the eighth release (Hub #680 to #691, #698): what the fluid lays and carries beside a film, a step in every picture on a phone, and no flow. All 102 solved once by the page before and by this one on an M5, and they are the same to the byte"
+    "same": "the lane of the film's own shape (Hub #695): how large the film's pictures of the ink are, and how a zoom's window draws its edges, and no flow. All 102 solved once by the page before and by this one on an M4, each on a clock of its own, and they are the same to the byte"
   }
 }
