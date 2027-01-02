@@ -23,6 +23,7 @@ import { isSphereDiscChart } from '/src/chart-kinds.js';
 import { softEnd, radialTravelPx, zoomPivotHolds } from '/src/exposure.js';
 import { psuMaxTravel } from '/src/vendor/motion/motion-60hz.js';
 import { setFlags } from '/src/flags.js';
+import { theLine } from '/src/card-line.js';
 
 const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 const byte = (v) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
@@ -30,7 +31,8 @@ const mul = (A, B) => { const o = []; for (let i = 0; i < 3; i++) for (let j = 0
 const turnY = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
 const turnZ = (a) => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
 const slide = (r) => [Math.cosh(r), 0, Math.sinh(r), 0, 1, 0, Math.sinh(r), 0, Math.cosh(r)];
-const beat = () => new Promise((r) => requestAnimationFrame(r));
+// (the page's loop tells the line to the card when a picture is given and when the next begins, and by that the first draws of what a view wants more, the ball's window among them, take their turn: src/card-line.js. Here nobody else does)
+const beat = () => { theLine.pictureEnds(); return new Promise((r) => requestAnimationFrame(() => { theLine.pictureBegins(); r(); })); };
 // how far two pictures are apart, in parts of white. Two sharp ones a step apart that are no further than BARE show nothing
 const apart = (a, b) => { let q = 0; for (let i = 0; i < a.length; i++) q += (a[i] - b[i]) ** 2; return Math.sqrt(q / a.length); }, BARE = 0.005;
 // (a view of the sphere that looks neither down an axis nor along a mirror)
