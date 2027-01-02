@@ -28,8 +28,11 @@ section('his note of Sun 13 Dec 2026, 08:16, from his phone ("I just loaded it o
       ['∞∞∞', 'disc', 'drag', [380], 1, [0.6, 0]], ['∞∞∞', 'log', 'drag', [380], 1, [0.6, 0]], ['3333', 'klein', 'drag', [250], 1, [0.5, 0]],
     ]],
   ]) {
+    // (on a phone a turning ball is laid into a sheet of 512 cells a side first, 3.7 px of its screen to a cell in Peirce's square, and read from that. Since Thu 31 Dec 2026 the ink keeps its edges, so there is more for the sheet to take off: 532 at 14 px a
+    //  frame is 0.150 of a sharp one's distance away, where it was 0.115 and 0.13 the limit. The picture itself came nearer to what there is: 3.3 of white from the mean by ink four times as fine, where it was 6.4, and 4 parts in a hundred too dark for 17)
+    const near = (r) => (id === 'pixel-10' && / peirce,/.test(r.name) ? 0.16 : 0.13);
     const rows = await alone(id, theme, 'movingAgainstSharp', views), say = (r) => (r.why ? `${r.name}: ${r.why}` : `${r.name}: ${r.steps.toFixed(2)} steps of ${r.rule.toFixed(2)}, light ${pct(r.light)}, ${pct(r.off, 2)} of white apart where a sharp picture is ${pct(r.sharp, 2)}`);
-    const long = rows.filter((r) => r.why || !(Math.abs(r.steps - r.rule) <= 0.05)), off = rows.filter((r) => r.why || !(Math.abs(r.light) < 0.075 && (r.off < 0.13 * r.sharp || r.off < 0.013)));
+    const long = rows.filter((r) => r.why || !(Math.abs(r.steps - r.rule) <= 0.05)), off = rows.filter((r) => r.why || !(Math.abs(r.light) < 0.075 && (r.off < near(r) * r.sharp || r.off < 0.013)));
     ok(rows.length === want && long.length === 0, `at the size of ${id}, in the ${theme}: the shutter is open as long as the rule says, its soft end in it`, long.length ? long.map(say).join('; ') : `(${rows.length} strokes, 1 to ${Math.max(...rows.map((r) => r.steps)).toFixed(2)} steps)`);
     ok(rows.length === want && off.length === 0, `at the size of ${id}, in the ${theme}: what it shows is the mean of 72 sharp pictures, as bright and as near`, off.length ? off.map(say).join('; ') : `(light ${pct(Math.min(...rows.map((r) => r.light)))} to ${pct(Math.max(...rows.map((r) => r.light)))}; at most ${pct(Math.max(...rows.map((r) => r.off)), 2)} of white apart)`);
   }

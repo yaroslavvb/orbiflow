@@ -85,6 +85,9 @@ export async function movingAgainstSharp(o) {
   const { size: [W, H], touch } = o, R = 0.47 * Math.min(W, H), out = [], kept = [];
   for (const [sig, chart, way, paces, zoom = 1, spot = null, pan = 0, pivot = null, drift = null] of o.views) {
     const J = jetsOn(sig, chart, zoom, o), K = J.domain.kind, ball = chart === 'riemann' || chart === 'inverted', flat = K === 'E' && !ball, V0 = ball ? defaultRiemannView(J.subtype, chart) : null;
+    // (the finer window of a hyperbolic picture is left out: it leaves in a fast drag, by a fade, and each sharp picture would have it laid anew at its own place, 150 times with no step of the flow between. Its ink lost 8 parts in a hundred of
+    //  its light so by the reading of Thu 31 Dec 2026, which sharpens nothing, and gained 6 by the one before, which sharpened it every time. In the page a step comes between, and under a slow hand it keeps its light: Sat 2 Jan 2027)
+    if (K === 'H') setFlags({ 'fluid.hypZoom': false });
     // (the inverted plane is what lies round infinity on a ball so many times as large)
     const wide = chart === 'inverted' ? FLAT_BALL : 1;
     const zooming = way === 'zoom', warmPace = zooming ? paces[0] : 60;
