@@ -2,7 +2,7 @@ import { contextOf, pick as pickDevices } from '../../lib/devices.mjs';
 import { section, ok, errors, openBare, pickPrint, state } from '../harness.mjs';
 import { carriedTo, onTurnsRow } from '../helpers/turn-law.mjs';
 import { EQUATION_IDS, toneOf } from '../../../src/fields.js';
-import { POOL, STILL } from '../../../src/field-look.js';
+import { OWN, POOL } from '../../../src/field-look.js';
 import { tcParse } from '../../../src/tc-store.js';
 import { tcInk } from '../../../src/ink-palette.js';
 
