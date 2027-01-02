@@ -20,6 +20,7 @@ const lit = (P) => P.evaluate(() => {
   }
   return { on: !!over.on, type: over.type || '', order: over.mark ? over.mark.order : null, ink, at: [...(over.at || []), ...(over.to || [])].map(Math.round).join() };
 });
+const alike = (a, b) => a.type === b.type && a.at === b.at;
 const point = async (P, cdp, hand, sel) => {
   const b = sel ? await P.locator(sel).boundingBox() : null, was = await lit(P);
   const x = b ? b.x + b.width / 2 : 6, y = b ? b.y + b.height / 2 : 6;
@@ -27,11 +28,16 @@ const point = async (P, cdp, hand, sel) => {
   else await P.mouse.move(x, y);
   await waitFrames(P, 2);
   // (a row's generator is made and drawn in the first beat that has time for it, and in the seventh picture at the latest: src/tc-over.js, frame. A card that is busy, with the Jets running, may take all of these. Until then the one of the row before stands lit: so another one is waited
-  // for, and none where the pointer has left. Two pictures after it the light was told, whatever it was, until Sat 2 Jan 2027, and on a busy machine that was the row's before)
-  for (let i = 0; i < 12; i++) { const now = await lit(P); if (sel ? now.on && now.type && (now.type !== was.type || now.at !== was.at) : !now.on) return now; await waitFrames(P, 1); }
-  return lit(P);
+  // for, and none where the pointer has left. Two pictures after it the light was told, whatever it was, until Sat 2 Jan 2027, and on a busy machine that was the row's before. Where it goes out on the way from one row to the next, that is told)
+  for (let i = 0; i < 12; i++) { const now = await lit(P); if (now.on ? sel && now.type && !alike(now, was) : !sel || was.on) return now; await waitFrames(P, 1); }
+  const now = await lit(P);
+  if (!sel || !was.on) return now;
+  // (the light of the row before is there still. So either both light the same, as the two sides of a handle do in Reload's list, or this row lights nothing, his "it does nothing": pointed at from outside the list it says which. `kept`: the light is not the row's own)
+  const off = await point(P, cdp, hand, null), own = off.on ? off : await point(P, cdp, hand, sel);
+  return !off.on && alike(own, was) ? own : { ...now, kept: true };
 };
 const turnOf = (r, order) => r.on && r.ink && r.type === 'turn' && r.order === order;
+const told = (g) => (g.kept ? ' keeps the light of the row before' : g.on ? ' lit' : ' dark');
 // (Spin turns the picture about its middle: it follows no motion of the surface, and lights none. Left and Right of a strip and the two turns of a rosette light the slide and the turn that they go by, which on
 // ∗∞∞, 22∞, 2∗∞, ∗22∞ and ∗5• no generator is by itself: until Wed 30 Dec 2026 they were dark there. test/play-way-dial.test.js has every strip and rosette)
 const VIEW_MOVE = /^spin$/;
@@ -110,7 +116,7 @@ section('his notes of Wed 16 and Thu 17 Dec 2026: a mouse, a Pencil or the keybo
     for (const w of ways) {
       const g = await point(P, cdp, 'mouse', '#path-ways [data-way="' + w.id + '"]');
       table.push(w.label + '=' + (g.on ? g.type : 'dark'));
-      if (VIEW_MOVE.test(w.id) ? g.on : !(g.on && g.ink)) dark.push('Play ' + w.label + (g.on ? ' lit' : ' dark'));
+      if (g.kept || (VIEW_MOVE.test(w.id) ? g.on : !(g.on && g.ink))) dark.push('Play ' + w.label + told(g));
       tried++;
     }
     await point(P, cdp, 'mouse', null);
@@ -121,7 +127,7 @@ section('his notes of Wed 16 and Thu 17 Dec 2026: a mouse, a Pencil or the keybo
     for (let i = 0; i < places.length; i++) {
       const g = await point(P, cdp, 'mouse', '#centre-pop [data-centre-id]:nth-child(' + (i + 1) + ')');
       table.push(places[i].label + '@=' + (g.on ? g.type : 'dark'));
-      if (!(g.on && g.ink)) dark.push('Reload ' + places[i].label + ' dark');
+      if (g.kept || !(g.on && g.ink)) dark.push('Reload ' + places[i].label + told(g));
       tried++;
     }
     const off = await point(P, cdp, 'mouse', null);
