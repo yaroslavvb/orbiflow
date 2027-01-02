@@ -25,8 +25,14 @@ function builtPage() {
   }
   return path.join(dir, 'page.html');
 }
+const MOST = 4, line = [];                                   // (so many pages are played at a time, for each holds 0.3 GB)
+let on = 0;
 /** What the page asked on a second visit at that address: { asked, stands, errors }. */
-const asks = (address, ...flags) => new Promise((resolve, reject) => {
+async function asks(address, ...flags) {
+  if (on >= MOST) await new Promise((mayGo) => { line.push(mayGo); }); else on++;
+  try { return await played(address, flags); } finally { if (line.length) line.shift()(); else on--; }
+}
+const played = (address, flags) => new Promise((resolve, reject) => {
   const child = spawn(process.execPath, [path.join(TOOLS, 'card-asks.mjs'), builtPage(), '--json', ...flags, address], { env });
   let out = '', err = '';
   child.stdout.on('data', (s) => { out += s; }); child.stderr.on('data', (s) => { err += s; });
