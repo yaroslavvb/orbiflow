@@ -135,11 +135,12 @@ void main() {
       if (((uLit.x >> c) & 1) < 1) continue;
       vec4 a = texelFetch(uState, t + ivec2(c * uTiles.x, 0), 0), e = texelFetch(uOther, t + ivec2(c * uTiles.x, 0), 0);
       bool isCrest = uLit.y > 2;
-      vec3 bend = bendOf(a, e, isCrest ? e.zw : vec2(k.x, -k.y));
+      vec2 up = isCrest ? e.zw : vec2(k.x, -k.y);
+      vec3 bend = bendOf(a, e, up), late = bendOf(a, e, vec2(up.y, -up.x));
       float phase = isCrest ? phaseOf(k, e.zw) : 0.0;
       for (int b = 0; b < 8; b++) {
         if (b >= uLit.y) break;
-        vec2 lens = lensOf(bend * upOf(b, phase, float(uLit.y)));
+        vec2 high = upOf(b, phase, float(uLit.y)), lens = lensOf(high.x * bend + high.y * late);
         float z = addsOf((1.0 + SUN * SUN) * inversesqrt(lens.x * lens.x + SUN * SUN * (lens.y + SUN * SUN)) - 1.0);
         two += vec2(max(0.0, z), max(0.0, -z));
       }

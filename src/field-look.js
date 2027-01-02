@@ -23,7 +23,7 @@
  * `still`; how strong the hue of a net is beside it, `tint`; and how far the light of all the nets goes either way of still water in the mean, `much`, at the Depth that the page opens with.
  * By night, and by day. It lies between the two: no line is white there, and no hollow black. (His spoken note of Fri 1 Jan 2027, 14:00, when each net had its ink at full strength on near black: "it's looking kind of ugly. The colors are jarring to the eye".)
  */
-export const POOL = { dark: { deep: [0.385, -0.045, -0.046], pale: [0.965, -0.068, -0.018], still: 0.2, tint: 0.14, much: 0.3 }, light: { deep: [0.655, -0.055, -0.051], pale: [0.955, -0.021, -0.006], still: 0.3, tint: 0.1, much: 0.38 } };
+export const POOL = { dark: { deep: [0.385, -0.045, -0.046], pale: [0.965, -0.068, -0.018], still: 0.2, tint: 0.14, much: 0.4 }, light: { deep: [0.655, -0.055, -0.051], pale: [0.955, -0.021, -0.006], still: 0.3, tint: 0.1, much: 0.5 } };
 /** How much the water's own hue weighs beside those of the nets, where there is none of them. A line of light weighs 1 to 3, and there next to nothing of the water's is left: so a line has the hue of its net alone, and every color is as strong as another. */
 export const OWN = 0.8;
 const vec3 = (v) => `vec3(${v.map((x) => x.toFixed(3)).join(', ')})`;
@@ -37,9 +37,15 @@ const float SUN = 0.34;
 // (how water that is up by \`up\` bends the light, one way, the other and between them; and the lens of that: the two ways together, and the sum of their squares)
 vec3 bendOf(vec4 a, vec4 e, vec2 up) { return uExtra.x * vec3(dot(up, a.xy), dot(up, a.zw), dot(up, e.xy)); }
 vec2 lensOf(vec3 bend) { float x = 1.0 + bend.x, y = 1.0 + bend.y, z = bend.z * bend.z; return vec2(x * y - z, x * x + y * y + 2.0 * z); }
-// (of a family each color has its net from the one water: of two, the one's as it is up and the other's as it is down. Of more each is up in its own beat alone: it comes out of still water as the crest comes and goes back into it, and a little beyond, for
-// what one of them gathers the others spread. With all of them up for half of the round, as one alone is, they were one net that stood. So how far up is the one that comes \`beat\` beats after the first? \`phase\`: how far of a round from its crest the first is)
-float upOf(int beat, float phase, float beats) { return beats > 2.0 ? 1.0 - (1.0 + 0.6 / (beats - 1.0)) * smoothstep(0.0, 1.0, beats * abs(fract(phase - float(beat) / beats + 0.5) - 0.5)) : beat > 0 ? -1.0 : 1.0; }
+// (of a family each color has its net from the one water: of two, the one's as it is up and the other's as it is down. Of more each is up in its own beat alone, x: it comes out of still water as the crest comes and goes back into it, and a little beyond,
+// for what one of them gathers the others spread. With all of them up for half of the round, as one alone is, they were one net that stood. And the part of the bend that is a quarter of a round off the crest, y, has the beats a quarter of a round before
+// it and after: without that the cells in which the water stands as a whole had no light, and 2222 was a board. So for the color \`beat\` beats after the first; \`phase\`: how far of a round from its crest the first is)
+vec2 upOf(int beat, float phase, float beats) {
+  if (beats < 3.0) return vec2(beat > 0 ? -1.0 : 1.0, 0.0);
+  float from = fract(phase - float(beat) / beats + 0.5) - 0.5, off = abs(from);
+  vec2 away = smoothstep(0.0, 1.0, beats * vec2(off, abs(off - 0.25)));
+  return vec2(1.0 - (1.0 + 0.6 / (beats - 1.0)) * away.x, from > 0.0 ? 1.0 - away.y : away.y - 1.0);
+}
 // (an angle of nothing is whatever a card makes of it: no number, on some)
 float phaseOf(vec2 k, vec2 c) { vec2 A = vec2(k.x * c.x - k.y * c.y, k.x * c.y + k.y * c.x); return atan(A.y, dot(A, A) > 0.0 ? A.x : 1.0) / 6.28318530718; }
 // (so much a net adds that has as much light and one more: less than that where it is broad, and all of it in the lines; and the shade in full)
@@ -224,13 +230,13 @@ uniform highp sampler2D uSpread;         // (the Pool: of its last level the squ
 // (how strong its light is, x, how much stronger the shade, and how soon a net has its tint: the sooner the more there are, for each has the less of the light. The strength goes by how far the light is spread from its mean: in place of one for all, by
 // which there was a picture in the middle of the catalog, next to nothing where three nets of one water lie a third of a round apart and make up for one another, as on a hemisphere, and little where a beat has one net of many up. And light and shade
 // come to nothing in the mean, a little less for what the curve below makes of them: so still water has the tone of the whole picture, and a cusp, a rim and the far copies lie in it without an edge)
-vec3 strengthOf() { vec4 s = textureLod(uSpread, vec2(0.5), 16.0); s /= max(1e-6, s.w); float far = sqrt(max(1e-6, s.x - (s.y - s.z) * (s.y - s.z))); return vec3(uExtra.y / far, (s.y + 0.2 * far) / max(1e-4, s.z), 4.0 * sqrt(0.5 * float(uMany))); }
+vec3 strengthOf() { vec4 s = textureLod(uSpread, vec2(0.5), 16.0); s /= max(1e-6, s.w); float far = sqrt(max(1e-6, s.x - (s.y - s.z) * (s.y - s.z))); return vec3(uExtra.y / far, (s.y + 0.1 * far) / max(1e-4, s.z), 3.2 * sqrt(0.5 * float(uMany))); }
 // (what a net adds: so much of its tint, h, nearly all of it in the lines, for between them a tint and the water are mud; and its light)
 vec4 netOf(vec2 lens, vec3 tint, vec3 strength) { float u = gathered(lens) - 1.0, z = strength.x * addsOf(u) * (u > 0.0 ? 1.0 : strength.y), q = strength.z * max(0.0, z), h = q * q * q / (q * q + 6.25); return vec4(h * tint.xy, h, z); }
 // (and all of them in the one water, mixed as the eye has colors: how light it is by all of their light, as quick either way of still water, and slow to come to an end, so that no light has an edge at its top; and its hue, by theirs beside its own, paler
 // the lighter it is)
 vec3 pooled(vec4 sum) {
-  float still = uDark > 0.5 ? ${POOL.dark.still} : ${POOL.light.still}, l = sum.w > 0.0 ? 1.0 - (1.0 - still) * exp(-sum.w / (1.0 - still)) : still * exp(sum.w / still), d = l - still;
+  float still = uDark > 0.5 ? ${POOL.dark.still} : ${POOL.light.still}, rest = 1.0 - still, l = sum.w > 0.0 ? still + rest * sum.w / (sum.w + rest) : still * exp(sum.w / still), d = l - still;
   vec3 lab = mix(uDark > 0.5 ? ${vec3(POOL.dark.deep)} : ${vec3(POOL.light.deep)}, uDark > 0.5 ? ${vec3(POOL.dark.pale)} : ${vec3(POOL.light.pale)}, l);
   return fromLight(fromLab(vec3(lab.x, (${OWN} / (1.0 + sum.z * sum.z) * lab.yz + sum.xy) / (${OWN} + sum.z) * (1.0 - 0.65 * d * d))));
 }
@@ -277,10 +283,10 @@ vec3 netsAt(vec4 at, vec4 part, int kind, vec4 k) {
       // (e.zw: which way the water itself stands there, and as long as the nets are whole: field-shaders.js, BEND. The light of each color is that of the water at its crest, one and the same for all of them, and \`phase\` says how far of a round from there
       // the first one is. No copy's time runs back where a beat moves more than two colors on)
       if (uFamilies.y > 2) { phase = phaseOf(k.xy, e.zw); up = e.zw; }
-      vec3 bend = bendOf(a, e, up);
+      vec3 bend = bendOf(a, e, up), late = bendOf(a, e, vec2(up.y, -up.x));
       for (int b = 0; b < 8; b++) {
         if (b >= uFamilies.y) break;
-        vec2 d = lensOf(bend * upOf(b, phase, beats));
+        vec2 high = upOf(b, phase, beats), d = lensOf(high.x * bend + high.y * late);
         int j = inkOf(i, b, k);
         D = vec4(j == 0 ? d.x : D.x, j == 1 ? d.x : D.y, j == 2 ? d.x : D.z, j == 3 ? d.x : D.w);
         P = vec4(j == 0 ? d.y : P.x, j == 1 ? d.y : P.y, j == 2 ? d.y : P.z, j == 3 ? d.y : P.w);
