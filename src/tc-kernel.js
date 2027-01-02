@@ -406,7 +406,7 @@ const WITH_SLIDES = 8;
 /**
  * The set `set` as the card lists it, with the surface's translations behind its generators (his note of Thu 31 Dec 2026, 21:00, of 4∗2: "this is the case for all wallpapers. So in my color and time symmetries, also add the
  * translation generators"). To all that takes a set here it is one like the others, with members more than it needs: so what a translation can have, which way its time can run and what makes way for it are read off the relations, as
- * for any generator. The store and the address know the set alone, and what a translation has follows from that (tcListed).
+ * for any generator. The store and the address know the set alone, and what a translation has follows from that (tcListValues).
  */
 export const withSlides = (set) => set + WITH_SLIDES;
 /** How a set and the standard one are told by each other: { mats, words: its members in the standard generators, back: these in its own, own: how many of its members are generators }. Null for the standard one, which is told by itself. */
@@ -416,7 +416,7 @@ function setOf(base, grp, set) {
   return { mats: list.map((g) => g.M), words: list.map((g) => g.word), back, own: mats.length };
 }
 /** The values of all that such a list has, by those of the set's own generators, `images`. */
-export function tcListed(base, set, images, m) {
+export function tcListValues(base, set, images, m) {
   const { words, back, own } = setOf(base, tcGroup(base), withSlides(set)), std = back.map((w) => valueOfWord(w, images, m));
   return words.map((w, i) => (i < own ? images[i] : valueOfWord(w, std, m)));
 }
@@ -653,7 +653,7 @@ export function tcMend(base, set, images, m, gen, { most = 720, tries = 60000, c
   if (!grp || !gens || k !== gens.length || !(gen >= 0 && gen < k)) return { ok: false, sure: false };
   const verify = check || tcChecker(base, set), small = setOf(base, grp, set), own = small?.own ?? k;
   // (a translation behind the generators follows from them, unless it is the one that was set)
-  if (own < k) images = tcListed(base, set - WITH_SLIDES, images, m).map((v, i) => (i === gen ? images[i] : v));
+  if (own < k) images = tcListValues(base, set - WITH_SLIDES, images, m).map((v, i) => (i === gen ? images[i] : v));
   const first = verify(images, m);
   if (first.ok) return { ok: true, perms: images.map((v) => v.p.slice()), moved: 0, changed: [] };
   const n = images[0].p.length, mats = grp.std.map((g) => g.M);

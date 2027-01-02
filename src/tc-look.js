@@ -3,7 +3,7 @@
 // stand behind the generators (tc-kernel.js, withSlides), and what they do is read off what those do.
 
 import { tcGet, tcFresh, tcImages, tcStep } from './tc-store.js';
-import { tcAhead, tcGens, tcGroup, tcGenSets, tcListed, tcRows, tcTurnings, withSlides } from './tc-kernel.js';
+import { tcAhead, tcGens, tcGroup, tcGenSets, tcListValues, tcRows, tcTurnings, withSlides } from './tc-kernel.js';
 import { offsetsOpen, countOpen, permId } from './tc-group.js';
 import { tcSigOf } from './fluid-domain.js';
 import { createGenNamer, namesOf, slideNames, wordName } from './gen-names.js';
@@ -39,7 +39,7 @@ const bareView = (a, step = 0) => ({
 function withTranslations(v) {
   const list = withSlides(v.set || 0), gens = v.k ? tcGens(v.base, list) : [], k = gens.length, own = { ...v, list: v.set };
   if (k <= v.k) return { ...own, own };
-  const all = tcListed(v.base, v.set, tcImages(v.a, v.k), v.a.m), rev = all.map((x) => (x.r ? 1 : 0)), rows = tcRows(v.base, list);
+  const all = tcListValues(v.base, v.set, tcImages(v.a, v.k), v.a.m), rev = all.map((x) => (x.r ? 1 : 0)), rows = tcRows(v.base, list);
   return {
     ...v, own, list, gens, k, rows, trows: rev.some(Boolean) ? tcRows(v.base, list, rev) : rows, rev, names: [...v.names, ...slideNames(v.names, k - v.k)],
     canTurn: gens.map((_, i) => (i < v.k ? v.canTurn[i] : offsetsOpen(rows, k, 2, i).length > 1)),
